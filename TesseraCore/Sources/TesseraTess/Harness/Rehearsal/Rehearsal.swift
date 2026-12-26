@@ -241,7 +241,7 @@ public final class Rehearsal {
                     let name = store.context.fields[field]?.name ?? "link"
                     touch(object) { $0.details.append("\(name): \(old.count) -> \(new.count) links") }
                 case let .setSortIndex(object, _, _): touch(object) { $0.details.append("moved") }
-                case .createClass, .deleteClass: break
+                case .createClass, .deleteClass, .createField, .deleteField: break
                 }
             }
         }

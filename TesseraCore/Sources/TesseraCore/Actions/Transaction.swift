@@ -106,6 +106,34 @@ public struct Transaction {
         return classDef
     }
 
+    /// Adds a field to a user class and logs it, last in the class. Its key comes from its name unless given, with a
+    /// number when the class already has that key. The action checks the words; built-in classes are refused.
+    @discardableResult
+    public mutating func createField(_ name: String, kind: FieldKind, on classDef: ClassDef, key: String? = nil,
+                                     unit: String? = nil, options: [String] = [], target: ClassDef? = nil,
+                                     isRequired: Bool = false, defaultValue: FieldValue? = nil) throws -> FieldDef
+    {
+        guard classDef.systemKey == nil else { throw ActionError.builtInClass(classDef.name) }
+        let base = key ?? KindRules.key(for: name)
+        guard !base.isEmpty else { throw ObjectStore.StoreError.unknownField(name) }
+        let taken = Set(ClassResolver.effectiveFields(of: classDef).map(\.key))
+        var free = base
+        var suffix = 2
+        while taken.contains(free) {
+            free = base + String(suffix)
+            suffix += 1
+        }
+        let last = (classDef.ownFields ?? []).map(\.sortIndex).max()
+        let field = FieldDef(name: name, key: free, kind: kind, sortIndex: last.map { $0 + 1 } ?? 0, unit: unit,
+                             defaultValue: defaultValue)
+        field.isRequired = isRequired
+        field.enumOptions = options
+        field.targetClassID = target?.id
+        store.addField(field, to: classDef)
+        ops.append(.createField(classID: classDef.id, field: FieldShape(field)))
+        return field
+    }
+
     /// Soft-deletes the object and its children; undo restores them.
     public mutating func delete(_ object: ObjectRecord) {
         guard !object.isDeleted else { return }
@@ -127,5 +155,7 @@ public enum ActionError: Error, Equatable {
     case objectNotFound(UUID)
     case wrongClass(UUID, expected: String)
     case missingSystemClass(String)
+    /// A field can only be added to a class he made.
+    case builtInClass(String)
     case notPending(UUID)
 }
