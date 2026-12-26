@@ -114,6 +114,28 @@ struct OneThingMadeTests {
         #expect(thing() == nil)
     }
 
+    @Test func aDetailHeTookOutSaysNothingUntilItIsBack() throws {
+        try books([TrackedEntry(title: "Dune", values: ["Due back": "2026-12-23", "Returned": "yes"])],
+                  extra: [TrackedField(name: "Returned", kind: .bool)])
+        #expect(thing() == nil)
+        // With "Returned" out, only the day is left to go by.
+        try engine.perform(ChangeKeeps(kind: "Lent book", out: ["Returned"]), by: .user)
+        #expect(thing()?.mid == "Due back, three days ago")
+        let out = try engine.perform(ChangeKeeps(kind: "Lent book", out: ["Due back"]), by: .user)
+        #expect(thing() == nil, "still stored, but he put it away")
+        try engine.perform(ChangeKeeps(kind: "Lent book", back: ["Due back"]), by: .user)
+        #expect(thing()?.mid == "Due back, three days ago")
+        try engine.perform(ChangeKeeps(kind: "Lent book", back: ["Returned"]), by: .user)
+        #expect(thing() == nil && out.record.state == .applied)
+    }
+
+    @Test func aPlantWithItsEveryTakenOutIsNeverLate() throws {
+        try plants([TrackedEntry(title: "Fern", values: ["Last watered": "2026-12-20", "Water every": "5"])])
+        let out = try engine.perform(ChangeKeeps(kind: "Plant", out: ["Water every"]), by: .user)
+        #expect(thing() == nil)
+        #expect(engine.undo(out.record) == .applied && thing()?.big == "Fern")
+    }
+
     @Test func aRenamedDateFollowsItsNewName() throws {
         try books([TrackedEntry(title: "Dune", values: ["Due back": "2026-12-23"])])
         let kind = try #require(store.classDef(named: "Lent book"))

@@ -41,12 +41,16 @@ enum OneThingMade {
             where room.title.caseInsensitiveCompare(StartTracking.chartRoom) != .orderedSame
         {
             let document = book.document(of: room)
-            guard let name = TrackedReading.lead(in: document)?.bind, let kind = bind.classDef(for: name),
+            guard let lead = TrackedReading.lead(in: document), let name = lead.bind,
+                  let kind = bind.classDef(for: name),
                   seen.insert(kind.id).inserted else { continue }
             let title = document.part("title")?.text("text") ?? room.title
             guard isPlain(kind, title: title, in: store, classes: classes) else { continue }
             let made = OneThing.MadeRoom(id: room.id, title: title, color: document.color)
-            found += due(of: kind, in: store, now: now, calendar: calendar).map { ($0, made) }
+            found += due(of: kind, without: TrackedKind.takenOut(lead), in: store, now: now, calendar: calendar).map { (
+                $0,
+                made
+            ) }
         }
         // The longest wait first; the sort is stable by the order things were made.
         let ranked = found.enumerated().sorted { ($1.element.due.late, $0.offset) < ($0.element.due.late, $1.offset) }
@@ -65,10 +69,17 @@ enum OneThingMade {
 
     // MARK: Days
 
-    /// Every live thing of a kind whose day is today or past. Moments that only happened have no day to meet.
-    static func due(of kind: ClassDef, in store: ObjectStore, now: Date, calendar: Calendar) -> [Due] {
+    /// Every live thing of a kind whose day is today or past. Moments that only happened have no day to meet. A detail
+    /// he took out of the room (`hidden`, by key) is still stored, and says nothing here until he puts it back.
+    static func due(
+        of kind: ClassDef,
+        without hidden: Set<String> = [],
+        in store: ObjectStore,
+        now: Date,
+        calendar: Calendar
+    ) -> [Due] {
         guard TrackedKind.isHis(kind), TrackedKind.shape(of: kind) == .things else { return [] }
-        let fields = ClassResolver.effectiveFields(of: kind)
+        let fields = ClassResolver.effectiveFields(of: kind).filter { !hidden.contains($0.key) }
         let dates = fields.filter { $0.kind == .date }
         let toMeet = dates.filter { has(deadlines, $0.name) }
         // A date that comes round needs one plain date and one "every" number, or it would be a guess which goes with
