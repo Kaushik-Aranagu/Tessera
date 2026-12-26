@@ -74,6 +74,23 @@ final class ChartRoomUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(app.buttons["Say, what to build"].waitForExistence(timeout: 5), "Undo took the word back")
     }
 
+    /// A thing made by typing, then its first entry typed in the room that was just made (`-rehearse coffee` types both
+    /// and a script answers). The first recording froze as the second line opened.
+    func testASecondSentenceIsTypedInTheRoomThatWasJustMade() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoTime", "18:10", "-rehearse", "coffee", "-shellWalk", "chart"]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
+        if ask.waitForExistence(timeout: 4) {
+            ask.tap()
+        }
+        let block = app.descendants(matching: .any)["chart.block"]
+        XCTAssertTrue(block.waitForExistence(timeout: 60), "Coffee was made")
+        let hasTwo = NSPredicate(format: "label BEGINSWITH %@", "2")
+        let wait = XCTNSPredicateExpectation(predicate: hasTwo, object: block)
+        XCTAssertEqual(XCTWaiter().wait(for: [wait], timeout: 60), .completed, "The second sentence added two cups")
+    }
+
     /// Sheet 375: the dial's focused door opens the plant's plain page, and its back word comes back to the room.
     func testADoorOpensThePlainPageAndTheBackWordComesBack() {
         let app = XCUIApplication()

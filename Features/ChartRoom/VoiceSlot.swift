@@ -120,6 +120,9 @@ struct TypingLine: View {
     static let top: CGFloat = 436
 
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The line comes up once the details that had its place have left (0.26 s), so the two never share it.
+    @State private var isUp = false
 
     var body: some View {
         TextField("What to keep track of", text: line, prompt: prompt, axis: .vertical)
@@ -132,7 +135,12 @@ struct TypingLine: View {
             .onSubmit { model.go() }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: VoiceSlot.frame.width, alignment: .topLeading)
-            .onAppear { focused = true }
+            .opacity(isUp ? 1 : 0)
+            .onAppear {
+                focused = true
+                withTesseraAnimation(.easeOut(duration: 0.16).delay(reduceMotion ? 0 : 0.26),
+                                     reduceMotion: reduceMotion) { isUp = true }
+            }
             .onChange(of: focused) { was, now in
                 if was, !now {
                     model.putDown()
