@@ -37,7 +37,8 @@ extension TessRun {
         // Its open ladder at the ladder's own effort; high effort waits until the memory eval shows reflection helps.
         let answer = await runAgent(spec, question: question, handles: [:], onDevice: false, plan: spec.open,
                                     remembers: cap)
-        if !answer.failed {
+        // A reflection that read a page keeps no episode: the next run would start from the page's words.
+        if !answer.failed, answer.read?.hasUntrusted != true {
             AgentEpisodes(engine: engine).append(agent: spec.name, ask: "Night: the closing day in your room.",
                                                  report: answer.report, lab: policy == .lab, at: now())
         }

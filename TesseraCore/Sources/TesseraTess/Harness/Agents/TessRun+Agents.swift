@@ -75,7 +75,7 @@ extension TessRun {
         }
         // Unstructured tasks don't inherit cancellation: a cancelled ask stops every room, so none keeps spending.
         let results = await withTaskCancellationHandler {
-            var out: [(report: String, ghosts: [UUID], failed: Bool)] = []
+            var out: [(report: String, ghosts: [UUID], failed: Bool, read: RunProvenance?)] = []
             for task in tasks {
                 out.append(await task.value)
             }
@@ -91,8 +91,12 @@ extension TessRun {
         for (spec, result) in zip(rooms, results) {
             lines.append("\(spec.title): \(result.report)")
             ghosts += result.ghosts
+            // A room's report is a tool result: what the room read, Tess has now read too.
+            if let read = result.read {
+                alsoRead(read)
+            }
             // A report made after a page is not kept as the room's episode: its next run would start from it.
-            if !result.failed, asker?.hasUntrusted != true {
+            if !result.failed, asker?.hasUntrusted != true, result.read?.hasUntrusted != true {
                 episodes.append(agent: spec.name, ask: question, report: result.report, about: about,
                                 lab: policy == .lab, at: now())
             }
@@ -105,7 +109,7 @@ extension TessRun {
     /// episodes (they are in its context). Its words never reach him; its report goes back to Tess.
     func runAgent(_ spec: AgentSpec, question: String, handles: [String: UUID], onDevice: Bool,
                   plan chosen: RungPlan? = nil, remembers: Int? = nil, read: RunProvenance? = nil) async
-        -> (report: String, ghosts: [UUID], failed: Bool)
+        -> (report: String, ghosts: [UUID], failed: Bool, read: RunProvenance?)
     {
         let child = TessRun(door: door, engine: engine, conversation: conversation, trace: trace,
                             runs: TessRunStore(url: nil))
@@ -115,6 +119,10 @@ extension TessRun {
         child.flagOn = flagOn
         child.remembersLeft = remembers
         child.inherited = read
+        child.pyramidSource = pyramidSource
+        child.pyramidRouter = pyramidRouter
+        child.pyramidGists = pyramidGists
+        child.pyramidRuns = pyramidRuns
         let system = AgentContext.blocks(for: spec, engine: engine, policy: door.policy(), now: now(),
                                          calendar: calendar)
         // The child's own tools only: never ask_agent, never a money write (AgentSpec.problems keeps both out).
@@ -135,9 +143,9 @@ extension TessRun {
         case let .reply(text):
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let report = trimmed.count > Self.maxReport ? String(trimmed.prefix(Self.maxReport - 1)) + "…" : trimmed
-            return (report, ghosts, false)
+            return (report, ghosts, false, child.lastRead)
         case let .phone(line):
-            return ("No answer (\(line.isEmpty ? "stopped" : line))", ghosts, true)
+            return ("No answer (\(line.isEmpty ? "stopped" : line))", ghosts, true, child.lastRead)
         }
     }
 }

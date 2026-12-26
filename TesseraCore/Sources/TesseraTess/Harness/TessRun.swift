@@ -90,6 +90,14 @@ public final class TessRun {
     public var pyramidRouter: @MainActor () -> PyramidRouter = { PyramidRouter() }
     /// The gists written at night for the pyramid's nodes; none until the host keeps them.
     public var pyramidGists: @MainActor () -> PyramidGists = { PyramidGists() }
+    /// Her own past runs as leaves of the pyramid.
+    public var pyramidRuns: @MainActor () -> [PyramidLeaf] = { [] }
+    /// The tool paths that answered a job before, as one pack line (`ProcedureBook.hint`).
+    public var procedureHint: @MainActor (_ job: String) -> String? = { _ in nil }
+    /// Told when a run that asked a brain has ended and its reply is out; not for a cancelled one.
+    public var onRunEnd: (@MainActor (TessRunEnd) async -> Void)?
+    /// The last node `zoom` opened in the run in flight.
+    private var zoomed: (runID: UUID, path: String)?
     /// The pyramid built from his store, kept until the store changes or the day turns.
     private var pyramidCache: (revision: Int, day: Date, pyramid: MemoryPyramid)?
     private var tries: LookTries?
@@ -99,6 +107,9 @@ public final class TessRun {
     /// What the run in flight has read (input-hygiene H4): once a page is in it, a call that teaches (`remember`, a
     /// notebook write) is refused. Dropped when the run ends.
     private(set) var reading: (runID: UUID, read: RunProvenance)?
+    /// What the last finished loop had read, so whoever asked for it (`ask_agent`, the 4 am reflection) knows whether
+    /// its words came after a page.
+    private(set) var lastRead: RunProvenance?
     /// What the run that asked this room had read (`ask_agent`): a room asked after a page starts from it.
     var inherited: RunProvenance?
     /// The time one rehearsal try may take (`Rehearsal.seconds`); a test sets it lower.
@@ -322,10 +333,25 @@ public final class TessRun {
         if let pyramidCache, pyramidCache.revision == store.revision, pyramidCache.day == day {
             return pyramidCache.pyramid
         }
-        let leaves = MemoryPyramid.leaves(store: store, classes: engine.classes, now: now())
+        let leaves = MemoryPyramid.leaves(store: store, classes: engine.classes, now: now()) + pyramidRuns()
         let built = MemoryPyramid(leaves: leaves, calendar: calendar)
         pyramidCache = (store.revision, day, built)
         return built
+    }
+
+    /// What a room read before reporting back: the asking run has read it too.
+    func alsoRead(_ other: RunProvenance) {
+        reading?.read.read(other)
+    }
+
+    /// Drops the kept pyramid: her run leaves changed, which the store's revision doesn't see.
+    func forgetPyramid() {
+        pyramidCache = nil
+    }
+
+    /// Waits for the run in flight and what follows its reply.
+    func settle() async {
+        await current?.task?.value
     }
 
     /// The agent's memory slice for this run (M2), built once per run so recall's paths stay the same across rounds.
@@ -395,6 +421,10 @@ public final class TessRun {
             fragments.append(PackFragment(TessZoomTool.line(for: ask, pyramid: pyramid(), router: pyramidRouter(),
                                                             policy: door.policy(), now: now(), calendar: calendar)))
         }
+        if withTools, ask != nil, let hint = procedureHint("tess-turn") {
+            // Tool names and counts only, so it is safe under either policy.
+            fragments.append(PackFragment(hint))
+        }
         if let reason = pick?.rehearse, specs.contains(where: { $0.name == RehearseFlags.tool }) {
             // Only when the phone has the rehearsal: a line about a tool she wasn't given would mislead her.
             fragments.append(PackFragment(RehearseFlags.line(reason, count: pick?.count)))
@@ -451,6 +481,18 @@ public final class TessRun {
         } else if case let .phone(line) = outcome, !Task.isCancelled {
             emit(.failed(line), active)
         }
+        await ended(state, ask: text, outcome: outcome)
+    }
+
+    private func ended(_ state: TessRunState, ask: String, outcome: Outcome) async {
+        let opened = zoomed.flatMap { $0.runID == state.id ? $0.path : nil }
+        guard !Task.isCancelled, let onRunEnd else { return }
+        var answered = false
+        if case .reply = outcome {
+            answered = true
+        }
+        await onRunEnd(TessRunEnd(runID: state.id, ask: ask, reading: state.reading ?? .unknown, answered: answered,
+                                  zoomed: opened))
     }
 
     enum Outcome {
@@ -486,12 +528,16 @@ public final class TessRun {
                 if case let .raw(block) = piece { block } else { nil }
             }
         })
+        if let kept = state.reading {
+            read.read(kept)
+        }
         reading = (runID, read)
         state.reading = RunDigest.Reading(read)
         defer {
             // The copy of his store, the tries and what the run read live only as long as the ask.
             rehearsal = nil
             tries = nil
+            lastRead = reading?.read
             reading = nil
         }
         while state.round <= Self.maxRounds {
@@ -537,6 +583,7 @@ public final class TessRun {
                                                    onDevice: plan.ladder == [.appleOnDevice], budget: &budget,
                                                    runID: runID, sink: sink)
                         results[id] = result
+                        keepReading(&state)
                         state.doneToolIDs.append(id)
                         state.toolResults[id] = result.text
                         runs.save(state, now: now())
@@ -572,6 +619,7 @@ public final class TessRun {
                                            sink: sink)
                 }
                 results[use.id] = result
+                keepReading(&state)
                 state.doneToolIDs.append(use.id)
                 state.toolResults[use.id] = result.text
                 runs.save(state, now: now())
@@ -610,6 +658,13 @@ public final class TessRun {
             runs.save(state, now: now())
         }
         return .phone(Self.tooManySteps)
+    }
+
+    /// What the run has read by now, onto its checkpoint: a tool may have brought a page in.
+    private func keepReading(_ state: inout TessRunState) {
+        if let read = reading?.read {
+            state.reading = RunDigest.Reading(read)
+        }
     }
 
     static func claudeModel(for id: BrainID) -> ClaudeBrain.Model? {
@@ -672,6 +727,11 @@ public final class TessRun {
             // His past, read only: the node shows what the Door's policy lets it.
             result = TessZoomTool.run(arguments: input, pyramid: pyramid(), policy: door.policy(),
                                       gists: pyramidGists())
+            let args = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
+            if !result.isError, let path = args?["path"] as? String {
+                let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+                zoomed = (runID, trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed)
+            }
         case Self.askAgent:
             // Tess asks her rooms; each runs as itself, in parallel, and its writes land as ghost rows.
             let answer = await askAgents(input, handles: handles, onDevice: onDevice)
@@ -741,6 +801,9 @@ public final class TessRun {
             } catch {
                 result = ("That didn't work", true)
             }
+        }
+        if reading?.runID == runID {
+            reading?.read.read(toolResult: result.text)
         }
         await trace.record(TraceSpan(kind: .tool, name: name, at: now(), totalMs: LatencyBench.ms(.now - started),
                                      outcome: result.isError ? "error" : "works", runID: runID))
