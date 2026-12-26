@@ -87,4 +87,31 @@ struct ShellTessTests {
         #expect(hook.shown("best:\(id.uuidString)", .page)?.kind == "lift")
         #expect(hook.shown("week#0", .page) == nil && hook.shown("week#99", .page) == nil)
     }
+
+    @Test func openingTheOneThingOrANoticeOnBridgeDoesWhatHisTapDoes() throws {
+        let model = model()
+        let now = Date()
+        _ = try model.engine.perform(CreateTask(title: "Mail forms", startsAt: now.addingTimeInterval(60)), by: .user)
+        model.touch()
+        let stage = BridgeStage()
+        stage.model = model
+        var opened: [HomeLink] = []
+        stage.openInShell = { link in
+            opened.append(link)
+            return true
+        }
+        let facts = MosaicFacts.make(engine: model.engine, now: now)
+        stage.things = OneThings.ranked(engine: model.engine, facts: facts, plan: nil).map(HomeThing.init)
+        stage.notices = HomeNotices.ranked(engine: model.engine, facts: facts, plan: nil)
+        for thing in stage.things {
+            let before = model.path.count + opened.count
+            #expect(stage.openShown("thing:\(thing.id)"))
+            #expect(model.path.count + opened.count == before + 1, "\(thing.id) opened one page")
+        }
+        for index in stage.notices.indices {
+            #expect(stage.openShown("notice:\(index)"))
+        }
+        #expect(!stage.things.isEmpty)
+        #expect(!stage.openShown("thing:gone") && !stage.openShown("notice:99") && !stage.openShown("dial"))
+    }
 }

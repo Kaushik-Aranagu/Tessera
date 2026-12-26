@@ -16,7 +16,7 @@ struct WeatherLandingView: View {
 }
 
 enum WeatherDoor: String, Hashable, Identifiable, CaseIterable {
-    case hours, week, air
+    case hours, tonight, week, air, sky
 
     var id: String {
         rawValue
@@ -25,8 +25,10 @@ enum WeatherDoor: String, Hashable, Identifiable, CaseIterable {
     var name: String {
         switch self {
         case .hours: "Hours"
+        case .tonight: "Tonight"
         case .week: "This week"
         case .air: "Air"
+        case .sky: "Sky"
         }
     }
 }
@@ -51,7 +53,10 @@ struct WeatherLandingPage: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { _ in
-            let facts = LookoutRoomContent.Facts(snapshot: WeatherSample.snapshot(now: AppClock.now), alertOn: alertOn)
+            let facts = LookoutRoomContent.Facts(
+                snapshot: LiveWeather.shared.snapshot(now: AppClock.now),
+                alertOn: alertOn
+            )
             let snapshot = facts.snapshot
             let plate = LookoutPlate.pick(kind: snapshot.kind, at: snapshot.now, dark: scheme == .dark)
             LandingScaffold(title: "Lookout", accent: WeatherAccent.room, navWord: "Bridge", onBack: { dismiss() },
@@ -77,6 +82,7 @@ struct WeatherLandingPage: View {
                 .environment(\.colorScheme, plate.lightInk ? .dark : .light)
         }
         .overlay { LookoutDropHandover() }
+        .modifier(LiveWeatherLife())
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -341,7 +347,7 @@ struct WeatherDoorPage: View {
     @State private var detail: LookoutDetail?
 
     var body: some View {
-        let snapshot = WeatherSample.snapshot(now: AppClock.now)
+        let snapshot = LiveWeather.shared.snapshot(now: AppClock.now)
         VStack(alignment: .leading, spacing: 12) {
             Button("Lookout") { dismiss() }
                 .font(.custom("Figtree", size: 17, relativeTo: .body))

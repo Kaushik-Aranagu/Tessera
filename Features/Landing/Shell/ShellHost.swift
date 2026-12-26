@@ -304,7 +304,9 @@ struct RootShellHost: View {
         if let driver = drivers[navigator.route.room], driver.handle(intent, navigator: navigator) {
             return
         }
-        if intent == .back {
+        if case let .openItem(id) = intent, onBridge {
+            stage.openShown(id)
+        } else if intent == .back {
             navigator.pop()
         }
     }

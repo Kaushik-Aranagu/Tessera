@@ -571,7 +571,7 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     func content(model _: AppModel, scheme: ColorScheme) -> any RoomContent {
         let facts = LookoutRoomContent.Facts(
-            snapshot: WeatherSample.snapshot(now: LookoutShellHost.minute(AppClock.now)),
+            snapshot: LiveWeather.shared.snapshot(now: LookoutShellHost.minute(AppClock.now)),
             alertOn: alertOn
         )
         self.facts = facts
@@ -610,7 +610,7 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
-        return AnyView(LookoutDropHandover())
+        return AnyView(LookoutDropHandover().modifier(LiveWeatherLife()))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {

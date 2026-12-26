@@ -96,7 +96,7 @@ struct LookoutRoomContentTests {
         }
         #expect(word == "Doors")
         #expect(title.name == "This week")
-        #expect(title.next == .door("lookout", "air") && title.previous == .door("lookout", "hours"))
+        #expect(title.next == .door("lookout", "air") && title.previous == .door("lookout", "tonight"))
         #expect(steps.map(\.verb) == ["Alert", "Ask"])
         #expect(steps.first?.object == "before rain")
     }

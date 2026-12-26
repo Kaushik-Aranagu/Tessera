@@ -25,6 +25,9 @@ struct ShellView<Room: RoomContent>: View {
     /// A route change is playing: a change of state waits for it (the change reads the latest content as it goes and
     /// catches up when it ends), so it never swaps a place's content out from under the route's own moves.
     @State private var changing = false
+    /// The newest screen the room gave. A route change runs in a task that keeps the room it started with, so what
+    /// arrives while it plays (a forecast, a save) is read from here, never from that old room.
+    @State private var latest: Screen?
     /// The back edge's pull in points (sheet 283 v6): the screen never moves; content softens as it grows.
     @State private var pull: CGFloat = 0
     /// Sheet 302: one soft haptic as the pull crosses the commit point (once per pull).
@@ -68,7 +71,10 @@ struct ShellView<Room: RoomContent>: View {
         }
         .ignoresSafeArea()
         .background { (backdrop ?? AnyView(ThemedBackground())).ignoresSafeArea() }
-        .onChange(of: next, initial: true) { _, screen in apply(screen) }
+        .onChange(of: next, initial: true) { _, screen in
+            latest = screen
+            apply(screen)
+        }
         .onDisappear { driver?.cancel() }
     }
 
@@ -192,7 +198,7 @@ struct ShellView<Room: RoomContent>: View {
     }
 
     private var navigatorTarget: Screen {
-        target
+        latest ?? target
     }
 
     /// A route change on one clock. A new route during a change cancels this one and starts from what is on screen

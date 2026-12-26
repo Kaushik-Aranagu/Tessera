@@ -73,3 +73,24 @@ enum ShellTess {
         }
     #endif
 }
+
+extension BridgeStage {
+    /// Bridge has no driver, so Tess's "open this" lands here and does what his tap does: "thing:<id>" is the one thing
+    /// in the box, "notice:<n>" one of the board's lines. False when it isn't on the page any more.
+    @discardableResult
+    func openShown(_ id: String) -> Bool {
+        if id.hasPrefix("thing:") {
+            guard let thing = things.first(where: { id == "thing:\($0.id)" }) else { return false }
+            openThing(thing)
+            return true
+        }
+        guard id.hasPrefix("notice:"), let index = Int(id.dropFirst("notice:".count)), notices.indices.contains(index)
+        else { return false }
+        switch notices[index].target {
+        case let .room(app): openRoomWord(app)
+        case .today: present(.today)
+        case .weather: playDusk()
+        }
+        return true
+    }
+}
