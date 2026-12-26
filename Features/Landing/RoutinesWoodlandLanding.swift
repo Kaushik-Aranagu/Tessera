@@ -159,7 +159,8 @@ enum WatchWords {
     /// Never "N of M".
     static func needs(_ time: WatchTime, _ entries: [Entry]) -> [String] {
         let mine = entries.filter { ($0.due || $0.done) && WatchTime.of(minute: $0.minute ?? 1080) == time }
-        let open = mine.filter { !$0.done }.sorted { ($0.minute ?? 1080) < ($1.minute ?? 1080) }
+        // One with a time comes first: that is what is next.
+        let open = mine.filter { !$0.done }.sorted { ($0.minute ?? .max) < ($1.minute ?? .max) }
         let done = mine.count - open.count
         let first: String = if let next = open.first {
             next.minute.map { "\(next.name), \(RoutinesLandingWords.clock($0))" } ?? next.name

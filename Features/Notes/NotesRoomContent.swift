@@ -264,7 +264,9 @@ extension NotesRoomContent.Facts {
         facts.doors = doors
         let top = Array(lists.things.prefix(2).map(\.name))
         facts.sentence = notes.isEmpty ? "Write the first thing down"
-            : NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
+            // Two short words that fit beside the switcher, never a sentence cut off.
+            : top.first.map { "Mostly \($0)" }
+            ?? NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
         facts.openDates = open.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
             WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title).uppercased(),
