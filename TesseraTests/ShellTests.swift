@@ -1,6 +1,7 @@
 import CoreGraphics
 import SwiftUI
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// Sheet 283 v5, the standing shell: the navigator keeps every route's state, the diff decides each place's move,
@@ -343,6 +344,21 @@ struct RootShellTests {
         #expect(Theme.Colors.ink == Theme.Colors.ink && Theme.Colors.inkSecondary == Theme.Colors.inkSecondary)
         #expect(Color(light: 0x112233, dark: 0xAABBCC) == Color(light: 0x112233, dark: 0xAABBCC))
         #expect(Color(light: 0x112233, dark: 0xAABBCC) != Color(light: 0x112233, dark: 0xAABBCD))
+    }
+
+    @Test func aThemeColorStillFollowsLightAndDark() {
+        let color = UIColor(Color(light: 0x112233, dark: 0xAABBCC, lightAlpha: 1, darkAlpha: 0.5))
+        for _ in 0 ..< 2 {
+            for (style, hex, alpha) in [(UIUserInterfaceStyle.light, 0x112233, 1.0), (.dark, 0xAABBCC, 0.5)] {
+                var (red, green, blue, opacity): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+                color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+                    .getRed(&red, green: &green, blue: &blue, alpha: &opacity)
+                let shown = Int((red * 255).rounded()) << 16 | Int((green * 255).rounded()) << 8
+                    | Int((blue * 255).rounded())
+                #expect(shown == hex)
+                #expect(abs(opacity - alpha) < 0.01)
+            }
+        }
     }
 
     @Test func everyRoomAskedTwiceGivesTheSameScreen() {
