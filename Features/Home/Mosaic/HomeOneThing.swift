@@ -30,6 +30,8 @@ struct HomeThing: Identifiable, Equatable {
     var target: OneThing.Target
     /// "Pack the charger, done." or "Private, done.": the one Undo line.
     var undoLine: String?
+    /// Kept from last time while the fresh pick is read: shown, never tapped or struck.
+    var stale = false
 
     var accentColor: Color {
         switch accent {
@@ -38,6 +40,21 @@ struct HomeThing: Identifiable, Equatable {
         case .birthday: Color(light: 0xB0466A, dark: 0xE07A9A)
         case .sky: Theme.Colors.Accent.skyTo
         }
+    }
+
+    init(last: HomeLastThing, kind: OneThing.Kind, accent: Accent) {
+        id = last.id
+        self.kind = kind
+        big = last.big
+        bigIsNumber = last.bigIsNumber
+        self.accent = accent
+        mid = last.mid
+        keyword = last.keyword
+        small = last.small
+        taskID = nil
+        target = .today
+        undoLine = nil
+        stale = true
     }
 
     var spoken: String {
@@ -153,6 +170,7 @@ struct HomeOneThing: View {
         }
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
         .contentShape(Rectangle())
+        .allowsHitTesting(!(things.indices.contains(index) && things[index].stale))
         // High priority: a swipe that starts on the space turns the page, and the page scrolls from anywhere else.
         .highPriorityGesture(swipe)
         .tesseraFeedback(.pageTurn, trigger: turns)
@@ -203,7 +221,11 @@ struct HomeOneThing: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(thing.spoken)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: "Open") { open(thing) }
+        .accessibilityAction(named: "Open") {
+            if !thing.stale {
+                open(thing)
+            }
+        }
         .accessibilityActions {
             if thing.taskID != nil {
                 Button("Mark done") { _ = done(thing) }

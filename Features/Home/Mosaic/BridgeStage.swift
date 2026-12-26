@@ -96,7 +96,8 @@ final class BridgeStage {
 
     // MARK: Faces and the board's Now
 
-    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is none;
+    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is
+    /// none;
     /// the workout is only whether one is going, its length and its rest; Now is the board's own latest line.
     func updateFaces(backdrop: MosaicBackdrop, read: MosaicFacts, at now: Date) {
         guard let model else { return }
@@ -129,6 +130,14 @@ final class BridgeStage {
 
     private static let backShownKey = "homeMosaic.backShown"
 
+    /// The last one thing, for the frames before the first pick is read; whether there was one.
+    func showLastThing() -> Bool {
+        guard let model, things.isEmpty,
+              let last = HomeLastThing.load(isSample: model.isSample, now: AppClock.now) else { return false }
+        things = [last]
+        return true
+    }
+
     /// Asks Core's picker what the day looks like now; "Welcome back" shows once per absence.
     func refreshPick() {
         guard let model else { return }
@@ -136,6 +145,7 @@ final class BridgeStage {
         let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
         things = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
         updateFaces(backdrop: backdrop, read: read, at: at)

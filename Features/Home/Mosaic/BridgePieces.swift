@@ -216,7 +216,13 @@ struct BridgeLife: ViewModifier {
                     }
                 }
             )
-            .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) { stage.refreshPick() }
+            .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) {
+                // Last time's words go up first: a short wait lets them draw before the read starts.
+                if stage.showLastThing() {
+                    try? await Task.sleep(for: .milliseconds(50))
+                }
+                stage.refreshPick()
+            }
             .task {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(250))
