@@ -71,9 +71,12 @@ public struct RunProvenance: Sendable, Equatable {
         }
     }
 
-    /// A tool's text that carries a page block (`Untrusted.packed`) is a page read, whichever tool returned it.
-    mutating func read(toolResult text: String) {
-        if text.contains("<page source=") {
+    /// A tool's text that carries a page block (`Untrusted.packed`), or names something whose words came from a page
+    /// (`pageWords`), is a page read, whichever tool returned it.
+    mutating func read(toolResult text: String, pageWords: [String] = []) {
+        if text.contains("<page source=")
+            || pageWords.contains(where: { $0.count >= 3 && text.localizedCaseInsensitiveContains($0) })
+        {
             sources.insert(.web(site: "page"))
         }
     }

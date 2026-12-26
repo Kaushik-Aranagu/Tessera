@@ -156,6 +156,22 @@ struct TessRunPageWallTests {
         #expect(helper.sentResults(haiku)["r1"]?.text == RunProvenance.refusal)
     }
 
+    @Test(arguments: [true, false])
+    func openingARecipeSavedFromTheWebCountsAsAPage(fromWeb: Bool) async throws {
+        let path = try TessReflectTests().taskPath("Water the plants")
+        let haiku = ScriptedBrain(.haiku, rounds: [
+            [helper.use("o1", TessOpenTool.name, #"{"handle":"o1","depth":1}"#)],
+            [remember(path)],
+            [.text("Done.")],
+        ])
+        let r = try helper.rig([.haiku: haiku])
+        _ = try evidence(r, path)
+        let recipe = try r.engine.perform(CreateRecipe(text: RecipeParserTests.carbonara, fromWeb: fromWeb),
+                                          by: .user).output
+        _ = await helper.collect(r.run.ask("remember what is in this", about: [recipe]))
+        #expect((helper.sentResults(haiku)["r1"]?.text == RunProvenance.refusal) == fromWeb)
+    }
+
     @Test func aToolResultHoldingAPageBlockCountsAsAPage() {
         var read = RunProvenance()
         read.read(toolResult: "Done")

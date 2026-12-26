@@ -88,8 +88,9 @@ writes are refused too, and its report is not kept as an episode. The run's read
 
 Page text that arrives through a tool counts too: a room's report carries what the room read back to Tess (and a
 report or reflection made after a page is not kept as an episode), a tool result holding a `<page>` block is a page
-read, and a resume keeps what the checkpoint says was read. Not covered: a recipe saved from a link does not record
-that, so its words read back as the store's own; marking it needs a field on the recipe.
+read, and a resume keeps what the checkpoint says was read. A recipe whose words came from the web is marked
+`fromWeb`, and a tool result naming its title or a step counts as a page read. The paste screen does not pass the mark
+for a pasted link yet.
 
 Tuning rules, as the shipped tuner already has them: move toward right answers, cost is never an input, and a wall is
 never loosened by a tuner.

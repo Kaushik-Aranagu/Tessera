@@ -667,6 +667,15 @@ public final class TessRun {
         }
     }
 
+    /// The titles and steps of recipes whose words came from a web page: a tool result that names one holds a page's
+    /// words (input-hygiene H4).
+    private func webRecipeWords() -> [String] {
+        let book = RecipeBook(store: engine.store, classes: engine.classes)
+        return book.recipes()
+            .filter { !$0.isDeleted && engine.store.value("fromWeb", of: $0) == .bool(true) }
+            .flatMap { [$0.title] + book.steps(of: $0).map(\.text) }
+    }
+
     static func claudeModel(for id: BrainID) -> ClaudeBrain.Model? {
         switch id {
         case .haiku: .haiku
@@ -805,7 +814,7 @@ public final class TessRun {
             }
         }
         if reading?.runID == runID {
-            reading?.read.read(toolResult: result.text)
+            reading?.read.read(toolResult: result.text, pageWords: webRecipeWords())
         }
         await trace.record(TraceSpan(kind: .tool, name: name, at: now(), totalMs: LatencyBench.ms(.now - started),
                                      outcome: result.isError ? "error" : "works", runID: runID))
