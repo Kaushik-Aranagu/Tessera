@@ -105,7 +105,7 @@ extension GalleyPages {
                     IngredientLine.key(for: $0.line.name) == IngredientLine.key(for: kept.row.what)
                 }
             }
-            return Recipe(item: item, name: item.isPrivate ? item.shown : RecipeBook.shortName(ofTitle: item.name),
+            return Recipe(item: item, name: item.isPrivate ? item.shown : item.name,
                           here: here, needed: needed.count,
                           canMake: covered.contains(item.id) && !item.isPrivate, usesLeftover: used?.shown)
         }
@@ -239,7 +239,7 @@ extension GalleyPages {
             let isPrivate = ObjectPrivacy.isPrivateWord(item.text, in: model.store)
             let wanted = groceries.recipes(for: item.object).filter { !$0.isDeleted }.map { recipe in
                 RecipeCopy.isPrivate(recipe.title, model: model)
-                    ? "a private recipe" : RecipeBook.shortName(ofTitle: recipe.title).lowercased()
+                    ? "a private recipe" : recipe.title.lowercased()
             }
             let quantity = isPrivate ? (value: "", unit: "") : split(quantity: item.quantity ?? "")
             return LevelRow(id: "toget:\(item.id.uuidString)",
