@@ -76,6 +76,8 @@ final class DeckRoomDriver: ShellRoomDriver {
 
     func entered(navigator: ShellNavigator) {
         self.navigator = navigator
+        // A workout he only tried on another day goes, as the old Training page did on opening.
+        model?.purgeStaleTried()
     }
 
     func overlay(navigator: ShellNavigator) -> AnyView {

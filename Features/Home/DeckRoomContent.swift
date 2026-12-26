@@ -23,6 +23,8 @@ struct DeckRoomContent: RoomContent {
         var rows: [String: [ShellRow]] = [:]
         /// Sheet 284: each door's ranked page and each lift's item page.
         var pages = DeckPages()
+        /// The ready workout "Try today" put in today's place, while it can still be taken back.
+        var tried: String?
     }
 
     let facts: Facts
@@ -93,7 +95,7 @@ struct DeckRoomContent: RoomContent {
             .page: SlotContent(id: ContentID("deck.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: rows, accent: accent,
                                                                moreID: DeckPages.moreID(id)))),
-            .actionWord: doorFoot(door?.name ?? "Today"),
+            .actionWord: doorFoot(id, name: door?.name ?? "Today"),
             .tess: nil,
         ])
     }
@@ -159,11 +161,14 @@ struct DeckRoomContent: RoomContent {
 
     /// The foot at level 1: Add to the door, Ask Tess about it. The id is the same for every door, so the verb stays
     /// put and only the object eases over as the door turns.
-    private func doorFoot(_ name: String) -> SlotContent {
-        SlotContent(id: "deck.action.door", kind: .action, payload: .action([
-            ShellStep(id: "add", verb: "Add", object: "to \(name)"),
-            ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)"),
-        ], accent: accent))
+    /// Today also takes back a workout he only tried.
+    private func doorFoot(_ id: String, name: String) -> SlotContent {
+        var steps = [ShellStep(id: "add", verb: "Add", object: "to \(name)"),
+                     ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
+        if id == Self.firstDoor, let tried = facts.tried {
+            steps.insert(ShellStep(id: "undoTry", verb: "Undo", object: tried), at: 1)
+        }
+        return SlotContent(id: "deck.action.door", kind: .action, payload: .action(steps, accent: accent))
     }
 
     /// The foot at level 2: a lift starts its first set (hold) or swaps; any other row opens or asks. A private item
@@ -330,6 +335,7 @@ struct DeckActions {
         case "walk": TessVoice.shared.say("Walks come in from Health")
         case "startNext": startNext()
         case "library": goTo(.library)
+        case "undoTry": model.undoTryToday()
         default: break
         }
     }
@@ -375,7 +381,8 @@ extension DeckRoomContent.Facts {
         let wall = TrainingWallFacts.load(model, dark: scheme == .dark)
         let deck = TrainingDeckFacts.load(model, wall: wall, dark: scheme == .dark)
         return Self(wall: wall, deck: deck, rows: rows(wall: wall, deck: deck),
-                    pages: DeckPages.load(model: model, wall: wall))
+                    pages: DeckPages.load(model: model, wall: wall),
+                    tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) })
     }
 
     /// Each door's page: Today's lifts, the week's days, the library's lifts, the bests and the plan's routines.
