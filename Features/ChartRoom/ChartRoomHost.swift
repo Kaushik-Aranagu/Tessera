@@ -18,13 +18,13 @@ extension ChartRoomModel {
     /// Sample plants go only into the sample's own store, or the simulator's (`-demo`, `-resetChart`: flags the phone
     /// ignores). His own store never gets them.
     static func seeds(in app: AppModel) -> Bool {
-        app.isSample || AppModel.isDemo || LaunchFlags.has("-resetChart")
+        !Rehearsal.isOn && (app.isSample || AppModel.isDemo || LaunchFlags.has("-resetChart"))
     }
 
     /// Free sentences go to Tess wherever she is live. The simulator's scripted room (`-resetChart`) and a demo keep
     /// the canned ones, so nothing is sent from there.
     static func listens(in app: AppModel) -> Bool {
-        app.tessLive != nil && !LaunchFlags.has("-resetChart")
+        Rehearsal.isOn || (app.tessLive != nil && !LaunchFlags.has("-resetChart"))
     }
 
     /// Joins the room to her: the Say word opens the place he speaks and writes everywhere, and what he says there
@@ -33,6 +33,9 @@ extension ChartRoomModel {
         guard listener == nil, Self.listens(in: app) else { return }
         listener = { [weak app] sentence, room, picked in
             guard let app else { return .init(result: .noAnswer) }
+            guard !Rehearsal.isOn else {
+                return await Rehearsal.answer(sentence, room: room, picked: picked, engine: app.engine)
+            }
             return await app.tellRoom(sentence, room: room, picked: picked)
         }
         openEars = { [weak app, weak self] in
@@ -169,6 +172,7 @@ final class ChartRoomDriver: ShellRoomDriver {
         }
         // The first open of a restored room replays how it was made (sheet 372).
         chart.openIfOwed()
+        Rehearsal.play(in: chart)
         // A taken-down room goes: the empty room dissolves over Bridge, and the dial has one row less.
         chart.onArchived = { [weak navigator] in
             while navigator?.canPop == true {

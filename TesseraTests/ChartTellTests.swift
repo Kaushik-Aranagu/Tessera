@@ -66,6 +66,36 @@ struct ChartTellTests {
         #expect(kinds(rig).contains("Coffee"))
     }
 
+    @Test func theReceiptKeepsItsUndoForTenSeconds() async {
+        let room = ChartRoomModel(defaults: nil)
+        let start = ContinuousClock.now
+        room.showReceipt("Watered, set") {}
+        while room.receipt != nil, ContinuousClock.now - start < .seconds(60) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(room.receipt == nil && ContinuousClock.now - start >= .seconds(10))
+    }
+
+    /// The recording's script (`-rehearse coffee`): both of its sentences go through the real room job and add up.
+    @Test func theRehearsalMakesCoffeeAndAddsTwoCups() async {
+        let rig = Rig { _ in .init(result: .noAnswer) }
+        let room = rig.room
+        room.listener = { sentence, name, picked in
+            await Rehearsal.answer(sentence, room: name, picked: picked, engine: rig.app.engine, wait: .zero)
+        }
+        for line in Rehearsal.coffee {
+            #expect(room.tell(line.sentence))
+            await room.told()
+            #expect(room.pending != nil, "\(line.sentence): \(room.note?.line ?? "")")
+            room.tapGhost()
+        }
+        guard case let .block(_, block)? = room.nodes[.keystone]?.first else {
+            Issue.record("the room leads with his cups")
+            return
+        }
+        #expect(block.value == "2" && block.unit == "cups")
+    }
+
     @Test func undoTakesTheKindTheEntryAndTheRoomBack() async throws {
         let rig = Rig(Self.coffee)
         rig.room.reduceMotionForTests = true

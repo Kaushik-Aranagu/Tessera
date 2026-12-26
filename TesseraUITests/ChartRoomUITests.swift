@@ -63,12 +63,14 @@ final class ChartRoomUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(allow.waitForExistence(timeout: 15), "The reach line shows Allow once the drying line ends")
         XCTAssertTrue(allow.exists, "It waits for Allow")
         allow.tap()
-        XCTAssertFalse(allow.waitForExistence(timeout: 2), "Allow set the patch")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Watered")).firstMatch
-            .waitForExistence(timeout: 5), "The action word became Watered")
+        // Undo is up for 10 s, so it is taken first: on a busy Mac the other checks alone can outlast it. That it does
+        // stay the 10 s is `ChartTellTests.theReceiptKeepsItsUndoForTenSeconds`.
         let undo = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Undo")).firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The receipt has Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Allow set the patch and the receipt has Undo")
+        let hasWatered = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Watered")).firstMatch.exists
         undo.tap()
+        XCTAssertTrue(hasWatered, "The action word became Watered")
+        XCTAssertFalse(allow.exists, "The change that waited for Allow is gone")
         XCTAssertTrue(app.buttons["Say, what to build"].waitForExistence(timeout: 5), "Undo took the word back")
     }
 

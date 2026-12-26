@@ -84,7 +84,7 @@ final class AppModel {
 
     /// A demo flag is on: Claude's Home words are never read or written (home-lines-job.md §5).
     static var isDemo: Bool {
-        ["-demo", "-resetDemo", "-theme", "-fakeClaudeKey"].contains(where: { LaunchFlags.has($0) })
+        ["-demo", "-resetDemo", "-theme", "-fakeClaudeKey", Rehearsal.flag].contains(where: { LaunchFlags.has($0) })
     }
 
     @ObservationIgnored private var homeDoneStore: ClaudeHomeDone?
