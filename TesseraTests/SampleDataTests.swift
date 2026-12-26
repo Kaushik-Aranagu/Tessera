@@ -52,6 +52,50 @@ struct SampleDataTests {
         }
     }
 
+    @Test func eachWorkoutIsThereOnceAndMostWereDoneThisWeek() throws {
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite())
+        DemoData.prepareSample(sample)
+        let now = AppClock.now
+        let titles = sample.objects(of: .routine).map(\.title)
+        #expect(Set(titles) == [
+            "Push A",
+            "Pull A",
+            "Legs A",
+            "Push B",
+            "Pull B",
+            "Legs B",
+            "Journal",
+            "Read",
+            "Stretch",
+            "Tidy",
+        ] && titles.count == 10)
+        #expect(sample.objects(of: .plan).count == 1)
+        let histories = RoutineHistories(store: sample.store, classes: sample.classes).all(now: now)
+        var waiting: [String] = []
+        for routine in sample.objects(of: .routine) {
+            let last = try #require(histories[routine.id]?.lastDone, "\(routine.title) has a last time")
+            #expect(last <= now)
+            if last < now.addingTimeInterval(-10 * 86400) {
+                waiting.append(routine.title)
+            }
+        }
+        #expect(waiting == ["Pull B"])
+        #expect(sample.tonightWorkout(around: now)?.title == "Push A")
+    }
+
+    @Test func everySampleRecipeHasItsTime() {
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite())
+        DemoData.prepareSample(sample)
+        let book = RecipeBook(store: sample.store, classes: sample.classes)
+        #expect(book.recipes().allSatisfy { book.totalMinutes($0) != nil && !book.lines(of: $0).isEmpty })
+        // The tacos say what they need, so their row is never blank.
+        let board = RecipesRoomBoard(store: sample.store, classes: sample.classes, now: AppClock.now)
+        let tacos = board.items.first { $0.name == "Black bean tacos" }
+        #expect(tacos?.minutes == 20 && tacos?.shorts == ["avocado", "lime"])
+    }
+
     @Test func backupsAndCopiesRefuseTheSample() async throws {
         let real = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
                             launchDefaults: .testSuite())
