@@ -142,9 +142,6 @@ extension GalleyPages {
 
     private static func sub(_ recipe: Recipe) -> String {
         var words: [String] = []
-        if let minutes = recipe.item.minutes {
-            words.append("\(minutes) min")
-        }
         if recipe.canMake {
             words.append("all \(recipe.needed) things here")
         } else if !recipe.item.shorts.isEmpty {
