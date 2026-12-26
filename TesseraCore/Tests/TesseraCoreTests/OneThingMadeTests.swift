@@ -114,6 +114,21 @@ struct OneThingMadeTests {
         #expect(thing() == nil)
     }
 
+    @Test func aRenamedDateFollowsItsNewName() throws {
+        try books([TrackedEntry(title: "Dune", values: ["Due back": "2026-12-23"])])
+        let kind = try #require(store.classDef(named: "Lent book"))
+        #expect(thing()?.mid == "Due back, three days ago")
+        let plain = try engine.perform(RenameMadeField(kind: kind.id, key: "dueBack", name: "Lent on"), by: .user)
+        #expect(thing() == nil, "a day it was lent is not one to meet")
+        engine.undo(plain.record)
+        #expect(thing()?.mid == "Due back, three days ago")
+        try engine.perform(RenameMadeField(kind: kind.id, key: "dueBack", name: "Return by"), by: .user)
+        #expect(thing()?.mid == "Return by, three days ago" && thing()?.midKeyword == "Return by")
+        // A new name that is private takes the whole kind off Home.
+        try engine.perform(RenameMadeField(kind: kind.id, key: "dueBack", name: "Rent due"), by: .user)
+        #expect(thing() == nil)
+    }
+
     @Test func oneThatIsOverIsLeftAlone() throws {
         try books([
             TrackedEntry(title: "Dune", values: ["Due back": "2026-12-01", "Returned": "yes"]),
@@ -167,5 +182,24 @@ private struct AddMadeField: EngineAction {
 
     func summary(in _: ObjectStore) -> String {
         "Added"
+    }
+}
+
+private struct RenameMadeField: EngineAction {
+    static let descriptor = ActionDescriptor(name: "testRenameMadeField", summary: "Test", parameters: [],
+                                             isOfferedToModel: false)
+    var kind: UUID
+    var key: String
+    var name: String
+
+    func apply(_ transaction: inout Transaction) throws {
+        guard let classDef = transaction.store.classDef(id: kind),
+              let field = classDef.ownFields?.first(where: { $0.key == key })
+        else { throw ActionError.objectNotFound(kind) }
+        try transaction.renameField(field, on: classDef, to: name)
+    }
+
+    func summary(in _: ObjectStore) -> String {
+        "Renamed"
     }
 }
