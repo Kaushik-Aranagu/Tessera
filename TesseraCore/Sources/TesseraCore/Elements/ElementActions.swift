@@ -390,18 +390,23 @@ public struct PlantRoutine: EngineAction {
         name: "plantRoutine", summary: "Plant a routine",
         parameters: [.init("name", .string, "What it is, e.g. Journal"),
                      .init("cadence", .string, "day, week or month; day when left out", required: false),
-                     .init("weekdays", .string, "Days, 1 Sunday to 7 Saturday, comma separated", required: false)],
+                     .init("weekdays", .string, "Days, 1 Sunday to 7 Saturday, comma separated", required: false),
+                     .init("grove", .string, "body, mind or home; read from the name when left out",
+                           required: false)],
         isOfferedToModel: false
     )
 
     public var name: String
     public var cadence: String?
     public var weekdays: String?
+    /// The grove he planted it from; nil reads it from the name.
+    public var grove: String?
 
-    public init(name: String, cadence: String? = nil, weekdays: String? = nil) {
+    public init(name: String, cadence: String? = nil, weekdays: String? = nil, grove: String? = nil) {
         self.name = name
         self.cadence = cadence
         self.weekdays = weekdays
+        self.grove = grove
     }
 
     /// What a routine with a private name is planted as.
@@ -427,6 +432,9 @@ public struct PlantRoutine: EngineAction {
         guard !trimmed.isEmpty, trimmed.count <= 60, !looksLikeClaudeKey(trimmed) else {
             throw ActionError.invalidArguments(action: Self.descriptor.name, reason: "refused: name")
         }
+        guard grove.map({ ["body", "mind", "home"].contains($0) }) ?? true else {
+            throw ActionError.invalidArguments(action: Self.descriptor.name, reason: "refused: grove")
+        }
         let isPrivate = ObjectPrivacy.isPrivateTitle(trimmed, lastWeightKg: BodyWeight.lastKg(in: transaction.store))
         // The real name stays on the device; `ObjectPrivacy.shownLabel` says "Private routine" wherever it is shown.
         let routine = try transaction.create(transaction.classDef(.routine), title: trimmed)
@@ -438,7 +446,7 @@ public struct PlantRoutine: EngineAction {
             try transaction.set("fixedWeekdays", to: .text(Set(days).sorted().map(String.init).joined(separator: ",")),
                                 on: routine)
         }
-        try transaction.set("grove", to: .choice(isPrivate ? "body" : Self.grove(for: trimmed)), on: routine)
+        try transaction.set("grove", to: .choice(grove ?? (isPrivate ? "body" : Self.grove(for: trimmed))), on: routine)
         return routine
     }
 

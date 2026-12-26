@@ -117,29 +117,33 @@ public struct PoolBook {
     }
 
     /// opening + inflows - spends - what left in moves + what arrived in moves. Archived and deleted rows count as
-    /// they stand: an archived pool stays in totals, a deleted row is gone.
-    public func balance(of pool: ObjectRecord) -> Decimal {
+    /// they stand: an archived pool stays in totals, a deleted row is gone. With `moment`, only the rows up to then.
+    public func balance(of pool: ObjectRecord, at moment: Date? = nil) -> Decimal {
+        func counts(_ row: ObjectRecord, _ key: String) -> Bool {
+            guard let moment else { return true }
+            return (store.value(key, of: row)?.dateValue ?? row.createdAt) <= moment
+        }
         var total = Self.decimal(store.value("openingTyped", of: pool)?.stringValue)
         if let inflowClass = classes[.inflow] {
             for inflow in store.objects(of: inflowClass) where !inflow.isDeleted
-                && store.linkedObjects("pool", of: inflow).first?.id == pool.id
+                && store.linkedObjects("pool", of: inflow).first?.id == pool.id && counts(inflow, "at")
             {
                 total += Self.decimal(store.value("amountTyped", of: inflow)?.stringValue)
             }
         }
         if let spendClass = classes[.spend] {
             for spend in store.objects(of: spendClass) where !spend.isDeleted
-                && store.linkedObjects("pool", of: spend).first?.id == pool.id
+                && store.linkedObjects("pool", of: spend).first?.id == pool.id && counts(spend, "spentAt")
             {
                 let typed = store.value("typed", of: spend)?.stringValue ?? ""
                 // The typed digits only: a spend with none reads 0 (no Double on this path).
                 total -= MoneyAmount.parse(typed)?.amount ?? 0
             }
         }
-        for move in moves(from: pool) {
+        for move in moves(from: pool) where counts(move, "at") {
             total -= figures(of: move).leaves
         }
-        for move in moves(to: pool) {
+        for move in moves(to: pool) where counts(move, "at") {
             total += figures(of: move).arrived
         }
         return total

@@ -89,7 +89,9 @@ public extension ProcessTable {
         }
         // Routines: each at its usual start and length.
         for item in routines {
-            guard let counts = RoutineUsual.counts(of: item.runs, calendar: calendar) else { continue }
+            // A routine only ever tended has no length, so it holds his hands for no known time.
+            guard let counts = RoutineUsual.counts(of: item.runs, calendar: calendar), counts.lengthMinutes > 0
+            else { continue }
             let minutes = TesseraDay.startHour * 60 + counts.startMinutes
             guard let start = calendar.date(bySettingHour: minutes / 60 % 24, minute: minutes % 60, second: 0, of: day)
             else { continue }

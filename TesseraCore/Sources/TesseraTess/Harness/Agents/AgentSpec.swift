@@ -108,7 +108,7 @@ public struct AgentSpec: Sendable, Equatable, Identifiable {
         name: "Money", title: "Purse", persona: Persona.purse, room: AppID.money.rawValue, plain: .plain,
         open: .open,
         tools: reads + ["remember"],
-        beliefClasses: [.spend, .pool, .inflow, .poolMove], notebook: "/memories/money", summaries: [.week, .month],
+        beliefClasses: [.spend, .pool, .inflow, .poolMove, .bill, .debt], notebook: "/memories/money", summaries: [.week, .month],
         expertise: nil, maxRounds: 8, maxChildren: 3, depth: 1, labOnly: true
     )
 
@@ -142,7 +142,8 @@ public struct AgentSpec: Sendable, Equatable, Identifiable {
 
     /// Belief classes only lab may send: calendar, body and money. Under strict their beliefs stay on the phone.
     public static let labOnlyBeliefs: Set<SystemCatalog.Key> = [
-        .occasion, .sleepNight, .stepsDay, .restingHeartRate, .spend, .pool, .inflow, .poolMove,
+        .occasion, .sleepNight, .stepsDay, .restingHeartRate, .spend, .pool, .inflow, .poolMove, .bill, .debt,
+        .moneyIndex,
     ]
 
     /// The classes its beliefs slice reads under a policy: strict drops the lab-only ones (Today's calendar).

@@ -150,6 +150,9 @@ public struct TessFrame: Sendable, Equatable {
         "move",
         "rate note",
         "bill",
+        "debt",
+        "saving goal",
+        "index",
     ]
 
     /// A thing is device-only when it says so, when any of its facts do, when it is private, when it is money, or
