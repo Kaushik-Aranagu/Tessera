@@ -31,6 +31,9 @@ struct TessRoomHook {
     var shown: (_ id: String, _ place: Place) -> TessShown? = { _, _ in nil }
     /// What a keystone the room draws itself (`SlotPayload.scene`) shows.
     var keystone: [TessShown] = []
+    /// For a screen with several scenes (Bridge): what each place shows. `keystone` fills only the keystone place,
+    /// and a scene place listed in neither has nothing to read.
+    var scenes: [Place: [TessShown]] = [:]
 }
 
 /// What he touched last on the shell, so "this" means it for 30 s.
@@ -95,7 +98,8 @@ struct TessScreenMap {
             case let .wall(words, _):
                 rows[place] = words.map { reader.row($0.id, place, name: $0.text) }
             case .scene:
-                rows[place] = hook.keystone.map { reader.row($0.id, place, name: $0.name ?? "", shown: $0) }
+                let shownHere = hook.scenes[place] ?? (place == .keystone ? hook.keystone : [])
+                rows[place] = shownHere.map { reader.row($0.id, place, name: $0.name ?? "", shown: $0) }
             case let .list(list):
                 rows[place] = list.map { reader.row($0.id, place, name: $0.title, facts: [$0.detail],
                                                     isPrivate: $0.isPrivate) }

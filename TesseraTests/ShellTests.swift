@@ -120,9 +120,9 @@ struct ShellDiffTests {
         let plan = PlaceMove.plan(from: landing, to: door)
         #expect(plan[.keystone] == .untouched)
         #expect(plan[.title] == .untouched)
-        #expect(plan[.caption] == .untouched)
-        #expect(plan[.actionWord] == .untouched)
-        #expect(plan[.navWord] == .move, "Bridge becomes Log by the masthead flap")
+        #expect(plan[.caption] == .move, "each door has its own hint")
+        #expect(plan[.actionWord] == .move, "the foot turns to Add and Ask")
+        #expect(plan[.navWord] == .move, "Bridge becomes Doors by the masthead flap")
         #expect(plan[.doorTitle] == .enter)
         #expect(plan[.page] == .enter)
         for place in [Place.switcher, .needs, .widget, .glyph, .dial, .doorSummary] {
@@ -145,12 +145,12 @@ struct ShellDiffTests {
     @Test func privateNotesNeverReachThePageAsWords() {
         let content = NotesRoomContent(facts: Self.facts)
         let door = content.screen(for: .door("log", "all"), state: RoomState())
-        guard case let .list(rows)? = door[.page]?.payload else {
+        guard case let .ranked(page)? = door[.page]?.payload else {
             Issue.record("the All notes door has a page")
             return
         }
-        #expect(rows.contains { $0.isPrivate && $0.title == "Private note" })
-        #expect(!rows.contains { $0.title.contains("Diary") })
+        #expect(!page.rows.contains { $0.isPrivate }, "private notes are only a count, on their own door")
+        #expect(!page.rows.contains { $0.title.contains("Diary") })
     }
 
     static var facts: NotesRoomContent.Facts {
@@ -165,10 +165,9 @@ struct ShellDiffTests {
             WidgetItem(id: "1", header: "Newest", big: "SLEEP"),
             WidgetItem(id: "2", header: "Newest", big: "IDEAS"),
         ]
-        facts.rows = ["all": [
-            ShellRow(id: "1", title: "Sleep"),
-            ShellRow(id: "3", title: "Private note", isPrivate: true),
-        ]]
+        facts.pages.doors["all"] = .init(line: "1 note, newest first", rows: [
+            LevelRow(id: "note:1", title: "Sleep", value: "9:12", sub: "A note"),
+        ])
         return facts
     }
 }

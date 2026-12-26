@@ -35,7 +35,7 @@ an item, call `model.tessScreen.touched(place, id)`.
 ## A room
 
 A row whose id is an object's id, or holds one (`best:<id>#b`), needs nothing. A room adds a hook for two cases only:
-a row with a plain id, and a keystone it draws itself.
+a row with a plain id, and a keystone it draws itself. A screen with several scenes (Bridge) lists what each place shows in `scenes`; `keystone` fills only the keystone place.
 
 ```swift
 // DeckRoomDriver

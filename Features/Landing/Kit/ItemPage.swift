@@ -92,12 +92,20 @@ enum ItemBody: Equatable, Sendable {
     case siblings(SiblingsBody)
     /// Lookout: the hour before, the hour opened and the two after, then one advice line.
     case hours(HoursBody)
+    /// Galley: a recipe's numbered steps.
+    case steps(StepsBody)
+    /// Log: a list's checks, or a plain note's words.
+    case checks(ChecksBody)
+    case text(TextBody)
 
     var name: String {
         switch self {
         case .sets: SetsBody.name
         case .siblings: SiblingsBody.name
         case .hours: HoursBody.name
+        case .steps: StepsBody.name
+        case .checks: ChecksBody.name
+        case .text: TextBody.name
         }
     }
 
@@ -106,6 +114,9 @@ enum ItemBody: Equatable, Sendable {
         case let .sets(body): body.render(in: frame, scale: scale)
         case let .siblings(body): body.render(in: frame, scale: scale)
         case let .hours(body): body.render(in: frame, scale: scale)
+        case let .steps(body): body.render(in: frame, scale: scale)
+        case let .checks(body): body.render(in: frame, scale: scale)
+        case let .text(body): body.render(in: frame, scale: scale)
         }
     }
 }

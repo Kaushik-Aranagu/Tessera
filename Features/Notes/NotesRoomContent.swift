@@ -2,8 +2,9 @@ import SwiftUI
 import TesseraCore
 
 /// The Log as content for the standing shell (sheet 283 v5): level 0 is the landing (the same content as
-/// `NotesLandingPage`), level 1 a door page (All notes, Loose, Private): the Door title and a Page of the newest notes'
-/// titles. Private notes never reach the wall or a page as words. Pure: no views, no store reads.
+/// `NotesLandingPage`), level 1 a door page (All notes, Pinned, Private): the Door title and a ranked Page; level 2 a
+/// note's words or a list's checks. Private notes never reach the wall or a page as words. Pure: no views, no store
+/// reads.
 struct NotesRoomContent: RoomContent {
     static let room = "log"
 
@@ -14,16 +15,19 @@ struct NotesRoomContent: RoomContent {
         var sentence = "Write the first thing down"
         var openDates: [Date] = []
         var widget: [WidgetItem] = []
-        /// The rows of each door, newest first.
-        var rows: [String: [ShellRow]] = [:]
+        /// Sheet 284: each door's ranked page and each note's and list's own page.
+        var pages = LogPages()
         var now = Date.now
         var hasNotes: Bool {
-            !rows.values.allSatisfy(\.isEmpty)
+            !pages.doors.values.allSatisfy(\.rows.isEmpty)
         }
     }
 
     let facts: Facts
-    var accent: Color = LandingAccent.notes
+    var accent: Color = NotesRoomContent.violet
+
+    /// The Log's violet, his pick Oct 27.
+    static let violet = Color(light: 0x5B2277, dark: 0xBB70E1)
 
     static let across = ["Newest", "Due", "Pinned", "From Tess"]
 
@@ -39,7 +43,11 @@ struct NotesRoomContent: RoomContent {
     static let vertical = ["Today", "This week", "Earlier"]
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
-        route.level == 0 ? landing(state) : door(route.door ?? "all")
+        switch route.level {
+        case 0: landing(state)
+        case 1: door(route.door ?? "all")
+        default: item(door: route.door ?? "all", id: route.item ?? "")
+        }
     }
 
     // MARK: Level 0
@@ -93,26 +101,97 @@ struct NotesRoomContent: RoomContent {
 
     // MARK: Level 1
 
+    /// Each door's own keystone hint (sheet 284).
+    static let doorCaptions = [
+        "all": "Tap a word on the wall to jump to its note",
+        "pinned": "Pinned words sit at the top of the wall",
+    ]
+
     private func door(_ id: String) -> Screen {
-        let door = facts.doors.first { $0.id == id }
-        let rows = facts.rows[id] ?? []
-        let name = door?.name ?? "All notes"
-        let line = rows.isEmpty ? "Nothing here yet" : "\(rows.count) \(rows.count == 1 ? "note" : "notes"), newest first"
+        let doors = facts.doors
+        let door = doors.first { $0.id == id }
+        let page = facts.pages.doors[id]
+        let place = doors.firstIndex { $0.id == id }
+        let previous = place.flatMap { doors.count > 1 ? ($0 + doors.count - 1) % doors.count : nil }
+        let next = place.flatMap { doors.count > 1 ? ($0 + 1) % doors.count : nil }
+        let title = PageTitle(
+            name: door?.name ?? "All notes", line: page?.line ?? "Nothing here yet",
+            previous: previous.map { .door(Self.room, doors[$0].id) },
+            next: next.map { .door(Self.room, doors[$0].id) },
+            previousFocus: previous, nextFocus: next
+        )
         return Screen(layout: .door, flip: .rows, slots: [
-            .title: title,
-            .navWord: SlotContent(id: "log.nav.log", kind: .text, payload: .navWord("Log")),
-            .doorTitle: SlotContent(id: ContentID("log.door.\(id).title"), kind: .text,
-                                    payload: .doorTitle(
-                                        name: name,
-                                        line: line,
-                                        color: door?.color ?? Theme.Colors.ink
-                                    )),
+            .title: self.title,
+            .navWord: SlotContent(id: "log.nav.doors", kind: .text, payload: .navWord("Doors")),
+            .doorTitle: SlotContent(id: ContentID("log.door.\(id).title"), kind: .text, payload: .pageTitle(title)),
             .keystone: keystone,
-            .caption: caption,
-            .page: SlotContent(id: ContentID("log.door.\(id).page"), kind: .list, payload: .list(rows)),
-            .actionWord: action,
+            .caption: doorCaption(id),
+            .page: SlotContent(id: ContentID("log.door.\(id).page"), kind: .rows,
+                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
+                                                               moreID: LogPages.moreID(id)))),
+            .actionWord: doorFoot(id, name: door?.name ?? "All notes"),
             .tess: nil,
         ])
+    }
+
+    private func doorCaption(_ id: String) -> SlotContent? {
+        Self.doorCaptions[id].map {
+            SlotContent(id: ContentID("log.caption.\(id)"), kind: .text, payload: .lines([$0]))
+        }
+    }
+
+    /// Add to All notes; every door can ask Tess.
+    private func doorFoot(_ id: String, name: String) -> SlotContent {
+        var steps = [ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
+        if id == "all" {
+            steps.insert(ShellStep(id: "write", verb: "Add", object: "to \(name)"), at: 0)
+        }
+        return SlotContent(id: "log.action.door", kind: .action, payload: .action(steps, accent: accent))
+    }
+
+    // MARK: Level 2
+
+    private func item(door id: String, id itemID: String) -> Screen {
+        let door = facts.doors.first { $0.id == id }
+        let rows = facts.pages.doors[id]?.rows ?? []
+        let place = rows.firstIndex { $0.id == itemID }
+        let previous = place.flatMap { rows.count > 1 ? ($0 + rows.count - 1) % rows.count : nil }
+        let next = place.flatMap { rows.count > 1 ? ($0 + 1) % rows.count : nil }
+        let page = facts.pages.items[itemID]
+        let body: ItemBody = switch page?.kind {
+        case let .list(_, lines): .checks(ChecksBody(lines: lines))
+        case let .note(_, text): .text(TextBody(text: text))
+        case nil: .siblings(SiblingsBody.make(rows: rows, current: itemID))
+        }
+        let title = PageTitle(
+            name: page?.title ?? "Nothing here", line: page?.line ?? "",
+            previous: previous.map { .item(Self.room, id, rows[$0].id) },
+            next: next.map { .item(Self.room, id, rows[$0].id) }, isItem: true
+        )
+        return Screen(layout: .door, flip: .rows, slots: [
+            .title: self.title,
+            .navWord: SlotContent(id: ContentID("log.nav.door.\(id)"), kind: .text,
+                                  payload: .navWord(door?.name ?? "All notes")),
+            .doorTitle: SlotContent(id: ContentID("log.item.\(id).\(itemID).title"), kind: .text,
+                                    payload: .pageTitle(title)),
+            .keystone: keystone,
+            .caption: doorCaption(id),
+            .page: SlotContent(id: ContentID("log.item.\(id).\(itemID).page"), kind: .rows,
+                               payload: .item(ItemPageData(facts: page?.facts ?? [], body: body, accent: accent))),
+            .actionWord: itemFoot(page),
+            .tess: nil,
+        ])
+    }
+
+    private func itemFoot(_ page: LogPages.Item?) -> SlotContent {
+        let steps: [ShellStep] = switch page?.kind {
+        case .list: [ShellStep(id: "checkNext", verb: "Check", object: "the next thing"),
+                     ShellStep(id: "addLine", verb: "Add", object: "something to it")]
+        case .note: [ShellStep(id: "edit", verb: "Write", object: "more"),
+                     ShellStep(id: "plan", verb: "Plan", object: "make it a list")]
+        case nil: [ShellStep(id: "ask", verb: "Ask", object: "Tess about this")]
+        }
+        return SlotContent(id: "log.action.item", kind: .action, payload: .action(steps, accent: accent))
     }
 
     // MARK: Shared by both levels (same ids: the keystone, title, caption and action are not touched)
@@ -147,7 +226,9 @@ extension NotesRoomContent.Facts {
         let classes = model.classes
         let landing = NotesLanding(store: store, classes: classes)
         let notes = NoteList(store: store, classes: classes).recent(limit: 60)
-        let open = notes.filter { !landing.isPrivate($0) }
+        let unsorted = notes.filter { !landing.isPrivate($0) }
+        let isPinned: (ObjectRecord) -> Bool = { store.value("pinned", of: $0) == .bool(true) }
+        let open = unsorted.filter(isPinned) + unsorted.filter { !isPinned($0) }
         let hidden = notes.count - open.count
         let lists = NotesLandingFacts.load(store: store, classes: classes, lastSeen: nil, linkSuggest: false)
         let now = AppClock.now
@@ -158,12 +239,14 @@ extension NotesRoomContent.Facts {
                      weight: 1 - Double(index) / Double(max(open.count, 1)))
         }
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
+        let pages = LogPages.load(model: model, now: now)
         var doors = [DialDoor(id: "all", name: "All notes", count: open.isEmpty ? nil : "\(open.count)",
                               color: Theme.Colors.ink,
                               label: open.first.map { "Newest \(NotesCopy.when($0.updatedAt, now: now))" },
                               lines: open.prefix(3).map { NotesLandingPage.short($0.title) })]
-        if lists.hasLoose {
-            doors.append(DialDoor(id: "loose", name: "Loose", color: LandingAccent.notes, label: "Not about a thing"))
+        if let pinned = pages.doors["pinned"], !pinned.rows.isEmpty {
+            doors.append(DialDoor(id: "pinned", name: "Pinned", count: "\(pinned.rows.count)",
+                                  color: NotesRoomContent.violet, lines: pinned.rows.prefix(3).map(\.title)))
         }
         if hidden > 0 || lists.hasPrivate {
             doors.append(DialDoor(id: "private", name: "Private", count: hidden > 0 ? "\(hidden)" : nil, color: slate,
@@ -179,23 +262,7 @@ extension NotesRoomContent.Facts {
                        middle: "Written \(NotesCopy.when(note.updatedAt, now: now))",
                        small: "Tap to open it", strikeable: false)
         }
-        let all = NoteList(store: store, classes: classes).recent(limit: 200)
-        func row(_ note: ObjectRecord) -> ShellRow {
-            let when = NotesCopy.when(note.updatedAt, now: now)
-            return landing.isPrivate(note)
-                ? ShellRow(id: note.id.uuidString, title: "Private note", detail: when, isPrivate: true)
-                : ShellRow(
-                    id: note.id.uuidString,
-                    title: note.title.replacingOccurrences(of: "@", with: ""),
-                    detail: when
-                )
-        }
-        facts.rows["all"] = all.map(row)
-        facts.rows["private"] = all.filter { landing.isPrivate($0) }.map(row)
-        facts.rows["loose"] = all.filter { note in
-            !landing.isPrivate(note) && (note.outgoingLinks ?? [])
-                .allSatisfy { $0.toObject == nil && $0.toClass == nil }
-        }.map(row)
+        facts.pages = pages
         return facts
     }
 }
@@ -208,7 +275,7 @@ extension NotesRoomContent.Facts {
 final class NotesRoomDriver: ShellRoomDriver {
     let room = NotesRoomContent.room
     var accent: Color {
-        LandingAccent.notes
+        NotesRoomContent.violet
     }
 
     let tessRoom: AppID? = .notes
@@ -221,11 +288,21 @@ final class NotesRoomDriver: ShellRoomDriver {
     var opened: OpenNote?
     var writing = false
     var draft = ""
+    /// The list a line is being added to.
+    var adding: UUID?
+    var privatePage = false
+    var allPage = false
     @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored private var facts = NotesRoomContent.Facts()
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
+        logContent(model: model, scheme: scheme)
+    }
+
+    func logContent(model: AppModel, scheme: ColorScheme) -> NotesRoomContent {
         self.model = model
-        return NotesRoomContent(facts: .load(model: model, scheme: scheme))
+        facts = .load(model: model, scheme: scheme)
+        return NotesRoomContent(facts: facts)
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
@@ -237,18 +314,112 @@ final class NotesRoomDriver: ShellRoomDriver {
         case let .openDoor(id):
             navigator.push(.door(room, id))
         case let .openItem(id):
+            open(id, navigator: navigator)
+        case let .action(id):
+            step(id, navigator: navigator)
+        }
+        return true
+    }
+
+    private func open(_ id: String, navigator: ShellNavigator) {
+        let route = navigator.route
+        if let item = LogPages.uuid(id, kind: "check") {
+            toggle(item)
+        } else if id == LogPages.privateRow {
+            privatePage = true
+        } else if id.hasPrefix("more:") {
+            allPage = true
+        } else if route.level == 0 {
             if let uuid = UUID(uuidString: id) {
                 opened = OpenNote(id: uuid)
             }
-        case let .action(id):
-            if id == "speak" {
-                TessVoice.shared.say("Say \"note: ...\" and I'll keep it")
+        } else if route.level == 1 {
+            navigator.push(.item(route.room, route.door ?? "all", id))
+        } else {
+            navigator.replace(.item(route.room, route.door ?? "all", id))
+        }
+    }
+
+    private func step(_ id: String, navigator: ShellNavigator) {
+        let page = navigator.route.item.flatMap { facts.pages.items[$0] }
+        switch (id, page?.kind) {
+        case ("speak", _): TessVoice.shared.say("Say \"note: ...\" and I'll keep it")
+        case ("ask", _): TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
+        case let ("edit", .note(note, _)): opened = OpenNote(id: note)
+        case let ("plan", .note(_, text)): makeList(text, navigator: navigator)
+        case let ("checkNext", .list(_, lines)):
+            if let next = lines.first(where: { !$0.done }) {
+                toggle(next.id)
             } else {
-                draft = ""
-                writing = true
+                TessVoice.shared.say("Nothing left on it")
+            }
+        case let ("addLine", .list(list, _)):
+            draft = ""
+            adding = list
+        case ("write", _), ("list", _):
+            draft = ""
+            writing = true
+        default: break
+        }
+    }
+
+    private func toggle(_ item: UUID) {
+        guard let model, let object = model.store.object(id: item) else { return }
+        let done = model.store.value("isDone", of: object) != .bool(true)
+        guard let result = try? model.engine.perform(CheckListItem(item: item, done: done, time: AppClock.now),
+                                                     by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say(done ? "Checked" : "Unchecked", undo: result.record)
+    }
+
+    /// A note's lines become a list of the same name; one Undo takes it all back.
+    private func makeList(_ text: String, navigator: ShellNavigator) {
+        guard let model else { return }
+        var lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count > 1 else {
+            TessVoice.shared.say("Write one thing on each line first")
+            return
+        }
+        let name = lines.removeFirst()
+        guard let made = try? model.engine.perform(CreateList(name: name), by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        var records = [made.record]
+        for line in lines {
+            if let added = try? model.engine.perform(AddListItem(list: made.output.id, text: line), by: .user) {
+                records.append(added.record)
             }
         }
-        return true
+        model.touch()
+        TessVoice.shared.say("Made a list", takeBack: {
+            for record in records.reversed() {
+                model.engine.undo(record)
+            }
+            model.touch()
+        })
+        navigator.replace(.item(room, navigator.route.door ?? "all", "list:\(made.output.id.uuidString)"))
+    }
+
+    func addLine() {
+        guard let model, let list = adding else { return }
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = ""
+        guard !text.isEmpty else { return }
+        if looksLikeClaudeKey(text) {
+            TessVoice.shared.say(claudeKeyLine)
+            return
+        }
+        guard let result = try? model.engine.perform(AddListItem(list: list, text: text), by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say("Added", undo: result.record)
     }
 
     func presenter() -> AnyView {
@@ -293,6 +464,33 @@ private struct NotesRoomPresenter: View {
                 TextField("", text: $driver.draft)
                 Button("Keep") { driver.write(reduceMotion: reduceMotion) }
                 Button("Cancel", role: .cancel) {}
+            }
+            .alert("Add to the list", isPresented: Binding(get: { driver.adding != nil },
+                                                           set: {
+                                                               if !$0 {
+                                                                   driver.adding = nil
+                                                               }
+                                                           })) {
+                TextField("", text: $driver.draft)
+                Button("Add") { driver.addLine() }
+                Button("Cancel", role: .cancel) {}
+            }
+            .sheet(isPresented: $driver.privatePage) {
+                NavigationStack { PrivateNotesCover() }
+            }
+            .sheet(isPresented: $driver.allPage) { NotesView() }
+    }
+}
+
+/// The private notes, as the old page draws them, opened from the Private door's count.
+private struct PrivateNotesCover: View {
+    @Namespace private var zoom
+    @State private var note: NotesRoomDriver.OpenNote?
+
+    var body: some View {
+        NotesDoorPage(door: .privates, zoom: zoom) { note = .init(id: $0) }
+            .sheet(item: $note) { note in
+                NavigationStack { NoteEditor(noteID: note.id) }
             }
     }
 }

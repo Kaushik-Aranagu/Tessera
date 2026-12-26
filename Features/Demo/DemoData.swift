@@ -28,6 +28,12 @@ enum DemoData {
             seedToday(model)
         }
         seedRecipes(model)
+        if LaunchFlags.has("-galleySample") {
+            seedKitchen(model)
+            _ = try? Leftovers.seedSample(store: model.store, classes: model.classes, now: AppClock.now)
+            let lunch = AppClock.now.addingTimeInterval(-6 * 3600)
+            _ = try? model.engine.perform(AddDishes(count: 7, label: "Lunch", at: lunch), by: .system)
+        }
         model.touch()
     }
 
@@ -113,6 +119,14 @@ enum DemoData {
         for body in SampleText.notes {
             _ = try? model.engine.perform(CreateNote(body: body), by: .system)
         }
+        seedKitchen(model)
+        model.store.save()
+        model.touch(naming: false)
+    }
+
+    /// Sample recipes, a week's plan, To get and last Saturday's shop, so the Kitchen has something to show.
+    static func seedKitchen(_ model: AppModel) {
+        let now = AppClock.now
         var recipes: [ObjectRecord] = []
         for text in SampleText.recipes {
             if let recipe = try? model.engine.perform(CreateRecipe(text: text), by: .system).output {
@@ -154,8 +168,6 @@ enum DemoData {
             }
             _ = try? model.engine.perform(ClearDoneItems(list: list.id), by: .system)
         }
-        model.store.save()
-        model.touch(naming: false)
     }
 
     private static func reset(_ model: AppModel) {

@@ -64,6 +64,8 @@ struct RankedPageData: Equatable {
     var empty = "Nothing here yet"
     /// The id the last row carries when it stands for the rows past the sixth; nil shows the first seven.
     var moreID: String?
+    /// A swipe right on a row opens `"swiped:<id>"` (the Galley's Groceries: it is in the bag).
+    var swipes = false
 }
 
 /// One row placed: its rect in the Page's space and the sizes of its words.
@@ -209,6 +211,9 @@ struct RankedPage: View {
                         LevelRowView(row: row, index: index, layout: layouts[index], accent: data.accent) {
                             open(row.id)
                         }
+                        .modifier(SwipeRight(isOn: data.swipes && row.id != data.moreID) {
+                            open("swiped:\(row.id)")
+                        })
                         .frame(height: layouts[index].rect.height)
                         .offset(y: settled || !settle ? 0 : -8)
                         .blur(radius: settled || !settle ? 0 : 2)
@@ -227,6 +232,26 @@ struct RankedPage: View {
         let delay = start + Double(index) * RankedLayout.stagger(merging: merging)
         return MotionPolicy.resolve(.timingCurve(0.2, 0.8, 0.2, 1, duration: RankedLayout.rowSeconds).delay(delay),
                                     reduceMotion: reduceMotion)
+    }
+}
+
+/// A swipe right on a row. Taps still reach the row; a mostly upright drag is left alone.
+private struct SwipeRight: ViewModifier {
+    let isOn: Bool
+    let act: () -> Void
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .highPriorityGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                    if value.translation.width > 60, abs(value.translation.height) < 40 {
+                        act()
+                    }
+                })
+                .accessibilityAction(named: "In the bag", act)
+        } else {
+            content
+        }
     }
 }
 

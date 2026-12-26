@@ -37,6 +37,9 @@ enum ShownLines {
         case let .sets(sets): sets.lines.map(\.label) + [sets.lastTime]
         case let .siblings(siblings): siblings.rows.flatMap { [$0.title, $0.sub] }
         case let .hours(hours): hours.lines.map(\.word) + [hours.advice]
+        // Recipe steps are documents and keep their full stops.
+        case .steps, .text: []
+        case let .checks(checks): checks.lines.map(\.text)
         }
     }
 
