@@ -99,6 +99,8 @@ enum ItemBody: Equatable, Sendable {
     case text(TextBody)
     /// Watch: this week, Monday first, then what a routine usually is.
     case week(WeekBody)
+    /// Purse: a kind's newest spends.
+    case ledger(LedgerBody)
 
     var name: String {
         switch self {
@@ -109,6 +111,7 @@ enum ItemBody: Equatable, Sendable {
         case .checks: ChecksBody.name
         case .text: TextBody.name
         case .week: WeekBody.name
+        case .ledger: LedgerBody.name
         }
     }
 
@@ -121,6 +124,7 @@ enum ItemBody: Equatable, Sendable {
         case let .checks(body): body.render(in: frame, scale: scale)
         case let .text(body): body.render(in: frame, scale: scale)
         case let .week(body): body.render(in: frame, scale: scale)
+        case let .ledger(body): body.render(in: frame, scale: scale)
         }
     }
 }

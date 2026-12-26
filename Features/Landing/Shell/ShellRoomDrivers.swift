@@ -323,8 +323,13 @@ final class PurseRoomDriver: ShellRoomDriver {
         LandingAccent.money
     }
 
+    struct Opened: Identifiable {
+        let id: UUID
+    }
+
     var adding = false
     var draft = ""
+    var opened: Opened?
     @ObservationIgnored private var facts: PurseRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
@@ -359,8 +364,8 @@ final class PurseRoomDriver: ShellRoomDriver {
             return false
         case let .openDoor(id):
             navigator.push(.door(room, id))
-        case .openItem:
-            break
+        case let .openItem(id):
+            open(id, navigator: navigator)
         case let .action(id):
             switch id {
             case "look":
@@ -370,13 +375,32 @@ final class PurseRoomDriver: ShellRoomDriver {
                     navigator.state.switcherIndex = 0
                 }
             case "plan":
-                TessVoice.shared.say("Plans for the month come with Bills.")
+                TessVoice.shared.say("Plans for the month come with Bills")
+            case "ask":
+                TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
+            case "make":
+                TessVoice.shared.say("Hold me and say what the index should count")
             default:
                 draft = ""
                 adding = true
             }
         }
         return true
+    }
+
+    /// A kind opens its own page; a row that stands for a spend, bill, pool or debt opens its object.
+    private func open(_ id: String, navigator: ShellNavigator) {
+        let route = navigator.route
+        if route.level > 0, facts?.kinds[id] != nil {
+            let door = route.door ?? "kinds"
+            if route.level == 1 {
+                navigator.push(.item(room, door, id))
+            } else {
+                navigator.replace(.item(room, door, id))
+            }
+        } else if let uuid = UUID(uuidString: id) {
+            opened = Opened(id: uuid)
+        }
     }
 
     func log(reduceMotion: Bool) {
@@ -397,6 +421,9 @@ private struct PursePresenter: View {
         Color.clear
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .sheet(item: $driver.opened) { item in
+                NavigationStack { ObjectPage(route: .object(item.id)) }
+            }
             .alert("Log a spend", isPresented: $driver.adding) {
                 TextField("12.40 lunch", text: $driver.draft)
                     .keyboardType(.numbersAndPunctuation)

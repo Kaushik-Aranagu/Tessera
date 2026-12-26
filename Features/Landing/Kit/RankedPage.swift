@@ -53,6 +53,8 @@ struct LevelRow: Identifiable, Equatable, Sendable {
     var sub = ""
     var state: RankState = .none
     var isPrivate = false
+    /// Money reads "about" small before the value.
+    var about = false
 }
 
 /// The Page's payload: the rows in rank order, the room's colour, and the id of the "and N more" row when more rows
@@ -286,6 +288,11 @@ private struct LevelRowView: View {
                 Spacer(minLength: 0)
                 if !row.value.isEmpty {
                     HStack(alignment: .lastTextBaseline, spacing: 3) {
+                        if row.about {
+                            Text("about")
+                                .font(.custom("Figtree", fixedSize: 12))
+                                .foregroundStyle(Theme.Colors.inkSecondary)
+                        }
                         Text(row.value)
                             .font(.custom("Outfit", fixedSize: layout.valueSize).weight(.light))
                             .foregroundStyle(Theme.Colors.ink)
@@ -312,7 +319,8 @@ private struct LevelRowView: View {
     private var label: String {
         var parts = [row.title]
         if !row.value.isEmpty {
-            parts.append(row.unit.isEmpty ? row.value : "\(row.value) \(row.unit)")
+            let value = row.unit.isEmpty ? row.value : "\(row.value) \(row.unit)"
+            parts.append(row.about ? "about \(value)" : value)
         }
         if !row.sub.isEmpty {
             parts.append(row.sub)
