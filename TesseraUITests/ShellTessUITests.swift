@@ -7,7 +7,15 @@ import XCTest
 final class ShellTessUITests: SimulatorOnlyTestCase {
     private func run(_ room: String, _ script: String, endsOn route: String) {
         let app = XCUIApplication()
-        app.launchArguments = ["-review.sampleData", "On", "-shellProbe", "-demoTime", "18:10", "-shellTess", "enter:\(room),\(script)"]
+        app.launchArguments = [
+            "-review.sampleData",
+            "On",
+            "-shellProbe",
+            "-demoTime",
+            "18:10",
+            "-shellTess",
+            "enter:\(room),\(script)",
+        ]
         app.launch()
         let probe = app.descendants(matching: .any)["shell.state"]
         XCTAssertTrue(probe.waitForExistence(timeout: 40))
@@ -27,5 +35,23 @@ final class ShellTessUITests: SimulatorOnlyTestCase {
 
     func testSheOpensAnHour() {
         run("lookout", "openDoor:Hours,openItem:8 PM", endsOn: "route lookout/2/hours/hours.1")
+    }
+
+    /// Home's one thing in the sample is a task: she opens it by the words she reads, and its own page shows.
+    func testSheOpensTheOneThingOnHome() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-review.sampleData",
+            "On",
+            "-shellProbe",
+            "-demoTime",
+            "18:10",
+            "-shellTess",
+            "openThing",
+        ]
+        app.launch()
+        let page = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH ': Task'")).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 60), "The task's page opened")
+        XCTAssertFalse(app.descendants(matching: .any)["shell.state"].exists, "Home is behind it")
     }
 }
