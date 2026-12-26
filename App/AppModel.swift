@@ -328,6 +328,14 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(3))
             }
         #endif
+        // "Open coffee" goes to the thing he made, from any screen; anything else by that shape goes on as usual.
+        if let name = OpenByName.asked(phrase), let room = MadeRooms(engine: engine).named(name),
+           tessScreen.openMade?(room.id) == true
+        {
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return ""
+        }
         // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
         if tessScreen.hear?(phrase) == true {
             lastAnswerSource = nil

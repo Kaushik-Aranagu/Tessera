@@ -84,17 +84,26 @@ extension ChartRoomModel {
 @MainActor
 @Observable
 final class ChartRoomDriver: ShellRoomDriver {
-    let room = DocumentRoom.room
+    /// "chart" for the empty room, "chart:" and the room's id for a thing he made.
+    let room: String
+    private let home: String
     let tessRoom: AppID? = nil
     let flip = KeystoneFlip.rows
     /// Its glyphs come from the Watch's own drawings (a watering can, a grove): the vetted set for a plant room.
     let glyphRoom: GlyphKind.Room? = .watch
     var accent: Color {
-        ChartRoomSummary.color(chart.document.color)
+        // A new thing wears its own color from the moment it has a name.
+        ChartRoomSummary.color(chart.shown.color)
+    }
+
+    init(route: String = DocumentRoom.room, named home: String = ChartRoomModel.blank.name) {
+        room = route
+        self.home = home
     }
 
     /// Made on first use, so the drivers the shell builds and drops never reset a built room.
-    @ObservationIgnored private(set) lazy var chart = ChartRoomModel.live()
+    @ObservationIgnored private(set) lazy var chart = room == DocumentRoom.room ? ChartRoomModel.live()
+        : ChartRoomModel(named: home)
 
     func content(model: AppModel, scheme _: ColorScheme) -> any RoomContent {
         chart.attach(model.engine, seedsPlants: ChartRoomModel.seeds(in: model))
@@ -102,15 +111,17 @@ final class ChartRoomDriver: ShellRoomDriver {
         chart.onSmile = { [weak soul = model.soul] in soul?.smileOnce() }
         chart.onSmileEnd = { [weak soul = model.soul] in soul?.smileEnds() }
         return DocumentRoom(nodes: chart.nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
-                            footSteps: chart.historyFoot ?? chart.replayFoot)
+                            footSteps: chart.historyFoot ?? chart.replayFoot ?? chart.voiceFoot,
+                            made: chart.madeRooms)
     }
 
     /// The object whose page a door opened (a sheet over the shell).
     var opened: ObjectStop?
 
-    func handle(_ intent: ShellIntent, navigator _: ShellNavigator) -> Bool {
+    func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
         case .back: return false
+        case let .openDoor(id) where MadeRooms.Room.id(of: id) != nil: navigator.push(.landing(id))
         case let .openDoor(id): opened = ChartDoors.stop(id, chart)
         case let .action(id): run(id, chart)
         default: break
@@ -123,6 +134,10 @@ final class ChartRoomDriver: ShellRoomDriver {
     }
 
     func entered(navigator: ShellNavigator) {
+        chart.arrive()
+        if let id = MadeRooms.Room.id(of: room) {
+            MadeRoomsOpened.mark(id)
+        }
         // The first open of a restored room replays how it was made (sheet 372).
         chart.openIfOwed()
         // A taken-down room goes: the empty room dissolves over Bridge, and the dial has one row less.
@@ -176,6 +191,10 @@ private struct ChartRoomPresenter: View {
 func run(_ step: String, _ chart: ChartRoomModel) {
     if step == "say" {
         chart.saySomething()
+    } else if step == "stop" {
+        chart.touchWords()
+    } else if step == "again" {
+        chart.again()
     } else if step == "skip" {
         chart.skipReplay()
     } else if step == "close" {

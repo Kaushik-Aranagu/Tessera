@@ -238,6 +238,8 @@ final class TessScreen {
     var play: ((TessScreenMap.Play) -> Void)?
     /// The room on screen, when it builds itself from what he says: true when it took the sentence.
     var hear: ((String) -> Bool)?
+    /// Opens the room of a thing he made, from any screen.
+    var openMade: ((UUID) -> Bool)?
     private(set) var touch: TessScreenTouch?
 
     func touched(_ place: Place, _ id: String) {

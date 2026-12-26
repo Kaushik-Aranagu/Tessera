@@ -9,8 +9,16 @@ import TesseraTess
 @MainActor
 protocol RoomData: AnyObject {
     func items(_ bind: String) -> [BoundItem]
+    /// What the room of a thing he made says about it; nil for a room with no block keystone.
+    func reading(_ doc: ChartDoc) -> TrackedReading?
     /// Runs the single field write an action word does on the named item, returning what takes it back.
     func write(_ does: String, to item: String) -> (() -> Void)?
+}
+
+extension RoomData {
+    func reading(_: ChartDoc) -> TrackedReading? {
+        nil
+    }
 }
 
 /// The board's four plants: days since water 6, 4, 2 and 1, watered every 7, 5, 3 and 2 days. In memory only.
@@ -131,6 +139,16 @@ final class ChartRoomModel {
     @ObservationIgnored private(set) var engine: ActionEngine?
     /// The op groups the change in flight staged: one for a patch or a new kind, one for each entry of a sentence.
     @ObservationIgnored private var records: [OpRecord] = []
+    /// The words of his that named something, on their way to their places while the new thing dries.
+    private(set) var flights: [StartTracking.FoundWord] = []
+    /// How long she has been reading his words: nothing shows for the first half second, then Stop, then that it is
+    /// taking a while (sheet 398).
+    enum Reading: Equatable { case fresh, reading, still }
+    private(set) var readingFor = Reading.fresh
+    @ObservationIgnored private var readingTask: Task<Void, Never>?
+    /// Why his last words are still in the voice slot: he stopped her, or she couldn't answer.
+    enum Kept: Equatable { case stopped, unanswered }
+    private(set) var kept: Kept?
     /// Hears a free sentence: his words, the room, the picked place. Nil plays the canned sentences (the simulator's
     /// demo and the tests), so nothing leaves the phone there.
     @ObservationIgnored var listener: Listener?
@@ -160,9 +178,14 @@ final class ChartRoomModel {
     /// The room's own name and the blank document every room starts from.
     static let blank = ChartDoc(name: "Chart room")
 
-    init(data: RoomData = DemoRoomData(), defaults: UserDefaults? = nil, drying: Duration = .seconds(PartGhost.drying),
+    /// The room this one opens on: the empty Chart room, or a thing he made.
+    @ObservationIgnored let home: String
+
+    init(named home: String = ChartRoomModel.blank.name, data: RoomData = DemoRoomData(),
+         defaults: UserDefaults? = nil, drying: Duration = .seconds(PartGhost.drying),
          say: ((String, @escaping () -> Void) -> Void)? = nil)
     {
+        self.home = home
         self.data = data
         self.defaults = defaults
         self.drying = drying
@@ -173,7 +196,7 @@ final class ChartRoomModel {
             document = saved
             cursor = defaults.integer(forKey: Self.cursorKey)
         } else {
-            document = Self.blank
+            document = ChartDoc(name: home)
             cursor = 0
         }
         if say == nil {
@@ -335,7 +358,9 @@ final class ChartRoomModel {
         document = Self.blank
         persist()
         markArchived(true)
-        say("Room taken down, not the plants") { [weak self] in
+        let line = data.reading(was) == nil ? "Room taken down, not the plants"
+            : "\(ChartRoomSummary.name(was)) taken down, nothing in it is gone"
+        say(line) { [weak self] in
             guard let self else { return }
             fire(RoomEvent.restore)
             markArchived(false)
@@ -469,7 +494,7 @@ final class ChartRoomModel {
 
     /// The nodes of every place, resolved against what the binds read now.
     var nodes: [Place: [PartNode]] {
-        var resolved = PartResolver.resolve(shown) { [data] in data.items($0) }
+        var resolved = PartResolver.resolve(shown, reading: data.reading(shown)) { [data] in data.items($0) }
         resolved = followGlow(resolved)
         // A doors part bound to a class has one door per object, ranked like its sort (sheet 375).
         if let part = shown.parts(in: .dial).first(where: { $0.kind == .doors && $0.bind != nil }),
@@ -511,7 +536,8 @@ final class ChartRoomModel {
 
     /// The plant the ranking puts first (the thirstiest), by name; nil when nothing glows.
     private var leader: String? {
-        for list in PartResolver.resolve(shown, data: { [data] in data.items($0) }).values {
+        let resolved = PartResolver.resolve(shown, reading: data.reading(shown), data: { [data] in data.items($0) })
+        for list in resolved.values {
             for case let .row(_, items) in list {
                 if let top = items.first(where: \.isTop) {
                     return top.small
@@ -570,9 +596,15 @@ final class ChartRoomModel {
             return Set(nodes.keys)
         }
         guard let pending else { return [] }
-        let now = PartResolver.resolve(pending.before) { [data] in data.items($0) }
+        let now = PartResolver.resolve(pending.before, reading: data.reading(pending.before)) { [data] in
+            data.items($0)
+        }
         let next = nodes
         var places = Set(Place.allCases.filter { now[$0] != next[$0] })
+        // An entry changes no part, only what they read, and that is already in the store when they are compared.
+        if places.isEmpty, pending.patch.ops.isEmpty {
+            places = Set([Place.switcher, .keystone, .widget].filter { next[$0] != nil })
+        }
         // The reach line sits in the Widget's place, so the Widget's outline lets go for it.
         if pending.needsAllow {
             places.insert(.widget)
@@ -716,6 +748,12 @@ final class ChartRoomModel {
         fire(.stopEnded)
         heard = ""
         cue.play(.selection)
+        flights = []
+        if listener != nil, !again.isEmpty {
+            keep(again, .stopped)
+            note = RoomNote(line: "Stopped, nothing kept", button: nil, patch: nil)
+            return true
+        }
         retry = again.isEmpty ? nil : again
         say("Stopped, nothing changed") {}
         return true
@@ -790,7 +828,9 @@ final class ChartRoomModel {
         cursor = min(Self.canned.count, cursor + 1)
         cue.play(.selection)
         persist()
+        flights = []
         remember(patch, after: current.after)
+        askForTheNext()
         say(patch.say) { [weak self] in self?.restore(before, cursor: cursorBefore, records: kept, patch: patch) }
     }
 
@@ -804,6 +844,10 @@ final class ChartRoomModel {
                 }
             }
             document = before
+            note = nil
+            if before.parts.isEmpty, phase == .live {
+                phase = .blank
+            }
             self.cursor = cursor
             pending = nil
             unDrying = false
@@ -825,7 +869,7 @@ final class ChartRoomModel {
         dryTask?.cancel()
         pending = PendingPatch(patch: patch, before: before, after: document, dried: true)
         unDrying = true
-        dryTask = Task { [weak self] in
+        dryTask = Task {
             try? await Task.sleep(for: .seconds(Self.unDrySeconds))
             guard !Task.isCancelled else { return }
             finish()
@@ -870,13 +914,15 @@ final class ChartRoomModel {
         closeHistory()
         receipt = nil
         retry = nil
+        kept = nil
         heard = words
         isThinking = true
+        startReading()
         let (room, place) = (document.name, picked?.rawValue)
         tellTask = Task { [weak self] in
             let answer = await listener(words, room, place)
             guard let self, !Task.isCancelled else { return }
-            isThinking = false
+            stopReading()
             heard = ""
             land(answer, sentence: words)
         }
@@ -896,11 +942,116 @@ final class ChartRoomModel {
     func stopTelling() {
         guard isThinking else { return }
         tellTask?.cancel()
-        isThinking = false
-        retry = heard
-        heard = ""
+        stopReading()
+        keep(heard, .stopped)
         cue.play(.selection)
-        say("Stopped, nothing changed") {}
+        note = RoomNote(line: "Stopped, nothing kept", button: nil, patch: nil)
+    }
+
+    /// His words stay in the voice slot, to say again or fix, until he says something else or leaves.
+    private func keep(_ words: String, _ why: Kept) {
+        heard = ""
+        retry = words
+        kept = why
+    }
+
+    private func startReading() {
+        readingFor = .fresh
+        readingTask?.cancel()
+        readingTask = Task { [weak self] in
+            for (wait, next) in [(0.5, Reading.reading), (3.5, .still)] {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                self?.readingFor = next
+            }
+            try? await Task.sleep(for: .seconds(8))
+            guard !Task.isCancelled, let self, isThinking else { return }
+            let words = heard
+            tellTask?.cancel()
+            stopReading()
+            keep(words, .unanswered)
+            refuse("This is taking too long, try again?")
+        }
+    }
+
+    private func stopReading() {
+        readingTask?.cancel()
+        isThinking = false
+        readingFor = .fresh
+    }
+
+    /// "Again": the same words once more.
+    func again() {
+        guard let words = retry else { return }
+        tell(words)
+    }
+
+    /// Opens his kept words, or an empty line, where he types everywhere.
+    func type() {
+        openEars?()
+    }
+
+    // MARK: Where he comes in and goes out
+
+    /// The room comes on screen: the Chart room is always the empty one, and a thing's own room is as the store has it.
+    func arrive() {
+        guard engine != nil, !loaded, pending == nil, !isThinking, phase == .blank || phase == .live else { return }
+        kept = nil
+        retry = nil
+        note = nil
+        flights = []
+        document = storedDocument(home) ?? ChartDoc(name: home)
+        syncPhase()
+    }
+
+    /// He goes somewhere else: words she is still reading are dropped, and a late answer with them. A change that is
+    /// drying sets as usual.
+    func leave() {
+        if isThinking {
+            tellTask?.cancel()
+            stopReading()
+            heard = ""
+        }
+        kept = nil
+        retry = nil
+    }
+
+    /// The things he made, for the empty Chart room's dial; none while something else is in it.
+    var madeRooms: [MadeRooms.Room] {
+        guard let engine, home == Self.blank.name, isBlank, !isThinking else { return [] }
+        return MadeRooms(engine: engine).recent
+    }
+
+    /// What Tess says once something has set: she asks for the first one, and never makes one up.
+    private func askForTheNext() {
+        guard listener != nil, let reading = data.reading(document) else { return }
+        let line = left.isEmpty ? (reading.isEmpty ? reading.ask : "Say the next one whenever, I'll add it up")
+            : "I kept the first 6. Say what to swap"
+        left = []
+        note = RoomNote(line: line, button: nil, patch: nil)
+    }
+
+    @ObservationIgnored private var left: [String] = []
+
+    /// The foot while she reads, while a new thing dries, and after a stop: Stop, Again, or Say.
+    var voiceFoot: [ShellStep]? {
+        guard listener != nil else { return nil }
+        if isThinking {
+            return switch readingFor {
+            case .fresh: nil
+            case .reading: [ShellStep(id: "stop", verb: "Stop", object: "Tess is reading it")]
+            case .still: [ShellStep(id: "stop", verb: "Stop", object: "still reading, nothing is kept yet")]
+            }
+        }
+        if let pending, !pending.needsAllow, !unDrying {
+            return [ShellStep(id: "stop", verb: "Stop", object: "nothing is kept yet")]
+        }
+        guard pending == nil else { return nil }
+        return switch kept {
+        case .unanswered: [ShellStep(id: "again", verb: "Again", object: "with the same words")]
+        case .stopped: [ShellStep(id: "say", verb: "Say", object: "it again, or touch your words to fix them")]
+        case nil: nil
+        }
     }
 
     /// The wait a test needs for the sentence in flight.
@@ -916,6 +1067,8 @@ final class ChartRoomModel {
                                    heard: sentence)
             stage(patch, records: [record], before: before, after: storedDocument() ?? before)
         case let .tracking(record, output):
+            flights = output.found
+            left = output.left
             // The room on screen while it is empty, else the kind's own.
             let patch = ChartPatch(room: output.roomName, say: "\(output.title), made", ops: [], heard: sentence)
             stage(patch, records: [record], before: before, after: storedDocument(output.roomName) ?? before)
@@ -926,11 +1079,12 @@ final class ChartRoomModel {
         case let .said(line):
             note = RoomNote(line: PartText.shown(line), button: nil, patch: nil)
         case let .refused(refusal, queued):
+            keep(sentence, .stopped)
             show(refusal, queued: queued)
         case .noAnswer:
-            retry = sentence
+            keep(sentence, .unanswered)
             refuse(answer.failure.flatMap(TessLayerModel.AnswerSource.failureLine)
-                ?? "I didn't get that, so nothing changed")
+                ?? "I can't work this out right now")
         }
     }
 
@@ -1188,7 +1342,11 @@ final class ChartRoomModel {
         if let picked {
             return "what to change about the \(Self.name(of: picked))"
         }
-        return listener != nil && document.parts.isEmpty ? "what to keep track of" : DocumentRoom.sayObject
+        guard listener != nil else { return DocumentRoom.sayObject }
+        if document.parts.isEmpty {
+            return "what to keep track of"
+        }
+        return data.reading(document)?.isEmpty == true ? "the first one" : "the next one, or a change"
     }
 
     // MARK: How the room says no (sheet 361)

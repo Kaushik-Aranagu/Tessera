@@ -21,6 +21,9 @@ enum ChartRoomSummary {
         case "cobalt": Theme.Colors.Accent.training
         case "dusk": Theme.Colors.Accent.routines
         case "rain": Theme.Colors.Accent.rain
+        // The six for things he makes (sheet 397), from Core's table.
+        case let role where RoomKit.madeColors.contains(role):
+            RoomColor.roles[role].map { Color(light: $0.light, dark: $0.dark ?? $0.light) } ?? Theme.Colors.Accent.chart
         default: Theme.Colors.Accent.chart
         }
     }

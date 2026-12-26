@@ -52,6 +52,10 @@ struct PartView: View {
                         .frame(height: 24, alignment: .leading)
                 }
             }
+        case let .block(_, block):
+            BlockKeystone(block: block, accent: accent)
+        case let .details(_, details, pick):
+            DetailLines(details: details, pick: pick)
         case let .number(_, value, unit, label):
             NumberPart(value: value, unit: unit, label: label)
         case let .row(_, items):

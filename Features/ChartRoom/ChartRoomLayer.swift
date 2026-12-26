@@ -12,6 +12,8 @@ struct ChartRoomLayer: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// The blank room's outlines unroll once as the room opens (sheet 366).
     @State private var unrolled = false
+    /// Which example the empty room offers; one at a time (sheet 395).
+    @State private var example = 0
 
     private var reduceMotion: Bool {
         systemReduceMotion || ShellProbe.reduceMotion
@@ -21,8 +23,15 @@ struct ChartRoomLayer: View {
         GeometryReader { proxy in
             let scale = max(0.86, min(1.1, proxy.size.height / 874))
             let dx = (proxy.size.width - 402) / 2
-            let committed = PartResolver.resolve(model.document) { [data = model.data] in data.items($0) }
+            let reading = model.data.reading(model.document)
+            let committed = PartResolver.resolve(model.document, reading: reading) { [data = model.data] in
+                data.items($0)
+            }
             let ghosts = model.ghostPlaces
+            let accent = ChartRoomSummary.color(model.shown.color)
+            // The empty room asks, and what it says is in his words; a room nobody listens to keeps the kit's names.
+            let asks = model.listener != nil && model.isBlank && !model.isThinking && model.kept == nil
+            let hasMade = !model.madeRooms.isEmpty
             ZStack(alignment: .topLeading) {
                 ForEach(DocumentRoom.outlined, id: \.place) { entry in
                     let rect = frame(entry.place, scale: scale, dx: dx)
@@ -30,9 +39,11 @@ struct ChartRoomLayer: View {
                     // word.
                     let set = committed[entry.place] != nil || ghosts.contains(entry.place)
                         || (entry.place == .widget && model.reachLine != nil)
+                        || (entry.place == .switcher && asks) || (entry.place == .dial && hasMade)
                     let step = OutlineSetting.frame(at: 1, y: 0, setting: set, reduceMotion: reduceMotion)
                     let rank = DocumentRoom.outlined.firstIndex { $0.place == entry.place } ?? 0
-                    Outline(name: entry.name, showsName: !ghosts.contains(entry.place) && (unrolled || reduceMotion),
+                    Outline(name: outlineName(entry, asks: asks), size: model.listener == nil ? 11 : 13,
+                            showsName: !ghosts.contains(entry.place) && (unrolled || reduceMotion),
                             drawn: unrolled || reduceMotion ? 1 : 0,
                             nameDelay: OutlineUnroll.delay(rank: rank, reduceMotion: reduceMotion) + OutlineUnroll
                                 .nameAfter,
@@ -95,7 +106,25 @@ struct ChartRoomLayer: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                noteLine(scale: scale)
+                if asks {
+                    let rect = frame(.switcher, scale: scale, dx: dx)
+                    FitLine(forms: ["What do you want to keep track of?"], size: 26, color: Theme.Colors.ink,
+                            weight: .light)
+                        .frame(width: rect.width, height: rect.height, alignment: .topLeading)
+                        .padding(.top, 6)
+                        .offset(x: rect.minX, y: rect.minY)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("chart.question")
+                }
+                if usesVoiceSlot {
+                    VoiceSlot(model: model, accent: accent, example: asks ? RoomExample.at(example) : nil,
+                              reduceMotion: reduceMotion)
+                        .offset(x: VoiceSlot.frame.minX + dx, y: VoiceSlot.frame.minY * scale)
+                } else {
+                    noteLine(scale: scale)
+                }
                 historyPanel(scale: scale)
                 receiptLine(scale: scale)
                 if model.isReplaying {
@@ -130,9 +159,45 @@ struct ChartRoomLayer: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
+        .overlayPreferenceValue(SaidWordFrames.self) { anchors in
+            if !reduceMotion, model.pending != nil {
+                GeometryReader { proxy in
+                    let scale = max(0.86, min(1.1, proxy.size.height / 874))
+                    let dx = (proxy.size.width - 402) / 2
+                    ForEach(Array(model.flights.enumerated()), id: \.offset) { index, flight in
+                        if let anchor = anchors[flight.word], let place = Place(rawValue: flight.place) {
+                            FlyingWord(word: flight.word, from: proxy[anchor], to: frame(place, scale: scale, dx: dx),
+                                       delay: Double(index) * 0.12, color: ChartRoomSummary.color(model.shown.color))
+                        }
+                    }
+                }
+            }
+        }
         .ignoresSafeArea()
         .tesseraFeedback(model.cue)
         .onAppear { unrolled = true }
+        .task {
+            // Reduce Motion: the first example stays.
+            while !Task.isCancelled, !reduceMotion {
+                try? await Task.sleep(for: .seconds(RoomExample.every))
+                if model.isBlank {
+                    example += 1
+                }
+            }
+        }
+    }
+
+    /// The voice slot is the room's own place for words, unless a room laid out before it has its widget there.
+    private var usesVoiceSlot: Bool {
+        guard model.listener != nil else { return false }
+        let widget = model.shown.parts(in: .widget)
+        return widget.isEmpty || model.data.reading(model.shown) != nil
+    }
+
+    private func outlineName(_ entry: (place: Place, name: String), asks: Bool) -> String {
+        guard model.listener != nil else { return entry.name }
+        let example = asks ? RoomExample.at(example).names[entry.place] : nil
+        return example ?? DocumentRoom.plain[entry.place] ?? entry.name
     }
 
     /// A place's frame on screen; the Line runs the Needs' width too, and Doors is the dial and its summary together.
@@ -146,6 +211,10 @@ struct ChartRoomLayer: View {
         }
         if place == .dial {
             out = out.union(rect(.doorSummary))
+        }
+        if place == .widget, usesVoiceSlot {
+            // The voice slot sits below the details.
+            out.size.height = 110 * scale
         }
         out.origin.x += dx
         return out
@@ -267,7 +336,7 @@ struct ChartRoomLayer: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: rect.width, alignment: .leading)
             .offset(x: rect.minX, y: rect.minY + 128 * scale)
-        } else if !model.heard.isEmpty {
+        } else if !usesVoiceSlot, !model.heard.isEmpty {
             Button { model.touchWords() } label: {
                 Text("\u{201C}\(PartText.shown(model.heard))\u{201D}")
                     .font(.custom("Newsreader", size: 20, relativeTo: .body).italic())
@@ -291,6 +360,7 @@ struct ChartRoomLayer: View {
 /// a fill, and the name hides once a ghost fills the place so nothing overlaps.
 private struct Outline: View {
     let name: String
+    var size: CGFloat = 11
     let showsName: Bool
     var drawn: Double = 1
     var nameDelay: Double = 0
@@ -303,7 +373,7 @@ private struct Outline: View {
             .stroke(Theme.Colors.inkTertiary.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
             .overlay(alignment: .topLeading) {
                 Text(name)
-                    .font(.custom("Figtree", size: 11, relativeTo: .caption2).weight(.medium))
+                    .font(.custom("Figtree", size: size, relativeTo: .caption2).weight(.medium))
                     .foregroundStyle(Theme.Colors.inkSecondary.opacity(0.7))
                     .lineLimit(1)
                     .padding(.leading, 8)

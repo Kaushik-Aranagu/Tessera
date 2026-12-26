@@ -21,11 +21,35 @@ struct RankedItem: Equatable, Sendable, Identifiable {
     var drinks: Bool?
 }
 
+/// The keystone of a thing he made: its number (nil until there is one), unit and pick.
+struct PartBlock: Equatable, Sendable {
+    var value: String?
+    var unit: String
+    var pick: String?
+    var pickName: String?
+
+    init(_ reading: TrackedReading) {
+        value = reading.value.map(TrackedReading.figure)
+        unit = reading.unit
+        pick = reading.pick
+        pickName = reading.pickName
+    }
+
+    /// The block in words: "2 cups, Flat white", or "No cups yet".
+    var words: String {
+        value.map { ["\($0) \(unit)", pick].compactMap(\.self).joined(separator: ", ") } ?? "No \(unit) yet"
+    }
+}
+
 indirect enum PartNode: Equatable, Sendable, Identifiable {
     case title(id: String, text: String)
     case line(id: String, text: String)
     case lines(id: String, texts: [String])
     case number(id: String, value: String, unit: String, label: String)
+    /// A thing he made: the number that matters, filling the keystone (sheet 397).
+    case block(id: String, PartBlock)
+    /// What it keeps, a line each, with the last one's values.
+    case details(id: String, [TrackedReading.Detail], pick: String?)
     case row(id: String, items: [RankedItem])
     case list(id: String, items: [RankedItem])
     case stack(id: String, axis: PartAxis, gap: CGFloat, children: [PartNode])
@@ -38,7 +62,7 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
         switch self {
         case let .title(id, _), let .line(id, _), let .lines(id, _), let .number(id, _, _, _), let .row(id, _),
              let .list(id, _), let .stack(id, _, _, _), let .grid(id, _, _), let .glyph(id, _), let .doors(id, _),
-             let .actionWord(id, _, _, _):
+             let .actionWord(id, _, _, _), let .block(id, _), let .details(id, _, _):
             id
         }
     }
@@ -59,6 +83,8 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
         case let .title(_, text), let .line(_, text): [text]
         case let .lines(_, texts): texts
         case let .number(_, value, unit, label): [value, unit, label].filter { !$0.isEmpty }
+        case let .block(_, block): [block.words]
+        case let .details(_, details, _): details.flatMap { [$0.name, $0.value ?? $0.hint] }
         case let .row(_, items), let .list(_, items): items.flatMap { [$0.big, $0.small] }
         case let .stack(_, _, _, children), let .grid(_, _, children): children.flatMap(\.words)
         case .glyph: []
@@ -184,10 +210,12 @@ enum PartResolver {
         }
     }
 
-    static func resolve(_ doc: ChartDoc, data: (String) -> [BoundItem]) -> [Place: [PartNode]] {
+    static func resolve(_ doc: ChartDoc, reading: TrackedReading? = nil,
+                        data: (String) -> [BoundItem]) -> [Place: [PartNode]]
+    {
         var out: [Place: [PartNode]] = [:]
         for place in Place.allCases {
-            let nodes = doc.parts(in: place).compactMap { node($0, in: doc, data: data) }
+            let nodes = doc.parts(in: place).compactMap { node($0, in: doc, reading: reading, data: data) }
             if !nodes.isEmpty {
                 out[place] = nodes
             }
@@ -249,7 +277,9 @@ enum PartResolver {
         return (field, best)
     }
 
-    static func node(_ part: ChartPart, in doc: ChartDoc, data: (String) -> [BoundItem]) -> PartNode? {
+    static func node(_ part: ChartPart, in doc: ChartDoc, reading: TrackedReading? = nil,
+                     data: (String) -> [BoundItem]) -> PartNode?
+    {
         let props = part.props
         // A pipe-joined record, each segment kept to the text rules.
         func segments(_ record: String) -> String {
@@ -268,16 +298,22 @@ enum PartResolver {
             return .line(id: part.id, text: props.texts("words").map { shown($0) }.joined(separator: "|"))
         case .line:
             let top = lineTop(part, doc: doc, bound: bound, data: data)
-            return .line(id: part.id, text: shown(PartText.fill(props.text("text") ?? "", items: bound, top: top)))
+            let template = (props.text("text") ?? "").replacingOccurrences(of: "{reading}", with: reading?.line ?? "")
+                .replacingOccurrences(of: "{figure}", with: reading?.caption ?? "")
+            return .line(id: part.id, text: shown(PartText.fill(template, items: bound, top: top)))
         case .lines where !props.texts("windows").isEmpty:
             return .lines(id: part.id, texts: props.texts("windows").map { segments($0) })
         case .lines:
             return .lines(id: part.id, texts: (props.texts("lines") + props.texts("texts")).prefix(2).map { shown($0) })
+        case .number where props.text("way") == "block":
+            return reading.map { .block(id: part.id, PartBlock($0)) }
         case .number:
             let raw = aggregate(part, bound: bound) ?? props.text("value") ?? ""
             return .number(id: part.id, value: raw, unit: shown(props.text("unit")), label: shown(props.text("label")))
         case .list where !props.texts("cards").isEmpty:
             return .lines(id: part.id, texts: props.texts("cards").map { segments($0) })
+        case .list where props.text("way") == "latest":
+            return reading.map { .details(id: part.id, $0.details, pick: $0.pick) }
         case .row, .list:
             let cap = part.kind == .row ? 4 : 8
             let list = items(part, data: data, cap: cap)
@@ -290,7 +326,7 @@ enum PartResolver {
             return part.kind == .row ? .row(id: part.id, items: rankedItems) : .list(id: part.id, items: rankedItems)
         case .stack, .grid:
             let children = props.texts("children").compactMap { id in
-                doc.part(id).flatMap { node($0, in: doc, data: data) }
+                doc.part(id).flatMap { node($0, in: doc, reading: reading, data: data) }
             }
             if part.kind == .stack {
                 let axis: PartAxis = ["h", "horizontal"].contains(props.text("axis") ?? "") ? .horizontal : .vertical
@@ -393,6 +429,21 @@ enum PartLayout {
                                height: 24
                            ),
                            size: 15, bold: index == 0, ink: index == 0 ? .ink : .ink2)
+            }
+        case let .block(id, block):
+            let layout = BlockLayout(value: block.value, unit: block.unit, pick: block.pick, pickName: block.pickName)
+            let texts = [block.value ?? "0", block.unit, block.pick ?? block.pickName ?? ""]
+            return zip(layout.pieces, texts).enumerated().map { index, piece in
+                let box = piece.0.path.boundingRect
+                return PlacedPart(id: "\(id).\(index)", text: piece.1, rect: box.offsetBy(dx: rect.minX, dy: rect.minY),
+                                  size: box.height, bold: index == 2, ink: index == 0 ? .room : .ink,
+                                   isUnit: index == 1)
+            }
+        case let .details(id, details, _):
+            return details.enumerated().map { index, detail in
+                PlacedPart(id: "\(id).\(index)", text: "\(detail.name) \(detail.value ?? detail.hint)",
+                           rect: CGRect(x: rect.minX, y: rect.minY + 8 + CGFloat(index) * DetailLines.rowHeight,
+                                        width: rect.width, height: DetailLines.rowHeight), size: 17)
             }
         case let .number(id, value, unit, label):
             return numberPieces(id, value, unit, label, in: rect, scale: scale)
@@ -529,6 +580,8 @@ enum PartLayout {
         case .line: 32
         case let .lines(_, texts): CGFloat(texts.count) * 24
         case let .number(_, _, _, label): numeral * scale + (label.isEmpty ? 0 : nameGap + 18 * scale)
+        case .block: BlockLayout.slot.height * scale
+        case let .details(_, details, _): 8 + CGFloat(details.count) * DetailLines.rowHeight
         case .row: numeral * scale + nameGap + nameSize * 1.2 * scale + foot
         case let .list(_, items): CGFloat(items.count) * listRowHeight * scale
         case let .stack(_, axis, gap, children):

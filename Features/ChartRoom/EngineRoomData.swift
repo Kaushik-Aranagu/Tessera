@@ -72,6 +72,12 @@ final class EngineRoomData: RoomData {
         }
     }
 
+    func reading(_ doc: ChartDoc) -> TrackedReading? {
+        var bind = bind
+        bind.now = { AppClock.now }
+        return TrackedReading.read(doc.core, bind: bind)
+    }
+
     func write(_ does: String, to item: String) -> (() -> Void)? {
         guard does.hasPrefix("write ") else { return nil }
         let target = does.dropFirst(6).split(separator: ".").map(String.init)

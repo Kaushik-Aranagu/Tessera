@@ -34,7 +34,7 @@ struct ChartTellTests {
             kind: "Coffee", title: "Coffee", shape: .entries,
             fields: [TrackedField(name: "Cups", kind: .number, reads: .total)],
             first: [TrackedEntry(title: "Flat white", values: ["Cups": "2"])],
-            room: ChartRoomModel.blank.name, sentence: "I want to keep track of my coffee"
+            sentence: "I want to keep track of my coffee"
         ), by: .tess, pending: true)
         return .init(result: .tracking(done.record, done.output))
     }
@@ -55,11 +55,13 @@ struct ChartTellTests {
         room.tapGhost()
         #expect(room.pending == nil && room.phase == .live)
         #expect(room.nodes[.title] == [.title(id: "title", text: "Coffee")])
-        guard case let .number(_, value, _, _)? = room.nodes[.keystone]?.first else {
+        guard case let .block(_, block)? = room.nodes[.keystone]?.first else {
             Issue.record("the room leads with his cups")
             return
         }
-        #expect(value == "2")
+        #expect(block.value == "2" && block.unit == "cups")
+        #expect(room.note?.line == "Say the next one whenever, I'll add it up")
+        #expect(room.sayObject == "the next one, or a change")
         #expect(rig.lines == ["Coffee, made"])
         #expect(kinds(rig).contains("Coffee"))
     }
@@ -70,7 +72,8 @@ struct ChartTellTests {
         rig.room.tell("I want to keep track of my coffee")
         await rig.room.told()
         rig.room.tapGhost()
-        try #require(rig.undo)()
+        let undo = try #require(rig.undo)
+        undo()
         #expect(rig.room.document.parts.isEmpty)
         #expect(!kinds(rig).contains("Coffee"))
     }
@@ -90,9 +93,10 @@ struct ChartTellTests {
         rig.room.tell("Something long")
         #expect(rig.room.tell("stop"))
         await rig.room.told()
-        #expect(!rig.room.isThinking && rig.room.note == nil && rig.room.pending == nil)
+        #expect(!rig.room.isThinking && rig.room.note?.line == "Stopped, nothing kept" && rig.room.pending == nil)
+        #expect(rig.room.voiceFoot?.first?.verb == "Say" && rig.room.kept == .stopped)
         #expect(rig.room.retry == "Something long")
-        #expect(rig.lines == ["Stopped, nothing changed"])
+        #expect(rig.lines.isEmpty)
     }
 
     @Test func whenClaudeIsOutOfReachHerLineSaysWhyAndHisWordsStay() async {
@@ -114,6 +118,76 @@ struct ChartTellTests {
     @Test func withNobodyListeningTheSentenceGoesTheUsualWay() {
         let room = ChartRoomModel(data: DemoRoomData(), defaults: nil)
         #expect(!room.tell("Buy milk"))
+    }
+
+    @Test func whatHeMadeGetsARowAndTheChartRoomIsEmptyAgain() async throws {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        #expect(rig.room.madeRooms.isEmpty, "he is in it")
+        rig.room.arrive()
+        #expect(rig.room.isBlank && rig.room.phase == .blank && rig.room.note == nil)
+        let made = try #require(rig.room.madeRooms.first)
+        #expect(made.title == "Coffee" && made.fact == "2 cups today")
+        let own = ChartRoomModel(named: made.name)
+        own.attach(rig.app.engine)
+        #expect(own.nodes[.title] == [.title(id: "title", text: "Coffee")] && own.madeRooms.isEmpty)
+        let empty = DocumentRoom(nodes: [:], made: rig.room.madeRooms)
+        let screen = empty.screen(for: .landing("chart"), state: RoomState())
+        guard case let .dial(doors)? = screen[.dial]?.payload else {
+            Issue.record("a dial of what he made")
+            return
+        }
+        #expect(doors.map(\.name) == ["Coffee"] && MadeRooms.Room.id(of: doors[0].id) == made.id)
+    }
+
+    @Test func leavingWhileSheReadsForgetsTheWords() async {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        rig.room.leave()
+        await rig.room.told()
+        #expect(!rig.room.isThinking && rig.room.heard.isEmpty && rig.room.retry == nil)
+        #expect(rig.room.isBlank)
+    }
+
+    @Test func anEntryDriesInThePlacesThatReadIt() async {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        rig.room.listener = { _, _, _ in
+            let done = try? rig.app.engine.perform(LogThing(kind: "Coffee", values: ["Cups": "1"]), by: .tess,
+                                                   pending: true)
+            guard let done else { return TessLive.RoomAnswer(result: .noAnswer) }
+            return TessLive.RoomAnswer(result: .logged([done.record], [done.output]))
+        }
+        rig.room.tell("one more")
+        await rig.room.told()
+        #expect(rig.room.ghostPlaces == [.switcher, .keystone, .widget])
+        #expect(rig.room.voiceFoot?.first?.verb == "Stop")
+    }
+
+    @Test func openingByNameOnlyMeansWhatHeMade() {
+        #expect(OpenByName.asked("Open coffee.") == "coffee" && OpenByName.asked("show me my plants") == "my plants")
+        #expect(OpenByName.asked("Buy coffee") == nil && OpenByName.asked("open") == nil)
+    }
+
+    @Test func theBlockStaysInItsSlotWhateverTheWords() {
+        let slot = CGRect(origin: .zero, size: BlockLayout.slot).insetBy(dx: -1, dy: -1)
+        for (value, unit, pick) in [("2", "cups", "Flat white"), (nil, "cups", nil), ("12,450", "yards", "Tired"),
+                                    ("7.5", "score", "The Long Good Friday"), ("5", "days", "Maya"), ("1", "mi", "Gg")]
+        {
+            let layout = BlockLayout(value: value, unit: unit, pick: pick, pickName: "kind")
+            let boxes = layout.pieces.map(\.path.boundingRect)
+            for (index, box) in boxes.enumerated() {
+                #expect(slot.contains(box), "\(value ?? "none") \(unit) piece \(index) \(box)")
+                for other in boxes[(index + 1)...] {
+                    #expect(!box.intersects(other), "\(value ?? "none") \(unit) \(pick ?? "")")
+                }
+            }
+            #expect(layout.number.isKnown == (value != nil))
+        }
     }
 
     // MARK: Reading his things
