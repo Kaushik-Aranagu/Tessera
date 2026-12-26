@@ -217,11 +217,11 @@ struct WatchRoomContent: RoomContent {
     }
 }
 
-/// The Watch's foot actions, shared by the scaffold landing and the shell host. Nothing here writes a run: routines
-/// are kept by running them, so Water is a gesture of care and Pause is a day marker on this phone only.
+/// The Watch's foot actions, shared by the scaffold landing and the shell host. Water tends the routine for today;
+/// Pause is a day marker on this phone only.
 @MainActor
 enum WatchActions {
-    /// "Plant" makes the routine (and adds it to the plan), with one Undo for both; returns the new routine's id.
+    /// "Plant" plants a routine with its rhythm and grove, outside the training plan; returns the new routine's id.
     static func plant(_ draft: String, model: AppModel) -> UUID? {
         let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
@@ -229,28 +229,28 @@ enum WatchActions {
             TessVoice.shared.say(claudeKeyLine)
             return nil
         }
-        guard let made = try? model.engine.perform(CreateRoutine(title: title), by: .user) else {
+        guard let made = try? model.engine.perform(PlantRoutine(name: title), by: .user) else {
             TessVoice.shared.say("Didn't save that. Try again")
             return nil
         }
-        var records = [made.record]
-        if let plan = model.plan,
-           let added = try? model.engine.perform(AddRoutineToPlan(plan: plan.id, routine: made.output.id), by: .user)
-        {
-            records.append(added.record)
-        }
         model.touch()
-        TessVoice.shared.say("\(title) planted", takeBack: { [model] in
-            for record in records.reversed() {
-                model.engine.undo(record)
-            }
-            model.touch()
-        })
+        TessVoice.shared.say(PlantRoutine(name: title).receipt(in: model.store, output: made.output) ?? "Planted",
+                             undo: made.record, holds: .seconds(10))
         return made.output.id
     }
 
-    static func watered(_ name: String) {
-        TessVoice.shared.say("\(name), watered")
+    /// Water: the routine is done for today, once, with a 10 s Undo. A second time changes nothing and says so.
+    static func water(_ id: UUID, name: String, model: AppModel) {
+        guard let result = try? model.engine.perform(TendRoutine(routine: id, at: AppClock.now), by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        guard result.output else {
+            TessVoice.shared.say("\(name) is done for today")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say("\(name), watered", undo: result.record, holds: .seconds(10))
     }
 
     /// Pause (or resume) today, on this phone only, with a take-back.
@@ -340,7 +340,7 @@ struct WatchShellHost: View {
                 withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) { selected = id }
             }
         }, water: { id in
-            WatchActions.watered(facts.trees.first { $0.id == id }?.name ?? "It")
+            WatchActions.water(id, name: facts.trees.first { $0.id == id }?.name ?? "It", model: model)
         }, waterRequest: waterRequest)
             .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height)
     }
@@ -375,7 +375,7 @@ struct WatchShellHost: View {
         case .action("water"):
             if let target = facts.waterTarget {
                 waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
-                WatchActions.watered(target.name)
+                WatchActions.water(target.id, name: target.name, model: model)
             }
         case .action("begin"):
             if let begin = facts.begin {

@@ -78,7 +78,7 @@ struct RoutinesWoodlandLandingPage: View {
                 withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) { selected = id }
             }
         }, water: { id in
-            WatchActions.watered(facts.trees.first { $0.id == id }?.name ?? "It")
+            WatchActions.water(id, name: facts.trees.first { $0.id == id }?.name ?? "It", model: model)
         }, waterRequest: waterRequest)
             .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height)
             .accessibilityLabel("Your woodland")
@@ -93,7 +93,7 @@ struct RoutinesWoodlandLandingPage: View {
             .init(verb: step.verb, object: step.object) {
                 if step.id == "water", let target {
                     waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
-                    WatchActions.watered(target.name)
+                    WatchActions.water(target.id, name: target.name, model: model)
                 } else if step.id == "pause" {
                     WatchActions.togglePause(model: model)
                 }

@@ -147,9 +147,7 @@ final class WatchRoomDriver: ShellRoomDriver {
         guard key.hasPrefix("watch."), let facts else { return nil }
         return AnyView(RoutinesWoodlandScene(trees: facts.trees, selected: selected, hour: WatchActions.hour(facts.now),
                                              tap: { [weak self] id in self?.tapTree(id) },
-                                             water: { id in
-                                                 WatchActions.watered(facts.trees.first { $0.id == id }?.name ?? "It")
-                                             }, waterRequest: waterRequest)
+                                             water: { [weak self] in self?.water($0) }, waterRequest: waterRequest)
                 .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
@@ -178,9 +176,9 @@ final class WatchRoomDriver: ShellRoomDriver {
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
         case let .done(id):
-            // Swipe right starts it: its page opens.
+            // Swipe right means Done: the tree is watered.
             if let uuid = UUID(uuidString: id) {
-                opened = Opened(id: uuid)
+                water(uuid)
             }
         case let .notNow(id):
             // Sheet 355: "not now" hides it for today and carries a 10 s Undo that brings it back where it was.
@@ -209,7 +207,7 @@ final class WatchRoomDriver: ShellRoomDriver {
         case .action("water"):
             if let target = facts?.waterTarget {
                 waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
-                WatchActions.watered(target.name)
+                water(target.id)
             }
         case .action("pause"):
             if let model {
@@ -220,6 +218,11 @@ final class WatchRoomDriver: ShellRoomDriver {
             planting = true
         }
         return true
+    }
+
+    private func water(_ id: UUID) {
+        guard let model else { return }
+        WatchActions.water(id, name: facts?.trees.first { $0.id == id }?.name ?? "It", model: model)
     }
 
     func plant() {
