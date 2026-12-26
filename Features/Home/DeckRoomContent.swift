@@ -113,7 +113,8 @@ struct DeckRoomContent: RoomContent {
         var shownFacts: [ItemFact] = []
         var start: String?
         var body = ItemBody.siblings(SiblingsBody.make(rows: rows, current: itemID))
-        if let row, !row.isPrivate, let lift = facts.pages.items[DeckPages.itemKey(itemID)] {
+        if row?.isPrivate != true, let lift = facts.pages.items[DeckPages.itemKey(itemID)] {
+            // A lift opened by name (Tess, the board) has a page even when this door doesn't list it.
             name = lift.title
             line = lift.line
             shownFacts = lift.facts

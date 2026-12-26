@@ -496,6 +496,15 @@ struct LookoutShellHost: View {
 enum LookoutRouting {
     static func open(_ id: String, navigator: ShellNavigator, facts: LookoutRoomContent.Facts) {
         let route = navigator.route
+        guard id != LookoutTess.skyID else {
+            // The sky opens the hours, as a tap on it does; from an hour's page that is one level up.
+            if route.level == 2 {
+                navigator.pop()
+            }
+            let hours = ShellRoute.door(route.room, "hours")
+            navigator.route.level == 0 ? navigator.push(hours) : navigator.replace(hours)
+            return
+        }
         switch route.level {
         case 0: navigator.push(.door(route.room, facts.door(forItem: id).rawValue))
         case 1: navigator.push(.item(route.room, route.door ?? "hours", id))

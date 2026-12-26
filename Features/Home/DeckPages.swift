@@ -173,12 +173,25 @@ extension DeckPages {
         var position: [UUID: String] = [:]
     }
 
+    /// The workout or routine the Today page is about.
+    static func todaySource(model: AppModel, now: Date) -> ObjectRecord? {
+        model.session?.workout ?? model.tonightWorkout(around: now)
+            ?? model.triedRoutine() ?? model.todaysRoutine(now: now) ?? model.finishedToday(now: now).first?.workout
+    }
+
+    /// The days of the This week page, Monday first; a row's id is "week#" and its place here.
+    static func weekDays(model: AppModel, now: Date, calendar: Calendar) -> [WeekDay] {
+        let plan = model.plan
+        let perWeek = NowPage.sessionsPerWeek(model: model, plan: plan) ?? 0
+        return model.ledger.week(containing: now, plan: plan, now: now,
+                                 sessionsPerWeek: perWeek > 0 ? perWeek : nil, calendar: calendar)
+    }
+
     /// Today's source (the workout running, tonight's, the routine, or the one finished today). A private workout is
     /// one row and nothing else.
     private static func today(model: AppModel, now: Date, calendar: Calendar) -> TodayPage {
         let store = model.store
-        let source: ObjectRecord? = model.session?.workout ?? model.tonightWorkout(around: now)
-            ?? model.triedRoutine() ?? model.todaysRoutine(now: now) ?? model.finishedToday(now: now).first?.workout
+        let source = todaySource(model: model, now: now)
         var page = TodayPage()
         let name = source.map { ObjectPrivacy.routineTitle($0.title, in: store) } ?? ""
         if name == ObjectPrivacy.routineLabel {
@@ -213,10 +226,7 @@ extension DeckPages {
     /// titled "Today"; a done day says its minutes, a planned day "Plan". Never "missed".
     private static func week(model: AppModel, now: Date, calendar: Calendar) -> DeckDoorPage {
         let store = model.store
-        let plan = model.plan
-        let perWeek = NowPage.sessionsPerWeek(model: model, plan: plan) ?? 0
-        let days = model.ledger.week(containing: now, plan: plan, now: now,
-                                     sessionsPerWeek: perWeek > 0 ? perWeek : nil, calendar: calendar)
+        let days = weekDays(model: model, now: now, calendar: calendar)
         var rows: [LevelRow] = []
         var done = 0
         var planned = 0

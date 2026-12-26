@@ -159,7 +159,7 @@ struct RootShellHost: View {
         let _ = model.revision
         let route = navigator.route
         let driver = drivers[route.room]
-        ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: handle)
+        ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
             .environment(\.openShellDoor) { door in openDoor(door) }
@@ -179,7 +179,16 @@ struct RootShellHost: View {
                     drivers[id]?.presenter()
                 }
             }
-            .onAppear { wire() }
+            .onAppear {
+                wire()
+                wireTess()
+            }
+            // Her reader loads the room's facts, which follow the scheme and the model.
+            .onChange(of: scheme) { wireTess() }
+            .onDisappear {
+                model.tessScreen.read = nil
+                model.tessScreen.play = nil
+            }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
                 if !now, let driver {
@@ -198,6 +207,7 @@ struct RootShellHost: View {
                 NotesDemo.seedIfRequested(model)
                 await ShellStills.walkRoot(navigator)
             }
+            .task { await ShellTess.walkIfRequested(model, enter: enter) }
         #endif
     }
 
@@ -267,6 +277,28 @@ struct RootShellHost: View {
     }
 
     // MARK: Intents and opening rooms
+
+    /// His own tap: Tess hears which thing it was ("this" means it for a while), then it plays.
+    private func tapped(_ intent: ShellIntent) {
+        if let touch = ShellTess.touched(intent, on: content().screen(for: navigator.route, state: navigator.state)) {
+            model.tessScreen.touched(touch.place, touch.id)
+        }
+        handle(intent)
+    }
+
+    /// Tess reads the screen the shell draws, and her view changes play as his taps do.
+    private func wireTess() {
+        model.tessScreen.read = {
+            guard !ShellTess.isCovered(model) else { return nil }
+            let route = navigator.route, state = navigator.state
+            // The room's facts load with its content, and its hook reads them, so the content comes first.
+            let screen = content().screen(for: route, state: state)
+            let hook = onBridge ? stage.tessHook : drivers[route.room]?.tessHook ?? TessRoomHook()
+            return TessScreenMap(screen: screen, route: route, state: state, store: model.store,
+                                 classes: model.classes, hook: hook, touch: model.tessScreen.touch)
+        }
+        model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
+    }
 
     private func handle(_ intent: ShellIntent) {
         if let driver = drivers[navigator.route.room], driver.handle(intent, navigator: navigator) {
