@@ -71,6 +71,7 @@ public enum TrackedKind {
         .union(["money", "bill", "income", "expense", "spending", "debt", "loan", "mortgage", "budget", "wage",
                 "payment", "tax", "fee", "medicine", "medication", "meds", "pill", "dose", "symptom", "headache",
                 "migraine", "period", "glucose", "calorie", "health", "therapy", "therapist", "doctor"])
+        .reduce(into: []) { $0.insert(singular($1)) }
 
     /// A bare "Password" is a name no phrase wall reads as a secret.
     static func isSecret(_ name: String) -> Bool {
@@ -80,7 +81,7 @@ public enum TrackedKind {
     /// Whether a kind or a field by this name would hold money, a body fact or a secret.
     static func isWalled(_ name: String, in store: ObjectStore) -> Bool {
         KindRules.isWalled(name, in: store) || name.split { !$0.isLetter && !$0.isNumber }
-            .contains { walledWords.contains($0.lowercased()) || walledWords.contains(singular(String($0))) }
+            .contains { walledWords.contains(singular(String($0))) }
     }
 
     /// The kinds he made himself: a class of his own under Thing (or under another of his own).
@@ -112,16 +113,20 @@ public enum TrackedKind {
         return all(in: store).first { singular($0.name) == asked }
     }
 
-    /// A rough singular, only ever used to compare two names.
-    static func singular(_ name: String) -> String {
-        let word = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    /// A rough singular, only ever used to compare two names: both sides go through it, so "watch" and "watches" meet
+    /// at "watch", and "headache" and "headaches" at "headach".
+    nonisolated static func singular(_ name: String) -> String {
+        var word = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if word.hasSuffix("ies"), word.count > 4 {
             return word.dropLast(3) + "y"
         }
-        for ending in ["ches", "shes", "xes", "sses"] where word.hasSuffix(ending) {
-            return String(word.dropLast(2))
+        if word.hasSuffix("s"), !word.hasSuffix("ss"), word.count > 3 {
+            word.removeLast()
         }
-        return word.hasSuffix("s") && !word.hasSuffix("ss") && word.count > 3 ? String(word.dropLast()) : word
+        if ["che", "she", "xe", "sse"].contains(where: word.hasSuffix) {
+            word.removeLast()
+        }
+        return word
     }
 
     /// A field he named, by its name or key, in any case.

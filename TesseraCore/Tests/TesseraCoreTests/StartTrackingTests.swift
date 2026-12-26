@@ -209,6 +209,15 @@ struct StartTrackingTests {
         #expect((kind.ownFields ?? []).map(\.key).sorted() == ["countValue", "topValue"])
     }
 
+    @Test func aPluralAndItsSingularAreTheSameName() {
+        for (one, many) in [("Coffee", "coffees"), ("Watch", "Watches"), ("Headache", "headaches"), ("Berry", "berries"),
+                            ("Box", "boxes"), ("Glass", "glasses"), ("Film", "Films"), ("Axe", "axes")]
+        {
+            #expect(TrackedKind.singular(one) == TrackedKind.singular(many), "\(one)")
+        }
+        #expect(TrackedKind.singular("Bus") == "bus" && TrackedKind.singular("Plant") != TrackedKind.singular("Plan"))
+    }
+
     // MARK: Values
 
     @Test func numbersAndDatesAreReadAsHeSaysThem() {
