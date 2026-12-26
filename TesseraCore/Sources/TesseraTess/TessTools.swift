@@ -37,6 +37,8 @@ public enum TessTools {
         let now: Date
         /// His calendar: a time with no zone ("2026-10-21T15:00:00") is read in it, never as UTC (QA T1).
         let calendar: Calendar
+        /// The run has read a web page, so a recipe it saves is the page's words.
+        var fromWeb = false
 
         var store: ObjectStore {
             engine.store
@@ -87,7 +89,7 @@ public enum TessTools {
     /// the tool runs, and anything past it is taken back after, on both the on-device and the Claude path.
     public static func run(_ name: String, arguments: Data, engine: ActionEngine, pending: Bool = true,
                            now: Date = .now, calendar: Calendar = .current,
-                           budget: Int = maxRecordsPerPhrase) throws -> [OpRecord]
+                           budget: Int = maxRecordsPerPhrase, fromWeb: Bool = false) throws -> [OpRecord]
     {
         guard let tool = tool(named: name) else { throw TessToolError("no tool called \(name)") }
         guard budget > 0 else { throw TessToolError(capLine) }
@@ -99,7 +101,8 @@ public enum TessTools {
                 object[key] = Array(list.prefix(budget))
             }
         }
-        var records = try runChecked(tool, object, engine: engine, pending: pending, now: now, calendar: calendar)
+        var records = try runChecked(tool, object, engine: engine, pending: pending, now: now, calendar: calendar,
+                                     fromWeb: fromWeb)
         if records.count > budget {
             for record in records[budget...].reversed() {
                 if record.state == .pending {
@@ -114,10 +117,10 @@ public enum TessTools {
     }
 
     private static func runChecked(_ tool: Tool, _ object: [String: Any], engine: ActionEngine, pending: Bool,
-                                   now: Date, calendar: Calendar) throws -> [OpRecord]
+                                   now: Date, calendar: Calendar, fromWeb: Bool) throws -> [OpRecord]
     {
         let call = Call(engine: engine, grammar: TessGrammar(store: engine.store, classes: engine.classes),
-                        pending: pending, now: now, calendar: calendar)
+                        pending: pending, now: now, calendar: calendar, fromWeb: fromWeb)
         // A tool that fails part-way takes back what it already did, so no half-done ghost is left behind.
         let mark = engine.history(limit: 1).first?.id
         do {
@@ -276,7 +279,7 @@ public enum TessTools {
                  ]))),
                  ("steps", .array(.string("One step"))),
              ])) { args, call in
-            try [call.perform(CreateRecipe(text: TessTools.recipeText(args)))]
+            try [call.perform(CreateRecipe(text: TessTools.recipeText(args), fromWeb: call.fromWeb))]
         }
     }
 

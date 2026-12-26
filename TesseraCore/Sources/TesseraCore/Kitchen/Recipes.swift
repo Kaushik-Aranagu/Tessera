@@ -157,11 +157,14 @@ public struct CreateRecipe: EngineAction {
     public var title: String?
     /// Lines (by index among the non-empty lines) the paste screen re-read: "ingredient", "step" or "ignore".
     public var corrections: [Int: String]?
+    /// The words came from a web page. Nil is no, so a recipe action kept before this field still decodes.
+    public private(set) var fromWeb: Bool?
 
-    public init(text: String, title: String? = nil, corrections: [Int: String]? = nil) {
+    public init(text: String, title: String? = nil, corrections: [Int: String]? = nil, fromWeb: Bool = false) {
         self.text = text
         self.title = title
         self.corrections = corrections
+        self.fromWeb = fromWeb ? true : nil
     }
 
     /// The text's lines with any corrections applied.
@@ -208,6 +211,9 @@ public struct CreateRecipe: EngineAction {
         let recipe = try transaction.create(transaction.classDef(.recipe), title: title ?? parsed.title)
         // The original text keeps every line but the private ones (Research 137 PR1).
         try transaction.set("sourceText", to: .text(SecretWords.cut(parsed.source).text), on: recipe)
+        if fromWeb == true {
+            try transaction.set("fromWeb", to: .bool(true), on: recipe)
+        }
         if let serves = RecipeLimits.serves(parsed.serves) {
             try transaction.set("serves", to: .number(Double(serves)), on: recipe)
         }

@@ -68,6 +68,22 @@ struct TessRunPageWallTests {
         #expect(r.run.reading == nil)
     }
 
+    @Test func aRecipeSavedAfterAPageSaysItCameFromTheWebAndOneWithoutDoesNot() async throws {
+        let soup = helper.use("s1", "createRecipe", #"{"title":"Nut soup","serves":2,"totalMinutes":null,"#
+            + #""ingredients":[{"amount":"200","unit":"g","name":"nuts"}],"steps":["Simmer the nuts"]}"#)
+        for page in [true, false] {
+            let read: [BrainEvent] = page ? [.assistant([Data(SearchBlocks.result.utf8)])] : []
+            let haiku = ScriptedBrain(.haiku, rounds: [read + [soup], [.text("Saved.")]])
+            let r = try helper.rig([.haiku: haiku])
+            _ = await collect(r, "save a nut soup")
+            #expect(helper.sentResults(haiku)["s1"]?.isError == false)
+            let store = r.engine.store
+            let recipe = try #require(RecipeBook(store: store, classes: r.engine.classes).recipes()
+                .first { $0.title == "Nut soup" })
+            #expect((store.value("fromWeb", of: recipe) == .bool(true)) == page)
+        }
+    }
+
     @Test func aPageReadBeforeAResumeStillCounts() async throws {
         let path = try TessReflectTests().taskPath("Water the plants")
         let haiku = ScriptedBrain(.haiku, rounds: [[remember(path)], [.text("Kept.")]])

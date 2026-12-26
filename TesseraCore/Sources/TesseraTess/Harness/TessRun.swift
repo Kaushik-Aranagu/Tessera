@@ -787,8 +787,10 @@ public final class TessRun {
             result = (Self.slowRehearsal, true)
         default:
             do {
+                let read = reading.flatMap { $0.runID == runID ? $0.read : nil }
                 let records = try TessTools.run(name, arguments: input, engine: engine, pending: true, now: now(),
-                                                calendar: calendar, budget: budget)
+                                                calendar: calendar, budget: budget,
+                                                fromWeb: read?.hasUntrusted ?? false)
                 budget -= records.count
                 for record in records {
                     sink(.ghost(record.id))

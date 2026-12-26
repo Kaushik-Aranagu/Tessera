@@ -685,6 +685,9 @@ public enum SystemCatalog {
             FieldSpec(key: "lastOpenedAt", name: "Last opened", kind: .date),
             // Pinned to the top of the shelf (three at most).
             FieldSpec(key: "pinned", name: "Pinned", kind: .bool, defaultValue: .bool(false)),
+            // Its words came from a web page (a pasted link, or Tess after reading one), so they are third-party text:
+            // Tess may cook from them but they never teach her about him (input-hygiene H4).
+            FieldSpec(key: "fromWeb", name: "From the web", kind: .bool, defaultValue: .bool(false)),
         ]),
         ClassSpec(key: .recipeLine, name: "Recipe Line", parent: .thing, symbol: "list.dash", colorRole: "health",
                   fields: [
