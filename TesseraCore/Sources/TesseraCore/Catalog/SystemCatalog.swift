@@ -22,6 +22,7 @@ public enum SystemCatalog {
         case tessCall
         case event, sleepNight, stepsDay, restingHeartRate, closedDay, heldNotice, spend, book
         case pool, inflow, poolMove, rateNote
+        case bill, debt, moneyIndex
         case tessSent
         case tessSentExact
         case settings
@@ -346,7 +347,40 @@ public enum SystemCatalog {
             FieldSpec(key: "about", name: "About", kind: .refList, target: .thing),
             // Money pools: the pool it came out of. Unmarked spends read as an Unassigned bucket; nothing is rewritten.
             FieldSpec(key: "pool", name: "Pool", kind: .ref, target: .pool),
+            // The bill or debt it paid, and the due day it paid for: a bill is paid when a live spend says so.
+            FieldSpec(key: "bill", name: "Bill", kind: .ref, target: .bill),
+            FieldSpec(key: "billDue", name: "For", kind: .date),
+            FieldSpec(key: "debt", name: "Debt", kind: .ref, target: .debt),
         ]),
+        // A bill: the same amount on the same day each month. Paid or not is read from the spends that paid it.
+        ClassSpec(key: .bill, name: "Bill", parent: .thing, symbol: "calendar.badge.clock", colorRole: "neutral",
+                  fields: [
+                      FieldSpec(key: "amountTyped", name: "Amount", kind: .text),
+                      FieldSpec(key: "currency", name: "Currency", kind: .text),
+                      // 1 to 31; a short month uses its last day.
+                      FieldSpec(key: "day", name: "Day", kind: .number),
+                      FieldSpec(key: "pool", name: "Pool", kind: .ref, target: .pool),
+                      FieldSpec(key: "startsAt", name: "From", kind: .date),
+                      FieldSpec(key: "endedAt", name: "Ended", kind: .date),
+                  ]),
+        // A debt: what was owed when he last said, less what he paid since. `startTyped` and `startedAt` are the plan's
+        // first point and never move.
+        ClassSpec(key: .debt, name: "Debt", parent: .thing, symbol: "arrow.down.right", colorRole: "neutral", fields: [
+            FieldSpec(key: "balanceTyped", name: "Balance", kind: .text),
+            FieldSpec(key: "balanceAt", name: "As of", kind: .date),
+            FieldSpec(key: "startTyped", name: "Started at", kind: .text),
+            FieldSpec(key: "startedAt", name: "Since", kind: .date),
+            FieldSpec(key: "monthlyTyped", name: "Monthly", kind: .text),
+            FieldSpec(key: "day", name: "Day", kind: .number),
+            FieldSpec(key: "endsOn", name: "Ends", kind: .date),
+            FieldSpec(key: "currency", name: "Currency", kind: .text),
+            FieldSpec(key: "paidInFull", name: "Paid in full each month", kind: .bool, defaultValue: .bool(false)),
+        ]),
+        // An index of his own: a saved question over the ledger (sheet 279). `rule` is a `MoneyRule` as JSON.
+        ClassSpec(key: .moneyIndex, name: "Index", parent: .thing, symbol: "chart.line.uptrend.xyaxis",
+                  colorRole: "neutral", fields: [
+                      FieldSpec(key: "rule", name: "Rule", kind: .text),
+                  ]),
         // A pool: where money sits, in one currency. Amounts are typed digits (Decimal, never Double). Private pools
         // read "Private pool" everywhere outside their own page.
         ClassSpec(key: .pool, name: "Pool", parent: .thing, symbol: "tray.full", colorRole: "neutral", fields: [
@@ -357,6 +391,14 @@ public enum SystemCatalog {
             FieldSpec(key: "openingTyped", name: "Opening", kind: .text, defaultValue: .text("0.00")),
             FieldSpec(key: "isPrivate", name: "Private", kind: .bool),
             FieldSpec(key: "archivedAt", name: "Archived", kind: .date),
+            // A saving pool's goal: how much, by when, and the plan's first point (what it held when the goal was set).
+            FieldSpec(key: "goalTyped", name: "Goal", kind: .text),
+            FieldSpec(key: "goalBy", name: "By", kind: .date),
+            FieldSpec(key: "goalFromTyped", name: "Goal from", kind: .text),
+            FieldSpec(key: "goalSetAt", name: "Goal set", kind: .date),
+            // What he means to add each month, and on which day.
+            FieldSpec(key: "monthlyTyped", name: "Monthly", kind: .text),
+            FieldSpec(key: "monthlyDay", name: "Monthly day", kind: .number),
         ]),
         // An occasion: a trip, a move, a wedding week. Dates and links to things of any app; what it says about each
         // linked app is derived on read (OccasionFacts), never stored.

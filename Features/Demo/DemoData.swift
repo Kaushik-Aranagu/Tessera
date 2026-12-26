@@ -110,6 +110,7 @@ enum DemoData {
             _ = try? model.engine.perform(LogSpend(amount: amount, typed: typed, currency: "USD", note: note,
                                                    spentAt: now.addingTimeInterval(-daysAgo * 86400)), by: .system)
         }
+        SampleLife(model: model, now: now).seed()
         for body in SampleText.notes {
             _ = try? model.engine.perform(CreateNote(body: body), by: .system)
         }

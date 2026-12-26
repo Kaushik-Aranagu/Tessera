@@ -22,6 +22,9 @@ public enum ObjectPrivacy {
     public static let inflowLabel = "Private inflow"
     public static let moveLabel = "Private move"
     public static let rateLabel = "Private rate"
+    public static let billLabel = "Private bill"
+    public static let debtLabel = "Private debt"
+    public static let indexLabel = "Private index"
     public static let placeLabel = "Private place"
     /// What a private book reads wherever it is masked; its review shows on the book page only (Reading amendment 2).
     public static let bookLabel = "Private book"
@@ -114,6 +117,16 @@ public enum ObjectPrivacy {
         }
         if isA(.rateNote) {
             return rateLabel
+        }
+        // A bill, a debt and an index hold names, amounts and rules about money: private everywhere but the Purse.
+        if isA(.bill) {
+            return billLabel
+        }
+        if isA(.debt) {
+            return debtLabel
+        }
+        if isA(.moneyIndex) {
+            return indexLabel
         }
         // Height, birth year and sex are body facts: private like a weigh-in.
         if isA(.meProfile) {

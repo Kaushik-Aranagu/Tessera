@@ -27,6 +27,36 @@ struct SampleDataTests {
         #expect(!RecipeBook(store: sample.store, classes: sample.classes).recipes().isEmpty)
     }
 
+    @Test func theSampleHasTendedRoutinesAndAFullPurse() throws {
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite())
+        let clock = ContinuousClock()
+        let whole = clock.measure { DemoData.prepareSample(sample) }
+        let other = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        let life = clock.measure { SampleLife(model: other, now: AppClock.now).seed() }
+        print("SAMPLETIME whole \(whole) life \(life)")
+        let now = AppClock.now
+        let histories = RoutineHistories(store: sample.store, classes: sample.classes).all(now: now)
+        for name in ["Journal", "Read", "Stretch", "Tidy"] {
+            let routine = try #require(sample.objects(of: .routine).first { $0.title == name })
+            let history = try #require(histories[routine.id])
+            #expect(history.days.count >= 7 && history.runs.allSatisfy { $0.end <= now }, "\(name)")
+        }
+        let plan = MoneyPlan(store: sample.store, classes: sample.classes, now: now)
+        #expect(plan.mainCurrency() == "USD")
+        #expect(Set(plan.nextDrops().map(\.name)).isSuperset(of: ["Rent", "Phone"]))
+        let japan = try #require(plan.savings().first)
+        #expect(plan.savings().map(\.name) == ["Japan", "Rainy day"] && japan.isOnPlan == true)
+        #expect(plan.debts().map(\.name) == ["Car loan", "India loan", "Card"])
+        #expect(plan.indices().map(\.name) == ["India", "Badminton"])
+        #expect(plan.indices().allSatisfy { ($0.usual ?? 0) > 0 })
+        // Money in comes on the 1st, so from then on the month has a close, and it stays above zero.
+        if let closing = plan.closing() {
+            #expect(closing.closesAt > 0 && closing.forecast.first == closing.stillYours)
+        }
+    }
+
     @Test func backupsAndCopiesRefuseTheSample() async throws {
         let real = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
                             launchDefaults: .testSuite())

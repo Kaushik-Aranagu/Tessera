@@ -128,7 +128,9 @@ enum PartText {
 /// The classes a room can never show a figure from: money (never, anywhere a room could reach) and the health and body
 /// classes (walls: not on Home or in a widget, and a Chart room part may sit in a widget place).
 enum RoomWalls {
-    static let money: Set<String> = ["pool", "inflow", "poolMove", "spend", "rateNote"]
+    static let money: Set<String> = [
+        "pool", "inflow", "poolMove", "spend", "rateNote", "bill", "debt", "index", "moneyIndex",
+    ]
     static let body: Set<String> = ["workout", "set", "bodyWeight", "medicine", "dose", "meal", "calories"]
 
     /// The class a bind names ("Plant", "Plant where days > 3": the first word).

@@ -146,6 +146,50 @@ struct ElementActionsTests {
         #expect(throws: ActionError.self) { try engine.perform(PlantRoutine(name: "  "), by: .tess) }
     }
 
+    @Test func plantingFromAGroveLandsInIt() throws {
+        let made = try engine.perform(PlantRoutine(name: "Stretch", grove: "mind"), by: .user).output
+        #expect(store.value("grove", of: made) == .choice("mind"))
+        #expect(throws: ActionError.self) { try engine.perform(PlantRoutine(name: "Swim", grove: "lake"), by: .user) }
+    }
+
+    @Test func tendedDaysCountAsRunsWithTheWorkouts() throws {
+        let journal = try engine.perform(PlantRoutine(name: "Journal"), by: .user).output
+        for day in 14 ... 21 {
+            try engine.perform(TendRoutine(routine: journal.id, at: at(day, 21)), by: .user)
+        }
+        // A workout made from it on a tended day is still one day, and keeps the workout's length.
+        let workout = try store.create(#require(classes[.workout]), title: "Journal")
+        try store.setLinks("routine", on: workout, to: [journal])
+        try store.set("startedAt", to: .date(at(21, 20)), on: workout)
+        try store.set("endedAt", to: .date(at(21, 21)), on: workout)
+        let bare = try engine.perform(PlantRoutine(name: "Read"), by: .user).output
+        let all = RoutineHistories(store: store, classes: classes).all(now: at(21, 22), calendar: calendar)
+        let history = try #require(all[journal.id])
+        #expect(history.runs.count == 8 && history.days.count == 8 && history.doneToday == at(21, 21))
+        let usual = try #require(history.usual(now: at(21, 22), calendar: calendar))
+        #expect(usual.days == 8 && usual.minuteOfDay == 21 * 60 && usual.lengthMinutes == 60)
+        // Planted with no exercises and never done: it is still there.
+        #expect(all[bare.id] == RoutineHistory.none)
+        // Home reads the same runs.
+        let part = HomeSentence.RoutinesPart.make(engine: engine, now: at(21, 22), calendar: calendar)
+        #expect(part.facts.subtitle.text.hasSuffix("1 done today"))
+    }
+
+    @Test func aRoutineOnlyTendedHasNoLengthUnlessItsStepsSayOne() throws {
+        let stretch = try engine.perform(PlantRoutine(name: "Stretch"), by: .user).output
+        for day in 14 ... 21 {
+            try engine.perform(TendRoutine(routine: stretch.id, at: at(day, 7)), by: .user)
+        }
+        func history() -> RoutineHistory? {
+            RoutineHistories(store: store, classes: classes).all(now: at(21, 22), calendar: calendar)[stretch.id]
+        }
+        #expect(history()?.usual(now: at(21, 22), calendar: calendar)?.lengthMinutes == nil)
+        #expect(RoutineUsual.line(name: "Stretch", runs: history()?.runs ?? [], calendar: calendar)
+            == "Stretch, 8 days, usually 7 am")
+        try engine.perform(AddRoutineStep(parent: stretch.id, title: "Hips", minutes: 6), by: .user)
+        #expect(history()?.usual(now: at(21, 22), calendar: calendar)?.lengthMinutes == 6)
+    }
+
     @Test func aPrivateRoutineNameIsPlantedAsPrivateRoutine() throws {
         let made = try engine.perform(PlantRoutine(name: "weigh in at 82 kg"), by: .tess)
         // The real name stays on the device; the shown label and the receipt say "Private routine".

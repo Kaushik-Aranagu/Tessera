@@ -88,8 +88,10 @@ public enum RoomKit {
         "dumbbell", "fork.knife", "cup.and.saucer", "book", "pencil", "checklist", "calendar", "clock", "chart.bar",
         "chart.line.uptrend.xyaxis", "bed.double", "cart", "house", "sparkles",
     ]
-    /// Classes a room can never write: pools and the money that moves through them.
-    public nonisolated static let moneyClassKeys: [SystemCatalog.Key] = [.pool, .inflow, .poolMove, .spend, .rateNote]
+    /// The money classes, the one list every wall reads: a room can never write them, Tess never names them.
+    public nonisolated static let moneyClassKeys: [SystemCatalog.Key] = [
+        .pool, .inflow, .poolMove, .spend, .rateNote, .bill, .debt, .moneyIndex,
+    ]
     /// Functions a sort may wrap a field in.
     public nonisolated static let sortFunctions = ["daysSince"]
     public nonisolated static let aggregates = ["count", "sum", "avg", "min", "max", "latest"]

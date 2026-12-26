@@ -21,6 +21,7 @@ public enum PrivacyPage {
         (.task, "task", "tasks"), (.recipe, "recipe", "recipes"), (.list, "list", "lists"),
         (.listItem, "item", "items"), (.pool, "pool", "pools"), (.tessMemory, "memory", "memories"),
         (.book, "book", "books"), (.spend, "spend", "spends"), (.inflow, "deposit", "deposits"),
+        (.bill, "bill", "bills"), (.debt, "debt", "debts"), (.moneyIndex, "index", "indices"),
         (.poolMove, "move", "moves"), (.rateNote, "rate", "rates"), (.cookSession, "cook", "cooks"),
         (.cookDish, "dish", "dishes"), (.place, "place", "places"),
     ]

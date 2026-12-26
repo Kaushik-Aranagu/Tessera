@@ -112,6 +112,8 @@ public final class Door {
     static let moneyActions: Set<String> = [
         "logSpend", "editSpend", "logShopTotal", "skipShopTotal", "createPool", "logInflow", "reassignSpend", "logMove",
         "recordRate", "archivePool",
+        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "addDebt",
+        "editDebt", "payDebt", "makeIndex", "editIndex",
     ]
 
     /// Whether a request offers a money action while money stays off every model.
