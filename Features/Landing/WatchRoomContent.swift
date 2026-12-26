@@ -22,8 +22,8 @@ struct WatchRoomContent: RoomContent {
         var entries: [WatchWords.Entry] = []
         var doors: [DialDoor] = []
         var widget: [WidgetItem] = []
-        /// The routines behind each door, in the woodland's order.
-        var rows: [String: [ShellRow]] = [:]
+        /// Each door's ranked page.
+        var pages: [String: WatchPages.Door] = [:]
         var paused = false
         var now = Date.now
         /// The tree named in the caption (the host's first tap); nil at rest.
@@ -78,33 +78,32 @@ struct WatchRoomContent: RoomContent {
             return steps
         }
 
-        /// The grove's rows: today's routines, every routine (Body), the ones with fruit; the rest are empty until
-        /// those routines arrive. A private routine's row reads "Private routine".
-        static func rows(_ woodland: RoutinesWoodlandFacts) -> [String: [ShellRow]] {
-            func row(_ tree: WoodlandTree) -> ShellRow {
-                let detail = tree.doneToday ? "Done today"
-                    : tree.health.isBare ? "Could begin again"
-                    : tree.health.isWithering ? "Needs a little care"
-                    : tree.dueToday ? "To tend today" : "Resting today"
-                return ShellRow(id: tree.id.uuidString, title: tree.name, detail: detail, isPrivate: tree.isPrivate,
-                                swipe: tree.dueToday && !tree.doneToday)
+        /// What the pages say about each routine, read once.
+        @MainActor
+        static func items(_ woodland: RoutinesWoodlandFacts, front: RoutinesFront, model: AppModel,
+                          now: Date) -> [WatchPages.Item]
+        {
+            let book = RestBook(store: model.store, classes: model.classes)
+            return front.items.map { item in
+                let tree = woodland.trees.first { $0.id == item.id }
+                let pause = book.pause(of: item.id, on: now)
+                return WatchPages.Item(
+                    id: item.id, name: item.name, isPrivate: item.isPrivate,
+                    grove: model.store.value("grove", of: item.record)?.stringValue ?? "body",
+                    daily: item.daily, weekdays: item.weekdays, minute: item.usual?.startMinuteOfDay,
+                    lastRun: item.lastRun, doneAt: item.doneAt,
+                    dueToday: tree?.dueToday ?? false,
+                    thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
+                    pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now }
+                )
             }
-            let trees = woodland.trees
-            return [
-                "today": trees.filter { $0.dueToday || $0.doneToday }.map(row),
-                "body": trees.map(row),
-                "fruit": trees.filter(\.hasFruit).map(row),
-                "mind": [], "home": [], "lake": [],
-            ]
         }
 
-        /// The dial's doors in their meaning colours: Fruit gold, Across the lake slate, the groves plum.
+        /// The dial's doors in their meaning colours: Across the lake slate, the groves plum.
         static func doors(_ woodland: RoutinesWoodlandFacts, scheme: ColorScheme) -> [DialDoor] {
-            let gold = scheme == .dark ? Color(hex: 0xD9C27A) : Color(hex: 0x7E6A1E)
             let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
-            return woodland.doors.map { door in
+            return woodland.doors.filter { WatchPages.doorIDs.contains($0.id) }.map { door in
                 let color: Color = switch door.id {
-                case "fruit": gold
                 case "lake": slate
                 default: WatchRoomContent.accent
                 }
@@ -129,7 +128,10 @@ struct WatchRoomContent: RoomContent {
             }
             facts.doors = doors(woodland, scheme: scheme)
             facts.widget = WatchWords.widget(woodland, wine: WatchRoomContent.wine)
-            facts.rows = rows(woodland)
+            let items = items(woodland, front: front, model: model, now: now)
+            facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
+                ($0, WatchPages.page($0, items: items, now: now))
+            })
             facts.paused = WatchPause.isPaused(on: today)
             facts.now = now
             facts.selected = selected
@@ -178,22 +180,43 @@ struct WatchRoomContent: RoomContent {
     // MARK: Level 1
 
     private func door(_ id: String) -> Screen {
-        let door = facts.doors.first { $0.id == id }
-        let rows = facts.rows[id] ?? []
-        let line = rows.isEmpty ? "Nothing planted here yet"
-            : "\(rows.count) \(rows.count == 1 ? "routine" : "routines") growing here"
+        let doors = facts.doors
+        let index = doors.firstIndex { $0.id == id }
+        let door = index.map { doors[$0] }
+        let page = facts.pages[id]
+        let name = door?.name ?? "Today"
+        let color = door?.color ?? Self.accent
+        func neighbour(_ step: Int) -> ShellRoute? {
+            guard let index, doors.count > 1 else { return nil }
+            return .door(Self.room, doors[(index + step + doors.count) % doors.count].id)
+        }
+        let title = PageTitle(name: name, line: page?.line ?? "Nothing planted here yet",
+                              previous: neighbour(-1), next: neighbour(1))
         return Screen(layout: .door, slots: [
-            .title: title,
-            .navWord: SlotContent(id: "watch.nav.watch", kind: .text, payload: .navWord("Watch")),
-            .doorTitle: SlotContent(id: ContentID("watch.door.\(id).title"), kind: .text,
-                                    payload: .doorTitle(name: door?.name ?? "Today", line: line,
-                                                        color: door?.color ?? Self.accent)),
+            .title: self.title,
+            .navWord: SlotContent(id: "watch.nav.doors", kind: .text, payload: .navWord("Doors")),
+            .doorTitle: SlotContent(id: ContentID("watch.door.\(id).title"), kind: .text, payload: .pageTitle(title)),
             .keystone: keystone,
-            .caption: caption,
-            .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .list, payload: .list(rows)),
-            .actionWord: action,
+            .caption: doorCaption(id),
+            .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .rows,
+                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
+                                                               empty: "Nothing planted here yet", swipes: true))),
+            .actionWord: doorAction(name),
             .tess: nil,
         ])
+    }
+
+    /// A tapped tree still names itself in the caption, then the door's own words come back.
+    private func doorCaption(_ id: String) -> SlotContent {
+        guard facts.selected == nil else { return caption }
+        return SlotContent(id: ContentID("watch.caption.door.\(id)"), kind: .text,
+                           payload: .lines([WatchPages.caption(id)]))
+    }
+
+    private func doorAction(_ name: String) -> SlotContent {
+        let steps = [ShellStep(id: "plant", verb: "Plant", object: "a routine"),
+                     ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
+        return SlotContent(id: "watch.action", kind: .action, payload: .action(steps, accent: Self.accent))
     }
 
     // MARK: Shared by both levels (same ids: the woodland, title, caption and foot are not touched)
@@ -367,7 +390,9 @@ struct WatchShellHost: View {
         case let .openDoor(id):
             navigator.push(.door(WatchRoomContent.room, id))
         case let .openItem(id):
-            if let uuid = UUID(uuidString: id) {
+            if id.hasPrefix("swiped:"), let uuid = UUID(uuidString: String(id.dropFirst("swiped:".count))) {
+                WatchActions.water(uuid, name: facts.trees.first { $0.id == uuid }?.name ?? "It", model: model)
+            } else if let uuid = UUID(uuidString: id) {
                 opened = Opened(id: uuid)
             } else {
                 navigator.push(.door(WatchRoomContent.room, "today"))

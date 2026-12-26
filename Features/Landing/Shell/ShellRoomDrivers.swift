@@ -199,7 +199,9 @@ final class WatchRoomDriver: ShellRoomDriver {
         case let .openDoor(id):
             navigator.push(.door(room, id))
         case let .openItem(id):
-            if let uuid = UUID(uuidString: id) {
+            if id.hasPrefix("swiped:"), let uuid = UUID(uuidString: String(id.dropFirst("swiped:".count))) {
+                water(uuid)
+            } else if let uuid = UUID(uuidString: id) {
                 opened = Opened(id: uuid)
             } else {
                 navigator.push(.door(room, "today"))
@@ -213,6 +215,8 @@ final class WatchRoomDriver: ShellRoomDriver {
             if let model {
                 WatchActions.togglePause(model: model)
             }
+        case .action("ask"):
+            TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
         case .action:
             draft = ""
             planting = true
