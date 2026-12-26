@@ -42,6 +42,7 @@ enum SampleText {
         """
         Black bean tacos
         Serves 2
+        Total time: 20 min
         Ingredients
         1 can black beans, drained
         6 corn tortillas
