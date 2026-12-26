@@ -551,3 +551,35 @@ For the engine side:
 - A thing about money or health that he makes has to stay out of backups, logs and widgets like the built-in ones. If it can't tell, treat it as private. "What it keeps" then has the line "Stays on this phone"
 - `row` with one bound object needs a new way, `block`: number, unit, pick. The other ways (363) still work on it
 - Probe: `docs/design/boards/r66/pmk.js` (paper, black, Reduce Motion; three sentences; Stop, Undo and one Undo; every part in its place; never a zero before an entry)
+
+## Sheet 398: while Tess is thinking
+
+He has finished and she hasn't answered. This is between the pause (396) and the drying line, on the way to a new thing, an entry or a change.
+
+- **His words stay in the voice slot, and she reads them.** Each word comes up from ink 2 to ink and back, one after the next, 110 ms apart and 620 ms each, over and over with a short rest. Her eyes go along the line. There is no spinner and nothing says "thinking"
+- **Nothing changes for the first 500 ms**, so a quick answer never flickers. Then the action word is "Stop", "Tess is reading it"
+- Anything already found keeps its place as a ghost. If nothing is known until the whole answer comes back, the room stays blank and only his words move, then every part lands at once
+- **He stops her** with Stop or a touch on his words. The ghosts go, his words stay, and Tess says "Stopped, nothing kept". The action word is "Say", "it again, or touch your words to fix them". A second touch opens them in the keyboard (399). An answer that comes in after a stop is thrown away
+- **After 4 s** the small line changes to "still reading, nothing is kept yet". Nothing else moves
+- **After 12 s** she gives up: "This is taking too long, try again?". **If she can't answer** (no connection, no key, the model is unavailable): "I can't work this out right now". Both keep his words, and the action word is "Again", "with the same words". His words stay until he says something else or leaves the room; leaving forgets them
+- The voice slot holds three lines: his words take two at most, showing the end of a long sentence, and her line is the third
+- Stop during the drying line (396) now ends the same way, with his words kept
+- Reduce Motion: the words don't pulse, and the small line says it. VoiceOver reads "Tess is reading it" once, then the result
+
+## Sheet 399: typing it
+
+- The empty room has a third line in the voice slot, "Type it instead", Figtree 500 15 in the room's color. A touch on words she has stopped on opens them too
+- The keyboard is the phone's own, with Go as its return key. His line moves to top 436, right above it, with a caret in the room's color. The detail lines give up their place while the keyboard is up, and come back when it goes
+- The parts land as he types, by the same rules as talking. A pause does nothing here, because people stop to think while they type. **Go is what ends it**, then 398 and the drying line
+- Swiping the keyboard down keeps his words in the voice slot, as Stop does. Tess waits behind the keyboard
+
+## Sheet 400: finding his things again
+
+- **One row each in Home's dial**, after Purse, in the order he made them, so a row never moves. The Chart room is always the last of them, and always opens empty
+- **At most five.** With more, the five he opened last keep their rows, still in the order made. A new one takes the place of the one he opened longest ago
+- **The Chart room keeps a door to all of them.** Its doors place is blank until he makes something. Then it is a dial of everything he has made, last opened first, each in its own color with its top fact on the left ("2 cups today"). So the room where he makes a thing is also where he finds one
+- While he speaks or types, that dial steps aside for the new thing's own doors
+- When the six colors are used up, they go round again. The two rows next to each other never share one
+- "Open coffee" to Tess works from any screen. A thing he took down (371) is in neither dial, and Tess can bring it back
+- Board: "Tess takes long", "Tess can't answer", "Typing it" and "Seven things made" under "Make your own (Chart room)"
+- Probe for 398 to 400: `docs/design/boards/r66/pth.js`, in paper, black and Reduce Motion

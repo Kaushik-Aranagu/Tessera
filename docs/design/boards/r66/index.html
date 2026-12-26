@@ -3415,7 +3415,7 @@ MAP.push({app:'Chart room (experimental)',state:'357 first board, Tess-built roo
    (docs/design/tess-built-rooms/sheets.md, sheets 395 to 397). The sentences are fixed for the board, the shapes are not:
    each thing is only its details (a number, a pick, a person, a day) and the room is drawn from those. */
 {const st=h('style');st.textContent=`
-.phone{--mk-brown:#61401A;--mk-indigo:#323A7B}.phone[data-look="black"]{--mk-brown:#D6AE94;--mk-indigo:#8F90E9}
+.phone{--mk-brown:#61401A;--mk-indigo:#323A7B;--mk-pine:#2E593B;--mk-brick:#7D3120;--mk-magenta:#91195E;--mk-leaf:#204906}.phone[data-look="black"]{--mk-brown:#D6AE94;--mk-indigo:#8F90E9;--mk-pine:#74B17B;--mk-brick:#EE8F7F;--mk-magenta:#F281B7;--mk-leaf:#9CCD62}
 .mk .ch-pl i{font-size:13px;line-height:17px;opacity:1}
 .mk .ch-pl.set{transition-duration:.12s;transition-delay:0s}.mk .ch-pl.set i{transition:none}
 .mk .ch-ttl{color:var(--room)}
@@ -3431,6 +3431,13 @@ MAP.push({app:'Chart room (experimental)',state:'357 first board, Tess-built roo
 .mk-say.his{color:var(--ink2)}.mk-say .hit{color:var(--room)}
 .mk-say button{all:unset;cursor:pointer;color:var(--ink2);display:block}
 .mk .ch-act{color:var(--room)}
+.mk-say .ln{display:block;color:var(--ink)}.mk-say .hw{display:block;cursor:pointer;color:var(--ink2);max-height:56px;overflow:hidden}
+.mk-say button.ty{font:500 15px/28px var(--sans);color:var(--room);padding-right:20px}
+.mk-say.typing{top:436px;z-index:5}.mk-say .car{display:inline-block;width:2px;height:22px;margin-left:1px;vertical-align:-4px;background:var(--room);animation:mkcar 1.1s steps(1) infinite}@keyframes mkcar{50%{opacity:0}}
+.mk-kb{position:absolute;left:0;right:0;bottom:0;height:336px;z-index:8;background:color-mix(in srgb,var(--p-bg) 82%,var(--ink) 18%);padding:10px 4px 0;box-sizing:border-box;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
+.mk-kb.off{transform:translateY(100%)}.mk-kb div{display:flex;justify-content:center;gap:6px;margin-bottom:11px}
+.mk-kb b{flex:0 0 33.4px;height:44px;border-radius:6px;background:var(--p-bg);font:400 22px/44px var(--sans);text-align:center;color:var(--ink)}.mk-kb b.w{flex:0 0 46px}.mk-kb b.sp{flex:0 0 196px;font-size:16px}.mk-kb b.go{flex:0 0 92px;font-size:16px;font-weight:600;background:var(--room);color:var(--p-bg);cursor:pointer}
+@media (prefers-reduced-motion:reduce){.mk-say .car{animation:none}.mk-kb{transition:none}}
 `;document.head.appendChild(st)}
 const MAKE={
  coffee:{n:'Coffee',pick:'kind',pickV:'Flat white',kc:'var(--steel)',c:'var(--mk-brown)',s:'Track my coffee, how many cups and what kind',hit:{2:['title','coffee'],5:['num','cups'],8:['pick','kind']},unit:'cups',
@@ -3449,9 +3456,14 @@ const ASKS=[{k:'coffee',s:'My coffee, how many cups and what kind',l:{title:'Cof
  {k:'books',s:'Books I lend, who has them and since when',l:{title:'Lent books',key:'Days out',wid:'The last one you lent',doors:'A door for each person'}},
  {k:null,s:'My swims, how far and how they felt',l:{title:'Swims',key:'Yards',wid:'Your last swim',doors:'A door for each month'}}];
 const ASK0={title:'Its name',line:'How it’s going',key:'The number that matters',cap:'What the number means',wid:'What you said last',doors:'Its doors'};
+const MANY=[['Coffee','2 cups today','var(--mk-brown)'],['Lent books','Dune, 5 days out','var(--mk-indigo)'],['Plants','Orchid, 6 days','var(--lists)'],['Gas','31 mpg last time','var(--mk-brick)'],['Movies','3 this month','var(--mk-magenta)'],['Trails','Last one Saturday','var(--mk-pine)'],['Guitar','40 min on Tuesday','var(--mk-leaf)']];let MADE=[];
+/* 400: finding his things again. Home's dial carries at most five of them, the last five he opened, in the order he made
+   them; the Chart room is the last row, always empty, and holds a door to every one */
+function manyRows(){for(let i=APPS.length-1;i>=0;i--)if(/^mk\d|^make$/.test(APPS[i]))APPS.splice(i,1);const at=APPS.indexOf('chart');MANY.slice(0,5).forEach((m,i)=>{ROOMS['mk'+i]={n:m[0],fact:m[1],c:m[2]};SCREENS['mk'+i]={...SCREENS.make,render:(el,P)=>SCREENS.make.render(el,{...P,k:i===1?'books':'coffee',at:2})};APPS.splice(at+i,0,'mk'+i)})}
 SCREENS.make={title:'Chart room',accent:'slate',tess:'Say what to keep track of, any way you like. I’ll make the rest.',render(el,P){el.classList.add('chart','mk');
  const PL={title:[24,50,260,48],line:[24,106,354,76],key:[24,196,354,182],cap:[24,378,354,34],wid:[24,412,354,110],doors:[24,640,354,120]};
- let M=MAKE[P.k||'coffee'],at=P.at||0,have=new Set(),vals=new Set(),mode='idle',ex=P.k==='books'?1:0,dry=null,talk=null,tEx=null,gone=false;const T=[];
+ MADE=P.many?MANY:[];if(P.many)manyRows();
+ let M=MAKE[P.k||'coffee'],at=P.at||0,have=new Set(),vals=new Set(),mode='idle',ex=P.k==='books'?1:0,dry=null,talk=null,late=false,words='',tEx=null,gone=false;const T=[];
  const later=(f,ms)=>{const t=setTimeout(()=>{if(!gone)f()},ms);T.push(t);return t};
  const pls={};Object.entries(PL).forEach(([k,[x,y,w,hh]])=>{const p=h('div','ch-pl','<i></i>');p.style.cssText='left:'+(x+2)+'px;top:'+(y+2)+'px;width:'+(w-4)+'px;height:'+(hh-4)+'px;--d:'+Math.round((y-50)/4)+'ms';el.appendChild(p);pls[k]=p});
  if(!RM&&!at)Object.values(pls).forEach((p,i)=>p.animate([{clipPath:'inset(0 100% 100% 0 round 12px)'},{clipPath:'inset(0 0 0 0 round 12px)'}],{duration:440,delay:300+i*70,easing:'cubic-bezier(.3,.7,.2,1)',fill:'backwards'}));
@@ -3477,46 +3489,71 @@ SCREENS.make={title:'Chart room',accent:'slate',tess:'Say what to keep track of,
   if(H('num')&&all)s+='<div class="ch-c ch-cap'+(vals.size>=2&&!first?' gh':gM)+'" data-p="cap">'+(first||vals.size>=2?M.cap2:M.cap1)+'</div>';
   M.f.forEach(([a,b],i)=>{if(!H(M.need[i])||(!made&&i===2&&!all))return;const v=first||vals.has('v'+i)||(i===2&&M.f[2][0]==='When'&&vals.size>=2);
    s+='<div class="ch-c mk-f'+(v?' v':'')+(v?gF:gM)+'" data-p="wid" data-f="'+i+'" style="top:'+(422+i*32)+'px"><b>'+a+'</b><span'+(v?' style="'+(/\d/.test(M.v[i])?'font-family:var(--num);font-weight:500':M.v[i]===M.pickV?'color:'+M.kc:'')+'"':'')+'>'+(v?M.v[i]:b)+'</span></div>'});
+  if(!all&&MADE.length&&mode!=='talk'&&mode!=='type'&&!H('title'))s+='<div class="ch-c ch-doors" data-p="doors"><div class="ch-dsum"></div><div class="dial ch-dial"></div></div>';
   if(all)s+='<div class="ch-c ch-doors'+(vals.size>=2&&!first?' gh':gM)+'" data-p="doors"><div class="ch-dsum"></div><div class="dial ch-dial"></div></div>';
   layer.innerHTML=s;
-  {const dh=q('.ch-dial'),sm=q('.ch-dsum');if(dh)dial(dh,(first||vals.size>=2?M.d1:M.d0).map(d=>({n:d[0],s:d[1],color:d[0]===M.pickV?M.kc:'var(--room)'})),{start:0,slot:40,blur:1.6,label:(d,F)=>'<span style="font-size:'+(F?26:20)+'px;font-weight:'+(F?700:600)+'">'+d.n+'</span>',open:()=>{},change:d=>{sm.textContent=d.s}})}
-  Object.entries(pls).forEach(([k,p])=>p.classList.toggle('set',!!layer.querySelector('[data-p="'+k+'"]')||(k==='line'&&!!q('#mkq'))));
-  const w=mode==='talk'?['Done','or just pause']:mode==='dry'?['Stop','nothing is kept yet']:at===0?['Say','what to keep track of']:at===1?['Say',M.askO]:['Say','the next one, or a change'];
+  {const dh=q('.ch-dial'),sm=q('.ch-dsum');if(dh)dial(dh,!all?MADE.map(k=>({n:k[0],s:k[1],color:k[2]})):(first||vals.size>=2?M.d1:M.d0).map(d=>({n:d[0],s:d[1],color:d[0]===M.pickV?M.kc:'var(--room)'})),{start:0,slot:40,blur:1.6,label:(d,F)=>'<span style="font-size:'+(F?26:20)+'px;font-weight:'+(F?700:600)+'">'+d.n+'</span>',open:()=>{},change:d=>{sm.textContent=d.s}})}
+  Object.entries(pls).forEach(([k,p])=>p.classList.toggle('set',!!layer.querySelector('[data-p="'+k+'"]')||(k==='line'&&!!q('#mkq'))||(k==='wid'&&mode==='type')));
+  const w=mode==='think'?['Stop',late?'still reading, nothing is kept yet':'Tess is reading it']:mode==='again'?['Again','with the same words']:mode==='talk'?['Done','or just pause']:mode==='dry'?['Stop','nothing is kept yet']:at===0?['Say',words?'it again, or touch your words to fix them':'what to keep track of']:at===1?['Say',M.askO]:['Say','the next one, or a change'];
   act.innerHTML='<span class="av">'+w[0]+'</span><span class="ao">'+w[1]+'</span>';
-  if(at){ROOMS.make={n:M.n,fact:M.fact[at-1],c:M.c};if(!APPS.includes('make'))APPS.splice(APPS.indexOf('chart'),0,'make')}else{delete ROOMS.make;const i=APPS.indexOf('make');if(i>=0)APPS.splice(i,1)}}
+  if(P.many)return;if(at){ROOMS.make={n:M.n,fact:M.fact[at-1],c:M.c};if(!APPS.includes('make'))APPS.splice(APPS.indexOf('chart'),0,'make')}else{delete ROOMS.make;const i=APPS.indexOf('make');if(i>=0)APPS.splice(i,1)}}
  const aim=w=>/^(number|how|many|cups)$/.test(w)?q('.mk-key'):/^(kind|who)$/.test(w)?q('[data-f="1"]'):null;
  const say1=(t,now)=>{voice.className='ch-c mk-say';voice.onclick=null;voice.textContent=t;if(!now)speak(voice,aim)};
  /* one example at a time, and the outlines read what that example would put in them */
- function example(first){const E=ASKS[ex%ASKS.length];voice.className='ch-c mk-say';voice.innerHTML='Try<button>“'+E.s+'”</button>';
+ function example(first){const E=ASKS[ex%ASKS.length];voice.className='ch-c mk-say';voice.innerHTML='Try<button>“'+E.s+'”</button><button class="ty">Type it instead</button>';voice.querySelector('.ty').onclick=()=>{if(mode==='idle')type()};
   voice.querySelector('button').onclick=()=>{if(E.k&&mode==='idle'){M=MAKE[E.k];say()}};
   if(!RM&&!first)voice.querySelector('button').animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:360,easing:'cubic-bezier(.2,.8,.2,1)'});
   label(E.l);if(!RM)tEx=later(()=>{ex++;example()},5200)}
- function rest(now){mode='idle';clearTimeout(tEx);draw();if(at===0){label();if(RM||P.still)example(1);else{voice.innerHTML='';tEx=later(()=>example(),now?1500:500)}}else say1(at===1?M.ask:M.done,now)}
+ function rest(now){mode='idle';words='';clearTimeout(tEx);draw();if(at===0){label();if(RM||P.still)example(1);else{voice.innerHTML='';tEx=later(()=>example(),now?1500:500)}}else say1(at===1?M.ask:M.done,now)}
  /* his words come up as he says them. A word that decides something lifts off the line and lands in its place, as a ghost */
  function hear(text,hits,on,end){clearTimeout(tEx);mode='talk';const rc=el.querySelector('.receipt');if(rc)rc.innerHTML='';label();const ws=text.split(' ');voice.className='ch-c mk-say his';voice.onclick=null;voice.textContent='“';draw();let i=0;
   const step=()=>{if(i>=ws.length){voice.append('”');talk=later(end,700);return}
    const sp=h('span','',ws[i]);voice.append(sp,i<ws.length-1?' ':'');if(!RM)sp.animate([{opacity:0},{opacity:1}],{duration:160});
    if(hits[i]){sp.className='hit';if(hits[i]!==1)on(hits[i],sp)}i++;talk=later(step,RM?90:250)};step();
-  act.onclick=()=>{clearTimeout(talk);while(i<ws.length){const sp=h('span','',ws[i]);voice.append(sp,i<ws.length-1?' ':'');if(hits[i]){sp.className='hit';if(hits[i]!==1)on(hits[i],sp,1)}i++}end()}}
+  act.onclick=()=>{clearTimeout(talk);if(i>=ws.length)return end();while(i<ws.length){const sp=h('span','',ws[i]);voice.append(sp,i<ws.length-1?' ':'');if(hits[i]){sp.className='hit';if(hits[i]!==1)on(hits[i],sp,1)}i++}end()}}
  function fly(sp,sel,quick){if(quick)return;const src=capText(sp);travel(el,[{src,dst:()=>q(sel)}])}
  function drying(places,then){mode='dry';draw();const ls=places.map(k=>{const [x,y,w,hh]=PL[k],l=h('div','ch-dry');l.style.cssText='left:'+(x+2)+'px;top:'+(y+hh-2)+'px;width:'+(w-4)+'px';el.appendChild(l);if(!RM)l.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:2000,easing:'linear',fill:'both'});return l});
   dry=later(()=>{ls.forEach(l=>l.remove());dry=null;then()},2000);
-  act.onclick=()=>{if(!dry)return;clearTimeout(dry);dry=null;unline(ls,()=>{have.clear();vals.clear();rest(1);say1('Stopped, nothing kept');act.onclick=say;if(at===0)tEx=later(()=>example(),2600)})};return ls}
+  act.onclick=()=>{if(!dry)return;clearTimeout(dry);dry=null;unline(ls,()=>{have.clear();vals.clear();rest(1);clearTimeout(tEx);halt('Stopped, nothing kept')})};return ls}
  function unline(ls,then){mode='undo';ls.forEach(l=>{l.getAnimations().forEach(a=>a.cancel());if(!RM)l.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration:600,easing:'cubic-bezier(.5,0,.75,0)',fill:'both'})});later(()=>{ls.forEach(l=>l.remove());then()},RM?0:600)}
  function undo(to,places){return()=>{at=to;if(to===0){M.need.forEach(k=>have.add(k));if(M.once)['v0','v1'].forEach(v=>vals.add(v))}else['v0','v1','v2'].forEach(v=>vals.add(v));draw();const ls=places.map(k=>{const [x,y,w,hh]=PL[k],l=h('div','ch-dry');l.style.cssText='left:'+(x+2)+'px;top:'+(y+hh-2)+'px;width:'+(w-4)+'px';el.appendChild(l);return l});
   unline(ls,()=>{have.clear();vals.clear();rest(1);act.onclick=say})}}
  /* the first entry pours in: the number's ink climbs from its foot (385) */
  function pour(){const n=q('.nm');if(!n||RM)return;const g=n.cloneNode(true);n.setAttribute('fill-opacity','.38');n.after(g);g.animate([{clipPath:'inset(100% 0 0 0)'},{clipPath:'inset(0 0 0 0)'}],{duration:760,easing:'cubic-bezier(.25,.6,.3,1)',fill:'both'}).onfinish=()=>{n.removeAttribute('fill-opacity');g.remove()}}
+ /* 398: he has stopped and she hasn't answered. His words stay where they are and she reads them: each word comes up to
+    ink in turn, over and over, and her eyes are on the line. Under half a second nothing changes, so a quick answer never
+    flickers. Stop, or a touch on his words, ends it. After 4 s the small line says she is still at it; after 12 s, or if
+    she can't, his words stay and Again tries the same ones */
+ const his=(t,ln)=>{voice.className='ch-c mk-say his';voice.textContent='';const w=h('span','hw','“'+t+'”');voice.append(w);if(ln){const l=h('span','ln',ln);voice.append(l);if(!RM)l.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:260})}w.onclick=()=>type(t);voice.onclick=null};
+ function halt(ln,again){clearTimeout(talk);clearInterval(rd);rd=null;late=false;have.clear();vals.clear();mode=again?'again':'idle';draw();his(words,ln);act.onclick=()=>{if(mode==='again'){mode='idle';think(words,redo,'ok')}else{mode='idle';say()}}}
+ let rd=null,redo=null,tk=0;
+ function think(t,then,how=P.think||'ok'){words=t;redo=then;const my=++tk;mode='think';late=false;voice.className='ch-c mk-say his';
+  if(!voice.querySelector('.rw')){const hits=[...voice.querySelectorAll('.hit')].map(e=>e.textContent);voice.textContent='';('“'+t+'”').split(' ').forEach((w,i,a)=>{const e=h('span','rw'+(hits.includes(w.replace(/[“”]/g,''))?' hit':''),w);voice.append(e,i<a.length-1?' ':'')})}
+  voice.onclick=()=>halt('Stopped, nothing kept');act.onclick=voice.onclick;
+  const W=[...voice.querySelectorAll('.rw')],pass=()=>{if(!RM)W.forEach((e,i)=>e.animate([{},{color:'var(--ink)',offset:.3},{}],{duration:620,delay:i*110,easing:'ease-in-out'}));tessGaze([[W[0],W.length*55],[W[W.length-1],W.length*55+500]])};
+  const end={ok:1300,slow:6500,fail:2400,long:12000}[how];talk=later(()=>{draw();act.onclick=voice.onclick;pass();rd=setInterval(pass,W.length*110+1100);T.push(rd)},500);
+  later(()=>{if(mode==='think'&&my===tk){late=true;draw();act.onclick=voice.onclick}},4000);
+  later(()=>{if(mode!=='think'||my!==tk)return;clearInterval(rd);rd=null;late=false;if(how==='fail')return halt('I can’t work this out right now',1);if(how==='long')return halt('This is taking too long, try again?',1);then()},end)}
+ /* 399: typing is the same as talking. The keyboard is the phone's own; his line moves up to sit right above it, and the
+    details give up their place until it goes. Parts land as he types, and Return is the pause */
+ function type(pre){clearTimeout(tEx);clearInterval(rd);const S=at===0?M.s:M.a,hits=at===0?M.hit:M.ahit,on=at===0?onMake:onEntry,ws=S.split(' ');have.clear();vals.clear();mode='type';label();draw();layer.querySelectorAll('.mk-f').forEach(e=>e.style.visibility='hidden');tessCv.style.opacity=0;
+  const kb=h('div','mk-kb off','qwertyuiop,asdfghjkl,zxcvbnm'.split(',').map((x,i)=>'<div>'+(i===2?'<b class="w">⇧</b>':'')+[...x].map(c=>'<b>'+c+'</b>').join('')+(i===2?'<b class="w">⌫</b>':'')+'</div>').join('')+'<div><b class="w">123</b><b class="sp">space</b><b class="go">Go</b></div>');el.appendChild(kb);void kb.offsetWidth;kb.classList.remove('off');
+  voice.className='ch-c mk-say his typing';voice.onclick=null;voice.textContent='';const car=h('span','car');voice.append(car);let i=0;
+  const put=(quick)=>{const sp=h('span','',ws[i]);car.before(sp,i<ws.length-1?' ':'');if(hits[i]){sp.className='hit';if(hits[i]!==1){on(hits[i],sp,quick);layer.querySelectorAll('.mk-f').forEach(e=>e.style.visibility='hidden')}}i++};
+  if(pre)while(i<ws.length)put(1);else{const step=()=>{if(i>=ws.length)return;put();talk=later(step,RM?90:300)};talk=later(step,RM?0:420)}
+  kb.querySelector('.go').onclick=()=>{clearTimeout(talk);while(i<ws.length)put(1);kb.classList.add('off');tessCv.style.opacity='';later(()=>kb.remove(),RM?0:320);voice.className='ch-c mk-say his';voice.textContent='';mode='talk';draw();think(S,at===0?setMake:setEntry,'ok')};window.__mkgo=()=>kb.querySelector('.go').click()}
+ function onMake(x,sp,quick){have.add(x[0]);if(x[2])vals.add(x[2]);draw();fly(sp,x[0]==='title'?'.ch-ttl':x[2]==='v0'?'.nm':x[0]==='num'?'.un':'.kd',quick)}
+ function onEntry(v,sp,quick){vals.add(v);draw();const num=M===MAKE.books?'v2':'v0';fly(sp,v===num?'.nm':v==='v1'?'.kd':'[data-f="'+v[1]+'"] span',quick)}
+ function setMake(){M.need.forEach(k=>have.add(k));if(M.once)['v0','v1'].forEach(v=>vals.add(v));drying(['title','line','key','wid','doors'],()=>{at=M.once?2:1;have.clear();vals.clear();if(navigator.vibrate)try{navigator.vibrate(4)}catch(_){}rest();if(at===2)pour();act.onclick=say;receipt(el,M.r1,undo(0,['title','line','key','wid','doors']))})}
+ function setEntry(){(M===MAKE.books?['v0','v1','v2']:['v0','v1']).forEach(v=>vals.add(v));drying(['line','key','wid','doors'],()=>{at=2;vals.clear();if(navigator.vibrate)try{navigator.vibrate(8)}catch(_){}rest();pour();act.onclick=say;receipt(el,M.r2,undo(1,['line','key','wid','doors']))})}
  function say(){if(mode!=='idle')return;
-  if(at===0){have.clear();vals.clear();hear(M.s,M.hit,(x,sp,quick)=>{have.add(x[0]);if(x[2])vals.add(x[2]);draw();fly(sp,x[0]==='title'?'.ch-ttl':x[2]==='v0'?'.nm':x[0]==='num'?'.un':'.kd',quick)},
-    ()=>{drying(['title','line','key','wid','doors'],()=>{at=M.once?2:1;have.clear();vals.clear();if(navigator.vibrate)try{navigator.vibrate(4)}catch(_){}rest();if(at===2)pour();act.onclick=say;receipt(el,M.r1,undo(0,['title','line','key','wid','doors']))})})}
-  else if(at===1){hear(M.a,M.ahit,(v,sp,quick)=>{vals.add(v);draw();const num=M===MAKE.books?'v2':'v0';fly(sp,v===num?'.nm':v==='v1'?'.kd':'[data-f="'+v[1]+'"] span',quick)},
-    ()=>{drying(['line','key','wid','doors'],()=>{at=2;vals.clear();if(navigator.vibrate)try{navigator.vibrate(8)}catch(_){}rest();pour();act.onclick=say;receipt(el,M.r2,undo(1,['line','key','wid','doors']))})})}
+  if(at===0){words='';have.clear();vals.clear();hear(M.s,M.hit,onMake,()=>think(M.s,setMake))}
+  else if(at===1)hear(M.a,M.ahit,onEntry,()=>think(M.a,setEntry))
   else tessSay('That’s where the board stops. On the phone, say anything here')}
- act.onclick=say;rest(!!at);
+ act.onclick=say;rest(!!at);if(P.type)later(()=>type(),900);
  window.__mk={say,get at(){return at},get mode(){return mode},get have(){return [...have]},get vals(){return [...vals]},el};
- return()=>{gone=true;T.forEach(clearTimeout)}}};
-MAP.push({app:'Make your own (Chart room)',state:'395 to 397',screens:[['make','The empty room asks'],['make','Coffee, made',{at:1}],['make','Coffee, first entry',{at:2}],['make','All in one sentence',{k:'once'}],['make','Lent books, from empty',{k:'books'}],['make','Lent books, first entry',{k:'books',at:2}]],note:'Tap Say to speak. Words that decide something fly to their place while he talks; a pause starts the 2-second drying line; Undo runs it back.'});
+ return()=>{gone=true;T.forEach(clearTimeout);clearInterval(rd);tessCv.style.opacity=''}}};
+MAP.push({app:'Make your own (Chart room)',state:'395 to 397',screens:[['make','The empty room asks'],['make','Coffee, made',{at:1}],['make','Coffee, first entry',{at:2}],['make','All in one sentence',{k:'once'}],['make','Lent books, from empty',{k:'books'}],['make','Lent books, first entry',{k:'books',at:2}],['make','Tess takes long',{think:'slow'}],['make','Tess can’t answer',{think:'fail'}],['make','Typing it',{type:1}],['make','Seven things made',{many:1}]],note:'Tap Say to speak. Words that decide something fly to their place while he talks; a pause starts the 2-second drying line; Undo runs it back.'});
 try{reset('home')}catch(e){window.__showErr&&window.__showErr('boot: '+(e&&e.message||e)+'\n'+(e&&e.stack||'').split('\n').slice(0,3).join('\n'))}
 
 /* ================= 285: Tess's hand. When Tess makes a change, the place plays its own move, after her hand-off.
