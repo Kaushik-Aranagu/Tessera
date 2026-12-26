@@ -187,7 +187,7 @@ public enum RoomJob {
                 return text.isEmpty ? last : .said(text)
             }
             let step: Step = switch first.name {
-            case "startTracking": start(first, sentence: sentence, room: room, engine: engine, pending: pending)
+            case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
             case "logThing": log(answer.calls.filter { $0.name == first.name }, engine: engine, pending: pending)
             default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
             }
@@ -222,11 +222,11 @@ public enum RoomJob {
         }
     }
 
-    private static func start(_ call: Call, sentence: String, room: String, engine: ActionEngine,
+    private static func start(_ call: Call, sentence: String, engine: ActionEngine,
                               pending: Bool) -> Step
     {
         attempt {
-            let action = try TessTools.startTrackingAction(arguments(call), sentence: sentence, room: room)
+            let action = try TessTools.startTrackingAction(arguments(call), sentence: sentence)
             try RoomPatcher.settle(engine)
             let made = try engine.perform(action, by: .tess, pending: pending)
             return .tracking(made.record, made.output)

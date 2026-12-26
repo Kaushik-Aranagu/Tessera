@@ -22,12 +22,13 @@ public enum RoomKit {
              summary: "One sentence, or static words; {count}, {top} and {fieldKey} fill in from the bound class"),
         Kind(name: "lines", places: ["needs", "caption", "page"], props: ["lines", "windows"],
              summary: "Up to two short lines; windows are static records, a|b|c with | between the parts"),
-        Kind(name: "number", places: ["keystone", "widget", "page"], props: ["label", "unit", "field", "agg"],
-             summary: "One big number from the bound class: agg is count, sum, avg, min, max or latest"),
+        Kind(name: "number", places: ["keystone", "widget", "page"], props: ["label", "unit", "field", "agg", "way", "span", "pick"],
+             summary: "One big number from the bound class: agg is count, sum, avg, min, max or latest, or days since a "
+                 + "date. way block fills the keystone with it, its unit and pick, a second field; span today counts today"),
         Kind(name: "row", places: ["keystone", "widget"], props: ["big", "small", "sort", "max"],
              summary: "A ranked row of numerals over names, at most 4"),
-        Kind(name: "list", places: ["widget", "page"], props: ["big", "small", "sort", "max", "cards"],
-             summary: "A ranked list: big field, small field, sort, max rows; cards are static records, a|b|c|d|color"),
+        Kind(name: "list", places: ["widget", "page"], props: ["big", "small", "sort", "max", "cards", "way"],
+             summary: "A ranked list, or with way latest the last one's details line by line: big field, small field, sort, max rows; cards are static records, a|b|c|d|color"),
         Kind(name: "stack", places: ["keystone", "widget"], props: ["children", "axis", "gap"],
              summary: "Layout only: child part ids in the same place, axis h or v"),
         Kind(name: "grid", places: ["keystone", "widget"], props: ["children", "columns"],
@@ -79,7 +80,9 @@ public enum RoomKit {
     /// Theme color roles only, never hex: ink and its softer self, the wine of a warning, slate (the Chart room's own),
     /// and each app's accent. Ember and cobalt are Tess's and never a room's or a part's.
     public nonisolated static let colorRoles = ["ink", "inkSoft", "wine", "slate", "ochre", "sage", "violet", "olive",
-                                                "dusk", "rain"]
+                                                "dusk", "rain"] + madeColors
+    /// The colors a thing he makes may take (sheet 397), in the order a free one is given.
+    public nonisolated static let madeColors = ["brown", "indigo", "pine", "brick", "magenta", "leaf"]
     /// Roles that are Tess's: a request for one gets a refusal with slate offered.
     public nonisolated static let tessRoles: Set<String> = ["ember", "cobalt"]
     /// The vetted SF Symbols a glyph part may name.
@@ -94,7 +97,7 @@ public enum RoomKit {
     ]
     /// Functions a sort may wrap a field in.
     public nonisolated static let sortFunctions = ["daysSince"]
-    public nonisolated static let aggregates = ["count", "sum", "avg", "min", "max", "latest"]
+    public nonisolated static let aggregates = ["count", "sum", "avg", "min", "max", "latest", "days"]
 
     /// What the model reads: the kit, generated from the table above.
     public nonisolated static var description: String {

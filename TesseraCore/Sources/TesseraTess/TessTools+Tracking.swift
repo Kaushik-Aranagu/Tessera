@@ -21,6 +21,7 @@ extension TessTools {
             ("options", .array(.string("For a choice: one thing it can be"))),
             ("reads", .choice(TrackedField.Reads.allCases.map(\.rawValue),
                               "For a number: total when it adds up (cups, miles), average for a rating; none otherwise")),
+            ("word", .string("The one word of his sentence that names it, exactly as he said it; empty when none does")),
         ])
         let first = TessSchema.object([
             ("title", .string("Its name, e.g. Fern or Flat white; empty when he gave none")),
@@ -40,9 +41,10 @@ extension TessTools {
                 ("fields", .array(field)),
                 ("first", .array(first)),
                 ("glyph", .choice(RoomKit.glyphs, "The symbol nearest to it")),
+                ("color", .choice(RoomKit.madeColors, "The color nearest to it in meaning")),
             ])
         ) { args, call in
-            try tracked { try [call.perform(startTrackingAction(args, sentence: nil, room: nil))] }
+            try tracked { try [call.perform(startTrackingAction(args, sentence: nil))] }
         }
     }
 
@@ -62,20 +64,22 @@ extension TessTools {
         }
     }
 
-    static func startTrackingAction(_ args: [String: Any], sentence: String?, room: String?) throws -> StartTracking {
+    static func startTrackingAction(_ args: [String: Any], sentence: String?) throws -> StartTracking {
         let shape = try TrackedShape(rawValue: args.string("shape"))
         guard let shape else { throw TessToolError("shape is things or entries") }
         let fields = try (args["fields"] as? [[String: Any]] ?? []).map { raw -> TrackedField in
             guard let kind = try FieldKind(rawValue: raw.string("kind")) else { throw TessToolError("a field's kind is wrong") }
             return try TrackedField(name: raw.string("name"), kind: kind, unit: raw["unit"] as? String,
                                     options: raw["options"] as? [String] ?? [],
-                                    reads: (raw["reads"] as? String).flatMap(TrackedField.Reads.init) ?? .none)
+                                    reads: (raw["reads"] as? String).flatMap(TrackedField.Reads.init) ?? .none,
+                                    word: raw["word"] as? String)
         }
         let first = try (args["first"] as? [[String: Any]] ?? []).map { raw in
             try TrackedEntry(title: raw["title"] as? String ?? "", values: values(raw["values"]))
         }
         return try StartTracking(kind: args.string("kind"), title: args.string("title"), shape: shape, fields: fields,
-                                 first: first, glyph: args["glyph"] as? String, room: room, sentence: sentence)
+                                 first: first, glyph: args["glyph"] as? String, color: args["color"] as? String,
+                                 sentence: sentence)
     }
 
     static func logThingAction(_ args: [String: Any]) throws -> LogThing {

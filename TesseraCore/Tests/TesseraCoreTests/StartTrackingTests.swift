@@ -84,19 +84,116 @@ struct StartTrackingTests {
 
     @Test func itsRoomIsFilledWithRealNumbersAndWaitsForNoAllow() throws {
         let made = try engine.perform(coffee, by: .tess, pending: true)
-        let room = try #require(book.room(named: "Chart room"))
-        #expect(room.id == made.output.room)
+        let room = try #require(book.room(named: "Coffee"))
+        #expect(room.id == made.output.room && book.room(named: "Chart room") == nil, "the Chart room stays empty")
         let document = book.document(of: room)
         #expect(document.reach.isEmpty && !RoomReach.holds(made.record, in: store))
-        let title = try #require(document.part("title"))
-        #expect(title.text("text") == "Coffee")
-        let number = try #require(document.part("number"))
-        #expect(bind.number(for: number) == 2 && number.text("label") == "Cups so far" && number.text("unit") == nil)
+        #expect(document.part("title")?.text("text") == "Coffee" && document.color == "brown")
+        let read = try #require(TrackedReading.read(document, bind: bind))
+        #expect(read.value == 2 && read.unit == "cups" && read.pick == "Flat white" && !read.isEmpty)
+        #expect(read.line == "2 cups today, both flat white" && read.caption == "Cups today")
+        #expect(read.fact == "2 cups today")
+        #expect(read.details.map(\.name) == ["Cups", "Kind", "When"])
+        #expect(read.details.map(\.value) == ["2", "Flat white", time(now)])
         let line = try #require(document.part("line"))
-        #expect(bind.fill(line.text("text") ?? "", for: line, in: document) == "Last one, Flat white")
+        #expect(bind.fill(line.text("text") ?? "", for: line, in: document) == read.line)
         #expect(document.part("glyph")?.text("symbol") == "cup.and.saucer")
-        #expect(RoomHistory.entries(of: "Chart room", engine: engine).map(\.note)
+        #expect(RoomHistory.entries(of: "Coffee", engine: engine).map(\.note)
             == ["Track my coffee, how many cups and what kind"])
+    }
+
+    func reading(_ name: String) throws -> TrackedReading {
+        let room = try #require(book.room(named: name))
+        return try #require(TrackedReading.read(book.document(of: room), bind: bind))
+    }
+
+    func time(_ date: Date) -> String {
+        let hour = calendar.component(.hour, from: date), minute = calendar.component(.minute, from: date)
+        return "\((hour + 11) % 12 + 1):\(minute < 10 ? "0" : "")\(minute) \(hour < 12 ? "am" : "pm")"
+    }
+
+    @Test func anEmptyRoomNeverClaimsAZero() throws {
+        var first = coffee
+        first.first = []
+        let made = try engine.perform(first, by: .tess)
+        let read = try reading("Coffee")
+        #expect(read.value == nil && read.pick == nil && read.isEmpty && read.pickName == "kind" && read.unit == "cups")
+        #expect(read.line == "Cups, and kind" && read.caption == "Cups today, once you say one")
+        #expect(read.details.map(\.hint) == ["a number", "in your words", "on its own"])
+        #expect(read.details.allSatisfy { $0.value == nil })
+        #expect(read.ask == "How many cups so far today, and what kind?" && read.fact == "Say your first one")
+        #expect(made.output.left.isEmpty)
+    }
+
+    @Test func todayStartsOverAndSaysSo() throws {
+        try engine.perform(coffee, by: .tess)
+        let document = try book.document(of: #require(book.room(named: "Coffee")))
+        var tomorrow = bind
+        let later = now.addingTimeInterval(86400)
+        tomorrow.now = { later }
+        let read = try #require(TrackedReading.read(document, bind: tomorrow))
+        #expect(read.value == nil && read.pick == nil && !read.isEmpty && read.line == "Nothing yet today")
+        #expect(read.fact == "Nothing yet today")
+        try engine.perform(LogThing(kind: "Coffee", values: ["Cups": "1", "Kind": "espresso"]), by: .tess)
+        let two = try #require(TrackedReading.read(document, bind: bind))
+        #expect(two.value == 3 && two.line == "3 cups today, last one espresso" && two.pick == "Espresso")
+    }
+
+    @Test func oneCupIsACup() throws {
+        var one = coffee
+        one.first = [TrackedEntry(values: ["Cups": "1", "Kind": "Filter"])]
+        try engine.perform(one, by: .tess)
+        let read = try reading("Coffee")
+        #expect(read.line == "1 cup today, filter")
+    }
+
+    @Test func hisWordsKnowWhereTheyGo() throws {
+        var said = coffee
+        said.fields[0].word = "cups"
+        said.fields[1].word = "kind"
+        let made = try engine.perform(said, by: .tess)
+        #expect(made.output.found == [.init(word: "coffee", place: "title"), .init(word: "cups", place: "keystone"),
+                                      .init(word: "kind", place: "widget")])
+        var made2 = plants
+        made2.sentence = "keep an eye on my garden"
+        made2.fields[0].word = "watered"
+        #expect(try engine.perform(made2, by: .tess).output.found.isEmpty, "a word he never said never flies")
+    }
+
+    @Test func theFirstSixAreKeptAndTheRestAreNamed() throws {
+        let many = (1 ... 8).map { TrackedField(name: "Part \($0)", kind: .text) }
+        let made = try engine.perform(StartTracking(kind: "Tool", title: "Tools", shape: .things, fields: many), by: .tess)
+        #expect(made.output.left == ["Part 7", "Part 8"])
+    }
+
+    @Test func everyThingHeMakesHasItsOwnColorAndItsOwnRow() throws {
+        try engine.perform(coffee, by: .tess)
+        engine.now = { now.addingTimeInterval(60) }
+        try engine.perform(plants, by: .tess)
+        let rooms = MadeRooms(bind: bind)
+        #expect(Set(rooms.all.map(\.color)).count == 2 && rooms.all.map(\.color).allSatisfy(RoomKit.madeColors.contains))
+        #expect(rooms.home.map(\.title) == ["Coffee", "Plants"])
+        #expect(rooms.all.map(\.fact) == ["2 cups today", "Fern, 6 days"])
+        #expect(rooms.named("the plant")?.title == "Plants" && rooms.named("my Coffee room")?.title == "Coffee")
+        #expect(rooms.named("boats") == nil)
+        let opened = MadeRooms(bind: bind, opened: [rooms.all[0].id: .now.addingTimeInterval(900)])
+        #expect(opened.recent.map(\.title) == ["Coffee", "Plants"] && opened.home == opened.all)
+    }
+
+    @Test func homeKeepsTheFiveHeOpenedLastInTheOrderMade() throws {
+        var opened: [UUID: Date] = [:]
+        for index in 0 ..< 7 {
+            engine.now = { now.addingTimeInterval(Double(index)) }
+            let made = try engine.perform(StartTracking(kind: "Game \(index) x", title: "Game \(index) x", shape: .things,
+                                                        fields: []), by: .tess)
+            if index != 5 {
+                opened[made.output.room] = Date.now.addingTimeInterval(1000 - Double(index))
+            }
+        }
+        let rooms = MadeRooms(bind: bind, opened: opened)
+        #expect(rooms.home.map(\.title) == [0, 1, 2, 3, 4].map { "Game \($0) x" })
+        #expect(rooms.recent.count == 7 && rooms.recent.last?.title == "Game 5 x")
+        #expect(Set(rooms.all.map(\.color)).count == 6 && rooms.all[6].color == rooms.all[0].color, "then round again")
     }
 
     @Test func oneUndoTakesAllOfItBack() throws {
@@ -105,20 +202,20 @@ struct StartTrackingTests {
         let made = try engine.perform(coffee, by: .tess)
         engine.undo(made.record)
         #expect(store.context.all(ObjectRecord.self).filter { !$0.isDeleted }.count == objects)
-        #expect(book.room(named: "Chart room") == nil)
+        #expect(book.rooms().isEmpty)
         #expect(store.allClasses().count == before && store.classDef(named: "Coffee") == nil)
         #expect(refusal(coffee) == nil, "he can say it again")
     }
 
     @Test func thingsRankByWhatWaitedLongest() throws {
         try engine.perform(plants, by: .tess)
-        let room = try #require(book.room(named: "Chart room"))
-        let document = book.document(of: room)
-        let row = try #require(document.part("row"))
-        #expect(bind.rows(for: row).map(\.title) == ["Fern", "Orchid"])
-        let line = try #require(document.part("line"))
-        #expect(bind.fill(line.text("text") ?? "", for: line, in: document) == "Fern has waited longest")
-        #expect(document.part("caption")?.text("text") == "Days since watered")
+        let document = try book.document(of: #require(book.room(named: "Plants")))
+        let read = try #require(TrackedReading.read(document, bind: bind))
+        #expect(read.value == 6 && read.unit == "days" && read.line == "Fern, then Orchid")
+        #expect(read.caption == "Days since watered" && read.fact == "Fern, 6 days")
+        #expect(read.details.map(\.value) == ["Fern", "Dec 20", "5"])
+        let number = try #require(document.part("number"))
+        #expect(bind.number(for: number) == 6)
         #expect(document.part("doors")?.text("summary") == "waterEvery")
         let kind = try #require(store.classDef(named: "Plant"))
         let fern = try #require(store.objects(of: kind).first { $0.title == "Fern" })
@@ -128,11 +225,11 @@ struct StartTrackingTests {
 
     @Test func aRoomInUseIsLeftAloneAndTheNextKindGetsItsOwn() throws {
         try engine.perform(plants, by: .tess)
-        let chart = try #require(book.room(named: "Chart room"))
-        let first = book.document(of: chart)
+        let garden = try #require(book.room(named: "Plants"))
+        let first = book.document(of: garden)
         let made = try engine.perform(coffee, by: .tess)
         #expect(made.output.roomName == "Coffee" && book.room(named: "Coffee") != nil)
-        #expect(book.document(of: chart) == first)
+        #expect(book.document(of: garden) == first)
     }
 
     @Test func everyStarterRoomPassesTheRoomsOwnRules() throws {
@@ -154,6 +251,8 @@ struct StartTrackingTests {
             for text in book.document(of: room).parts.compactMap({ $0.text("text") ?? $0.text("label") }) {
                 #expect(!text.hasSuffix("."), "\(text)")
             }
+            let read = try #require(TrackedReading.read(book.document(of: room), bind: bind))
+            #expect(read.value == nil && read.isEmpty && !read.line.isEmpty && !read.line.contains("{"))
         }
     }
 
@@ -161,9 +260,9 @@ struct StartTrackingTests {
         try engine.perform(StartTracking(kind: "Board game", title: "Board games", shape: .things,
                                          fields: [TrackedField(name: "Players", kind: .number)],
                                          first: [TrackedEntry(title: "Azul", values: ["Players": "4"])]), by: .tess)
-        let document = try book.document(of: #require(book.room(named: "Chart room")))
-        let row = try #require(document.part("row"))
-        #expect(bind.rows(for: row).map(\.title) == ["Azul"])
+        let document = try book.document(of: #require(book.room(named: "Board games")))
+        let read = try #require(TrackedReading.read(document, bind: bind))
+        #expect(read.value == 4 && read.line == "Azul" && read.details.first?.name == "Board game")
         #expect(RoomDocument.className(of: "Board game where players > 2") == "Board game")
     }
 
@@ -185,8 +284,6 @@ struct StartTrackingTests {
         #expect(refusal(StartTracking(kind: "Film", title: "Films", shape: .things,
                                       fields: [TrackedField(name: "Price", kind: .number)])) == StartTracking.wallLine)
         #expect(!TrackedKind.isWalled("Balance board", in: store) && !TrackedKind.isWalled("Mood", in: store))
-        let many = (0 ..< 9).map { TrackedField(name: "Field \($0)", kind: .text) }
-        #expect(refusal(StartTracking(kind: "Tool", title: "Tools", shape: .things, fields: many)) != nil)
         #expect(refusal(StartTracking(kind: "Mood", title: "Moods", shape: .entries,
                                       fields: [TrackedField(name: "Feeling", kind: .choice, options: ["Good"])])) != nil)
         #expect(store.classDef(named: "Mood") == nil, "a refusal leaves nothing behind")
@@ -239,7 +336,7 @@ struct StartTrackingTests {
         try engine.perform(coffee, by: .tess)
         let added = try engine.perform(LogThing(kind: "coffees", values: ["Cups": "1 cup"]), by: .tess)
         #expect(added.output.isNew && added.record.receipt == "Coffee, added")
-        let room = try #require(book.room(named: "Chart room"))
+        let room = try #require(book.room(named: "Coffee"))
         let number = try #require(book.document(of: room).part("number"))
         #expect(bind.number(for: number) == 3)
         engine.undo(added.record)
@@ -316,7 +413,7 @@ struct TrackingJobTests {
         }
         #expect(record.state == .pending && output.title == "Coffee" && output.entries.count == 1)
         #expect(record.actor == .tess)
-        #expect(RoomHistory.entries(of: "Chart room", engine: engine).first?.note == "Track my coffee, how many cups")
+        #expect(RoomHistory.entries(of: "Coffee", engine: engine).first?.note == "Track my coffee, how many cups")
         engine.undo(record)
         #expect(store.classDef(named: "Coffee") == nil)
     }

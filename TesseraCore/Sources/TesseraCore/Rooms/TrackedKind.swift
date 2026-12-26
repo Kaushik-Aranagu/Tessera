@@ -25,8 +25,13 @@ public struct TrackedField: Codable, Equatable, Sendable {
     /// For a choice: what it can be.
     public var options: [String]
     public var reads: Reads
+    /// The word of his that named it, so it can be seen going to its place. Never kept.
+    public var word: String?
 
-    public init(name: String, kind: FieldKind, unit: String? = nil, options: [String] = [], reads: Reads = .none) {
+    public init(name: String, kind: FieldKind, unit: String? = nil, options: [String] = [], reads: Reads = .none,
+                word: String? = nil)
+    {
+        self.word = word
         self.name = name
         self.kind = kind
         self.unit = unit
@@ -57,7 +62,8 @@ public enum TrackedKind {
     static let whenKey = "when"
     /// The kinds of field a sentence can make. Amounts are numbers with a unit, so a total always adds up.
     public nonisolated static let fieldKinds: [FieldKind] = [.text, .number, .bool, .date, .choice]
-    nonisolated static let maxFields = 8
+    /// What he may keep about one thing; "when" comes on top.
+    nonisolated static let maxFields = 6
     nonisolated static let maxOptions = 12
     nonisolated static let maxNameLength = 40
     nonisolated static let maxTextLength = 500
@@ -240,14 +246,14 @@ public enum TrackedKind {
     }
 }
 
-/// The room a kind starts with, from its shape and its fields. It only ever reads: a room that may write waits for
-/// his Allow, so a write is something he asks for later. Every part is one the kit already draws, and he changes any of
-/// it by saying so.
+/// The room a kind starts with, from its shape and its fields (sheet 396's table). It only ever reads: a room that may
+/// write waits for his Allow, so a write is something he asks for later. He changes any of it by saying so.
 public enum StarterRoom {
-    /// `title` is the room's word ("Plants"); `glyph` one of `RoomKit.glyphs`, or nil for none.
+    /// `title` is the room's word ("Lent books"); `glyph` one of `RoomKit.glyphs`, or nil for none.
     @MainActor
     public static func patch(room: String, title: String, glyph: String?, classDef: ClassDef,
-                             fields: [(field: TrackedField, key: String)], shape: TrackedShape) -> RoomPatch
+                             fields: [(field: TrackedField, key: String)], shape: TrackedShape,
+                             color: String? = nil) -> RoomPatch
     {
         let kind = classDef.name
         var steps: [RoomPatch.Step] = [
@@ -256,73 +262,63 @@ public enum StarterRoom {
         func add(_ id: String, _ part: String, _ place: String, _ props: [String: RawJSON], bind: Bool = true) {
             steps.append(.init(op: "add", id: id, kind: part, place: place, props: props, bind: bind ? kind : nil))
         }
+        var number: [String: RawJSON] = ["way": .string("block")]
         let numbers = fields.filter { $0.field.kind == .number }
-        // "Last watered" is a wait that grows; any other date is not something a room can rank by yet.
-        let last = fields.first { $0.field.kind == .date && $0.key.lowercased().hasPrefix("last") }
-
-        switch shape {
-        case .entries:
-            let newest = "-\(TrackedKind.whenKey)"
-            add("line", "line", "switcher", ["text": .string("Last one, {top}")])
-            if let lead = numbers.first(where: { $0.field.reads != .none }) {
-                let isTotal = lead.field.reads == .total
-                var props: [String: RawJSON] = [
-                    "field": .string(lead.key), "agg": .string(isTotal ? "sum" : "avg"),
-                    "label": .string(isTotal ? "\(lead.field.name) so far" : "\(lead.field.name), on average"),
-                ]
-                if let unit = lead.field.unit, unit.caseInsensitiveCompare(lead.field.name) != .orderedSame {
-                    props["unit"] = .string(unit)
-                }
-                add("number", "number", "keystone", props)
-            } else {
-                add("number", "number", "keystone", ["agg": .string("count"), "label": .string("\(title) so far")])
+        let day = fields.first { $0.field.kind == .date && $0.key != TrackedKind.whenKey }
+        if shape == .things, let day {
+            number["field"] = .string(day.key)
+            number["agg"] = .string("days")
+        } else if let lead = numbers.first(where: { $0.field.reads != .none }) ?? numbers.first {
+            number["field"] = .string(lead.key)
+            switch (shape, lead.field.reads) {
+            case (.entries, .total):
+                number["agg"] = .string("sum")
+                number["span"] = .string("today")
+            case (.entries, .average): number["agg"] = .string("avg")
+            case (.entries, .none): number["agg"] = .string("latest")
+            case (.things, _): number["agg"] = .string("max")
             }
-            if let shown = numbers.first {
-                add("recent", "list", "widget", ["big": .string(shown.key), "small": .string("title"),
-                                                 "sort": .string(newest), "max": .number(4)])
-            }
-        case .things:
-            if let last {
-                let longest = "-daysSince(\(last.key))"
-                add("line", "line", "switcher", ["text": .string("{top} has waited longest")])
-                add("row", "row", "keystone", ["big": .string(last.key), "small": .string("title"),
-                                               "sort": .string(longest), "max": .number(4)])
-                add("top", "top", "keystone", ["on": .string("row"), "field": .string(last.key)],
-                    bind: false)
-                add("caption", "line", "caption", ["text": .string("Days since \(waited(last.field.name))")],
-                    bind: false)
-                add("doors", "doors", "dial", [:])
-            } else if let lead = numbers.first {
-                add("line", "line", "switcher", ["text": .string("{count} here so far")])
-                add("row", "row", "keystone", ["big": .string(lead.key), "small": .string("title"),
-                                               "sort": .string("-\(lead.key)"), "max": .number(4)])
-                add("caption", "line", "caption", ["text": .string(measured(lead.field))], bind: false)
-                add("doors", "doors", "dial", [:])
-            } else {
-                add("number", "number", "keystone", ["agg": .string("count"), "label": .string("\(title) so far")])
-                add("doors", "doors", "dial", [:])
-            }
-            // A door says one more thing about each: the first field the row above doesn't already show.
-            let shown = last?.key ?? numbers.first?.key
-            if let index = steps.firstIndex(where: { $0.id == "doors" }),
-               let more = fields.first(where: { $0.key != shown && $0.field.kind != .bool })
-            {
-                steps[index].props?["summary"] = .string(more.key)
-            }
+        } else {
+            number["agg"] = .string("count")
         }
+        // The word under the unit: what he'd say it was.
+        if let pick = fields.first(where: { [.choice, .text].contains($0.field.kind) })
+            ?? fields.first(where: { $0.field.kind == .bool })
+        {
+            number["pick"] = .string(pick.key)
+        }
+        add("line", "line", "switcher", ["text": .string("{reading}")])
+        add("number", "number", "keystone", number)
+        add("caption", "line", "caption", ["text": .string("{figure}")])
+        add("details", "list", "widget", ["way": .string("latest")])
+        var doors: [String: RawJSON] = [:]
+        if shape == .things, let more = fields.first(where: { $0.key != day?.key && $0.field.kind != .bool }) {
+            // A door says one more thing about each: the first field the number doesn't already show.
+            doors["summary"] = .string(more.key)
+        }
+        add("doors", "doors", "dial", doors)
         if let glyph, RoomKit.glyphs.contains(glyph) {
             add("glyph", "glyph", "glyph", ["symbol": .string(glyph)], bind: false)
+        }
+        if let color {
+            steps.append(.init(op: "look", trait: "color", value: color))
         }
         return RoomPatch(room: room, say: "\(title), made", ops: steps)
     }
 
-    /// "Last watered" is counted as "watered".
-    private static func waited(_ name: String) -> String {
-        let words = name.split(separator: " ").dropFirst().joined(separator: " ")
-        return words.isEmpty ? name.lowercased() : words.lowercased()
-    }
-
-    private static func measured(_ field: TrackedField) -> String {
-        field.unit.map { "\(field.name), in \($0)" } ?? field.name
+    /// The color a new thing takes: the one asked for when it is free, else the first free one (sheet 400).
+    @MainActor
+    public static func color(_ wanted: String?, in book: RoomBook) -> String {
+        let made = book.rooms().sorted { $0.createdAt < $1.createdAt }.map { book.document(of: $0).color }
+            .filter(RoomKit.madeColors.contains)
+        let free = RoomKit.madeColors.filter { !made.contains($0) }
+        if let wanted, free.contains(wanted) {
+            return wanted
+        }
+        // All six used: they go round again, and never the same as the one beside it.
+        return free.first ?? RoomKit.madeColors.min { left, right in
+            let (a, b) = (made.lastIndex(of: left) ?? -1, made.lastIndex(of: right) ?? -1)
+            return a < b
+        } ?? "slate"
     }
 }

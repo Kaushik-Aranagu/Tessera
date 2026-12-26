@@ -111,6 +111,12 @@ public struct RoomBind {
         case "avg": return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         case "min": return values.min()
         case "max": return values.max()
+        case "days":
+            // The longest wait.
+            return rows.compactMap { $0.date(field) }.min().map { date in
+                Double(max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                                      to: calendar.startOfDay(for: now())).day ?? 0))
+            }
         case "latest":
             return rows.compactMap { row in row.date(field).map { ($0, row.number(field)) } }
                 .max { $0.0 < $1.0 }?.1
@@ -130,6 +136,11 @@ public struct RoomBind {
         }
         let rows = rows(for: RoomPart(id: part.id, kind: "row", place: part.place, props: props, bind: part.bind))
         var out = text
+        if let document, text.contains("{reading}") || text.contains("{figure}") {
+            let reading = TrackedReading.read(document, bind: self)
+            out = out.replacingOccurrences(of: "{reading}", with: reading?.line ?? "")
+                .replacingOccurrences(of: "{figure}", with: reading?.caption ?? "")
+        }
         out = out.replacingOccurrences(of: "{count}", with: String(rows.count))
         out = out.replacingOccurrences(of: "{top}", with: rows.first?.title ?? "")
         for (key, value) in rows.first?.values ?? [:] {

@@ -13,6 +13,16 @@ public struct StartTracking: EngineAction {
         public let roomName: String
         public let title: String
         public let entries: [UUID]
+        /// His words that decided something, in the order he said them, and the place each one goes to.
+        public let found: [FoundWord]
+        /// He named more details than one thing keeps: the ones left out.
+        public let left: [String]
+    }
+
+    /// A word of his and the place in the room it became.
+    public struct FoundWord: Equatable, Sendable {
+        public let word: String
+        public let place: String
     }
 
     public static let descriptor = ActionDescriptor(
@@ -24,13 +34,13 @@ public struct StartTracking: EngineAction {
             .init("fields", .json, "name, kind, unit, options and reads"),
             .init("first", .json, "What he already said: a title and values by field name"),
             .init("glyph", .string, "One of the room kit's symbols", required: false),
-            .init("room", .string, "The room he is talking to", required: false),
+            .init("color", .string, "One of the room colors for things he makes", required: false),
             .init("sentence", .string, "What he said", required: false),
         ],
         isOfferedToModel: false
     )
 
-    /// The room he builds by talking. An empty one is filled; a room already in use is left alone.
+    /// The room he says new things in. It stays the empty one: what he makes gets a room of its own (sheet 395).
     public static let chartRoom = "Chart room"
 
     public var kind: String
@@ -39,11 +49,11 @@ public struct StartTracking: EngineAction {
     public var fields: [TrackedField]
     public var first: [TrackedEntry]
     public var glyph: String?
-    public var room: String?
+    public var color: String?
     public var sentence: String?
 
     public init(kind: String, title: String, shape: TrackedShape, fields: [TrackedField], first: [TrackedEntry] = [],
-                glyph: String? = nil, room: String? = nil, sentence: String? = nil)
+                glyph: String? = nil, color: String? = nil, sentence: String? = nil)
     {
         self.kind = kind
         self.title = title
@@ -51,7 +61,7 @@ public struct StartTracking: EngineAction {
         self.fields = fields
         self.first = first
         self.glyph = glyph
-        self.room = room
+        self.color = color
         self.sentence = sentence
     }
 
@@ -73,7 +83,7 @@ public struct StartTracking: EngineAction {
             throw TrackRefusal(line: TrackedKind.isHis(taken) ? "\(taken.name) is already here, so add to it instead"
                 : "Tessera already keeps \(roomTitle.lowercased())")
         }
-        let checked = try Self.checked(fields, shape: shape, in: store)
+        let (checked, left) = try Self.checked(fields, shape: shape, in: store)
         guard first.count <= Self.maxFirst else {
             throw TrackRefusal(line: "That's more than \(Self.maxFirst) at once")
         }
@@ -91,7 +101,27 @@ public struct StartTracking: EngineAction {
         let entries = try first.map { try TrackedKind.add($0, to: classDef, in: &transaction).id }
 
         let landed = try starter(classDef, title: roomTitle, fields: made, in: &transaction)
-        return Output(kind: classDef.id, room: landed.id, roomName: landed.name, title: roomTitle, entries: entries)
+        return Output(kind: classDef.id, room: landed.id, roomName: landed.name, title: roomTitle, entries: entries,
+                      found: found(made), left: left)
+    }
+
+    /// Only words he really said fly, each once, and only as whole words.
+    private func found(_ fields: [(field: TrackedField, key: String)]) -> [FoundWord] {
+        let said = (sentence ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let lead = fields.first { $0.field.kind == .number }?.key
+        var out: [(index: Int, word: FoundWord)] = []
+        func add(_ word: String?, _ place: String) {
+            guard let word = word?.lowercased(), let index = said.firstIndex(of: word),
+                  !out.contains(where: { $0.index == index }) else { return }
+            out.append((index, FoundWord(word: word, place: place)))
+        }
+        for word in said where TrackedKind.singular(word) == TrackedKind.singular(kind) {
+            add(word, "title")
+        }
+        for (field, key) in fields {
+            add(field.word, key == lead ? "keystone" : "widget")
+        }
+        return out.sorted { $0.index < $1.index }.map(\.word)
     }
 
     static let maxFirst = 20
@@ -111,14 +141,15 @@ public struct StartTracking: EngineAction {
     /// Money, body facts and secrets have their own rooms and their own rules about where they may go. A kind he makes
     /// can't carry those yet, so it is refused rather than kept with fewer walls.
     public static let wallLine = "Money and health have their own rooms, so I can't keep that as a new kind yet"
-    public static let secretLine = "I don't keep passwords"
+    public static let secretLine = "I can't keep that here"
 
     /// His fields with their keys, checked. The object's own name is never a field, and a moment always has its when.
     @MainActor
     private static func checked(_ fields: [TrackedField], shape: TrackedShape, in store: ObjectStore) throws
-        -> [(TrackedField, String)]
+        -> (kept: [(TrackedField, String)], left: [String])
     {
         var out: [(TrackedField, String)] = []
+        var left: [String] = []
         for raw in fields {
             var field = raw
             field.name = KindRules.capitalized(field.name.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -147,15 +178,16 @@ public struct StartTracking: EngineAction {
                 key += "Value"
             }
             guard !out.contains(where: { $0.1.lowercased() == key.lowercased() }) else { continue }
+            guard out.count < TrackedKind.maxFields else {
+                left.append(field.name)
+                continue
+            }
             out.append((field, key))
         }
         if shape == .entries, !out.contains(where: { $0.1 == TrackedKind.whenKey }) {
             out.append((TrackedField(name: "When", kind: .date), TrackedKind.whenKey))
         }
-        guard out.count <= TrackedKind.maxFields else {
-            throw TrackRefusal(line: "That's more than \(TrackedKind.maxFields) things to note about each one")
-        }
-        return out
+        return (out, left)
     }
 
     private static func options(of field: TrackedField) throws -> [String] {
@@ -173,28 +205,23 @@ public struct StartTracking: EngineAction {
         return options
     }
 
-    /// The starter room, written through the validator every room goes through: into the room he is talking to while
-    /// that one is empty, else into a room of the kind's own.
+    /// The starter room, always the kind's own, written through the validator every room goes through.
     @MainActor
     private func starter(_ classDef: ClassDef, title: String, fields: [(field: TrackedField, key: String)],
                          in transaction: inout Transaction) throws -> (id: UUID, name: String)
     {
         let book = RoomBook(store: transaction.store, classes: transaction.classes)
-        let talkingTo = room?.trimmingCharacters(in: .whitespaces) ?? Self.chartRoom
-        let current = book.room(named: talkingTo)
-        let isEmpty = current.map { book.document(of: $0).parts.isEmpty } ?? true
-        let name = isEmpty ? talkingTo : Self.free([title, "\(title) room"], in: book)
-        let object = isEmpty ? current : nil
-        let document = object.map(book.document(of:)) ?? RoomDocument(name: name)
+        let name = Self.free([title, "\(title) room"], in: book)
+        let document = RoomDocument(name: name)
         let patch = StarterRoom.patch(room: name, title: title, glyph: glyph, classDef: classDef, fields: fields,
-                                      shape: shape)
+                                      shape: shape, color: StarterRoom.color(color, in: book))
         switch RoomPatchValidator(store: transaction.store, classes: transaction.classes)
             .validate(patch, against: document)
         {
         case let .refused(reason):
             throw TrackRefusal(line: reason)
         case let .ok(after, _):
-            let made = try object ?? transaction.create(transaction.classDef(.room), title: name)
+            let made = try transaction.create(transaction.classDef(.room), title: name)
             try PatchRoom.write(after, over: document, on: made, in: &transaction)
             return (made.id, name)
         }
