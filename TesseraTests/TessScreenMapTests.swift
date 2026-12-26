@@ -98,7 +98,7 @@ struct TessScreenMapTests {
 
     @Test func bridgesSixScenePlacesEachSayOnlyTheirOwn() throws {
         let model = model()
-        let task = try #require(try model.engine.perform(CreateTask(title: "Pack the charger"), by: .user).output)
+        let task = try model.engine.perform(CreateTask(title: "Pack the charger"), by: .user).output
         let screen = BridgeRoomContent().screen(for: .landing("bridge"), state: RoomState())
         let thing = TessShown(id: "thing", object: task.id, name: "Pack the charger")
         let places: [Place] = [.title, .switcher, .keystone, .widget, .dial, .actionWord]
