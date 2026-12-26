@@ -260,11 +260,13 @@ extension PurseRoomContent.Facts {
         let hasIncome = (month.solid.max() ?? 0) > 0
         return [
             WidgetItem(id: "yours", header: "Still yours", big: figure(month.solid.last ?? 0), bigIsNumber: true,
-                       middle: "in minus out this month", small: "The solid line", strikeable: false),
+                       middle: "in minus out this month", small: "The solid line", bigColor: LandingAccent.money,
+                       strikeable: false),
             WidgetItem(id: "today", header: "Today", big: figure(today), bigIsNumber: true, middle: "spent today",
-                       small: "Every spend a tick down", strikeable: false),
+                       small: "Every spend a tick down", bigColor: LandingAccent.money, strikeable: false),
             WidgetItem(id: "month", header: "This month", big: figure(spend.solid.last ?? 0), bigIsNumber: true,
-                       middle: "spent so far", small: "The dashed line is this pace", strikeable: false),
+                       middle: "spent so far", small: "The dashed line is this pace", bigColor: LandingAccent.money,
+                       strikeable: false),
         ].filter { hasIncome || $0.id != "yours" }
     }
 

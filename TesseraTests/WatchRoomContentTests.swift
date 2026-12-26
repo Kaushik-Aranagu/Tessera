@@ -34,13 +34,13 @@ struct WatchRoomContentTests {
 
     private let content = WatchRoomContent(facts: Self.facts)
 
-    @Test func openingAGroveLeavesTheWoodlandTitleCaptionAndFootUntouched() {
+    @Test func openingAGroveLeavesTheWoodlandTitleAndFootUntouched() {
         let landing = content.screen(for: .landing("watch"), state: RoomState())
         let door = content.screen(for: .door("watch", "today"), state: RoomState())
         let plan = PlaceMove.plan(from: landing, to: door)
         #expect(plan[.keystone] == .untouched)
         #expect(plan[.title] == .untouched)
-        #expect(plan[.caption] == .untouched)
+        #expect(plan[.caption] == .move)
         #expect(plan[.actionWord] == .untouched)
         #expect(plan[.navWord] == .move)
         #expect(plan[.doorTitle] == .enter)

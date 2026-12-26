@@ -98,8 +98,8 @@ enum RankedLayout {
     static let titleRange: ClosedRange<CGFloat> = 17 ... 34
     static let valueRatio: CGFloat = 0.82
     static let unitFloor: CGFloat = 10
-    /// The mix of the room colour with ink for the first row (58% ink).
-    static let firstRowInk = 0.58
+    /// The mix of the room colour with ink for the first row (42% ink).
+    static let firstRowInk = 0.42
     /// Gap between a title and its value.
     static let gap: CGFloat = 12
 
@@ -273,7 +273,8 @@ private struct LevelRowView: View {
     var body: some View {
         let ink = RankedLayout.color(for: row, index: index, accent: accent)
         Button(action: open) {
-            HStack(alignment: .center, spacing: RankedLayout.gap) {
+            // The value sits on the title's line, not between the title and its sub line.
+            HStack(alignment: .firstTextBaseline, spacing: RankedLayout.gap) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.title)
                         .font(.custom("Figtree", fixedSize: layout.titleSize).weight(index == 0 ? .bold : .semibold))

@@ -144,6 +144,8 @@ extension GalleyPages {
         var words: [String] = []
         if recipe.canMake {
             words.append("all \(recipe.needed) things here")
+        } else if recipe.here == 0, recipe.needed > 0 {
+            words.append("need all \(recipe.needed)")
         } else if !recipe.item.shorts.isEmpty {
             words.append("need \(joined(recipe.item.shorts))")
         }

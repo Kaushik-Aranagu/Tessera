@@ -140,7 +140,7 @@ struct RankedPageElement: TesseraElement {
                                               size: layout.subSize, ink: .ink2))
             }
             if valueWidth > 0 {
-                let valueTop = layout.rect.minY + (layout.rect.height - layout.valueSize * 1.25) / 2
+                let valueTop = top + (titleHeight - layout.valueSize * 1.25) / 2
                 let valueOnly = valueWidth - unitWidth
                 render.runs.append(ElementRun(text: row.value,
                                               rect: CGRect(x: layout.rect.maxX - valueWidth, y: valueTop,

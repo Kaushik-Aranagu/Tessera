@@ -30,7 +30,7 @@ struct WatchPagesTests {
 
     @Test func rowsSayTheirState() {
         let thirsty = WatchPages.row(item("Journal", thirsty: true), now: now, calendar: calendar)
-        #expect(thirsty.value == "thirsty" && thirsty.state == .late && thirsty.sub == "Every day")
+        #expect(thirsty.value == "thirsty" && thirsty.state == .late && thirsty.sub == "Not done yet")
         let next = WatchPages.row(item("Walk", minute: 1080), now: now, calendar: calendar)
         #expect(next.value == "6:00" && next.sub == "Around 6:00 pm")
         var hidden = item("Private routine", minute: 1080)

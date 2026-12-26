@@ -125,15 +125,20 @@ struct WatchRoomContent: RoomContent {
             let woodland = RoutinesWoodlandFacts(front: front, notNow: RoutinesNotNow.ids(on: today))
             var facts = Self()
             facts.woodland = woodland
-            facts.entries = front.items.map { item in
-                WatchWords.Entry(name: item.name, minute: item.usual?.startMinuteOfDay, done: item.doneAt != nil,
-                                 due: front.todayIDs.contains(item.id)
-                                     || WoodlandLog.isDue(today: today, daily: item.daily, weekdays: item.weekdays))
-            }
             facts.doors = doors(woodland, scheme: scheme)
-            facts.widget = WatchWords.widget(woodland, wine: WatchRoomContent.wine)
             let items = items(woodland, front: front, model: model, now: now)
             facts.items = items
+            let landing = WatchPages.landing(items, accent: WatchRoomContent.accent, wine: WatchRoomContent.wine)
+            facts.entries = landing.entries
+            facts.widget = landing.widget.isEmpty ? WatchWords.widget(woodland, wine: WatchRoomContent.wine)
+                : landing.widget
+            facts.doors = facts.doors.map { door in
+                guard door.id == "today" else { return door }
+                var door = door
+                door.count = landing.count > 0 ? "\(landing.count)" : nil
+                door.lines = landing.lines
+                return door
+            }
             facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
                 ($0, WatchPages.page($0, items: items, now: now))
             })

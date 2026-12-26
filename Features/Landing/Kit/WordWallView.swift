@@ -69,7 +69,12 @@ struct WordWallView: View {
     }
 
     private func color(_ index: Int) -> Color {
-        Color(hex: (scheme == .dark ? Self.dark : Self.light)[index % WordWallLayout.colorCount])
+        Self.color(index, scheme: scheme)
+    }
+
+    /// The color of a brick's slot, for a room that names one of its words elsewhere.
+    static func color(_ index: Int, scheme: ColorScheme) -> Color {
+        Color(hex: (scheme == .dark ? dark : light)[index % WordWallLayout.colorCount])
     }
 
     /// One flip every 5 s (0.8 s long); a swap and re-pack every 40 s. Nothing runs under Reduce Motion.

@@ -20,6 +20,7 @@ struct LedgerBody: ItemBodyKind {
     static let rowHeight: CGFloat = 44
     static let dateWidth: CGFloat = 78
     static let amountWidth: CGFloat = 90
+    static let aboutWidth: CGFloat = 36
 
     func render(in frame: CGRect, scale: CGFloat) -> ElementRender {
         var render = ElementRender()
@@ -35,9 +36,18 @@ struct LedgerBody: ItemBodyKind {
                                           size: 14 * scale, ink: .ink2))
             render.runs.append(ElementRun(text: row.what, rect: CGRect(x: frame.minX + Self.dateWidth, y: top,
                                                                        width: frame.width - Self.dateWidth
-                                                                           - Self.amountWidth, height: height),
+                                                                           - Self.amountWidth - Self.aboutWidth,
+                                                                       height: height),
                                           size: 17 * scale, ink: .ink2, isTarget: true))
             if !row.amount.isEmpty {
+                render.runs.append(ElementRun(text: "about",
+                                              rect: CGRect(
+                                                  x: frame.maxX - Self.amountWidth - Self.aboutWidth + 2,
+                                                  y: top,
+                                                  width: 34,
+                                                  height: height
+                                              ),
+                                              size: 13 * scale, ink: .ink2))
                 render.runs.append(ElementRun(text: row.amount,
                                               rect: CGRect(x: frame.maxX - Self.amountWidth, y: top,
                                                            width: Self.amountWidth, height: height),
@@ -96,6 +106,12 @@ struct LedgerBodyView: View {
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 8)
+                if !row.amount.isEmpty {
+                    Text("about")
+                        .font(.custom("Figtree", fixedSize: 13 * scale))
+                        .foregroundStyle(Theme.Colors.inkSecondary)
+                        .padding(.trailing, 3)
+                }
                 Text(row.amount)
                     .font(.custom("Outfit", fixedSize: 20 * scale).weight(.light))
                     .foregroundStyle(Theme.Colors.ink)

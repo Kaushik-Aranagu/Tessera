@@ -41,6 +41,12 @@ struct PurseSeries: Equatable {
         return (low - span * 0.08) ... (high + span * 0.08)
     }
 
+    /// The same series with another dashed line.
+    func forecasting(_ forecast: [Double]) -> PurseSeries {
+        PurseSeries(name: name, shape: shape, solid: solid, forecast: forecast, prior: prior, floor: floor,
+                    daysInMonth: daysInMonth)
+    }
+
     /// Builds a series from daily nets (in minus out for a balance; out for a flow), day 1 first.
     static func build(name: String, shape: Shape, daily: [Double], today: Int, daysInMonth: Int,
                       priorDaily: [Double], floor: Double? = nil) -> PurseSeries

@@ -343,8 +343,28 @@ final class PurseRoomDriver: ShellRoomDriver {
 
     func scene(_ key: String) -> AnyView? {
         guard key == PurseRoomContent.sceneKey, let facts, let navigator else { return nil }
-        return AnyView(PurseIndexView(categories: facts.categories, category: navigator.binding(\.dialFocus),
-                                      index: navigator.binding(\.keystonePage)))
+        // Behind a door the chart is that door's; on a kind's page it is that kind's line.
+        let dial = navigator.binding(\.dialFocus), page = navigator.binding(\.keystonePage)
+        let category = Binding<Int> {
+            let route = navigator.route
+            guard route.level > 0 else { return dial.wrappedValue }
+            return facts.categories.firstIndex { $0.id == route.door } ?? dial.wrappedValue
+        } set: { next in
+            let route = navigator.route
+            if route.level > 0, facts.categories.indices.contains(next) {
+                navigator.replace(.door(PurseRoomContent.room, facts.categories[next].id))
+            } else {
+                dial.wrappedValue = next
+            }
+        }
+        let index = Binding<Int> {
+            guard let kind = navigator.route.item?.dropFirst("kind:".count),
+                  let kinds = facts.categories.first(where: { $0.id == "kinds" }),
+                  let found = kinds.indices.firstIndex(where: { $0.name == String(kind) })
+            else { return page.wrappedValue }
+            return found
+        } set: { page.wrappedValue = $0 }
+        return AnyView(PurseIndexView(categories: facts.categories, category: category, index: index))
     }
 
     func entered(navigator: ShellNavigator) {

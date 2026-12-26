@@ -201,7 +201,7 @@ enum WatchPages {
         } else if item.thirsty {
             row.value = "thirsty"
             row.state = .late
-            row.sub = item.lastRun.map { "Last time on \(weekday($0, calendar: calendar))" } ?? rhythm(item)
+            row.sub = item.lastRun.map { "Last time on \(weekday($0, calendar: calendar))" } ?? "Not done yet"
         } else if !item.dueToday {
             row.sub = rhythm(item)
             row.value = nextDay(item, after: now, calendar: calendar).map { String($0.prefix(3)) } ?? ""
@@ -213,6 +213,37 @@ enum WatchPages {
             row.sub = rhythm(item)
         }
         return row
+    }
+
+    /// The landing's needs, widget and Today count, all from the Today door's own list so they never disagree.
+    static func landing(_ items: [Item], accent: Color, wine: Color)
+        -> (entries: [WatchWords.Entry], widget: [WidgetItem], lines: [String], count: Int)
+    {
+        let today = ordered(members(of: "today", in: items))
+        let entries = today.map { WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done) }
+        let open = today.filter { !$0.done && $0.pausedUntil == nil }
+        let done = today.count(where: \.done)
+        var widget: [WidgetItem] = []
+        if let next = open.first(where: { !$0.thirsty && $0.minute != nil }) ?? open.first(where: { !$0.thirsty }) {
+            widget.append(WidgetItem(
+                id: next.id.uuidString, header: "Next", big: WatchWords.bigFit(next.name),
+                middle: next.minute.map { "Starts around \(RoutinesLandingWords.clock($0))" } ?? "Any time today",
+                small: "Tap to open it", bigColor: accent, strikeable: false
+            ))
+        }
+        if let thirsty = open.first(where: \.thirsty) {
+            widget.append(WidgetItem(id: thirsty.id.uuidString, header: "Thirsty", big: WatchWords.bigFit(thirsty.name),
+                                     middle: "Needs a little care", small: "Hold its tree to water it",
+                                     bigColor: wine, strikeable: false))
+        }
+        if !today.isEmpty {
+            widget.append(WidgetItem(id: "tally", header: "Today", big: "\(done)", bigIsNumber: true,
+                                     middle: "tended today",
+                                     small: open.isEmpty ? "All kept" : "\(open.count) still to tend",
+                                     bigColor: accent, strikeable: false))
+        }
+        let lines = today.isEmpty ? [] : ["\(open.count) to tend", "\(done) tended"]
+        return (entries, widget, lines, today.count)
     }
 
     /// "Every day", "Thursdays", "Every week".

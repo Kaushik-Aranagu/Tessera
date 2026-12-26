@@ -148,6 +148,27 @@ struct NotesLandingPage: View {
 
     /// A wall word: the title cut on a whole word at 14 characters, then stepped back past trailing small words
     /// and punctuation (228). Never "...", never an empty word.
+    /// A title for a single line that shrinks to fit: whole when it is short, else cut where a phrase ends.
+    static func phrase(_ title: String, max: Int = 22) -> String {
+        let plain = title.replacingOccurrences(of: "@", with: "")
+        guard plain.count > max else { return plain }
+        let words = plain.split(separator: " ").map(String.init)
+        var best: Int?
+        var length = -1
+        for (index, word) in words.enumerated() {
+            length += word.count + 1
+            if length > max {
+                break
+            }
+            let next = index + 1 < words.count ? words[index + 1].lowercased() : ""
+            if word.last.map({ ",;:.".contains($0) }) == true || Self.small.contains(next) {
+                best = index
+            }
+        }
+        guard let best else { return short(plain) }
+        return words[...best].joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:."))
+    }
+
     /// The Log's own colour, violet, his pick Oct 27 (5B2277 / BB70E1).
     static func plum(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: 0xBB70E1) : Color(hex: 0x5B2277)
