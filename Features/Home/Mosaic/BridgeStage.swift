@@ -96,7 +96,7 @@ final class BridgeStage {
 
     // MARK: Faces and the board's Now
 
-    /// Home 236: what the faces draw this minute. The weather is the device's sample until Core's source is allowed;
+    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is none;
     /// the workout is only whether one is going, its length and its rest; Now is the board's own latest line.
     func updateFaces(backdrop: MosaicBackdrop, read: MosaicFacts, at now: Date) {
         guard let model else { return }
@@ -110,7 +110,7 @@ final class BridgeStage {
         }
         faces.update(
             MosaicFaceInputs(scenery: gallery.first, announcement: announcement,
-                             weather: SampleWeatherSource().reading(now: now), workout: workout),
+                             weather: LiveWeather.shared.mosaic(now: now), workout: workout),
             sequence: gallery, on: { MosaicFaceStack.isOn($0) }, now: now
         )
     }
