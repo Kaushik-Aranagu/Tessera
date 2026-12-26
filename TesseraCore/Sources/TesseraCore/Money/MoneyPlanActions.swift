@@ -8,7 +8,8 @@ enum MoneyPlanRules {
     /// A name he gave, or nil when it can't be one.
     static func name(_ text: String) -> String? {
         let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 60, !looksLikeClaudeKey(name), !SecretWords.mentions(name) else { return nil }
+        guard !name.isEmpty, name.count <= 60, !looksLikeClaudeKey(name),
+              !SecretWords.mentions(name) else { return nil }
         return name
     }
 
@@ -26,7 +27,8 @@ enum MoneyPlanRules {
         if orZero, typed.wholeMatch(of: /\s*0+(?:\.0+)?\s*/) != nil {
             return "0"
         }
-        guard let value = PoolRules.positive(typed) else { throw refused(action, "the amount must be a positive number") }
+        guard let value = PoolRules.positive(typed)
+        else { throw refused(action, "the amount must be a positive number") }
         return digits(value)
     }
 
@@ -51,27 +53,38 @@ enum MoneyPlanRules {
         ObjectPrivacy.isPrivateWord(object.title, in: store) ? label : object.title
     }
 
-    /// The spend a payment makes, or the one he already logged, marked as paying `field`.
+    /// What a payment pays, and with what.
+    struct Payment {
+        /// The spend's link to what it paid: "bill" or "debt".
+        let field: String
+        /// A spend he already logged; nil logs a new one.
+        let spend: UUID?
+        let amount: String
+        let currency: String
+        let pool: UUID?
+        let moment: Date
+    }
+
+    /// The spend a payment makes, or the one he already logged, marked as paying `owner`.
     @MainActor
-    static func payment(for owner: ObjectRecord, field: String, spend: UUID?, amount: String, currency: String,
-                        pool: UUID?, at moment: Date, in transaction: inout Transaction,
-                        action: ActionDescriptor) throws -> ObjectRecord
+    static func pay(_ owner: ObjectRecord, _ payment: Payment, in transaction: inout Transaction,
+                    action: ActionDescriptor) throws -> ObjectRecord
     {
         let row: ObjectRecord
-        if let spend {
+        if let spend = payment.spend {
             row = try transaction.object(spend, is: .spend)
             guard transaction.store.linkedObjects("bill", of: row).isEmpty,
                   transaction.store.linkedObjects("debt", of: row).isEmpty
             else { throw refused(action, "that spend already paid something") }
-            guard PoolRules.currencyCode(transaction.store.value("currency", of: row)?.stringValue) == currency
+            guard PoolRules.currencyCode(transaction.store.value("currency", of: row)?.stringValue) == payment.currency
             else { throw refused(action, "that spend is in another currency") }
         } else {
             // The typed digits are the money; the Double beside them is the field every spend has.
-            let value = NSDecimalNumber(decimal: PoolBook.decimal(amount)).doubleValue
-            row = try LogSpend(amount: value, typed: amount, currency: currency, note: owner.title, spentAt: moment,
-                               pool: pool).apply(&transaction)
+            let value = NSDecimalNumber(decimal: PoolBook.decimal(payment.amount)).doubleValue
+            row = try LogSpend(amount: value, typed: payment.amount, currency: payment.currency, note: owner.title,
+                               spentAt: payment.moment, pool: payment.pool).apply(&transaction)
         }
-        try transaction.setLinks(field, on: row, to: [owner])
+        try transaction.setLinks(payment.field, on: row, to: [owner])
         return row
     }
 }
@@ -258,11 +271,10 @@ public struct PayBill: EngineAction {
         guard let owed else { throw MoneyPlanRules.refused(Self.descriptor, "that bill isn't owed then") }
         let typed = try amount.map { try MoneyPlanRules.amount($0, Self.descriptor) }
             ?? MoneyPlanRules.digits(owed.amount)
-        let row = try MoneyPlanRules.payment(
-            for: target, field: "bill", spend: spend, amount: typed, currency: owed.currency,
-            pool: store.linkedObjects("pool", of: target).first.flatMap { $0.isDeleted ? nil : $0.id }, at: when,
-            in: &transaction, action: Self.descriptor
-        )
+        let row = try MoneyPlanRules.pay(target, .init(
+            field: "bill", spend: spend, amount: typed, currency: owed.currency,
+            pool: store.linkedObjects("pool", of: target).first.flatMap { $0.isDeleted ? nil : $0.id }, moment: when
+        ), in: &transaction, action: Self.descriptor)
         try transaction.set("billDue", to: .date(owed.due), on: row)
         return row
     }
@@ -530,11 +542,11 @@ public struct PayDebt: EngineAction {
             throw MoneyPlanRules.refused(Self.descriptor, "how much was it?")
         }
         let typed = try (amount ?? usual).map { try MoneyPlanRules.amount($0, Self.descriptor) } ?? "0"
-        return try MoneyPlanRules.payment(
-            for: target, field: "debt", spend: spend, amount: typed,
+        return try MoneyPlanRules.pay(target, .init(
+            field: "debt", spend: spend, amount: typed,
             currency: PoolRules.currencyCode(store.value("currency", of: target)?.stringValue), pool: pool,
-            at: at ?? transaction.now, in: &transaction, action: Self.descriptor
-        )
+            moment: at ?? transaction.now
+        ), in: &transaction, action: Self.descriptor)
     }
 
     public func summary(in _: ObjectStore) -> String {

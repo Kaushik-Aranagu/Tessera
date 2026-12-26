@@ -30,12 +30,7 @@ struct SampleDataTests {
     @Test func theSampleHasTendedRoutinesAndAFullPurse() throws {
         let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
                               launchDefaults: .testSuite())
-        let clock = ContinuousClock()
-        let whole = clock.measure { DemoData.prepareSample(sample) }
-        let other = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
-                             launchDefaults: .testSuite())
-        let life = clock.measure { SampleLife(model: other, now: AppClock.now).seed() }
-        print("SAMPLETIME whole \(whole) life \(life)")
+        DemoData.prepareSample(sample)
         let now = AppClock.now
         let histories = RoutineHistories(store: sample.store, classes: sample.classes).all(now: now)
         for name in ["Journal", "Read", "Stretch", "Tidy"] {

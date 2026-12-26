@@ -54,11 +54,11 @@ struct MoneyPlanTests {
         #expect(rent.record.receipt == "Rent, added")
         // September is still owed: it is paid first when he says when.
         try engine.perform(PayBill(bill: rent.output.id, at: at(9, 30)), by: .user)
-        #expect(plan().dues(monthOf: at(9, 30)).allSatisfy { $0.isPaid })
+        #expect(!plan().dues(monthOf: at(9, 30)).contains { !$0.isPaid })
         let paid = try engine.perform(PayBill(bill: rent.output.id), by: .user)
         #expect(paid.record.receipt == "Rent, paid" && paid.record.summary == "Bill paid")
         #expect(store.value("typed", of: paid.output)?.stringValue == "1450")
-        #expect(plan().dues(monthOf: at(10, 25)).allSatisfy { $0.isPaid })
+        #expect(!plan().dues(monthOf: at(10, 25)).contains { !$0.isPaid })
         #expect(throws: ActionError.self) {
             try engine.perform(PayBill(bill: rent.output.id, due: at(10, 30)), by: .user)
         }
@@ -218,7 +218,8 @@ struct MoneyPlanTests {
         #expect(Set(shown.map(\.name)) == ["Rent", "Private bill"])
         #expect(shown.first { $0.isPrivate }?.amount == 163)
         for object in [rent.output, care.output, loan.output, index.output] {
-            #expect(ObjectPrivacy.shownLabel(of: object, in: store, classes: engine.classes)?.hasPrefix("Private") == true)
+            #expect(ObjectPrivacy.shownLabel(of: object, in: store, classes: engine.classes)?
+                .hasPrefix("Private") == true)
             #expect(TessAskRouter.isUnnameable(object, classes: engine.classes))
         }
         let names = ["addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "addDebt", "editDebt", "payDebt",
@@ -229,7 +230,10 @@ struct MoneyPlanTests {
         }
         let copy = try JSONEncoder().encode(TesseraExport(context: store.context))
         let text = String(decoding: copy, as: UTF8.self)
-        for word in ["1459", "163\"", "6217", "Therapy", "quokka", "Zanzibar"] {
+        let plain = try JSONEncoder().encode(TesseraExport(context: store.context, maskingPrivate: false))
+        #expect(String(decoding: plain, as: UTF8.self).contains("\"1459\""))
+        // Quoted, as an amount is stored: bare digits also turn up inside ids and times.
+        for word in ["\"1459\"", "\"163\"", "\"6217\"", "Therapy", "quokka", "Zanzibar"] {
             #expect(!text.contains(word), "\(word)")
         }
     }

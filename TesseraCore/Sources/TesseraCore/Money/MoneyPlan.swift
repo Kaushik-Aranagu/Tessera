@@ -234,7 +234,11 @@ public struct MoneyPlan {
             var isOnPlan: Bool?
             if let goal, let target, let began = store.value("goalSetAt", of: pool)?.dateValue, target > began {
                 let from = decimal("goalFromTyped", of: pool)
-                isOnPlan = balance + (monthly ?? 0) >= from + (goal - from) * Self.share(from: began, to: target, at: now)
+                isOnPlan = balance + (monthly ?? 0) >= from + (goal - from) * Self.share(
+                    from: began,
+                    to: target,
+                    at: now
+                )
             }
             let usual = usualMonth(currency: currency) { _ in true }
             return Saving(id: pool.id, name: PoolRules.shown(pool, in: store),
@@ -290,7 +294,7 @@ public struct MoneyPlan {
         let rows = spends()
         let drops = nextDrops()
         return live(.debt).map { debt in
-            let balance = self.balance(ofDebt: debt, rows: rows)
+            let balance = balance(ofDebt: debt, rows: rows)
             let monthly = PoolRules.positive(store.value("monthlyTyped", of: debt)?.stringValue)
             let ends = store.value("endsOn", of: debt)?.dateValue
             var pace: Debt.Pace?

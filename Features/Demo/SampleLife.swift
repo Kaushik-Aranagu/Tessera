@@ -110,7 +110,8 @@ final class SampleLife {
         _ = run(MakeIndex(name: "Badminton", rule: MoneyRule(words: ["badminton"])))
     }
 
-    /// Everyday spends from a week ago back four months, so three full ones stand behind this one: the last week is the sample's own five.
+    /// Everyday spends from a week ago back four months, so three full ones stand behind this one: the last week is the
+    /// sample's own five.
     private func seedSpends(from pool: ObjectRecord) {
         let weekly: [(note: String, amounts: [String], every: Int, offset: Int)] = [
             ("groceries", ["78.40", "64.15", "91.20", "70.05"], 7, 9),
