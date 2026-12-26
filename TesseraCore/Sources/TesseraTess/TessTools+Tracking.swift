@@ -15,7 +15,9 @@ extension TessTools {
 
     private static var fieldSchema: TessSchema {
         .object([
-            ("name", .string("A short name, sentence case, e.g. Cups or Last watered")),
+            ("name", .string("A short plain name, sentence case, e.g. Cups. A day to meet says so: Due back, "
+                    + "Expires, Renews. A day something was done is Last and what was done: Last watered. How often is "
+                    + "what is done and every: Water every, with its unit in days, weeks, months or years")),
             ("kind", .choice(TrackedKind.fieldKinds.map(\.rawValue), "text, number, bool (yes or no), date or choice")),
             ("unit", .string("For a number: its unit, e.g. min, mi or oz; empty otherwise")),
             ("options", .array(.string("For a choice: one thing it can be"))),

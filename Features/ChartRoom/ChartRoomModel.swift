@@ -601,6 +601,10 @@ final class ChartRoomModel {
         }
         let next = nodes
         var places = Set(Place.allCases.filter { now[$0] != next[$0] })
+        // `nodes` fills a bound dial with real doors and `resolve` doesn't, so only a changed doors part counts there.
+        if pending.before.parts(in: .dial) == pending.after.parts(in: .dial) {
+            places.remove(.dial)
+        }
         // An entry changes no part, only what they read, and that is already in the store when they are compared.
         if places.isEmpty, pending.patch.ops.isEmpty {
             places = Set([Place.switcher, .keystone, .widget].filter { next[$0] != nil })
