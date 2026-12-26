@@ -26,6 +26,7 @@ final class DeckRoomDriver: ShellRoomDriver {
     var logOpen = false
     @ObservationIgnored private var facts: DeckRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private weak var navigator: ShellNavigator?
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
         self.model = model
@@ -56,8 +57,7 @@ final class DeckRoomDriver: ShellRoomDriver {
 
     func scene(_ key: String) -> AnyView? {
         guard key == DeckRoomContent.boardKey, let facts, let actions else { return nil }
-        return AnyView(TrainingBlackboard(board: facts.deck.board, openToday: { actions.goTo(.page) },
-                                          openLift: { actions.goTo(.route(.classDef($0))) }))
+        return AnyView(DeckRouting.board(facts, navigator: { [weak self] in self?.navigator }, actions: actions))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
@@ -66,14 +66,21 @@ final class DeckRoomDriver: ShellRoomDriver {
             break
         case .back: return false
         case let .openDoor(id): navigator.push(.door(room, id))
-        case let .openItem(id): DeckRouting.open(id, navigator: navigator, actions: actions)
-        case let .action(id): DeckRouting.step(id, navigator: navigator, actions: actions)
+        case let .openItem(id):
+            DeckRouting.open(id, navigator: navigator, actions: actions, pages: facts?.pages ?? DeckPages())
+        case let .action(id):
+            DeckRouting.step(id, navigator: navigator, actions: actions, pages: facts?.pages ?? DeckPages())
         }
         return true
     }
 
-    func overlay(navigator _: ShellNavigator) -> AnyView {
-        AnyView(ChalkDustHandOver())
+    func entered(navigator: ShellNavigator) {
+        self.navigator = navigator
+    }
+
+    func overlay(navigator: ShellNavigator) -> AnyView {
+        self.navigator = navigator
+        return AnyView(ChalkDustHandOver())
     }
 
     func presenter() -> AnyView {

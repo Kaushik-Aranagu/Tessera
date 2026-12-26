@@ -61,6 +61,22 @@ final class DeckLevelsUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(app.buttons["Back to Bridge"].waitForExistence(timeout: 4), "Back on the landing")
     }
 
+    /// The board and the landing's foot stay inside the Deck: a best goes to that lift, with its door on the way back.
+    func testTheBoardOpensTheDecksOwnPages() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Back to Bridge"].waitForExistence(timeout: 30))
+        let best = app.buttons.matching(NSPredicate(format: "label CONTAINS ' best '"))
+            .firstMatch
+        XCTAssertTrue(best.waitForExistence(timeout: 10), "The board shows a best")
+        best.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["shell.itemTitle"].waitForExistence(timeout: 5), "Its own page")
+        XCTAssertTrue(settled(app).hasPrefix("route deck/2/"))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back to'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["Back to Doors"].waitForExistence(timeout: 5), "Back goes up to its door")
+        app.buttons["Back to Doors"].tap()
+        XCTAssertTrue(app.buttons["Back to Bridge"].waitForExistence(timeout: 5))
+    }
+
     func testAcrossOnTheDoorTitleGoesToTheNextDoor() {
         let app = launch()
         openDoor(app, "Today")

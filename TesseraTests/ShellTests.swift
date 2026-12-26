@@ -75,6 +75,25 @@ struct ShellNavigatorTests {
         #expect(navigator.change == nil)
     }
 
+    @Test func goingStraightToAnItemKeepsTheDoorBetweenAndPlaysOnce() throws {
+        let item = ShellRoute.item("log", "all", "a")
+        let navigator = ShellNavigator(root: landing)
+        navigator.state.dialFocus = 2
+        navigator.go([all, item])
+        #expect(navigator.stack == [landing, all, item])
+        let change = try #require(navigator.change)
+        #expect(change.from == landing && change.to == item && !change.retargeted)
+        // From inside the room the open pages give way, and the landing stays as he left it.
+        navigator.go([.door("log", "new")])
+        #expect(navigator.stack == [landing, .door("log", "new")])
+        navigator.go([.door("log", "new")])
+        #expect(navigator.stack.count == 2, "already there: nothing moves")
+        navigator.go([.door("deck", "today")])
+        #expect(navigator.route.room == "log", "never into a room that isn't open")
+        navigator.pop()
+        #expect(navigator.state.dialFocus == 2)
+    }
+
     @Test func pushingTheCurrentRouteIsIgnored() {
         let navigator = ShellNavigator(root: landing)
         navigator.push(landing)

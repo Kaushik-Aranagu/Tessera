@@ -437,11 +437,10 @@ struct DeckShellHost: View {
         let facts = DeckRoomContent.Facts.load(model: model, scheme: scheme)
         let actions = actions
         ShellView(room: DeckRoomContent(facts: facts), navigator: navigator,
-                  accent: Theme.Colors.Accent.training, act: handle)
+                  accent: Theme.Colors.Accent.training, act: { handle($0, pages: facts.pages) })
             .environment(\.shellScene) { key in
                 guard key == DeckRoomContent.boardKey else { return AnyView(EmptyView()) }
-                return AnyView(TrainingBlackboard(board: facts.deck.board, openToday: { actions.goTo(.page) },
-                                                  openLift: { actions.goTo(.route(.classDef($0))) }))
+                return AnyView(DeckRouting.board(facts, navigator: { navigator }, actions: actions))
             }
             .environment(\.doorSummaryStyle, .chalk)
             .environment(\.shellGlyphRoom, .deck)
@@ -478,7 +477,7 @@ struct DeckShellHost: View {
         }
     }
 
-    private func handle(_ intent: ShellIntent) {
+    private func handle(_ intent: ShellIntent, pages: DeckPages) {
         switch intent {
         case .done, .notNow:
             break
@@ -489,21 +488,43 @@ struct DeckShellHost: View {
                 navigator.pop()
             }
         case let .openDoor(id): navigator.push(.door(DeckRoomContent.room, id))
-        case let .openItem(id): DeckRouting.open(id, navigator: navigator, actions: actions)
-        case let .action(id): DeckRouting.step(id, navigator: navigator, actions: actions)
+        case let .openItem(id): DeckRouting.open(id, navigator: navigator, actions: actions, pages: pages)
+        case let .action(id): DeckRouting.step(id, navigator: navigator, actions: actions, pages: pages)
         }
     }
 }
 
-/// What a tap on a row does in the Deck (sheet 284): on the landing the old targets (a lift, a routine); on a door page
-/// the row's item page; on an item page a sibling replaces it. "More" rows open the old library, stats or today page.
+/// What a tap does in the Deck (sheet 284): on the landing and on the board, the Deck's own page where it has one
+/// (`path`), else the old page; on a door page the row's item page; on an item page a sibling replaces it. "More" rows
+/// open the old library, stats or today page, which have no level yet.
 @MainActor
 enum DeckRouting {
+    /// The blackboard as the shell's keystone, at every level: its headline is Today, a best is that lift.
+    static func board(_ facts: DeckRoomContent.Facts, navigator: @escaping () -> ShellNavigator?, actions: DeckActions)
+        -> TrainingBlackboard
+    {
+        TrainingBlackboard(board: facts.deck.board,
+                           openToday: { navigator()?.go([.door(DeckRoomContent.room, "today")]) },
+                           openLift: { lift in
+                               let id = TrainingWallTarget.exercise(lift).id
+                               guard let navigator = navigator(),
+                                     go(to: id, navigator: navigator, pages: facts.pages)
+                               else {
+                                   return actions.item(id)
+                               }
+                           })
+    }
+
     /// The foot's steps at levels 1 and 2 (the landing's keep `DeckActions.step`). Ask has no page of its own yet:
     /// Tess says how to reach her.
-    static func step(_ id: String, navigator: ShellNavigator, actions: DeckActions?) {
+    static func step(_ id: String, navigator: ShellNavigator, actions: DeckActions?, pages: DeckPages = DeckPages()) {
         let route = navigator.route
         switch id {
+        // The landing's Log and Pick a routine read a door's page; an empty library still opens the old one, where
+        // he can make the first routine.
+        case "log" where route.level == 0,
+             "library" where route.level == 0 && pages.doors["library"]?.rows.isEmpty == false:
+            navigator.go([.door(DeckRoomContent.room, id == "library" ? "library" : "week")])
         case "add":
             switch route.door ?? DeckRoomContent.firstDoor {
             case "today", "week": actions?.step("log")
@@ -516,10 +537,51 @@ enum DeckRouting {
         }
     }
 
-    static func open(_ id: String, navigator: ShellNavigator, actions: DeckActions?) {
+    /// The Deck's own page for a landing item, a best on the board or a foot step, as the levels to it; nil when the
+    /// Deck has none yet, so the caller opens the old page. A lift goes to today's row when it is in today's workout
+    /// (across then turns through the workout), else to its own page under Bests or the Library.
+    static func path(to id: String, pages: DeckPages) -> [ShellRoute]? {
+        let room = DeckRoomContent.room
+        func item(_ door: String, _ row: String) -> [ShellRoute] {
+            [.door(room, door), .item(room, door, row)]
+        }
+        func row(_ door: String, _ target: String) -> LevelRow? {
+            pages.doors[door]?.rows.first { DeckPages.itemKey($0.id) == target }
+        }
+        let best = id.hasPrefix("best:") ? "x:\(id.dropFirst("best:".count))" : id
+        switch TrainingWallTarget(id: best) {
+        case let .exercise(uuid):
+            let lift = TrainingWallTarget.exercise(uuid).id
+            guard pages.items[lift] != nil else { return nil }
+            if let today = row("today", lift) {
+                return item("today", today.id)
+            }
+            return item(row("bests", "best:\(uuid.uuidString)") == nil ? "library" : "bests", lift)
+        case let .routine(uuid):
+            let routine = TrainingWallTarget.routine(uuid).id
+            return ["library", "plan"].first { row($0, routine) != nil }.map { item($0, routine) }
+        case nil:
+            if id == "today" || id.hasPrefix("page") {
+                return [.door(room, "today")]
+            }
+            // "week", "yesterday" and the foot's Log all read the days: the week's page.
+            return [.door(room, id == "library" ? "library" : "week")]
+        }
+    }
+
+    /// Goes to `id`'s page in the Deck; false when it has none.
+    static func go(to id: String, navigator: ShellNavigator, pages: DeckPages) -> Bool {
+        guard let path = path(to: id, pages: pages) else { return false }
+        navigator.go(path)
+        return true
+    }
+
+    static func open(_ id: String, navigator: ShellNavigator, actions: DeckActions?, pages: DeckPages = DeckPages()) {
         let route = navigator.route
         if route.level == 0 {
-            actions?.item(id)
+            if !go(to: id, navigator: navigator, pages: pages) {
+                actions?.item(id)
+            }
         } else if DeckPages.isMore(id) {
             actions?.door(String(id.dropFirst("more:".count)))
         } else if route.level == 1 {
