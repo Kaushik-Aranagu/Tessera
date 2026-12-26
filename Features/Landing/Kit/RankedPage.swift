@@ -78,6 +78,10 @@ struct LevelRowLayout: Equatable, Sendable {
     var unitSize: CGFloat
     var subSize: CGFloat
     var showsSub: Bool
+
+    var titleLines: Int {
+        rect.height >= titleSize * 2.5 + (showsSub ? subSize * 1.3 : 0) ? 2 : 1
+    }
 }
 
 enum RankedLayout {
@@ -275,14 +279,12 @@ private struct LevelRowView: View {
                         .font(.custom("Figtree", fixedSize: layout.titleSize).weight(index == 0 ? .bold : .semibold))
                         .tracking(-0.015 * layout.titleSize)
                         .foregroundStyle(ink)
-                        .lineLimit(1)
+                        // A long name takes a second line where the row is tall enough for it.
+                        .lineLimit(layout.titleLines)
                         .minimumScaleFactor(0.6)
                     if layout.showsSub, !row.sub.isEmpty {
-                        Text(row.sub)
-                            .font(.custom("Figtree", fixedSize: layout.subSize))
-                            .foregroundStyle(Theme.Colors.inkSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                        // One size for every sub line; a long one is cut on whole words.
+                        WholeWordLine(text: row.sub, size: layout.subSize)
                     }
                 }
                 Spacer(minLength: 0)
@@ -326,5 +328,28 @@ private struct LevelRowView: View {
             parts.append(row.sub)
         }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A sub line at its one size (already scaled): the longest whole-word cut that fits.
+private struct WholeWordLine: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        let forms = FitLine.cuts(text)
+        ViewThatFits(in: .horizontal) {
+            ForEach(forms.dropLast(), id: \.self) { form in
+                line(form).fixedSize(horizontal: true, vertical: false)
+            }
+            line(forms.last ?? "").lineLimit(1)
+        }
+        .accessibilityLabel(text)
+    }
+
+    private func line(_ form: String) -> some View {
+        Text(form)
+            .font(.custom("Figtree", fixedSize: size))
+            .foregroundStyle(Theme.Colors.inkSecondary)
     }
 }
