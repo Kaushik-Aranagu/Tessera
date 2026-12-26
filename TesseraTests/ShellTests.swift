@@ -338,6 +338,21 @@ struct RootShellTests {
         }
     }
 
+    @Test func aThemeColorReadTwiceIsTheSameColor() {
+        #expect(Theme.Colors.Accent.chart == Theme.Colors.Accent.chart)
+        #expect(Theme.Colors.ink == Theme.Colors.ink && Theme.Colors.inkSecondary == Theme.Colors.inkSecondary)
+        #expect(Color(light: 0x112233, dark: 0xAABBCC) == Color(light: 0x112233, dark: 0xAABBCC))
+        #expect(Color(light: 0x112233, dark: 0xAABBCC) != Color(light: 0x112233, dark: 0xAABBCD))
+    }
+
+    @Test func everyRoomAskedTwiceGivesTheSameScreen() {
+        // A screen that never equals itself makes the shell redraw without end.
+        let lookout = LookoutRoomContent(facts: .init(snapshot: WeatherSample.make(now: .now, fahrenheit: true)))
+        for route in [ShellRoute.landing("lookout"), .door("lookout", "hours"), .door("lookout", "week")] {
+            #expect(lookout.screen(for: route, state: RoomState()) == lookout.screen(for: route, state: RoomState()))
+        }
+    }
+
     @Test func aRoomLoadsOncePerChangeNotOncePerDraw() async {
         let cache = RoomContentCache()
         let watched = ShellNavigator(root: .landing("log"))
