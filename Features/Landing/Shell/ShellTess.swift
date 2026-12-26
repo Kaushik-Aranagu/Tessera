@@ -65,6 +65,16 @@ enum ShellTess {
                     enter(parts[1])
                     continue
                 }
+                if parts[0] == "openThing" {
+                    // The one thing on Bridge, by the words she reads there.
+                    let map = model.tessScreen.read?()
+                    let name = map?.frame.element(.widget)?.items.first?.name ?? ""
+                    model.tessScreen.answer(
+                        [TesseraTess.ShellIntent(call: "openItem", arguments: ["item": name])],
+                        on: map
+                    )
+                    continue
+                }
                 let key = ["openItem": "item", "openDoor": "door", "showWindow": "window"][parts[0]]
                 let arguments = key.flatMap { key in parts.count > 1 ? [key: parts[1]] : nil } ?? [:]
                 model.tessScreen.answer([TesseraTess.ShellIntent(call: parts[0], arguments: arguments)],
