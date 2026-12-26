@@ -294,6 +294,30 @@ struct ChartTellTests {
         #expect(unit() == "cups" && room.receipt == nil)
     }
 
+    /// The shell redraws whenever a screen differs from the last one, so a screen that never equals itself hangs it.
+    @Test func aFilledRoomGivesTheSameScreenTwice() async {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        for route in [ShellRoute.landing("chart"), .door("chart", "every"), .door("chart", "keeps"),
+                      .item("chart", "keeps", MadeRoomPages.keepPrefix + "cups")]
+        {
+            func room() -> DocumentRoom {
+                DocumentRoom(nodes: rig.room.nodes, accent: ChartRoomSummary.color(rig.room.shown.color),
+                             pages: rig.room.pages(for: route))
+            }
+            let one = room()
+            #expect(one.screen(for: route, state: RoomState()) == one.screen(for: route, state: RoomState()))
+            #expect(one.screen(for: route, state: RoomState()) == room().screen(for: route, state: RoomState()))
+        }
+        // The wine of a widget's big line and of a door comes from the parts' own words.
+        let wine = DocumentRoom(nodes: [.widget: [.lines(id: "w", texts: ["Next|Orchid|6 days|Dry|wine"])],
+                                        .dial: [.doors(id: "d", names: ["Orchid|6 days|wine", "Fern|2 days|"])]])
+        #expect(wine.screen(for: .landing("chart"), state: RoomState())
+            == wine.screen(for: .landing("chart"), state: RoomState()))
+    }
+
     @Test func openingByNameOnlyMeansWhatHeMade() {
         #expect(OpenByName.asked("Open coffee.") == "coffee" && OpenByName.asked("show me my plants") == "my plants")
         #expect(OpenByName.asked("Buy coffee") == nil && OpenByName.asked("open") == nil)
