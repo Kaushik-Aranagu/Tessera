@@ -140,12 +140,12 @@ public struct StartTracking: EngineAction {
 
     /// Money, body facts and secrets have their own rooms and their own rules about where they may go. A kind he makes
     /// can't carry those yet, so it is refused rather than kept with fewer walls.
-    public static let wallLine = "Money and health have their own rooms, so I can't keep that as a new kind yet"
+    public static let wallLine = "I can't keep track of money or health this way yet"
     public static let secretLine = "I can't keep that here"
 
     /// His fields with their keys, checked. The object's own name is never a field, and a moment always has its when.
     @MainActor
-    private static func checked(_ fields: [TrackedField], shape: TrackedShape, in store: ObjectStore) throws
+    static func checked(_ fields: [TrackedField], shape: TrackedShape, in store: ObjectStore) throws
         -> (kept: [(TrackedField, String)], left: [String])
     {
         var out: [(TrackedField, String)] = []

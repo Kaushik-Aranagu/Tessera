@@ -367,7 +367,7 @@ struct StartTrackingTests {
     @Test func everyActionReplaysFromItsArguments() throws {
         let data = try JSONEncoder().encode(coffee)
         #expect(try ActionRegistry.decode(name: "startTracking", arguments: data) is StartTracking)
-        #expect(!ActionRegistry.offered.contains { ["startTracking", "logThing"].contains($0.name) })
+        #expect(!ActionRegistry.offered.contains { ["startTracking", "logThing", "changeKeeps"].contains($0.name) })
     }
 }
 
@@ -397,7 +397,7 @@ struct TrackingJobTests {
     }
 
     @Test func theSchemasAreStrictWithNoUnions() throws {
-        for name in ["startTracking", "logThing"] {
+        for name in ["startTracking", "logThing", "changeKeeps"] {
             let tool = try #require(TessTools.tool(named: name))
             #expect(ClaudeBrain.unionCount(in: tool.input.json) == 0 && !tool.deviceOnly)
             #expect(tool.input.json["additionalProperties"] as? Bool == false)
@@ -460,6 +460,28 @@ struct TrackingJobTests {
             return
         }
         #expect(refusal.line == StartTracking.wallLine && brain.requestsSeen.count == 1)
+    }
+
+    @Test func aSentenceChangesWhatItKeepsAndIsInTheRoomsHistory() async throws {
+        _ = await run("Track my coffee", [[use("1", "startTracking", Self.coffee)]])
+        func keeps() throws -> [String] {
+            let book = RoomBook(store: store, classes: engine.classes)
+            let room = try #require(book.room(named: "Coffee"))
+            let pages = try #require(TrackedPages(book.document(of: room), bind: RoomBind(store: store, classes: engine.classes)))
+            return pages.keeps.filter { !$0.isOut }.map(\.name)
+        }
+        let size = #"{"kind":"Coffee","add":[{"name":"Size","kind":"choice","unit":"","options":["Small","Large"],"#
+            + #""reads":"none","word":"size"}],"out":["Cups"],"back":[]}"#
+        let (result, _) = await run("Note the size, not the cups", [[use("1", "changeKeeps", size)]])
+        guard case let .keeping(record, output) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(record.state == .pending && output.say == "Coffee, changed")
+        #expect(try keeps() == ["When", "Size"])
+        #expect(RoomHistory.entries(of: "Coffee", engine: engine).first?.note == "Note the size, not the cups")
+        engine.undo(record)
+        #expect(try keeps() == ["Cups", "When"])
     }
 
     @Test func aQuestionIsAnsweredInWordsAndABrokenStreamRunsNothing() async {

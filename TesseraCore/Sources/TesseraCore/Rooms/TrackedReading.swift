@@ -38,8 +38,8 @@ public struct TrackedReading: Equatable, Sendable {
     @MainActor
     public static func read(_ document: RoomDocument, bind: RoomBind) -> TrackedReading? {
         guard let part = lead(in: document), let name = part.bind, let classDef = bind.classDef(for: name) else { return nil }
-        return Reader(part: part, title: document.part("title")?.text("text") ?? classDef.name, classDef: classDef,
-                      bind: bind).reading
+        return TrackedReader(part: part, title: document.part("title")?.text("text") ?? classDef.name, classDef: classDef,
+                             bind: bind).reading
     }
 
     /// "6", or one decimal when it has one.
@@ -52,37 +52,74 @@ public struct TrackedReading: Equatable, Sendable {
 
 /// Works one reading out.
 @MainActor
-private struct Reader {
+struct TrackedReader {
     let part: RoomPart
     let title: String
     let classDef: ClassDef
     let bind: RoomBind
 
-    private var fields: [ResolvedField] {
+    /// Everything it keeps, what he took out included.
+    var allFields: [ResolvedField] {
         ClassResolver.effectiveFields(of: classDef).filter { TrackedKind.fieldKinds.contains($0.kind) }
     }
 
-    private func field(_ key: String?) -> ResolvedField? {
+    /// What the room shows of it.
+    var fields: [ResolvedField] {
+        let out = TrackedKind.takenOut(part)
+        return allFields.filter { !out.contains($0.key) }
+    }
+
+    var isEntries: Bool {
+        TrackedKind.shape(of: classDef) == .entries
+    }
+
+    var leadField: ResolvedField? {
+        field(part.text("field"))
+    }
+
+    var pickField: ResolvedField? {
+        field(part.text("pick"))
+    }
+
+    /// How the number adds up. Its field taken out leaves how many there are.
+    var agg: String {
+        leadField == nil ? "count" : part.text("agg") ?? "count"
+    }
+
+    func field(_ key: String?) -> ResolvedField? {
         key.flatMap { key in fields.first { $0.key == key } }
     }
 
     var reading: TrackedReading {
-        let isEntries = TrackedKind.shape(of: classDef) == .entries
-        let rows = bind.rows(for: RoomPart(id: part.id, kind: "row", place: part.place, bind: part.bind))
+        let rows = rows
         return isEntries ? entries(rows) : things(rows)
+    }
+
+    /// His things in the order the room tells them: moments newest first (two in the same moment keep the order they
+    /// were said in), things by what has waited longest, or the most.
+    var rows: [RoomBind.Row] {
+        let all = bind.rows(for: RoomPart(id: part.id, kind: "row", place: part.place, bind: part.bind))
+        guard isEntries else {
+            return leadField == nil ? all : all.sorted { (rank($0) ?? -.infinity) > (rank($1) ?? -.infinity) }
+        }
+        return all.enumerated().sorted { left, right in
+            let (a, b) = (when(left.element), when(right.element))
+            return a == b ? left.offset > right.offset : a > b
+        }.map(\.element)
+    }
+
+    /// A thing's own number: the days it has waited, or what it holds.
+    func rank(_ row: RoomBind.Row) -> Double? {
+        guard let leadField, !row.isPrivate else { return nil }
+        return agg == "days" ? row.date(leadField.key).map { Double(days(since: $0)) } : row.number(leadField.key)
     }
 
     // MARK: Moments
 
-    private func entries(_ all: [RoomBind.Row]) -> TrackedReading {
-        // Newest first; two in the same moment keep the order they were said in.
-        let rows = all.enumerated().sorted { left, right in
-            let (a, b) = (when(left.element), when(right.element))
-            return a == b ? left.offset > right.offset : a > b
-        }.map(\.element)
-        let lead = field(part.text("field"))
-        let agg = part.text("agg") ?? "count"
-        let today = part.text("span") == "today"
+    private func entries(_ rows: [RoomBind.Row]) -> TrackedReading {
+        let lead = leadField
+        let agg = agg
+        let today = part.text("span") == "today" && lead != nil
         let shown = today ? rows.filter { bind.calendar.isDate(when($0), inSameDayAs: bind.now()) } : rows
         let numbers = lead.map { lead in shown.compactMap { $0.number(lead.key) } } ?? []
         let value: Double? = switch agg {
@@ -102,7 +139,6 @@ private struct Reader {
         if rows.isEmpty {
             caption += ", once you say one"
         }
-        let pickField = field(part.text("pick"))
         let newest = shown.first ?? rows.first
         // Yesterday's coffee is not today's: the word under a number of today's is today's.
         let pick = shown.first.flatMap { words(pickField, in: $0) }
@@ -146,23 +182,17 @@ private struct Reader {
 
     // MARK: Things
 
-    private func things(_ rows: [RoomBind.Row]) -> TrackedReading {
-        let lead = field(part.text("field"))
-        let isWait = part.text("agg") == "days"
-        func rank(_ row: RoomBind.Row) -> Double? {
-            guard let lead else { return nil }
-            return isWait ? row.date(lead.key).map { Double(days(since: $0)) } : row.number(lead.key)
-        }
-        // What has waited longest, or the most, leads; one with no value yet comes after the ones that have.
-        let ranked = lead == nil ? rows : rows.sorted { (rank($0) ?? -.infinity) > (rank($1) ?? -.infinity) }
+    /// One with no value yet comes after the ones that have.
+    private func things(_ ranked: [RoomBind.Row]) -> TrackedReading {
+        let lead = leadField
+        let isWait = agg == "days"
         let top = ranked.first
-        let value = lead == nil ? (rows.isEmpty ? nil : Double(rows.count)) : top.flatMap(rank)
+        let value = lead == nil ? (ranked.isEmpty ? nil : Double(ranked.count)) : top.flatMap(rank)
         let unit = isWait ? (value == 1 ? "day" : "days") : self.unit(for: value, lead: lead)
         var caption = lead.map { isWait ? "Days since \(waited($0.name))" : measured($0) } ?? "\(title) so far"
-        if rows.isEmpty {
+        if ranked.isEmpty {
             caption += ", once you say one"
         }
-        let pickField = field(part.text("pick"))
         let pick = top.flatMap { words(pickField, in: $0) }
         let line: String = if let top {
             ranked.count > 1 ? "\(top.title), then \(ranked[1].title)" : pick.map { "\(top.title), \($0)" } ?? top.title
@@ -176,7 +206,7 @@ private struct Reader {
         }
         return TrackedReading(
             value: value, unit: unit, pick: pick, pickName: pickField?.name.lowercased(), line: line, caption: caption,
-            details: details(top, named: true), fact: fact, isEmpty: rows.isEmpty,
+            details: details(top, named: true), fact: fact, isEmpty: ranked.isEmpty,
             ask: "What's the first one called" + (pickField.map { ", and \(ask(for: $0))?" } ?? "?")
         )
     }
@@ -200,7 +230,7 @@ private struct Reader {
         return Array(out.prefix(TrackedReading.maxDetails))
     }
 
-    private func hint(_ field: ResolvedField) -> String {
+    func hint(_ field: ResolvedField) -> String {
         switch field.kind {
         case .number: "a number"
         case .bool: "yes or no"
@@ -209,8 +239,8 @@ private struct Reader {
         }
     }
 
-    private func words(_ field: ResolvedField?, in row: RoomBind.Row) -> String? {
-        guard let field, let value = row.values[field.key] else { return nil }
+    func words(_ field: ResolvedField?, in row: RoomBind.Row) -> String? {
+        guard let field, !row.isPrivate, let value = row.values[field.key] else { return nil }
         switch value {
         case let .number(number): return TrackedReading.figure(number)
         case let .text(text), let .choice(text): return text.isEmpty ? nil : TrackedReading.sentence(text)
@@ -231,13 +261,13 @@ private struct Reader {
         return names.count > 1 ? "\(first), and \(names[1].lowercased())" : "\(first), each time"
     }
 
-    private func plainUnit(_ lead: ResolvedField?) -> String {
+    func plainUnit(_ lead: ResolvedField?) -> String {
         guard let lead else { return title.lowercased() }
         return lead.unit ?? lead.name.lowercased()
     }
 
     /// "cups", and "cup" for one; a short unit ("mi", "oz") stays as it is.
-    private func unit(for value: Double?, lead: ResolvedField?) -> String {
+    func unit(for value: Double?, lead: ResolvedField?) -> String {
         let unit = plainUnit(lead)
         return value == 1 && unit.count > 3 ? TrackedKind.singular(unit) : unit
     }
@@ -256,19 +286,22 @@ private struct Reader {
         return words == ["since"] ? "then" : name.lowercased()
     }
 
-    private func when(_ row: RoomBind.Row) -> Date {
+    func when(_ row: RoomBind.Row) -> Date {
         row.date(TrackedKind.whenKey) ?? .distantPast
     }
 
-    private func days(since date: Date) -> Int {
+    func days(since date: Date) -> Int {
         max(0, bind.calendar.dateComponents([.day], from: bind.calendar.startOfDay(for: date),
                                             to: bind.calendar.startOfDay(for: bind.now())).day ?? 0)
     }
 
+    /// One for every row: making a formatter costs far more than using it.
+    private static let formatter = DateFormatter()
+
     /// "9:20 am" today, "Dec 24" any other day.
-    private func moment(_ date: Date) -> String {
+    func moment(_ date: Date) -> String {
         let today = bind.calendar.isDate(date, inSameDayAs: bind.now())
-        let formatter = DateFormatter()
+        let formatter = Self.formatter
         formatter.calendar = bind.calendar
         formatter.timeZone = bind.calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX")

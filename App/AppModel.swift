@@ -224,7 +224,11 @@ final class AppModel {
                 self?.asksClaude ?? false
             }
             // Only when a request really leaves the phone: the Ask shows "Asking Claude." with Cancel (batch 3).
-            claudeFlags.willSend = { [weak self] in self?.isAskingClaude = true }
+            claudeFlags.willSend = { [weak self] in
+                // The Chart room says itself that she is reading, with Stop.
+                guard let self, roomAsk == nil else { return }
+                isAskingClaude = true
+            }
             refreshKeyQuestion()
             // What he says to Tess that the phone's grammar missed goes through TessRun and the Door, with the key from
             // the Keychain: her reply, her tools, the ledger and "What was sent". The old Claude capture step now only
@@ -363,11 +367,9 @@ final class AppModel {
         return land(result)
     }
 
-    /// A sentence said in a room he builds: "Asking Claude." shows while it may really be asked, and Cancel stops it.
+    /// A sentence said in a room he builds. The room shows that she is reading it, and its own Stop cancels this.
     func tellRoom(_ sentence: String, room: String, picked: String?) async -> TessLive.RoomAnswer {
         guard let live = tessLive else { return .init(result: .noAnswer) }
-        isAskingClaude = asksClaude
-        defer { isAskingClaude = false }
         let ask = Task { await live.tell(sentence, room: room, picked: picked, now: AppClock.now) }
         roomAsk = ask
         defer { roomAsk = nil }

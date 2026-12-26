@@ -33,8 +33,12 @@ struct DocumentRoom: RoomContent {
     var footSteps: [ShellStep]?
     /// The empty Chart room's dial: everything he has made, last opened first (sheet 400).
     var made: [MadeRooms.Room] = []
+    /// The doors of a room he made, and the open one's page.
+    var pages: MadeRoomPages?
+    /// Where back goes from the landing: Bridge, or the Chart room he opened it from.
+    var back = "Bridge"
 
-    func screen(for _: ShellRoute, state: RoomState) -> Screen {
+    func screen(for route: ShellRoute, state: RoomState) -> Screen {
         func slot(_ place: Place, _ kind: SlotKind, _ payload: SlotPayload?, id: String? = nil) -> SlotContent? {
             guard let payload else { return nil }
             let ids = (nodes[place] ?? []).map(\.id).joined(separator: ",")
@@ -61,16 +65,21 @@ struct DocumentRoom: RoomContent {
             }
         }.first
         let caption = captionLines
+        let keystone = slot(.keystone, .parts, tree(.keystone))
+        let captionSlot = caption.isEmpty ? nil : slot(.caption, .text, .lines(caption))
+        if route.level > 0, let page = level(route, title: title, keystone: keystone, caption: captionSlot) {
+            return page
+        }
         return Screen(layout: .landing, slots: [
             .title: title.flatMap { text in
                 slot(.title, .text, .title(text, accent: accent))
             },
-            .navWord: SlotContent(id: "chart.nav.bridge", kind: .text, payload: .navWord("Bridge")),
+            .navWord: SlotContent(id: ContentID("chart.nav.\(back)"), kind: .text, payload: .navWord(back)),
             .switcher: words.isEmpty ? slot(.switcher, .parts, tree(.switcher))
                 : slot(.switcher, .switcher, .switcher(across: words, vertical: []), id: "chart.switcher.words"),
             .needs: needs.isEmpty ? nil : slot(.needs, .text, .lines(needs), id: "chart.needs.\(window)"),
-            .keystone: slot(.keystone, .parts, tree(.keystone)),
-            .caption: caption.isEmpty ? nil : slot(.caption, .text, .lines(caption)),
+            .keystone: keystone,
+            .caption: captionSlot,
             .widget: cards.isEmpty ? slot(.widget, .parts, tree(.widget))
                 : slot(.widget, .widget, .widget(cards), id: "chart.widget.cards"),
             .glyph: card.map { slot(.glyph, .glyph, .glyph($0, color: accent), id: "chart.glyph.\($0.id)") }
@@ -141,7 +150,9 @@ struct DocumentRoom: RoomContent {
     /// The doors (a `doors` part): name, then the summary's label and lines, pipe-joined. A door named `wine`-last
     /// carries the wine.
     private var doors: [DialDoor] {
-        guard nodes[.dial] == nil else { return ownDoors }
+        if nodes[.dial] != nil {
+            return pages?.dial(accent: accent) ?? ownDoors
+        }
         return made.map { room in
             DialDoor(id: room.route, name: room.title, color: room.accent, lines: room.fact.isEmpty ? [] : [room.fact])
         }

@@ -601,6 +601,10 @@ final class ChartRoomModel {
         }
         let next = nodes
         var places = Set(Place.allCases.filter { now[$0] != next[$0] })
+        // `nodes` fills a bound dial with real doors and `resolve` doesn't, so only a changed doors part counts there.
+        if pending.before.parts(in: .dial) == pending.after.parts(in: .dial) {
+            places.remove(.dial)
+        }
         // An entry changes no part, only what they read, and that is already in the store when they are compared.
         if places.isEmpty, pending.patch.ops.isEmpty {
             places = Set([Place.switcher, .keystone, .widget].filter { next[$0] != nil })
@@ -896,6 +900,10 @@ final class ChartRoomModel {
             return true
         }
         guard let listener, !words.isEmpty else { return false }
+        guard !looksLikeClaudeKey(words) else {
+            refuse(claudeKeyLine)
+            return true
+        }
         guard pending?.needsAllow != true else {
             // A change waiting for his Allow is never set or dropped by the next sentence.
             retry = words
@@ -986,9 +994,52 @@ final class ChartRoomModel {
         tell(words)
     }
 
-    /// Opens his kept words, or an empty line, where he types everywhere.
+    // MARK: Typing it (sheet 399)
+
+    /// The line he is typing, right above the keyboard; nil when he isn't. A pause does nothing: Go is what ends it.
+    var typed: String? {
+        didSet {
+            // A Claude key never stays on screen, and never reaches anyone.
+            if let typed, looksLikeClaudeKey(typed) {
+                self.typed = nil
+                refuse(claudeKeyLine)
+            }
+        }
+    }
+
+    /// Opens the keyboard, with the words she stopped on when there are some.
     func type() {
-        openEars?()
+        guard listener != nil, !isThinking, pending == nil else { return }
+        typed = retry ?? ""
+        kept = nil
+        note = nil
+    }
+
+    /// Go: the line is what he says.
+    func go() {
+        guard let words = typed?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        typed = nil
+        if !words.isEmpty {
+            tell(words)
+        }
+    }
+
+    /// The keyboard went down without Go: his words stay in the voice slot, as after a stop.
+    func putDown() {
+        guard let words = typed?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        typed = nil
+        guard !words.isEmpty else {
+            retry = nil
+            return
+        }
+        keep(words, .stopped)
+        note = RoomNote(line: "Stopped, nothing kept", button: nil, patch: nil)
+    }
+
+    /// The room as the store has it now, after a change made outside a sentence.
+    func reload() {
+        guard pending == nil, let stored = storedDocument() else { return }
+        document = stored
     }
 
     // MARK: Where he comes in and goes out
@@ -1012,6 +1063,7 @@ final class ChartRoomModel {
             stopReading()
             heard = ""
         }
+        typed = nil
         kept = nil
         retry = nil
     }
@@ -1076,6 +1128,10 @@ final class ChartRoomModel {
             let line = records.count == 1 ? records.first?.receipt : nil
             stage(ChartPatch(room: before.name, say: line ?? "\(records.count) added", ops: [], heard: sentence),
                   records: records, before: before, after: before)
+        case let .keeping(record, output):
+            // What it keeps changed: a new detail, or one taken out or back.
+            stage(ChartPatch(room: before.name, say: output.say, ops: [], heard: sentence),
+                  records: [record], before: before, after: storedDocument() ?? before)
         case let .said(line):
             note = RoomNote(line: PartText.shown(line), button: nil, patch: nil)
         case let .refused(refusal, queued):

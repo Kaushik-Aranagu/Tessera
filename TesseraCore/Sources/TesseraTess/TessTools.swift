@@ -55,7 +55,7 @@ public enum TessTools {
          logSpend,
          pinNote, rainAlert, restDay, tendRoutine,
          plantRoutine, pauseRoutine, addDishes, washDishes, rehearse, patchRoom,
-         startTracking, logThing]
+         startTracking, logThing, changeKeeps]
     }
 
     /// The tools that write (every tool but the reads and rehearse), by name: a nonisolated list the request builder
@@ -65,6 +65,7 @@ public enum TessTools {
         "createNote", "createRecipe", "startShop", "cookTogether", "setServeTime", "checkListItem", "startWorkout",
         "startCooking", "logSpend", "pinNote", "rainAlert", "restDay", "tendRoutine", "plantRoutine", "pauseRoutine",
         "patchRoom", "addDishes", "washDishes", "startTracking", "logThing",
+        "changeKeeps",
     ]
 
     /// The tools Claude may be given: money too while `ClaudeSees.moneyWrites` is on. Never the rehearsal, which is

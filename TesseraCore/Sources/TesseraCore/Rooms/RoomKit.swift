@@ -22,13 +22,15 @@ public enum RoomKit {
              summary: "One sentence, or static words; {count}, {top} and {fieldKey} fill in from the bound class"),
         Kind(name: "lines", places: ["needs", "caption", "page"], props: ["lines", "windows"],
              summary: "Up to two short lines; windows are static records, a|b|c with | between the parts"),
-        Kind(name: "number", places: ["keystone", "widget", "page"], props: ["label", "unit", "field", "agg", "way", "span", "pick"],
+        Kind(name: "number", places: ["keystone", "widget", "page"], props: ["label", "unit", "field", "agg", "way", "span", "pick", "out"],
              summary: "One big number from the bound class: agg is count, sum, avg, min, max or latest, or days since a "
-                 + "date. way block fills the keystone with it, its unit and pick, a second field; span today counts today"),
+                 + "date. way block fills the keystone with it, its unit and pick, a second field; span today counts today; "
+                 + "out lists fields he took out, and only changeKeeps changes it"),
         Kind(name: "row", places: ["keystone", "widget"], props: ["big", "small", "sort", "max"],
              summary: "A ranked row of numerals over names, at most 4"),
         Kind(name: "list", places: ["widget", "page"], props: ["big", "small", "sort", "max", "cards", "way"],
-             summary: "A ranked list, or with way latest the last one's details line by line: big field, small field, sort, max rows; cards are static records, a|b|c|d|color"),
+             summary: "A ranked list, or with way latest the last one's details line by line: big field, small field, "
+                 + "sort, max rows; cards are static records, a|b|c|d|color"),
         Kind(name: "stack", places: ["keystone", "widget"], props: ["children", "axis", "gap"],
              summary: "Layout only: child part ids in the same place, axis h or v"),
         Kind(name: "grid", places: ["keystone", "widget"], props: ["children", "columns"],

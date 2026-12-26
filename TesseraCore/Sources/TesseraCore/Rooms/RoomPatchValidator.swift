@@ -397,6 +397,11 @@ public struct RoomPatchValidator {
             if let way = part.text("way"), way != "block" {
                 return "A number's way is block"
             }
+            if let out = part.props["out"] {
+                guard case let .array(keys) = out, keys.allSatisfy({ if case .string = $0 { true } else { false } }) else {
+                    return "A number's out is a list of fields"
+                }
+            }
             if let span = part.text("span"), span != "today" {
                 return "A number's span is today"
             }

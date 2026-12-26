@@ -19,6 +19,7 @@ public enum RoomHistory {
     }
 
     private static let actions: Set<String> = [PatchRoom.descriptor.name, StartTracking.descriptor.name,
+                                                ChangeKeeps.descriptor.name,
                                                GoBackRoom.descriptor.name,
                                                QueueRoomPart.descriptor.name]
 
@@ -154,7 +155,8 @@ public enum RoomPatcher {
     public static func settle(_ engine: ActionEngine) throws {
         for record in engine.pendingRecords() where !RoomReach.holds(record, in: engine.store)
             && [PatchRoom.descriptor.name, QueueRoomPart.descriptor.name, TakeDownRoom.descriptor.name,
-                StartTracking.descriptor.name, LogThing.descriptor.name]
+                StartTracking.descriptor.name, LogThing.descriptor.name,
+                ChangeKeeps.descriptor.name]
             .contains(record.action)
         {
             try engine.commit(record)

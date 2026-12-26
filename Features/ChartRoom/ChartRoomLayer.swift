@@ -39,6 +39,7 @@ struct ChartRoomLayer: View {
                     // word.
                     let set = committed[entry.place] != nil || ghosts.contains(entry.place)
                         || (entry.place == .widget && model.reachLine != nil)
+                        || (entry.place == .widget && model.typed != nil)
                         || (entry.place == .switcher && asks) || (entry.place == .dial && hasMade)
                     let step = OutlineSetting.frame(at: 1, y: 0, setting: set, reduceMotion: reduceMotion)
                     let rank = DocumentRoom.outlined.firstIndex { $0.place == entry.place } ?? 0
@@ -118,7 +119,21 @@ struct ChartRoomLayer: View {
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("chart.question")
                 }
-                if usesVoiceSlot {
+                if model.typed != nil {
+                    // Anywhere above the keyboard, a touch or a pull down puts it away.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.putDown() }
+                        .gesture(DragGesture(minimumDistance: 16).onEnded { value in
+                            if value.translation.height > 24 {
+                                model.putDown()
+                            }
+                        })
+                        .accessibilityLabel("Put the keyboard away")
+                        .accessibilityAddTraits(.isButton)
+                    TypingLine(model: model, accent: accent)
+                        .offset(x: VoiceSlot.frame.minX + dx, y: TypingLine.top * scale)
+                } else if usesVoiceSlot {
                     VoiceSlot(model: model, accent: accent, example: asks ? RoomExample.at(example) : nil,
                               reduceMotion: reduceMotion)
                         .offset(x: VoiceSlot.frame.minX + dx, y: VoiceSlot.frame.minY * scale)

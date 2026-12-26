@@ -168,6 +168,74 @@ struct ChartTellTests {
         #expect(rig.room.voiceFoot?.first?.verb == "Stop")
     }
 
+    // MARK: Typing it
+
+    @Test func typingGoesOnlyWithGoAndAPutAwayKeyboardKeepsTheWords() async {
+        let rig = Rig(Self.coffee)
+        rig.room.type()
+        #expect(rig.room.typed?.isEmpty == true)
+        rig.room.typed = "I want to keep track of my coffee"
+        rig.room.putDown()
+        #expect(rig.room.typed == nil && rig.room.kept == .stopped && rig.sent.isEmpty)
+        #expect(rig.room.note?.line == "Stopped, nothing kept")
+        rig.room.type()
+        #expect(rig.room.typed == "I want to keep track of my coffee" && rig.room.note == nil)
+        rig.room.go()
+        #expect(rig.room.typed == nil && rig.room.isThinking)
+        await rig.room.told()
+        #expect(rig.sent.map(\.sentence) == ["I want to keep track of my coffee"] && rig.room.pending != nil)
+    }
+
+    @Test func aKeyIsNeverShownOrSent() async {
+        let rig = Rig(Self.coffee)
+        let key = "sk-ant-" + String(repeating: "x", count: 24)
+        rig.room.type()
+        rig.room.typed = key
+        #expect(rig.room.typed == nil && rig.room.note?.line == claudeKeyLine && rig.room.retry == nil)
+        #expect(rig.room.tell(key))
+        await rig.room.told()
+        #expect(rig.sent.isEmpty && rig.room.heard.isEmpty)
+    }
+
+    // MARK: Behind its doors
+
+    @Test func itsDoorsOpenPagesAndADetailCanBeTakenOutAndPutBack() async throws {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        func screen(_ route: ShellRoute) -> Screen {
+            DocumentRoom(nodes: rig.room.nodes, pages: rig.room.pages(for: route), back: "Chart room")
+                .screen(for: route, state: RoomState())
+        }
+        guard case let .dial(doors)? = screen(.landing("chart"))[.dial]?.payload else {
+            Issue.record("the room has doors")
+            return
+        }
+        #expect(doors.map(\.name) == ["Every coffee", "What it keeps"])
+        guard case let .ranked(every)? = screen(.door("chart", "every"))[.page]?.payload,
+              case let .ranked(keeps)? = screen(.door("chart", "keeps"))[.page]?.payload
+        else {
+            Issue.record("each door opens a page")
+            return
+        }
+        #expect(every.rows.map(\.title) == ["Flat white"] && every.rows.first?.value == "2")
+        #expect(keeps.rows.map(\.title) == ["Cups", "When"])
+        #expect(screen(.landing("chart"))[.keystone]?.id == screen(.door("chart", "every"))[.keystone]?.id)
+        let cups = ShellRoute.item("chart", "keeps", keeps.rows[0].id)
+        func verbs() -> [String] {
+            guard case let .action(steps, _)? = screen(cups)[.actionWord]?.payload else { return [] }
+            return steps.map(\.verb)
+        }
+        #expect(verbs() == ["Take out", "Say"])
+        rig.room.setKeep("cups", out: true)
+        #expect(verbs() == ["Put back", "Say"])
+        guard case let .block(_, block)? = rig.room.nodes[.keystone]?.first else { return }
+        #expect(block.value == "1", "with no number of its own it counts them")
+        rig.room.setKeep("cups", out: false)
+        #expect(verbs() == ["Take out", "Say"])
+    }
+
     @Test func openingByNameOnlyMeansWhatHeMade() {
         #expect(OpenByName.asked("Open coffee.") == "coffee" && OpenByName.asked("show me my plants") == "my plants")
         #expect(OpenByName.asked("Buy coffee") == nil && OpenByName.asked("open") == nil)

@@ -110,10 +110,17 @@ final class ChartRoomDriver: ShellRoomDriver {
         chart.listen(in: model)
         chart.onSmile = { [weak soul = model.soul] in soul?.smileOnce() }
         chart.onSmileEnd = { [weak soul = model.soul] in soul?.smileEnds() }
-        return DocumentRoom(nodes: chart.nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
+        // The detail lines give up their place to the line he is typing.
+        let nodes = chart.typed == nil ? chart.nodes : chart.nodes.filter { ![.widget, .glyph].contains($0.key) }
+        let below = navigator.flatMap { $0.stack.dropLast().last { $0.room != room }?.room }
+        return DocumentRoom(nodes: nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
                             footSteps: chart.historyFoot ?? chart.replayFoot ?? chart.voiceFoot,
-                            made: chart.madeRooms)
+                            made: chart.madeRooms, pages: chart.pages(for: navigator?.route),
+                            back: below == DocumentRoom.room ? ChartRoomModel.blank.name : "Bridge")
     }
+
+    /// Where the shell is, so only the open door's page is read.
+    @ObservationIgnored weak var navigator: ShellNavigator?
 
     /// The object whose page a door opened (a sheet over the shell).
     var opened: ObjectStop?
@@ -122,11 +129,33 @@ final class ChartRoomDriver: ShellRoomDriver {
         switch intent {
         case .back: return false
         case let .openDoor(id) where MadeRooms.Room.id(of: id) != nil: navigator.push(.landing(id))
-        case let .openDoor(id): opened = ChartDoors.stop(id, chart)
-        case let .action(id): run(id, chart)
+        case let .openDoor(id): open(id, navigator)
+        case let .openItem(id) where id.hasPrefix(MadeRoomPages.keepPrefix):
+            navigator.push(.item(room, navigator.route.door ?? TrackedPages.keepsID, id))
+        case let .openItem(id): opened = UUID(uuidString: id).map(ObjectStop.init)
+        case let .action(id) where id.hasPrefix("out:"): chart.setKeep(String(id.dropFirst(4)), out: true)
+        case let .action(id) where id.hasPrefix("back:"): chart.setKeep(String(id.dropFirst(5)), out: false)
+        case let .action(id):
+            // What he says next lands in the room itself, so he goes back up to see it.
+            while navigator.route.level > 0, navigator.canPop {
+                navigator.pop()
+            }
+            run(id, chart)
         default: break
         }
         return true
+    }
+
+    private func open(_ door: String, _ navigator: ShellNavigator) {
+        guard let pages = chart.pages(for: nil), let found = pages.doors.first(where: { $0.id == door }) else {
+            opened = ChartDoors.stop(door, chart)
+            return
+        }
+        if case let .thing(id) = found.kind {
+            opened = ObjectStop(id: id)
+        } else if chart.pending == nil {
+            navigator.push(.door(room, door))
+        }
     }
 
     func hear(_ sentence: String) -> Bool {
