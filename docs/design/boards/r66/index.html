@@ -1398,7 +1398,7 @@ function boardCenter(el,fill){const cv=h('canvas','tboard');cv.width=804;cv.heig
  function draw(){const dark=phone.dataset.look==='black';slate(dark);g.clearRect(0,0,402,874);g.drawImage(slateTex,0,0);for(let k=0;k<500;k++){const x=noise(k,3)*402,y=(noise(k,4)<.5?TOP:BOT)+(noise(k,5)-.5)*70;g.fillStyle='rgba(235,235,230,'+(.04+noise(k,6)*.1)+')';g.fillRect(x,y,1,1)}
   c2.setTransform(2,0,0,2,0,0);c2.globalCompositeOperation='source-over';c2.clearRect(0,0,402,874);fill(c2);(cv._x||[]).forEach(f=>f(c2));c2.globalCompositeOperation='destination-in';c2.drawImage(maskC,0,0,402,874);g.drawImage(ck,0,0,402,874);raf=requestAnimationFrame(draw)}
  raf=requestAnimationFrame(draw);return ()=>cancelAnimationFrame(raf)}
-const C='244,245,240',C2='220,222,216';const WEEK=[1,1,1,0,0,0];let deckWalk=false;
+const C='244,245,240',C2='220,222,216';const WEEK=[1,0,1,1,0,0];let deckWalk=false;
 const ticks=(ck,y)=>['M','T','W','T','F','S'].forEach((d,i)=>{const x=26+i*30;chalk(ck,d,x,y,18,.75,C2);if(WEEK[i]){ck.strokeStyle='rgba('+C+',.9)';ck.lineWidth=2.4;ck.lineCap='round';ck.beginPath();ck.moveTo(x-2,y+12);ck.lineTo(x+4,y+20);ck.lineTo(x+14,y+4);ck.stroke()}});
 SCREENS.training={title:'Training',accent:'training',tess:'Bench opens at 185 tonight. Last time, three fives.',render(el){
  const stop=boardCenter(el,ck=>{chalk(ck,'Push A at 6:30, bench first',26,232,30,.95,C);chalk(ck,'about 45 min, 4 lifts, start on the rower',26,258,17,.7,C2);ticks(ck,318);chalk(ck,'5 weeks on plan',230,318,18,.8,C2);chalk(ck,'+10 on bench since Oct 1',230,342,18,.8,C2);let x=26;[['Bench',205],['Squat',275],['Deadlift',315],['Row',130]].forEach(([l,v])=>{x+=chalk(ck,l+' '+v,x,392,20,.65,C2)+18})});
@@ -2143,7 +2143,7 @@ function actionX(el,R){const A=R.acts,f=h('div','act');el.appendChild(f);let i=0
  f.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;dx=0;ax=null;did=false;f.setPointerCapture(e.pointerId);e.stopPropagation();
   if(A[i].hold&&!RM){vb.style.setProperty('--fill','0%');hold=vb.animate([{backgroundSize:'0% 100%'},{backgroundSize:'100% 100%'}],{duration:500,fill:'forwards'});vb.classList.add('filling');hold.onfinish=()=>{did=true;vb.classList.remove('filling');hold=null;A[i].f(el)}}};
  f.onpointermove=e=>{if(x0==null)return;dx=(e.clientX-x0)/K;ax=lockAxis(dx,(e.clientY-y0)/K,ax);if(ax==='x'){if(hold){hold.cancel();hold=null;vb.classList.remove('filling')}vb.style.transform='translateX('+Math.max(-60,Math.min(60,dx*.6))+'px)';vb.style.letterSpacing=Math.min(.12,Math.abs(dx)/600)+'em'}};
- f.onpointerup=()=>{if(x0==null)return;x0=null;vb.style.transform='';vb.style.letterSpacing='';if(hold){hold.cancel();hold=null;vb.classList.remove('filling');if(!ax){receipt(el,'Hold to '+A[i].v.toLowerCase()+'.');return}}
+ f.onpointerup=()=>{if(x0==null)return;x0=null;vb.style.transform='';vb.style.letterSpacing='';if(hold){hold.cancel();hold=null;vb.classList.remove('filling');if(!ax){receipt(el,'Hold to '+A[i].v.toLowerCase());return}}
   if(did)return;if(ax==='x'&&Math.abs(dx)>56&&A.length>1){const d=dx<0?1:-1;i=(i+d+A.length)%A.length;set(i,d);return}if(!ax&&!A[i].hold)A[i].f(el)};
  return f}
 
@@ -2285,7 +2285,7 @@ SCREENS.training={title:'Training',accent:'training',tess:'Bench opens at 185 to
   w:[{hdr:'Tonight',big:'6:30',unit:'pm',num:1,mid:'Push A, bench first',sml:'Bench best 205 lb, three weeks ago',go:['workout']},
    {hdr:'This week',big:'3',unit:' of 6',num:1,mid:'Workouts done',sml:'Pull A tomorrow morning'},
    {hdr:'Yesterday',big:'Walk',c:'var(--teal)',mid:'32 min, not logged yet',sml:'Hold to log it'}],
-  keystone:k=>boardCenter(k,ck=>{chalk(ck,'Push A at 6:30, bench first',26,244,28,.95,C);chalk(ck,'about 45 min, 4 lifts, start on the rower',26,266,16,.7,C2);ticks(ck,290);chalk(ck,'5 weeks on plan',230,302,18,.8,C2);chalk(ck,'+10 on bench since Oct 1',230,324,17,.8,C2);let x=26;[['Bench',205],['Squat',275],['Deadlift',315],['Row',130]].forEach(([l,v])=>{x+=chalk(ck,l+' '+v,x,356,19,.65,C2)+16})}),
+  keystone:k=>{const first=window.__first;return boardCenter(k,ck=>{if(first){chalk(ck,'Pick a workout to begin',26,262,30,.95,C);chalk(ck,'your week and your bests go up here',26,296,18,.7,C2);return}chalk(ck,'Push A at 6:30, bench first',26,244,28,.95,C);chalk(ck,'about 45 min, 4 lifts, start on the rower',26,266,16,.7,C2);ticks(ck,290);chalk(ck,'5 weeks on plan',230,302,18,.8,C2);chalk(ck,'+10 on bench since Oct 1',230,324,17,.8,C2);let x=26;[['Bench',205],['Squat',275],['Deadlift',315],['Row',130]].forEach(([l,v])=>{x+=chalk(ck,l+' '+v,x,356,19,.65,C2)+16})})},
   caption:'Drag to write. Swipe fast left to wipe.',
   doors:[{k:'Today',go:['workout'],sum:()=>sum('Push A, 4 lifts',['Bench '+o('185')+un('lb'),'Overhead press '+o('95')+un('lb'),'Cable row '+o('110')+un('lb')],'Then triceps, about 45 min in all')},
    {k:'This week',sum:()=>sum('Monday to Saturday',['Done so far '+o('3')+un('of 6'),'Push A tonight','Pull A tomorrow'],'Legs on Thursday')},
@@ -2524,17 +2524,37 @@ const LV={
    {t:'Sunset',s:'Behind the rain',v:LVU('6:08','pm')},{t:'Moon',s:'Waxing, half',v:'Half'},{t:'Sunrise',s:'Tomorrow',v:LVU('7:24','am')},{t:'Daylight',s:'Two minutes less',v:LVU('10:44','h')}]}],
   items:{h7:{name:'7 PM',line:'Rain starts, 60 degrees',facts:[['60','°','temp'],['90','%','rain'],['9','mph','wind']],body:{kind:'hours',l:[['6 PM','Cloudy, dry','62°'],['7 PM','Rain starts','60°'],['8 PM','Rain','58°'],['9 PM','Steady rain','57°']],note:'Take the umbrella if you go out after 6:30'},acts:[{v:'Alert',o:'30 min before'},{v:'Walk',o:'before 6:30'}]}}},
  training:{color:'var(--training)',doors:[
-  {k:'Today',line:'Push A, 4 lifts, about 45 min',cap:'The board keeps what you chalk on it',rows:[
-   {t:'Bench',s:'4 sets of 5',v:LVU('185','lb'),it:'bench'},{t:'Overhead press',s:'3 sets of 8',v:LVU('95','lb')},{t:'Cable row',s:'3 sets of 10',v:LVU('110','lb')},{t:'Dips',s:'2 sets to near failure',v:'Body'}]},
+  {k:'Today',line:'Push A, chest and triceps, 45 min',cap:'The board keeps what you chalk on it',rows:[
+   {t:'Bench',s:'4 sets of 5',v:LVU('185','lb'),it:'bench'},{t:'Overhead press',s:'3 sets of 8',v:LVU('95','lb'),it:'press'},{t:'Cable row',s:'3 sets of 10',v:LVU('110','lb'),it:'row'},{t:'Dips',s:'2 sets to near failure',v:'Body',it:'dips'}],
+   foot:[{v:'Add',o:'to Today',f:()=>go('lx_training',{door:0,mode:'add'})},{v:'Ask',o:'Tess about Today'},{v:'Train',o:'at the gym',f(e){const a=e.querySelector('.act .ao');if(a)a.textContent=a.textContent==='at home'?'at the gym':'at home'}}]},
   {k:'This week',line:'3 of 5 done',cap:'Swipe fast left on the board to wipe it',rows:[
-   {t:'Monday',s:'Push B, done',v:'50 min',c:'var(--green)'},{t:'Wednesday',s:'Pull A, done',v:'46 min',c:'var(--green)'},{t:'Thursday',s:'Legs, done',v:'55 min',c:'var(--green)'},{t:'Today',s:'Push A',v:'6:30'},{t:'Saturday',s:'Pull B',v:'Plan'}]},
+   {t:'Monday',s:'Push B, done',v:'50 min',c:'var(--green)',it:'mon'},{t:'Wednesday',s:'Pull A, done',v:'46 min',c:'var(--green)',it:'wed'},{t:'Thursday',s:'Legs, done',v:'55 min',c:'var(--green)',it:'thu'},{t:'Today',s:'Push A',v:'6:30',it:'pusha'},{t:'Saturday',s:'Pull B',v:'Plan',it:'pullb'}],
+   foot:[{v:'Add',o:'something you did',f:()=>go('lx_training',{door:1,mode:'add'})},{v:'Ask',o:'Tess about This week'}]},
   {k:'Library',line:'28 workouts in 6 kinds',cap:'Hold a name on the board to see it',rows:[
-   {t:'Push A',s:'Bench, press, row, dips',v:'45 min',it:'bench'},{t:'Hill sprints',s:'New, 8 rounds',v:'20 min',c:'var(--gold)'},{t:'Pull A',s:'Deadlift, pull-ups',v:'50 min'},{t:'Legs',s:'Squat, lunges',v:'55 min'},{t:'Easy run',s:'Zone 2',v:'30 min'},{t:'Private workout',s:'Kept on the phone',v:''}]},
+   {t:'Push A',s:'Bench, press, row, dips',v:'45 min',it:'pusha'},{t:'Hill sprints',s:'New, 8 rounds',v:'20 min',c:'var(--gold)'},{t:'Pull A',s:'Deadlift, pull-ups',v:'50 min'},{t:'Legs',s:'Squat, lunges',v:'55 min'},{t:'Easy run',s:'Zone 2',v:'30 min'},{t:'Private workout',s:'Kept on the phone',v:''},{t:'22 more',s:'',v:'',c:'var(--slate)',more:1}],
+   foot:[{v:'Add',o:'a new workout',f:()=>go('l2_training',{door:2,set:MAKESET,row:'New workout',it:'newroutine',edit:1})},{v:'Ask',o:'Tess about Library'}]},
   {k:'Bests',line:'3 new since Oct 1',cap:'Bests are written in gold',rows:[
-   {t:'Bench',s:'5 reps, three weeks ago',v:LVU('205','lb'),c:'var(--gold)',it:'bench'},{t:'Squat',s:'3 reps, Oct 9',v:LVU('275','lb'),c:'var(--gold)'},{t:'Deadlift',s:'1 rep, Oct 2',v:LVU('315','lb'),c:'var(--gold)'},{t:'5 k',s:'Oct 14',v:LVU('24:10','')}]},
+   {t:'Bench',s:'5 reps, three weeks ago',v:LVU('205','lb'),c:'var(--gold)',it:'bench'},{t:'Squat',s:'3 reps, Oct 9',v:LVU('275','lb'),c:'var(--gold)',it:'squat'},{t:'Deadlift',s:'1 rep, Oct 2',v:LVU('315','lb'),c:'var(--gold)',it:'dead'},{t:'5 k',s:'Oct 14',v:LVU('24:10',''),it:'fivek'}],
+   foot:[{v:'Add',o:'a best',f:()=>go('lx_training',{door:3,mode:'add'})},{v:'Ask',o:'Tess about Bests'}]},
   {k:'Plan',line:'Week 5 of 6, then a deload',cap:'Drag on the board to write',rows:[
-   {t:'This block',s:'Strength, 6 weeks',v:'5 of 6'},{t:'Next week',s:'Deload, lighter',v:'Nov 2'},{t:'New block',s:'Hypertrophy',v:'Nov 9'},{t:'Goal',s:'Bench 225 by spring',v:LVU('225','lb')}]}],
-  items:{bench:{name:'Bench',line:'Push A, first lift',facts:[['185','lb','today'],['205','lb','best'],['221','lb','est. 1 rep']],body:{kind:'sets',l:[['Warm-up','95 lb, 10',1],['Set 1','185 lb, 5',0],['Set 2','185 lb, 5',0],['Set 3','185 lb, 5',0],['Set 4','185 lb, 5',0]],note:'Last time: 180 lb, 4 sets of 5, easy'},acts:[{v:'Start',o:'set 1, 185 lb',hold:1},{v:'Swap',o:'for dumbbells'}]}}},
+   {t:'This block',s:'Strength, 6 weeks',v:'5 of 6'},{t:'Next week',s:'Deload, lighter',v:'Nov 2'},{t:'New block',s:'Hypertrophy',v:'Nov 9'},{t:'Goal',s:'Bench 225 by spring',v:LVU('225','lb')}],
+   foot:[{v:'Add',o:'a workout to the week',f:()=>go('lx_training',{door:4,mode:'add'})},{v:'Ask',o:'Tess about Plan'}]}],
+  items:{bench:{name:'Bench',line:'Push A, first lift',facts:[['185','lb','today'],['205','lb','best'],['221','lb','est. 1 rep']],gold:1,body:{kind:'sets',l:[['Warm-up','95 lb, 10',1],['Set 1','185 lb, 5',0],['Set 2','185 lb, 5',0],['Set 3','185 lb, 5',0],['Set 4','185 lb, 5',0]],note:'Last time: 180 lb, 4 sets of 5, easy'},acts:[{v:'Start',o:'set 1, 185 lb',hold:1},{v:'Swap',o:'for dumbbells'}]},
+   press:{name:'Overhead press',line:'Push A, second lift',facts:[['95','lb','today'],['105','lb','best'],['121','lb','est. 1 rep']],gold:1,body:{kind:'sets',l:[['Warm-up','45 lb, 10',1],['Set 1','95 lb, 8',0],['Set 2','95 lb, 8',0],['Set 3','95 lb, 8',0]],note:'Last time: 95 lb, 8, 8 and 7'},acts:[{v:'Start',o:'set 1, 95 lb',hold:1},{v:'Swap',o:'for dumbbells'}]},
+   row:{name:'Cable row',line:'Push A, third lift',facts:[['110','lb','today'],['120','lb','best'],['155','lb','est. 1 rep']],gold:1,body:{kind:'sets',l:[['Warm-up','55 lb, 10',1],['Set 1','110 lb, 10',0],['Set 2','110 lb, 10',0],['Set 3','110 lb, 10',0]],note:'Last time: 110 lb, 3 sets of 10'},acts:[{v:'Start',o:'set 1, 110 lb',hold:1},{v:'Swap',o:'for a band'}]},
+   dips:{name:'Dips',line:'Push A, last lift',facts:[['Body','','today'],['12','','best reps'],['2','','sets']],gold:1,body:{kind:'sets',l:[['Warm-up','None',1],['Set 1','Body, 10',0],['Set 2','Body, 9',0]],note:'Last time: 10 and 9, stop one short of failure'},acts:[{v:'Start',o:'set 1, 10 reps',hold:1},{v:'Swap',o:'for the bench'}]},
+   squat:{name:'Squat',line:'Legs, first lift',facts:[['265','lb','next'],['275','lb','best'],['300','lb','est. 1 rep']],gold:1,body:{kind:'sets',l:[['Warm-up','135 lb, 10',0],['Set 1','265 lb, 3',0],['Set 2','265 lb, 3',0],['Set 3','265 lb, 3',0]],note:'Last time: 260 lb, 3 sets of 3'},acts:[{v:'Start',o:'set 1, 265 lb',hold:1},{v:'Swap',o:'for leg press'}]},
+   dead:{name:'Deadlift',line:'Pull A, first lift',facts:[['295','lb','next'],['315','lb','best'],['315','lb','est. 1 rep']],gold:1,body:{kind:'sets',l:[['Warm-up','155 lb, 10',0],['Set 1','295 lb, 3',0],['Set 2','295 lb, 3',0]],note:'Last time: 290 lb, 2 sets of 3'},acts:[{v:'Start',o:'set 1, 295 lb',hold:1},{v:'Swap',o:'for trap bar'}]},
+   fivek:{name:'5 k',line:'Easy run, best on Oct 14',facts:[['24:10','','best'],['7:46','','a mile'],['Fri','','last run']],gold:0,body:{kind:'times',l:[['Oct 14','24:10','best'],['Oct 7','24:38'],['Sep 30','24:55'],['Sep 21','25:20']],note:'70 seconds faster since Sep 21'},acts:[{v:'Start',o:'a 5 k run',hold:1},{v:'Ask',o:'Tess about 5 k'}]},
+   pusha:{name:'Push A',line:'Works chest, triceps and shoulders',facts:[['45','min','usual'],['12','','sets'],['Oct 16','','last time']],body:{kind:'routine',l:[{t:'Bench',it:'bench',n:4,r:5,w:185},{t:'Overhead press',it:'press',n:3,r:8,w:95},{t:'Cable row',it:'row',n:3,r:10,w:110},{t:'Dips',it:'dips',n:2,r:10,w:0}]},acts:[{v:'Start',o:'Push A, about 45 min',hold:1,f:()=>go('workout')},{v:'Change',o:'lifts, sets or order',edit:1},{v:'Ask',o:'Tess about Push A'}]},
+   pullb:{name:'Pull B',line:'Saturday, works back and biceps',facts:[['45','min','usual'],['11','','sets'],['Oct 17','','last time']],body:{kind:'routine',l:[{t:'Barbell row',n:4,r:6,w:155},{t:'Pull-ups',n:3,r:8,w:0},{t:'Face pull',it:'facepull',n:2,r:15,w:0,first:1},{t:'Curl',n:2,r:12,w:30}]},acts:[{v:'Start',o:'Pull B today instead',hold:1},{v:'Move',o:'to Sunday'},{v:'Change',o:'lifts, sets or order',edit:1}]},
+   newroutine:{name:'New workout',line:'Name it when you like',facts:[['0','min','about'],['0','','sets'],['0','','lifts']],body:{kind:'routine',l:[]},acts:[{v:'Keep',o:'in your library'},{v:'Say',o:'the lifts, all at once'}]},
+   mon:{name:'Monday',line:'Push B, 6:10 pm, chest and shoulders',facts:[['50','min','took'],['13','','sets'],['1','','new best']],goldAt:2,body:{kind:'did',l:[['Incline bench','155 lb','8, 8 and 7'],['Dumbbell press','50 lb','10, 10 and 9'],['Lateral raise','20 lb','15, 15 and 12','best'],['Triceps pushdown','45 lb','12, 12, 12 and 10']],note:'The last set of incline felt hard'},acts:[{v:'Repeat',o:'Push B today'},{v:'Fix',o:'a set'},{v:'Ask',o:'Tess about Monday'}]},
+   wed:{name:'Wednesday',line:'Pull A, 7:00 am, back and hamstrings',facts:[['46','min','took'],['11','','sets'],['290','lb','heaviest']],body:{kind:'did',l:[['Deadlift','290 lb','3 and 3'],['Pull-ups','Body','8, 7 and 6'],['Dumbbell row','65 lb','10, 10 and 10'],['Curl','30 lb','12, 12 and 10']],note:'Pull-ups were 7, 6 and 6 the time before'},acts:[{v:'Repeat',o:'Pull A today'},{v:'Fix',o:'a set'},{v:'Ask',o:'Tess about Wednesday'}]},
+   thu:{name:'Thursday',line:'Legs, 6:20 pm, quads and glutes',facts:[['55','min','took'],['10','','sets'],['260','lb','heaviest']],body:{kind:'did',l:[['Squat','260 lb','3, 3 and 3'],['Leg press','360 lb','10, 10 and 9'],['Lunge','40 lb','12 and 12'],['Calf raise','90 lb','15 and 15']],note:'Squat is 5 lb up on last time'},acts:[{v:'Repeat',o:'Legs today'},{v:'Fix',o:'a set'},{v:'Ask',o:'Tess about Thursday'}]},
+   facepull:{name:'Face pull',line:'New to you, works rear shoulders',facts:[['2','','sets to try'],['15','','reps'],['—','','best']],body:{kind:'first',cue:'Pull the rope to your eyes, elbows high, and hold for a beat',l:[['Set 1','You pick the weight'],['Set 2','The same, or a step up']],note:'Pick one you could lift 20 times. It is the start of your history'},acts:[{v:'Start',o:'set 1, you pick',hold:1},{v:'Add',o:'to Push A'},{v:'Ask',o:'Tess how to do it'}]},
+   newbest:{name:'Overhead press',line:'Your best is 105 lb for 5',facts:[['105','lb','best now'],['110','lb','new best'],['128','lb','est. 1 rep']],goldAt:1,body:{kind:'turn',l:[['Weight',[100,105,110,115,120],2,'lb'],['Reps',[1,2,3,4,5,6,8],4,''],['When',['Wednesday','Yesterday','Today'],1,'']]},acts:[{v:'Keep',o:'110 lb for 5, yesterday'},{v:'Say',o:'it instead'}]},
+   fullbody:{name:'Full body',line:'Works legs, back and chest',facts:[['40','min','about'],['12','','sets'],['3','','days a week']],body:{kind:'routine',l:[{t:'Squat',n:3,r:8,w:0,first:1},{t:'Bench',n:3,r:8,w:0,first:1},{t:'Dumbbell row',n:3,r:10,w:0,first:1},{t:'Plank',n:3,r:1,w:0,first:1}]},acts:[{v:'Keep',o:'in your library'},{v:'Start',o:'Full body now',hold:1},{v:'Change',o:'lifts, sets or order',edit:1}]}}},
  kitchen:{color:'var(--kitchenText)',doors:[
   {k:'Tonight',line:'Tacos, 25 min, you have all 8',cap:'Swipe a ticket up for its next page',rows:[
    {t:'Tacos',s:'25 min, char the tortillas first',v:'7:00',it:'tacos'},{t:'Rice',s:'Leftover, goes out today',v:'side',c:'var(--wine)'},{t:'Dishes',s:'7 waiting since lunch',v:'7'}]},
@@ -2590,7 +2610,7 @@ function lvRows(box,rows,color,open,form){form=form||'ranked';
  rows.forEach((r,i)=>{const hh=Math.round(H*W[i]/sum*100)/100,f=Math.round(Math.min(34,Math.max(17,hh*.36)));
   const e=h('button','lvr','<span class="lt" style="font-size:'+f+'px;'+(i===0&&form!=='even'?'font-weight:700;':'')+'color:'+(r.c||(i===0?'color-mix(in srgb,'+color+' 58%,var(--ink))':'var(--ink)'))+'">'+r.t+'</span>'+(r.v?'<span class="lv" style="font-size:'+Math.round(f*.82)+'px">'+ABT(r.v)+'</span>':'')+(r.s&&hh>40?'<span class="ls" style="top:'+Math.round(hh/2+f*.42)+'px">'+r.s+'</span>':''));
   e.style.cssText='top:'+y+'px;height:'+hh+'px';y+=hh;e.onclick=()=>open(r);box.appendChild(e)});box.querySelectorAll('.lt').forEach(fitLine)}
-function lvBody(box,b,color){box.innerHTML='';const add=x=>{box.insertAdjacentHTML('beforeend',x)};
+function lvBody(box,b,color,ctx){box.innerHTML='';box.style.overflow='';if(LVB[b.kind])return LVB[b.kind](box,b,color,ctx);const add=x=>{box.insertAdjacentHTML('beforeend',x)};
  if(b.kind==='checks'){const rh=292/b.l.length;b.l.forEach(([t,d])=>add('<div class="lbc'+(d?' dn':'')+'" style="height:'+rh+'px;line-height:'+rh+'px"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'+(d?'':' opacity=".18"')+'/></svg>'+t+'</div>'));
   /* 290, built in 300: the tick is drawn, not shown. One stroke in 160 ms, the pen pressing a little harder where it
      lands; the line through the words follows once the pen lifts. Unchecking lets the ink fade back to the faint mark. */
@@ -2619,7 +2639,7 @@ function lvTitle(el,cls,get,n,i0,onTurn){const t=h('div',cls);el.appendChild(t);
  t.onpointerup=e=>{if(x0==null)return;const dx=(e.clientX-x0)/K;x0=null;if(Math.abs(dx)>40&&n>1){const d=dx<0?1:-1;i=(i+d+n)%n;draw(d);onTurn(i,d)}};return t}
 /* 391: a door page's foot is Add and Ask, unless the room has nothing to add to (the Lookout sets the rain alert);
    392: or the room has its own verb for adding (the Watch plants) */
-function lvFoot(D,d){return D.foot?D.foot(d):[{v:'Add',o:'to '+d.k},{v:'Ask',o:'Tess about '+d.k}]}
+function lvFoot(D,d){if(d.foot)return d.foot;return D.foot?D.foot(d):[{v:'Add',o:'to '+d.k},{v:'Ask',o:'Tess about '+d.k}]}
 /* 316, 393: the action's object follows the page shown when the verbs are the same; when they differ (Log a spend, then
    Make an index) the old action word leaves left and the new one comes in, as between rooms */
 function lvRefoot(el,color,acts,dir){const vs=acts.map(a=>a.v).join('|');if(el._verbs===vs){el._act.retarget(acts.map(a=>a.o),dir);return}
@@ -2628,33 +2648,104 @@ function lvRefoot(el,color,acts,dir){const vs=acts.map(a=>a.v).join('|');if(el._
  const nf=lvAct(el,color,acts);if(!RM)el.appendChild(old);el._act=nf;el._verbs=vs; /* the leaving one goes last, so the page finds the new one first */
  if(!RM)nf.animate([{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],{duration:320,delay:140,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
 function lvSettle(box){if(RM)return;[...box.children].forEach((c,j)=>c.animate([{opacity:0,transform:'translateY(-8px)',filter:'blur(2px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:380,delay:j*45,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}
+/* ---------- 401 to 406: the Deck's missing pages ----------
+   401 a routine and changing it in place, 402 a day's workout, 403 a lift he has never done, 404 the wheel (the full
+   list), 405 Add, 406 the first routine (docs/design/levels/deck-checklist.md). */
+const NEWSET={nav:'Library',k:'Library',rows:[{t:'Face pull',it:'facepull'}]},MAKESET={nav:'Library',k:'Library',rows:[{t:'New workout',it:'newroutine'}]},BESTSET={nav:'Bests',k:'Bests',rows:[{t:'Overhead press',it:'newbest'}]};
+const FIRSTLIB={k:'Library',line:'Nothing of yours yet, start from one of these',cap:'What you keep goes up on the board',rows:[{t:'Full body',s:'3 days a week, squat, bench, row',v:'40 min',it:'fullbody'},{t:'Push, pull, legs',s:'3 to 6 days, one part at a time',v:'50 min'},{t:'Upper and lower',s:'4 days, heavier',v:'50 min'},{t:'No weights',s:'At home, on the floor',v:'25 min'},{t:'Make your own',s:'Say the lifts, or pick them',v:'',c:'var(--slate)',own:1}],foot:[{v:'Say',o:'the lifts you already do'},{v:'Ask',o:'Tess which one fits'}]};
+/* a word he turns: his value with its neighbours faint above and below. Drag up or down, or tap to go one on */
+function turnWord(host,labels,cur,size,on,color){const S=Math.round(size*1.15);let i=cur,y0=null;host.classList.add('tw2');host.style.height=S+'px';host.innerHTML=labels.map(l=>'<span>'+l+'</span>').join('');const L=[...host.children];
+ const draw=()=>L.forEach((e,k)=>{const o=k-i;e.style.cssText='top:0;transform:translateY('+Math.max(-2,Math.min(2,o))*S*.74+'px) scale('+(o?Math.max(.58,10.2/size).toFixed(3):1)+');opacity:'+(o?Math.abs(o)>1||(host._quiet&&y0==null)?0:.5:1)+';color:'+(o?'var(--ink2)':color)+';font-size:'+size+'px;line-height:'+S+'px'});
+ const set=host._set=k=>{k=Math.max(0,Math.min(labels.length-1,k));if(k===i)return;i=k;draw();if(navigator.vibrate)try{navigator.vibrate(3)}catch(_){}on(i)};draw();
+ host.onpointerdown=e=>{y0=e.clientY;draw();host.setPointerCapture(e.pointerId);e.stopPropagation()};host.onpointermove=e=>{if(y0==null)return;const d=(e.clientY-y0)/K;if(Math.abs(d)>22){set(i+(d<0?1:-1));y0=e.clientY;host._mv=1}};
+ host.onpointerup=()=>{if(y0!=null&&!host._mv)set((i+1)%labels.length);y0=null;host._mv=0;draw()}}
+const wtText=x=>x.first?'New':x.w?LVU(x.w,'lb'):'Body',setsText=x=>x.n+(x.n===1?' set':' sets')+(x.t==='Plank'?' of a minute':' of '+x.r);
+const LVB={
+ /* a routine: its lifts, the first the biggest, sized to fill the block; one tap opens the lift inside this routine */
+ routine(box,b,color,c){const ed=c.params.edit;if(ed)return LVB.edit(box,b,color,c);const n=b.l.length,W=[1.5,1.2,1.05,1,.94,.88,.84,.8].slice(0,n),sum=W.reduce((a,x)=>a+x,0);let y=0;
+  b.l.forEach((x,i)=>{const hh=292*W[i]/sum,f=Math.round(Math.min(28,Math.max(17,hh*.34))),e=h('button','lvr','<span class="lt" style="font-size:'+f+'px;'+(i?'':'font-weight:700;color:color-mix(in srgb,'+color+' 58%,var(--ink))')+'">'+x.t+'</span><span class="lv" style="font-size:'+Math.round(f*.82)+'px'+(x.first?';color:var(--gold)':'')+'">'+wtText(x)+'</span><span class="ls" style="top:'+Math.round(hh/2+f*.42)+'px">'+setsText(x)+'</span>');
+   e.style.cssText='top:'+y+'px;height:'+hh+'px';y+=hh;e.onclick=()=>go('l2_'+c.room,{door:c.door,set:{nav:c.it.name,k:c.it.name,rows:b.l.map(z=>({t:z.t,s:setsText(z),v:wtText(z),it:z.it}))},it:x.it||null,row:x.t});box.appendChild(e)});box.querySelectorAll('.lt').forEach(fitLine)},
+ /* changing it: the same rows, in the same place, with their numbers turned loose. Minutes and sets keep up as he turns */
+ edit(box,b,color,c){const l=b.l;box.style.overflow='visible';const N=l.length+1,rh=Math.min(66,292/N),f=Math.min(20,rh*.36);
+  const sum=()=>{const n=l.reduce((a,x)=>a+x.n,0),m=n?Math.round((n*2.9+l.length*2.5)/5)*5:0,F=c.fx.children,put=(k,t,u)=>{const e=F[k].querySelector('b'),nv=e.querySelector('.nv'),w=nv?nv.textContent:'';if(!nv){e.innerHTML='<i class="nv">'+t+'</i>'+(u?'<span class="u">'+u+'</span>':'');return}if(w!==String(t)){nv.textContent=t;numRoll(nv,w)}};
+   put(0,m,'min');put(1,n);if(c.it.name==='New workout')put(2,l.length);window.__ed={n,m,l}};
+  const paint=()=>{box.innerHTML='';l.forEach((x,i)=>{const e=h('div','led','<span class="ln">'+x.t+'</span><span class="a"></span><span class="b"></span><span class="w"></span>');e.style.cssText='top:'+i*rh+'px;height:'+rh+'px';box.appendChild(e);e.querySelector('.ln').style.fontSize=f+'px';fitLine(e.querySelector('.ln'));
+    const q=s=>e.querySelector(s);if(l.length>5)['.a','.b','.w'].forEach(s=>q(s)._quiet=1);const ns=[1,2,3,4,5,6],rs=[1,2,3,4,5,6,8,10,12,15,20],ws=x.w?[-10,-5,0,5,10].map(d=>x.w+d):null;
+    turnWord(q('.a'),ns.map(k=>k+(k===1?' set':' sets')),ns.indexOf(x.n),f*.9,k=>{x.n=ns[k];sum()},color);turnWord(q('.b'),rs.map(k=>'of '+k),Math.max(0,rs.indexOf(x.r)),f*.9,k=>{x.r=rs[k]},color);
+    if(ws)turnWord(q('.w'),ws.map(k=>k+' lb'),2,f*.9,k=>{x.w=ws[k]},color);else q('.w').innerHTML='<i>'+(x.first?'New':'Body')+'</i>';
+    let x0=null;q('.ln').onpointerdown=ev=>{x0=ev.clientX;q('.ln').setPointerCapture(ev.pointerId);ev.stopPropagation()};q('.ln').onpointermove=ev=>{if(x0!=null)e.style.translate=Math.max(-90,Math.min(0,(ev.clientX-x0)/K))+'px 0'};
+    q('.ln').onpointerup=ev=>{const d=(ev.clientX-x0)/K;x0=null;e.style.translate='';if(d<-56){l.splice(i,1);paint();sum();receipt(c.el,x.t+', taken out',()=>{l.splice(i,0,x);paint();sum()})}}});
+   const ad=h('button','lvr','<span class="lt" style="font-size:'+f+'px;color:var(--slate)">'+(l.length?'Add a lift':'Add the first lift')+'</span>');ad.style.cssText='top:'+l.length*rh+'px;height:'+rh+'px';ad.onclick=()=>go('lx_'+c.room,{door:0,mode:'add',into:c.it});box.appendChild(ad)};paint();if(l.length)sum()},
+ /* what he did that day: the lift, the weight, the reps set by set */
+ did(box,b,color,c){const rh=(292-34)/b.l.length;b.l.forEach(([t,w,r,best])=>{const e=h('button','lvr','<span class="lt" style="font-size:20px'+(best?';color:var(--gold)':'')+'">'+t+'</span><span class="lv" style="font-size:20px">'+w.replace(/ lb$/,'<span class="u"> lb</span>')+'</span><span class="ls" style="top:'+Math.round(rh/2+9)+'px">'+r+(best?', a new best':'')+'</span>');e.style.cssText='position:relative;display:block;width:100%;height:'+rh+'px';e.onclick=()=>go('l2_'+c.room,{door:c.door,set:{nav:c.it.name,k:c.it.name,rows:b.l.map(z=>({t:z[0],s:z[2],v:z[1],it:LV.training.items[z[0].toLowerCase()]?z[0].toLowerCase():z[0]==='Deadlift'?'dead':null}))},it:null,row:t});box.appendChild(e)});box.insertAdjacentHTML('beforeend','<p class="lbn" style="margin-top:8px">'+b.note+'</p>')},
+ /* a lift with no history: how to do it first, then sets with nothing made up in them */
+ first(box,b){box.innerHTML='<p class="lcue">'+b.cue+'</p>'+b.l.map(([k,v],i)=>'<div class="lbk'+(i?'':' on')+'"><span>'+k+'</span><em>'+v+'</em></div>').join('')+'<p class="lbn">'+b.note+'</p>'},
+ times(box,b){box.innerHTML=b.l.map(([d,v,x])=>'<div class="lbk"><span>'+d+'</span><em></em><b'+(x?' style="color:var(--gold)"':'')+'>'+v+'</b></div>').join('')+'<p class="lbn">'+b.note+'</p>'},
+ /* one number at a time, big, each turned in place */
+ turn(box,b,color,c){box.style.overflow='visible';const V=b.l.map(x=>x[2]);b.l.forEach(([k,o,cur,u],i)=>{const e=h('div','lbig','<span>'+k+'</span><b></b>');e.style.top=(i*97)+'px';box.appendChild(e);
+   turnWord(e.querySelector('b'),o.map(x=>x+(u?'<small> '+u+'</small>':'')),cur,i===2?28:38,j=>{V[i]=j;const w=b.l[0][1][V[0]],n=b.l[1][1][V[1]],d=b.l[2][1][V[2]],F=c.fx.children,est=Math.round(w*(1+(n-1)/30)),put=(q,t)=>{const nv=F[q].querySelector('.nv'),was=nv.textContent;if(was!==String(t)){nv.textContent=t;numRoll(nv,was)}};put(1,w);put(2,est);c.el._act&&c.el._act.retarget([w+' lb for '+n+', '+(/^[YT]/.test(d)?d.toLowerCase():d),'it instead'],0)},color)})}};
+/* the wheel: every row of a list in one block. The one in focus is big, with its line; the rest get smaller and softer
+   as they leave it. A drag turns it, a flick runs on, a tap brings a row to focus, and a tap on the focus opens it */
+function lvWheel(box,rows,color,on,open){const S=41;let p=0,v=0,y0=null,p0=0,yl=0,tl=0,moved=false,raf=0,last=-1;const els=rows.map((r,i)=>{const e=h('button','lvw','<span class="lt">'+r.t+'</span><span class="lv">'+(r.v||'')+'</span>');e.tabIndex=0;box.appendChild(e);e.onclick=()=>{if(moved)return;i===Math.round(p)?open(rows[i]):to(i)};return e}),sub=h('div','lws');box.appendChild(sub);
+ const draw=()=>{const n=rows.length,f=Math.max(0,Math.min(n-1,Math.round(p))),full=n*S+24>352,mid=full?Math.max(24,Math.min(24+Math.max(0,p)*S,Math.max(122,352-26-(n-1-p)*S-24*Math.min(1,Math.max(0,n-1-p))))):24+Math.max(0,p)*S;sub.style.top=(mid+22)+'px';els.forEach((e,i)=>{const o=i-p,a=Math.abs(o),y=mid+o*S+(o>.0?Math.min(1,o)*24:0),k=Math.max(.52,1-.3*Math.min(1,a)-.06*Math.max(0,a-1));e.style.transform='translateY('+(y-22).toFixed(1)+'px) scale('+k.toFixed(3)+')';e.style.opacity=y<10||y>350?0:Math.max(.62,1-.09*a).toFixed(2);e.style.filter=RM||a<.6?'none':'blur('+Math.min(1,.28*a).toFixed(2)+'px)';e.style.color=i===f?(rows[i].c||color):'var(--ink)';e.style.pointerEvents=y<10||y>350?'none':'';e.style.width=(354/k)+'px';e.style.setProperty('--u',Math.max(13,10/k).toFixed(1)+'px')});sub.style.opacity=Math.max(0,1-Math.abs(p-f)*3);
+  if(f!==last){last=f;sub.textContent=rows[f].s||'';on(rows[f],f);if(navigator.vibrate)try{navigator.vibrate(2)}catch(_){}}};
+ const to=i=>{cancelAnimationFrame(raf);i=Math.max(0,Math.min(rows.length-1,i));if(RM){p=i;return draw()}const a=p,t0=performance.now();const st=t=>{const u=Math.min(1,(t-t0)/380),z=1-Math.pow(1-u,3);p=a+(i-a)*z;draw();if(u<1)raf=requestAnimationFrame(st)};raf=requestAnimationFrame(st)};
+ box.onpointerdown=e=>{cancelAnimationFrame(raf);y0=e.clientY;p0=p;yl=y0;tl=performance.now();v=0;moved=false;e.stopPropagation()};
+ box.onpointermove=e=>{if(y0==null)return;const d=(e.clientY-y0)/K;if(Math.abs(d)>6)moved=true;const n=performance.now();v=.7*v+.3*((yl-e.clientY)/K/Math.max(1,n-tl));yl=e.clientY;tl=n;p=Math.max(-.4,Math.min(rows.length-.6,p0-d/S));draw()};
+ const up=()=>{if(y0==null)return;y0=null;if(moved)to(Math.round(p+v*5));setTimeout(()=>moved=false,0)};box.onpointerup=up;box.onpointerleave=up;draw();return{to,get p(){return p}}}
+/* what each door's wheel holds. All: every row under its kind. Add: what can go into this door */
+const LIFTS=[['Chest','Bench','Last on Oct 16','185 lb'],['Chest','Incline bench','Last on Monday','155 lb'],['Chest','Dumbbell press','Last on Monday','50 lb'],['Shoulders','Overhead press','Last on Oct 16','95 lb'],['Shoulders','Lateral raise','Last on Monday','20 lb'],['Shoulders','Face pull','New to you','New','facepull'],['Back','Barbell row','Last on Oct 17','155 lb'],['Back','Cable row','Last on Oct 16','110 lb'],['Back','Pull-ups','Last on Wednesday','Body'],['Legs','Squat','Last on Thursday','265 lb'],['Legs','Leg press','Last on Thursday','360 lb'],['Legs','Lunge','Last on Thursday','40 lb'],['Arms','Curl','Last on Wednesday','30 lb']];
+const LV_ALL={2:[['Push','Push A','Bench, press, row, dips','45 min','pusha'],['Push','Push B','Incline, press, raises','50 min'],['Push','Quick push','Press-ups and dips','20 min'],['Pull','Pull A','Deadlift, pull-ups','50 min'],['Pull','Pull B','Row, pull-ups, curls','45 min','pullb'],['Legs','Legs','Squat, lunges','55 min'],['Legs','Leg day, light','Lunges, calves','35 min'],['Runs','Easy run','Zone 2','30 min'],['Runs','Hill sprints','New, 8 rounds','20 min'],['Runs','Long run','Zone 2, on Sundays','75 min'],['Rows','Steady row','5 k on the rower','25 min'],['Stretch','Evening stretch','Hips and back','12 min']]};
+const wrow=a=>({kind:a[0],t:a[1],s:a[2],v:(a[3]||'').replace(/ (lb|min)$/,'<span class="u"> $1</span>'),it:a[4]});
+SCREENS.lx_training={title:'Training',accent:'training',tess:SCREENS.training.tess,render(el,p){const stop=lvBase(el,'training'),D=LV.training,d=D.doors[p.door||0],add=p.mode==='add';lvNav(el,p.into?p.into.name:d.k);
+  const cap=el.querySelector('.lcap');if(cap)cap.textContent=d.cap;
+  const what=add?(p.door===4||(p.door===1)?LV_ALL[2]:LIFTS):(LV_ALL[p.door]||LIFTS),rows=what.map(wrow),t=h('div','ldt');el.appendChild(t);
+  const T=add?(p.into?'Add a lift':{0:'Add to today',1:'What you did',3:'Add a best',4:'Add to the week'}[p.door]):d.k;t.innerHTML='<b>'+T+'</b><span></span>';
+  const count={};rows.forEach(r=>count[r.kind]=(count[r.kind]||0)+1);const pg=h('div','lpg lwh');el.appendChild(pg);let cur=rows[0],W;const verb=add?'Add':'Open';
+  const doAdd=()=>{if(!add)return go('l2_training',{door:p.door||0,set:{nav:d.k,k:d.k,rows:rows.map(r=>({t:r.t,s:r.s,v:r.v,it:r.it}))},it:cur.it||null,row:cur.t});
+   if(p.into){const l=p.into.body.l,x={t:cur.t,n:3,r:10,w:parseInt(cur.v)||0,first:/New/.test(cur.v)};l.push(x);return back()}
+   if(p.door===3)return go('l2_training',{door:3,set:{...BESTSET,rows:[{t:cur.t,it:'newbest'}]},it:'newbest',row:cur.t});
+   if(p.door===1)return go('l2_training',{door:1,it:'mon',row:'Monday'});
+   receipt(el,p.door===4?cur.t+', on Fridays now':cur.t+', added to today',()=>{})};
+  el._act=lvAct(el,D.color,[{v:verb,o:cur.t,f:doAdd},{v:'Say',o:'its name',f:e=>receipt(e,'Say a name and the wheel turns to it')}]);
+  W=lvWheel(pg,rows,D.color,r=>{cur=r;const sp=t.querySelector('span'),w=sp.textContent,to=r.kind+', '+count[r.kind]+(what===LIFTS?' lift':' workout')+(count[r.kind]>1?'s':'');if(w!==to){sp.textContent=to;if(w)numRoll(sp,w)}if(el._act)el._act.retarget([r.t,'its name'],0)},doAdd);window.__wh=W;return stop}};
+{const st=h('style');st.textContent=`
+.tw2{position:relative;display:block;touch-action:none;cursor:ns-resize}.tw2 span{position:absolute;right:0;white-space:nowrap;font-family:var(--num);font-weight:400;transform-origin:100% 50%;transition:transform .26s cubic-bezier(.2,.8,.2,1),opacity .2s,color .2s}.tw2 small{font-size:.5em;font-weight:300}
+.led{position:absolute;left:0;right:0;display:grid;grid-template-columns:1fr 62px 52px 66px;gap:4px;align-items:center}.led .ln{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;touch-action:pan-y;cursor:grab}.led .w i{display:block;text-align:right;font:400 15px var(--sans);color:var(--ink2)}
+.lbig{position:absolute;left:0;right:0;height:97px;display:grid;grid-template-columns:90px 1fr;align-items:center}.lbig>span{font:400 17px var(--sans);color:var(--ink2)}
+.lcue{margin:0 0 18px;font:400 27px/36px var(--sans);color:var(--ink)}
+.lwh{overflow:hidden;touch-action:none}.lvw{position:absolute;left:0;top:0;height:44px;border:0;background:none;padding:0;transform-origin:0 50%;display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);cursor:pointer;will-change:transform}
+.lvw .lt{font-size:32px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}.lvw .lv{font:300 26px var(--num);color:var(--ink);white-space:nowrap}.lvw .u{font-size:var(--u,13px)}.lws{position:absolute;left:0;top:144px;font:400 13px/18px var(--sans);color:var(--ink2);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.tw2 span{transition:none}}
+`;document.head.appendChild(st)}
 Object.keys(LV).forEach(room=>{const D=LV[room];const S=SCREENS[room];
- SCREENS['l1_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){const stop=lvBase(el,room);lvNav(el,'Doors');let di=p.door||0;
-  const cap=el.querySelector('.lcap');const pg=h('div','lpg');el.appendChild(pg);
-  const fill=(dir)=>{const d=D.doors[di];if(cap){const w=cap.textContent;cap.textContent=d.cap;if(dir)numRoll(cap,w)}if(el._act)lvRefoot(el,D.color,lvFoot(D,d),dir); /* 315: the caption eases to the new door's, never a swap */pg.innerHTML='';lvRows(pg,d.rows,D.color,r=>{const it=D.items[r.it]||{name:r.t,line:d.k,facts:[[r.v?r.v.replace(/<[^>]+>/g,''):'','',d.k.toLowerCase()]],body:{kind:'text',t:r.s+'.'},acts:[{v:'Open',o:r.t}]};go('l2_'+room,{door:di,it:r.it||null,row:r.t})},PAGE_FORM[room]);if(dir)lvSettle(pg)};el._refill=()=>fill(0);el._room=room;
-  lvTitle(el,'ldt',i=>[D.doors[i].k,D.doors[i].line],D.doors.length,di,(i,d)=>{di=i;stack[stack.length-1].params={...p,door:i};fill(d)});fill(0);
-  const f=lvAct(el,D.color,lvFoot(D,D.doors[di]));el._act=f;el._verbs=lvFoot(D,D.doors[di]).map(a=>a.v).join('|');return stop}};
- SCREENS['l2_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){const stop=lvBase(el,room);const d=D.doors[p.door||0];lvNav(el,d.k);
-  const rows=d.rows;let ri=Math.max(0,rows.findIndex(r=>r.t===p.row));
+ SCREENS['l1_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){window.__first=!!p.first&&room==='training';const stop=lvBase(el,room);window.__first=false;lvNav(el,'Doors');let di=p.door||0;
+  const cap=el.querySelector('.lcap');const pg=h('div','lpg');el.appendChild(pg);const first=p.first&&room==='training';
+  const doorOf=i=>first&&D.doors[i].k==='Library'?FIRSTLIB:D.doors[i];const fill=(dir)=>{const d=doorOf(di);if(cap){const w=cap.textContent;cap.textContent=d.cap;if(dir)numRoll(cap,w)}if(el._act)lvRefoot(el,D.color,lvFoot(D,d),dir); /* 315: the caption eases to the new door's, never a swap */pg.innerHTML='';lvRows(pg,d.rows,D.color,r=>{if(r.own)return go('l2_training',{door:2,set:MAKESET,row:'New workout',it:'newroutine',edit:1});if(r.more)return go('lx_'+room,{door:di,mode:'all'});const it=D.items[r.it]||{name:r.t,line:d.k,facts:[[r.v?r.v.replace(/<[^>]+>/g,''):'','',d.k.toLowerCase()]],body:{kind:'text',t:r.s+'.'},acts:[{v:'Open',o:r.t}]};go('l2_'+room,{door:di,it:r.it||null,row:r.t,...(first&&D.doors[di].k==='Library'?{set:FIRSTLIB}:{})})},PAGE_FORM[room]);if(dir)lvSettle(pg)};el._refill=()=>fill(0);el._room=room;
+  lvTitle(el,'ldt',i=>[D.doors[i].k,doorOf(i).line],D.doors.length,di,(i,d)=>{di=i;stack[stack.length-1].params={...p,door:i};fill(d)});fill(0);
+  const f=lvAct(el,D.color,lvFoot(D,doorOf(di)));el._act=f;el._verbs=lvFoot(D,doorOf(di)).map(a=>a.v).join('|');return stop}};
+ SCREENS['l2_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){window.__first=p.set===FIRSTLIB;const stop=lvBase(el,room);window.__first=false;const d=p.set?{...D.doors[p.door||0],...p.set}:D.doors[p.door||0];lvNav(el,d.nav||d.k);
+  const rows=d.rows.filter(r=>!r.more);let ri=Math.max(0,rows.findIndex(r=>r.t===p.row));
   const itemOf=r=>D.items[r.it]||{name:r.t,line:r.s,facts:[[r.v?r.v.replace(/<[^>]+>/g,''):'—','',d.k.toLowerCase()],[String(rows.indexOf(r)+1),'','of '+rows.length]],body:{kind:'sib',me:r.t,l:rows.map(x=>[x.t,x.s,x.v||''])},acts:[{v:'Open',o:r.t},{v:'Ask',o:'Tess about '+r.t}]};
   const cap=el.querySelector('.lcap');const fx=h('div','lfx');el.appendChild(fx);const bd=h('div','lbd');el.appendChild(bd);
-  const fill=(dir)=>{const it=itemOf(rows[ri]);if(cap)cap.textContent=d.cap;
+  const fill=(dir)=>{let it=itemOf(rows[ri]);if(cap)cap.textContent=d.cap;
    /* 317: swiping to the next item keeps the facts' frame; only the numbers and words that changed roll (sheets 313, 315) */
    const prev=[...fx.children].map(c=>[c.querySelector('b'),c.querySelector(':scope > span'),c.querySelector('b .nv'),c.querySelector('b .u')].map(e=>e?e.textContent:''));
    /* 318: a unit written into the value ("110lb", "25min") is split off and set at half the number's size (the units rule);
       the number sits in its own .nv so it can roll alone */
    const val=(n,u)=>{let t=String(n),about='';if(/^about /.test(t)){about='<small>about </small>';t=t.slice(6)}const m=!u&&/^([\d.,]+)\s?([a-zA-Z%]{1,4})$/.exec(t);
     if(m){t=m[1];u=m[2]}return about+(/^[\d.,]+$/.test(t)?'<i class="nv">'+t+'</i>':t)+(u?'<span class="u">'+u+'</span>':'')};
-   fx.innerHTML=it.facts.map(([n,u,l])=>'<div><b>'+val(n,u)+'</b><span>'+l+'</span></div>').join('');fx.querySelectorAll('b').forEach(fitLine);
-   lvBody(bd,it.body,D.color);if(dir){const now=[...fx.children];
+   fx.innerHTML=it.facts.map(([n,u,l])=>'<div><b>'+val(n,u)+'</b><span>'+l+'</span></div>').join('');fx.querySelectorAll('b').forEach(fitLine);{const g=it.gold||it.goldAt;if(g!=null&&fx.children[g])fx.children[g].querySelector('b').style.color='var(--gold)';if(it.gold===0)fx.children[0].querySelector('b').style.color='var(--gold)'}
+   it={...it,acts:p.edit&&it.body.kind==='routine'&&it.name!=='New workout'?[{v:'Done',o:'keep the changes',f:e=>{delete p.edit;fill(1);receipt(el,it.name+', changed',()=>{})}},{v:'Say',o:'what to change'}]:it.acts.map(a=>a.edit?{...a,f:()=>{p.edit=1;fill(1)}}:a)};
+   lvBody(bd,it.body,D.color,{el,it,room,door:p.door||0,fx,params:p});if(dir){const now=[...fx.children];
     if(now.length===prev.length&&prev.length)now.forEach((c,i)=>{const b=c.querySelector('b'),l=c.querySelector(':scope > span');
      const nv=b&&b.querySelector('.nv'),u=b&&b.querySelector('.u');
      if(b&&b.textContent!==prev[i][0]){if(nv&&prev[i][2]&&(u?u.textContent:'')===prev[i][3]&&b.textContent.replace(nv.textContent,'')===prev[i][0].replace(prev[i][2],''))numRoll(nv,prev[i][2]);else if(b.children.length)lvSettle(c);else numRoll(b,prev[i][0])}if(l&&l.textContent!==prev[i][1])numRoll(l,prev[i][1])});
     else lvSettle(fx);lvSettle(bd)}
    /* 316 on items too: the action's object follows the item shown, when the verbs are the same */
-   if(el._act)lvRefoot(el,D.color,it.acts,dir)};
+   el._acts=it.acts;if(el._act)lvRefoot(el,D.color,it.acts,dir)};
   lvTitle(el,'ldt lit',i=>{const it=itemOf(rows[i]);return [it.name,it.line]},rows.length,ri,(i,dd)=>{ri=i;fill(dd)});fill(0);
-  el._act=lvAct(el,D.color,itemOf(rows[ri]).acts);el._verbs=itemOf(rows[ri]).acts.map(a=>a.v).join('|');return stop}}});
+  el._act=lvAct(el,D.color,el._acts);el._verbs=el._acts.map(a=>a.v).join('|');return stop}}});
 SECT.masthead.push('.ldt');
 {const st=document.createElement('style');st.textContent=`
 .ldt{position:absolute;left:24px;right:24px;top:106px;height:70px;z-index:6;touch-action:pan-y;cursor:grab;display:flex;flex-direction:column;justify-content:center}
@@ -2664,7 +2755,7 @@ SECT.masthead.push('.ldt');
 .lvr{position:absolute;left:0;right:0;border:0;background:none;padding:0;text-align:left;cursor:pointer;color:var(--ink);font-family:var(--sans)}
 .lvr .lt{position:absolute;left:0;right:110px;top:50%;transform:translateY(-62%);font-weight:600;letter-spacing:-.015em;line-height:1.05;white-space:nowrap}
 .lvr .lv{position:absolute;right:0;top:50%;transform:translateY(-62%);font-family:var(--num);font-weight:300;color:var(--ink);white-space:nowrap}
-.lvr .lv .u{font-size:.5em;margin-left:1px}
+.lvr .lv .u{font-size:max(10px,.5em);margin-left:2px}
 .lvr .ltm{position:absolute;left:0;width:52px;top:50%;transform:translateY(-62%);font-family:var(--num);font-weight:400;white-space:nowrap}
 .lvr .ls{position:absolute;left:0;right:0;font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lfx{position:absolute;left:24px;top:412px;width:354px;height:64px;z-index:6;display:grid;grid-template-columns:1.2fr 1fr 1fr;align-items:center}
@@ -3554,6 +3645,7 @@ SCREENS.make={title:'Chart room',accent:'slate',tess:'Say what to keep track of,
  window.__mk={say,get at(){return at},get mode(){return mode},get have(){return [...have]},get vals(){return [...vals]},el};
  return()=>{gone=true;T.forEach(clearTimeout);clearInterval(rd);tessCv.style.opacity=''}}};
 MAP.push({app:'Make your own (Chart room)',state:'395 to 397',screens:[['make','The empty room asks'],['make','Coffee, made',{at:1}],['make','Coffee, first entry',{at:2}],['make','All in one sentence',{k:'once'}],['make','Lent books, from empty',{k:'books'}],['make','Lent books, first entry',{k:'books',at:2}],['make','Tess takes long',{think:'slow'}],['make','Tess can’t answer',{think:'fail'}],['make','Typing it',{type:1}],['make','Seven things made',{many:1}]],note:'Tap Say to speak. Words that decide something fly to their place while he talks; a pause starts the 2-second drying line; Undo runs it back.'});
+MAP.push({app:'Deck, the missing pages (401 to 406)',state:'Deck levels',screens:[['l2_training','A routine: Push A',{door:2,row:'Push A',it:'pusha'}],['l2_training','Changing it',{door:2,row:'Push A',it:'pusha',edit:1}],['l2_training','A day: Monday',{door:1,row:'Monday',it:'mon'}],['l2_training','A planned day: Saturday',{door:1,row:'Saturday',it:'pullb'}],['l2_training','A lift he has never done',{door:2,set:NEWSET,row:'Face pull',it:'facepull'}],['lx_training','The full Library',{door:2,mode:'all'}],['lx_training','Add to today',{door:0,mode:'add'}],['l2_training','Add a best: how much',{door:3,set:BESTSET,row:'Overhead press',it:'newbest'}],['l1_training','No routine yet',{door:2,first:1}]],note:'A routine opens its lifts, a lift opens its page. Change turns the numbers in place. The wheel is both the full list and the way to add.'});
 try{reset('home')}catch(e){window.__showErr&&window.__showErr('boot: '+(e&&e.message||e)+'\n'+(e&&e.stack||'').split('\n').slice(0,3).join('\n'))}
 
 /* ================= 285: Tess's hand. When Tess makes a change, the place plays its own move, after her hand-off.

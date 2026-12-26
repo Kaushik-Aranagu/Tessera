@@ -583,3 +583,7 @@ He has finished and she hasn't answered. This is between the pause (396) and the
 - "Open coffee" to Tess works from any screen. A thing he took down (371) is in neither dial, and Tess can bring it back
 - Board: "Tess takes long", "Tess can't answer", "Typing it" and "Seven things made" under "Make your own (Chart room)"
 - Probe for 398 to 400: `docs/design/boards/r66/pth.js`, in paper, black and Reduce Motion
+
+## Sheets 401 to 406
+
+The Deck's missing pages (a routine, a day, a new lift, the full list, Add, the first routine) are in `docs/design/levels/deck-checklist.md`.
