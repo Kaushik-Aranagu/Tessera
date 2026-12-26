@@ -168,7 +168,8 @@ enum PursePages {
                     sub += ", for \(monthName(by, calendar: calendar))"
                 }
             } else if let months = pool.monthsCovered {
-                sub = "\(Int(months.rounded())) months of basics"
+                let whole = Int(months.rounded())
+                sub = "\(whole) \(whole == 1 ? "month" : "months") of basics"
             }
             return figure(id: pool.id.uuidString, pool.name, pool.balance, sub: sub, isPrivate: pool.isPrivate)
         }
