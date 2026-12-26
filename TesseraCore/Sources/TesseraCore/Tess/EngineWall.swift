@@ -52,7 +52,7 @@ public enum EngineWall {
     static func isMedicine(_ phrase: String) -> Bool {
         let lower = phrase.lowercased()
         return PrivateFacts.words(lower).contains(where: PrivateFacts.medicines.contains)
-            || lower.firstMatch(of: /\d\s*(?:mg|mcg)\b/) != nil
+            || PrivateFacts.isDosed(lower)
     }
 
     /// A medicine reminder is a private task, with a time or not: the wall masks the label, not the kind (Product 8:28
