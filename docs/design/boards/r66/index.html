@@ -1,5 +1,6 @@
 <meta charset="utf-8">
 <title>Tessera landings</title>
+<meta name="claude:search" content="A working prototype of the Tessera iPhone app on one phone, beside a map of its screens. Tap, turn the dial and swipe through the Bridge and each room (Log, Lookout, Deck, Galley, Watch, Purse), their door pages and item pages, in a paper or black look. Also known as the landing board or app mock-up.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Outfit:wght@200;300;400;500&family=Newsreader:ital,wght@1,400;1,500&display=swap">
 <style>
@@ -1699,7 +1700,7 @@ SCREENS.shop={title:'Groceries',accent:'kitchen',tess:'Produce first, the tortil
 // the apps list and mosaic read ROOMS: ship names, and Lists is no longer a room (folded into Log, sheet 280)
 Object.values(ROOMS).forEach(r=>{if(SHIP[r.n])r.n=SHIP[r.n]});Object.assign(ROOMS.training,{fact:'Push A at 6:30 pm'});Object.assign(ROOMS.kitchen,{fact:'Tacos tonight'});Object.assign(ROOMS.routines,{fact:'Walk around 6'});Object.assign(ROOMS.notes,{fact:'Three new today'});Object.assign(ROOMS.money,{fact:'Rent due Friday'});Object.assign(ROOMS.weather,{fact:'Rain from 7 pm'});{const li=APPS.indexOf('lists');if(li>=0)APPS.splice(li,1)}
 function lockedRoom(el,file){const f=h('iframe','emb');f.title=file;f.setAttribute('scrolling','no');f.src=file+'?embed=1&look='+(phone.dataset.look==='black'?'black':'paper');el.appendChild(f)}
-SCREENS.routines={title:'Watch',accent:'routines',tess:'Journal has been dry since Saturday. One line tonight brings it back.',render(el){lockedRoom(el,'watch.html')}};
+SCREENS.routines={title:'Watch',accent:'routines',tess:'Journal has been dry since Thursday. One line tonight brings it back.',render(el){lockedRoom(el,'watch.html')}};
 SCREENS.money={title:'Purse',accent:'money',tess:'2,125 still yours. Closing at 179 after rent.',render(el){lockedRoom(el,'purse.html')}};
 
 /* ================= v3: one landing for every room (283 v2, his 12:22, 12:26 and 2:44 PM notes, Oct 25) =================
@@ -2299,20 +2300,20 @@ SCREENS.kitchen={title:'Kitchen',accent:'kitchen',tess:'Tacos tonight works. You
  return landingV3(el,R)}};
 
 /* ---------- Watch (Routines) ---------- */
-SCREENS.routines={title:'Routines',accent:'routines',tess:'Journal has been dry since Saturday. One line tonight brings it back.',render(el){
+SCREENS.routines={title:'Routines',accent:'routines',tess:'Journal has been dry since Thursday. One line tonight brings it back.',render(el){
  const wine=t=>'<span style="color:var(--wine)">'+t+'</span>',grn=t=>'<span style="color:var(--green)">'+t+'</span>',slt=t=>'<span style="color:var(--slate)">'+t+'</span>';
  return landingV3(el,{name:'Watch',color:'var(--routines)',theme:'grow',
   sw:{x:[{k:'Evening',lines:['Walk around 6','Stretch at 8 pm']},{k:'Night',lines:['Read at 9','Journal, one line']},{k:'Morning',lines:['Water, done','Lunch prep at 11']}]},
-  w:[{hdr:'Next',big:'Walk',mid:'Around 6, 30 minutes',sml:'Last walked yesterday, 6:10 pm'},
-   {hdr:'Thirsty',big:'Journal',c:'var(--wine)',mid:'Dry since Saturday',sml:'One line tonight brings it back'},
+  w:[{hdr:'Next',big:'Walk',mid:'Around 6, 20 minutes',sml:'Last walked yesterday, 6:10 pm'},
+   {hdr:'Thirsty',big:'Journal',c:'var(--wine)',mid:'Dry since Thursday',sml:'One line tonight brings it back'},
    {hdr:'Today',big:'3',unit:' of 7',num:1,mid:'Tended, four to go',sml:'Stretch at 8 pm, nine minutes'}],
   keystone:k=>{const c=h('div','lclip');c.style.cssText+='left:0;width:402px';c.innerHTML='<iframe title="Woodland" scrolling="no" src="watch.html?embed=1&look='+(phone.dataset.look==='black'?'black':'paper')+'"></iframe>';c.firstChild.style.left='0';k.appendChild(c);return null},
   caption:'Hold a tree to water it. Tap to see it.',
   doors:[{k:'Today',go:['sheaf',{mode:1,open:'To tend'}],sum:()=>sum('Three tended, four to go',['Walk around 6','Stretch at 8 pm',wine('Journal is thirsty')],'Stretch takes 9 min')},
-   {k:'Body',go:['sheaf',{mode:0,open:'Body'}],sum:()=>sum('Walk, Stretch, Swim, Badminton',['Walk is next',grn('Stretch, tended today'),'Swim on Thursday'])},
-   {k:'Mind',go:['sheaf',{mode:0,open:'Mind'}],sum:()=>sum('Journal, Read',[wine('Journal, dry since Saturday'),grn('Read, in fruit'),'Read tonight at 9'])},
-   {k:'Home',go:['sheaf',{mode:0,open:'Home'}],sum:()=>sum('Water, Lunch, Tidy, Backup',[grn('Water, done today'),'Tidy tonight',slt('Backup ran at 4 am')])},
-   {k:'Weekly',sum:()=>sum('Swim, Badminton, Call family',['Badminton Wednesday','Swim Thursday','Call family Sunday'])}],
+   {k:'Body',go:['sheaf',{mode:0,open:'Body'}],sum:()=>sum('Walk, Stretch, Swim, Badminton',['Walk is next','Stretch at 8 pm','Swim on Thursday'])},
+   {k:'Mind',go:['sheaf',{mode:0,open:'Mind'}],sum:()=>sum('Journal, Read',[wine('Journal, dry since Thursday'),grn('Read, in fruit'),'Read tonight at 9'])},
+   {k:'Home',go:['sheaf',{mode:0,open:'Home'}],sum:()=>sum('Water, Lunch, Tidy, Backup',[grn('Water, done today'),grn('Tidy, done today'),slt('Backup ran at 4 am')])},
+   {k:'Across the lake',sum:()=>sum('Swim, Badminton, Call family',['Badminton Wednesday','Swim Thursday','Call family Sunday'])}],
   acts:[{v:'Begin',o:'the evening, 5 steps',hold:1,f:()=>go('tend')},{v:'Plant',o:'a new routine',f:e=>receipt(e,'Tap open ground in the woodland to plant.')},{v:'Water',o:'Journal, one line',f:e=>receipt(e,'Journal, watered.')},{v:'Pause',o:'today, nothing is lost',f:e=>receipt(e,'Paused for today.')}]})}};
 
 /* ---------- Purse (Money) ---------- */
@@ -2324,12 +2325,12 @@ SCREENS.money={title:'Money',accent:'purse',tess:'2,125 still yours. Closing at 
    {hdr:'Today',big:'86',num:1,mid:'Groceries',sml:'Food 412 so far this month'}],
   keystone:k=>{const c=h('div','lclip');c.style.cssText+='left:24px;width:354px';c.innerHTML='<iframe title="Indices" scrolling="no" src="purse.html?embed=1&look='+(phone.dataset.look==='black'?'black':'paper')+'"></iframe>';c.firstChild.style.left='-24px';k.appendChild(c);return null},
   caption:'Across for a category, up and down for an index.',
-  doors:[{k:'This month',sum:()=>sum('You are the stock',['Still yours '+ab+o('2,125'),'Closing at '+ab+o('179'),'Spend a day '+ab+o('74')],'Calm, on plan')},
-   {k:'Kinds',sum:()=>sum('October so far',['<span style="color:var(--kitchenText)">Food '+ab+o('412')+'</span>','<span style="color:var(--clay)">Home '+ab+o('1,450')+'</span>','<span style="color:var(--slate)">Going out '+ab+o('96')+'</span>'],'Home is mostly rent')},
+  doors:[{k:'This month',sum:()=>sum('You are the stock',['Still yours '+ab+o('2,125'),'Closing at '+ab+o('179'),'Pace '+o('74')],'Calm, on plan')},
+   {k:'Kinds',sum:()=>sum('October so far',['<span style="color:var(--kitchenText)">Food '+ab+o('412')+'</span>','<span style="color:var(--clay)">Home '+ab+o('214')+'</span>','<span style="color:var(--slate)">Going out '+ab+o('96')+'</span>'],'Rent lands on Friday')},
    {k:'Saving',sum:()=>sum('On plan',['<span style="color:var(--gold)">Japan '+ab+o('3,400')+'</span>','Rainy day '+ab+o('2,000'),'Next in '+o('6')+un('days')],'Japan is two thirds there')},
    {k:'Investing',sum:()=>sum('Portfolio',['Index '+o('102.4'),'Above cost since Oct 3','Quiet this week'])},
    {k:'Debts',sum:()=>sum('Car loan',['Left '+ab+o('6,200'),'Paid off by May 2028'],'Ahead of schedule')},
-   {k:'Mine',sum:()=>sum('Your own indices',['INDIA, 12 months','DEBTS, 4 children','Make one with Tess'])}],
+   {k:'Mine',sum:()=>sum('Your own indices',['India '+ab+o('680')+' a month','Badminton '+ab+o('42')+' a month','Make one with Tess'])}],
   acts:[{v:'Log',o:'what you spent',f:e=>receipt(e,'Say what you spent. Tess files it.')},{v:'Look',o:'this month’s pace',f:e=>receipt(e,'Pace 74, calm.')},{v:'Plan',o:'next month',f:e=>receipt(e,'November opens here.')}]})}};
 {const ph=document.getElementById('phone');const setP=()=>ph.style.setProperty('--purse',ph.dataset.look==='black'?'#8DBFA7':'#3F7A62');setP();new MutationObserver(setP).observe(ph,{attributes:true,attributeFilter:['data-look']})}
 
@@ -2512,30 +2513,32 @@ const LV={
   {k:'Leftovers',line:'Eat the rice today',cap:'Leftovers print on the left of the rail',rows:[
    {t:'Rice',s:'Goes out today',v:'Today',c:'var(--wine)'},{t:'Dal',s:'Cooked Thursday',v:'Fri'}]}],
   items:{tacos:{name:'Tacos',line:'Tonight, 25 min, serves 2',facts:[['25','min','time'],['8','','of 8 here'],['2','','serves']],body:{kind:'steps',l:['Char the tortillas on the flame, then wrap them.','Chicken thighs in the pan, 5 minutes a side.','Slice onions and peppers while it rests.','Lime, cilantro, salt. Fill and fold.']},acts:[{v:'Cook',o:'start the 25 min'},{v:'Swap',o:'for dal'}]}}},
- routines:{color:'var(--routines)',doors:[
+ routines:{color:'var(--routines)',foot:d=>[{v:'Plant',o:d.k==='Today'?'a routine for today':d.k==='Across the lake'?'a routine across the lake':'a routine in '+d.k,f:e=>receipt(e,'Tap open ground in the woodland to plant')},{v:'Ask',o:'Tess about '+d.k}],doors:[
   {k:'Today',line:'3 tended, 4 to go',cap:'Hold a tree to water it',rows:[
-   {t:'Walk',s:'Around 6, 20 min',v:'6:00',it:'walk'},{t:'Stretch',s:'Tended at 8 am',v:'done',c:'var(--green)'},{t:'Journal',s:'Thirsty since Saturday',v:'thirsty',c:'var(--wine)',it:'journal'},{t:'Read',s:'Tonight at 9',v:'9:00'},{t:'Water',s:'Tended today',v:'done',c:'var(--green)'}]},
+   {t:'Walk',s:'Around 6, 20 min',v:'6:00',it:'walk'},{t:'Journal',s:'Last line on Wednesday',v:'thirsty',c:'var(--wine)',it:'journal'},{t:'Stretch',s:'Nine minutes tonight',v:'8:00'},{t:'Read',s:'In fruit, tonight at 9',v:'9:00'},{t:'Water',s:'Tended at 8 am',v:'done',c:'var(--green)'},{t:'Lunch',s:'Packed at noon',v:'done',c:'var(--green)'},{t:'Tidy',s:'Tended this morning',v:'done',c:'var(--green)'}]},
   {k:'Body',line:'Walk is next',cap:'Each tree is one routine',rows:[
-   {t:'Walk',s:'Every evening',v:'6:00',it:'walk'},{t:'Stretch',s:'Mornings',v:'done',c:'var(--green)'},{t:'Swim',s:'Thursdays',v:'Thu'},{t:'Badminton',s:'Wednesdays',v:'Wed'}]},
+   {t:'Walk',s:'Every evening',v:'6:00',it:'walk'},{t:'Stretch',s:'Nine minutes tonight',v:'8:00'},{t:'Badminton',s:'Wednesdays',v:'Wed'},{t:'Swim',s:'Thursdays',v:'Thu'}]},
   {k:'Mind',line:'Journal is thirsty',cap:'Thirsty trees lean, they never wither',rows:[
-   {t:'Journal',s:'One line is enough',v:'thirsty',c:'var(--wine)',it:'journal'},{t:'Read',s:'In fruit, 12 days',v:'9:00',c:'var(--green)'}]},
-  {k:'Home',line:'Tidy tonight',cap:'The grove by the house is Home',rows:[
-   {t:'Water',s:'Done today',v:'done',c:'var(--green)'},{t:'Lunch',s:'Packed at noon',v:'done',c:'var(--green)'},{t:'Tidy',s:'Ten minutes tonight',v:'8:30'},{t:'Backup',s:'Ran at 4 am',v:'auto',c:'var(--slate)'}]},
-  {k:'Weekly',line:'3 this week',cap:'Weekly trees grow across the lake',rows:[
+   {t:'Journal',s:'One line is enough',v:'thirsty',c:'var(--wine)',it:'journal'},{t:'Read',s:'In fruit, tonight at 9',v:'9:00'}]},
+  {k:'Home',line:'All tended today',cap:'The grove by the house is Home',rows:[
+   {t:'Water',s:'Tended at 8 am',v:'done',c:'var(--green)'},{t:'Lunch',s:'Packed at noon',v:'done',c:'var(--green)'},{t:'Tidy',s:'Tended this morning',v:'done',c:'var(--green)'},{t:'Backup',s:'Ran at 4 am',v:'auto',c:'var(--slate)'}]},
+  {k:'Across the lake',line:'3 weekly, Badminton is next',cap:'Weekly trees grow across the lake',rows:[
    {t:'Badminton',s:'Wednesday at 7',v:'Wed'},{t:'Swim',s:'Thursday at 6',v:'Thu'},{t:'Call family',s:'Sunday afternoon',v:'Sun'}]}],
-  items:{walk:{name:'Walk',line:'Body, every evening',facts:[['20','min','today'],['5','','this week'],['6:00','pm','next']],body:{kind:'week',l:[['Mon',1],['Tue',1],['Wed',0],['Thu',1],['Fri',1],['Sat',1],['Sun',2]],note:'Rain from 7 tonight, go before 6:30'},acts:[{v:'Water',o:'mark it walked'},{v:'Pause',o:'today, nothing is lost'}]},
-   journal:{name:'Journal',line:'Mind, one line a day',facts:[['1','','line is enough'],['4','','this week'],['Sat','','last line']],body:{kind:'week',l:[['Mon',1],['Tue',1],['Wed',1],['Thu',1],['Fri',0],['Sat',0],['Sun',2]],note:'Thirsty, not lost, one line waters it'},acts:[{v:'Water',o:'write one line'},{v:'Pause',o:'this week'}]}}},
- money:{color:'var(--purse)',doors:[
-  {k:'This month',line:'About $2,125 still yours',cap:'Across for a category, up and down for an index',rows:[
-   {t:'Still yours',s:'Until the 31st',v:LVU('about 2,125','')},{t:'Pace',s:'Calm, 74',v:'74'},{t:'Closes at',s:'If it keeps this pace',v:LVU('179','')},{t:'Next drop',s:'Rent, Nov 1',v:LVU('about 1,800','')}]},
+  items:{walk:{name:'Walk',line:'Body, every evening',facts:[['20','min','today'],['5','','this week'],['6:00','pm','next']],body:{kind:'week',l:[['Mon',1],['Tue',1],['Wed',0],['Thu',1],['Fri',1],['Sat',1],['Sun',2]],more:[['Last time','Yesterday, 6:10 pm'],['Usually','Around 6, 20 min'],['In all','64 days, a tree']],note:'Rain from 7 tonight, go before 6:30'},acts:[{v:'Water',o:'mark it walked'},{v:'Pause',o:'today, nothing is lost'}]},
+   journal:{name:'Journal',line:'Mind, one line a day',facts:[['1','','line is enough'],['3','','this week'],['Wed','','last line']],body:{kind:'week',l:[['Mon',1],['Tue',1],['Wed',1],['Thu',0],['Fri',0],['Sat',0],['Sun',2]],more:[['Last time','Wednesday, 9:40 pm'],['Usually','Around 9:30, 5 min'],['In all','31 days, a tree']],note:'Thirsty, not lost, one line waters it'},acts:[{v:'Water',o:'write one line'},{v:'Pause',o:'this week'}]}}},
+ money:{color:'var(--purse)',foot:d=>[d.k==='Mine'?{v:'Make',o:'an index with Tess',f:e=>receipt(e,'Say what to follow, Tess draws it')}:{v:'Log',o:({Saving:'a move to saving',Investing:'what you added',Debts:'a payment'})[d.k]||'a spend',f:e=>receipt(e,'Say what you spent, Tess files it')},{v:'Ask',o:'Tess about '+d.k}],doors:[
+  {k:'This month',line:'About 2,125 still yours',cap:'Across for a category, up and down for an index',rows:[
+   {t:'Still yours',s:'Until the 31st',v:'about 2,125'},{t:'Closes at',s:'If it keeps this pace',v:'about 179'},{t:'Pace',s:'Calmer than September',v:'74'},{t:'Next drop',s:'Phone, on Monday',v:'about 45',c:'var(--slate)'},{t:'Rent',s:'On Friday',v:'about 1,450',c:'var(--slate)'}]},
   {k:'Kinds',line:'October so far',cap:'Each index line is one kind',rows:[
-   {t:'Home',s:'Rent and the lamp',v:LVU('about 1,450',''),c:'var(--clay)'},{t:'Food',s:'Groceries and two dinners',v:LVU('about 412',''),c:'var(--kitchenText)',it:'food'},{t:'Going out',s:'One concert',v:LVU('about 96',''),c:'var(--slate)'},{t:'Getting around',s:'Gas and the train',v:LVU('about 74','')}]},
+   {t:'Food',s:'12 spends, mostly groceries',v:'about 412',c:'var(--kitchenText)',it:'food'},{t:'Home',s:'The lamp and the power bill',v:'about 214',c:'var(--clay)'},{t:'Going out',s:'One concert',v:'about 96',c:'var(--slate)'},{t:'Getting around',s:'Gas and the train',v:'about 74'}]},
   {k:'Saving',line:'On plan',cap:'Savings rise as their own index',rows:[
-   {t:'Japan',s:'Spring trip',v:LVU('about 3,400',''),c:'var(--gold)'},{t:'Rainy day',s:'Three months',v:LVU('about 2,000','')},{t:'Next move',s:'In 6 days',v:'Oct 31'}]},
-  {k:'Investing',line:'Quiet this week',cap:'The index line is the portfolio',rows:[{t:'Portfolio',s:'Above cost since Oct 3',v:'102.4'},{t:'Monthly add',s:'On the 1st',v:LVU('about 300','')}]},
-  {k:'Debts',line:'Ahead of schedule',cap:'Debts fall as their own index',rows:[{t:'Car loan',s:'Paid off by May 2028',v:LVU('about 6,200','')},{t:'Card',s:'Paid in full monthly',v:'0'}]},
-  {k:'Mine',line:'Your own indices',cap:'Make one with Tess',rows:[{t:'INDIA',s:'12 months',v:'12'},{t:'DEBTS',s:'4 children',v:'4'}]}],
-  items:{food:{name:'Food',line:'October so far',facts:[['about 412','','spent'],['about 550','','usual'],['6','','days left']],body:{kind:'ledger',l:[['Oct 24','Groceries','about 64'],['Oct 22','Dinner with Sam','about 38'],['Oct 20','Groceries','about 71'],['Oct 17','Coffee beans','about 18'],['Oct 15','Takeout','about 26']]},acts:[{v:'Log',o:'a food spend'},{v:'Look',o:'last October'}]}}}};
+   {t:'Japan',s:'Two thirds there, for spring',v:'about 3,400',c:'var(--gold)'},{t:'Rainy day',s:'Three months of basics',v:'about 2,000'},{t:'Next move',s:'In 6 days',v:'Oct 31'}]},
+  {k:'Investing',line:'Quiet this week',cap:'The index line is the portfolio',rows:[{t:'Portfolio',s:'Above cost since Oct 3',v:'102.4'},{t:'Monthly add',s:'On the 1st',v:'about 300'}]},
+  {k:'Debts',line:'Ahead of schedule',cap:'Debts fall as their own index',rows:[{t:'Car loan',s:'Paid off by May 2028',v:'about 6,200'},{t:'Card',s:'Paid in full each month',v:'0'}]},
+  {k:'Mine',line:'2 you made',cap:'Make one with Tess',rows:[{t:'India',s:'A month, family and the loan',v:'about 680'},{t:'Badminton',s:'A month, courts and shuttles',v:'about 42'}]}],
+  items:{food:{name:'Food',line:'October so far',facts:[['about 412','','spent'],['about 550','','usual'],['6','','days left']],body:{kind:'ledger',l:[['Oct 24','Groceries','about 64'],['Oct 22','Dinner with Sam','about 38'],['Oct 20','Groceries','about 71'],['Oct 17','Coffee beans','about 18'],['Oct 15','Takeout','about 26']],note:'The newest 5 of 12 this month'},acts:[{v:'Log',o:'a food spend'},{v:'Look',o:'at September'}]}}}};
+/* 393: "about" sits small before an amount everywhere, as in the facts */
+const ABT=v=>String(v||'').replace(/^about /,'<small>about </small>');
 // a door's rows fill the Page exactly, sized by rank: the first is the biggest, the rest step down, never all equal
 /* 293: the Page's forms. ranked (designed), even, columns (names only, two across), time (a 52 pt time column, in time order) */
 const PAGE_FORM={};const PAGE_NAMES={ranked:'ranked',even:'even',columns:'in two columns',time:'by time'};
@@ -2551,7 +2554,7 @@ function lvRows(box,rows,color,open,form){form=form||'ranked';
    e.style.cssText='top:'+(i*rh)+'px;height:'+rh+'px';e.onclick=()=>open(r);box.appendChild(e)});box.querySelectorAll('.lt').forEach(fitLine);return}
  const H=364,n=rows.length,W=(form==='even'?[1,1,1,1,1,1,1]:[1.7,1.3,1.08,1,.94,.88,.84]).slice(0,n);const sum=W.reduce((a,b)=>a+b,0);let y=0;
  rows.forEach((r,i)=>{const hh=Math.round(H*W[i]/sum*100)/100,f=Math.round(Math.min(34,Math.max(17,hh*.36)));
-  const e=h('button','lvr','<span class="lt" style="font-size:'+f+'px;'+(i===0&&form!=='even'?'font-weight:700;':'')+'color:'+(r.c||(i===0?'color-mix(in srgb,'+color+' 58%,var(--ink))':'var(--ink)'))+'">'+r.t+'</span>'+(r.v?'<span class="lv" style="font-size:'+Math.round(f*.82)+'px">'+r.v+'</span>':'')+(r.s&&hh>40?'<span class="ls" style="top:'+Math.round(hh/2+f*.42)+'px">'+r.s+'</span>':''));
+  const e=h('button','lvr','<span class="lt" style="font-size:'+f+'px;'+(i===0&&form!=='even'?'font-weight:700;':'')+'color:'+(r.c||(i===0?'color-mix(in srgb,'+color+' 58%,var(--ink))':'var(--ink)'))+'">'+r.t+'</span>'+(r.v?'<span class="lv" style="font-size:'+Math.round(f*.82)+'px">'+ABT(r.v)+'</span>':'')+(r.s&&hh>40?'<span class="ls" style="top:'+Math.round(hh/2+f*.42)+'px">'+r.s+'</span>':''));
   e.style.cssText='top:'+y+'px;height:'+hh+'px';y+=hh;e.onclick=()=>open(r);box.appendChild(e)});box.querySelectorAll('.lt').forEach(fitLine)}
 function lvBody(box,b,color){box.innerHTML='';const add=x=>{box.insertAdjacentHTML('beforeend',x)};
  if(b.kind==='checks'){const rh=292/b.l.length;b.l.forEach(([t,d])=>add('<div class="lbc'+(d?' dn':'')+'" style="height:'+rh+'px;line-height:'+rh+'px"><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'+(d?'':' opacity=".18"')+'/></svg>'+t+'</div>'));
@@ -2568,9 +2571,9 @@ function lvBody(box,b,color){box.innerHTML='';const add=x=>{box.insertAdjacentHT
  else if(b.kind==='steps'){b.l.forEach((t,i)=>add('<div class="lbs'+(i===0?' on':'')+'"><b>'+(i+1)+'</b><span>'+t+'</span></div>'));box.querySelectorAll('.lbs').forEach((e,i)=>e.onclick=()=>{box.querySelectorAll('.lbs').forEach((z,j)=>z.classList.toggle('on',j===i))})}
  else if(b.kind==='sets'){b.l.forEach(([k,v,d],i)=>add('<div class="lbk'+(d?' dn':'')+(i===1?' on':'')+'"><span>'+k+'</span><b>'+v+'</b></div>'));if(b.note)add('<p class="lbn">'+b.note+'</p>')}
  else if(b.kind==='hours'){b.l.forEach(([t,w,v],i)=>add('<div class="lbk'+(i===1?' on':'')+'"><span>'+t+'</span><em>'+w+'</em><b>'+v+'</b></div>'));if(b.note)add('<p class="lbn">'+b.note+'</p>')}
- else if(b.kind==='ledger'){b.l.forEach(([d,w,v])=>add('<div class="lbk"><span>'+d+'</span><em>'+w+'</em><b>'+v+'</b></div>'));add('<p class="lbn">Amounts are about, never exact. Nothing here is red or green.</p>')}
- else if(b.kind==='week'){add('<div class="lbw">'+b.l.map(([d,s])=>'<div class="'+(s===1?'y':s===2?'t':'n')+'"><b>'+d+'</b><span>'+(s===1?'tended':s===2?'today':'rested')+'</span></div>').join('')+'</div>');if(b.note)add('<p class="lbn">'+b.note+'</p>')}
- else if(b.kind==='sib'){b.l.forEach(([t,s2,v])=>add('<div class="lbk'+(t===b.me?' on':'')+'"><em>'+t+'<small>'+s2+'</small></em><b>'+v+'</b></div>'))}
+ else if(b.kind==='ledger'){b.l.forEach(([d,w,v])=>add('<div class="lbk"><span>'+d+'</span><em>'+w+'</em><b>'+ABT(v)+'</b></div>'));if(b.note)add('<p class="lbn">'+b.note+'</p>')}
+ else if(b.kind==='week'){add('<div class="lbw">'+b.l.map(([d,s])=>'<div class="'+(s===1?'y':s===2?'t':'n')+'"><b>'+d+'</b><span>'+(s===1?'tended':s===2?'today':'rested')+'</span></div>').join('')+'</div>');/* 392: the week is one line of a routine's story; three plain facts fill the block under it */(b.more||[]).forEach(([k,v],i)=>add('<div class="lbk"'+(i?'':' style="margin-top:14px"')+'><span>'+k+'</span><em style="color:var(--ink)">'+v+'</em></div>'));if(b.note)add('<p class="lbn">'+b.note+'</p>')}
+ else if(b.kind==='sib'){b.l.forEach(([t,s2,v])=>add('<div class="lbk'+(t===b.me?' on':'')+'"><em>'+t+'<small>'+s2+'</small></em><b>'+ABT(v)+'</b></div>'))}
  else if(b.kind==='tess')add('<p class="lbt">'+b.t+'</p>');else add('<p class="lbp">'+b.t+'</p>')}
 function lvBase(el,room){const S=SCREENS[room];const own=el.dataset.id;el.dataset.id=room;const c=S.render(el,{});el.dataset.id=own;[...el.querySelectorAll(':scope > .lband,:scope > .one,:scope > .dlook,:scope > .dial,:scope > .lsum,:scope > .act,:scope > .undoline')].forEach(e=>e.remove());return c}
 function lvNav(el,txt){const nb=el.querySelector('.lnav');if(nb){nb._mg=(nb._mg||0)+1;nb._word=txt;nb.textContent=txt}}
@@ -2580,15 +2583,23 @@ function lvTitle(el,cls,get,n,i0,onTurn){const t=h('div',cls);el.appendChild(t);
  const draw=(dir)=>{const [a,b]=get(i);t.innerHTML='<b>'+a+'</b><span>'+b+'</span>';fitLine(t.querySelector('b'));if(dir&&!RM)[...t.children].forEach((c,j)=>c.animate([{transform:'perspective(500px) rotateX(-80deg)',opacity:0},{transform:'perspective(500px) rotateX(6deg)',opacity:1,offset:.75},{transform:'none'}],{duration:360,delay:j*60,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))};
  draw(0);let x0=null;t.onpointerdown=e=>{x0=e.clientX;t.setPointerCapture(e.pointerId);e.stopPropagation()};
  t.onpointerup=e=>{if(x0==null)return;const dx=(e.clientX-x0)/K;x0=null;if(Math.abs(dx)>40&&n>1){const d=dx<0?1:-1;i=(i+d+n)%n;draw(d);onTurn(i,d)}};return t}
-/* 391: a door page's foot is Add and Ask, unless the room has nothing to add to (the Lookout sets the rain alert) */
+/* 391: a door page's foot is Add and Ask, unless the room has nothing to add to (the Lookout sets the rain alert);
+   392: or the room has its own verb for adding (the Watch plants) */
 function lvFoot(D,d){return D.foot?D.foot(d):[{v:'Add',o:'to '+d.k},{v:'Ask',o:'Tess about '+d.k}]}
+/* 316, 393: the action's object follows the page shown when the verbs are the same; when they differ (Log a spend, then
+   Make an index) the old action word leaves left and the new one comes in, as between rooms */
+function lvRefoot(el,color,acts,dir){const vs=acts.map(a=>a.v).join('|');if(el._verbs===vs){el._act.retarget(acts.map(a=>a.o),dir);return}
+ const old=el._act;old.style.pointerEvents='none';
+ if(RM)old.remove();else old.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-24px)'}],{duration:200,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'}).onfinish=()=>old.remove();
+ const nf=lvAct(el,color,acts);if(!RM)el.appendChild(old);el._act=nf;el._verbs=vs; /* the leaving one goes last, so the page finds the new one first */
+ if(!RM)nf.animate([{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],{duration:320,delay:140,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}
 function lvSettle(box){if(RM)return;[...box.children].forEach((c,j)=>c.animate([{opacity:0,transform:'translateY(-8px)',filter:'blur(2px)'},{opacity:1,transform:'none',filter:'blur(0)'}],{duration:380,delay:j*45,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}
 Object.keys(LV).forEach(room=>{const D=LV[room];const S=SCREENS[room];
  SCREENS['l1_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){const stop=lvBase(el,room);lvNav(el,'Doors');let di=p.door||0;
   const cap=el.querySelector('.lcap');const pg=h('div','lpg');el.appendChild(pg);
-  const fill=(dir)=>{const d=D.doors[di];if(cap){const w=cap.textContent;cap.textContent=d.cap;if(dir)numRoll(cap,w)}if(el._act)el._act.retarget(lvFoot(D,d).map(a=>a.o),dir); /* 315: the caption eases to the new door's, never a swap */pg.innerHTML='';lvRows(pg,d.rows,D.color,r=>{const it=D.items[r.it]||{name:r.t,line:d.k,facts:[[r.v?r.v.replace(/<[^>]+>/g,''):'','',d.k.toLowerCase()]],body:{kind:'text',t:r.s+'.'},acts:[{v:'Open',o:r.t}]};go('l2_'+room,{door:di,it:r.it||null,row:r.t})},PAGE_FORM[room]);if(dir)lvSettle(pg)};el._refill=()=>fill(0);el._room=room;
+  const fill=(dir)=>{const d=D.doors[di];if(cap){const w=cap.textContent;cap.textContent=d.cap;if(dir)numRoll(cap,w)}if(el._act)lvRefoot(el,D.color,lvFoot(D,d),dir); /* 315: the caption eases to the new door's, never a swap */pg.innerHTML='';lvRows(pg,d.rows,D.color,r=>{const it=D.items[r.it]||{name:r.t,line:d.k,facts:[[r.v?r.v.replace(/<[^>]+>/g,''):'','',d.k.toLowerCase()]],body:{kind:'text',t:r.s+'.'},acts:[{v:'Open',o:r.t}]};go('l2_'+room,{door:di,it:r.it||null,row:r.t})},PAGE_FORM[room]);if(dir)lvSettle(pg)};el._refill=()=>fill(0);el._room=room;
   lvTitle(el,'ldt',i=>[D.doors[i].k,D.doors[i].line],D.doors.length,di,(i,d)=>{di=i;stack[stack.length-1].params={...p,door:i};fill(d)});fill(0);
-  const f=lvAct(el,D.color,lvFoot(D,D.doors[di]));el._act=f;return stop}};
+  const f=lvAct(el,D.color,lvFoot(D,D.doors[di]));el._act=f;el._verbs=lvFoot(D,D.doors[di]).map(a=>a.v).join('|');return stop}};
  SCREENS['l2_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){const stop=lvBase(el,room);const d=D.doors[p.door||0];lvNav(el,d.k);
   const rows=d.rows;let ri=Math.max(0,rows.findIndex(r=>r.t===p.row));
   const itemOf=r=>D.items[r.it]||{name:r.t,line:r.s,facts:[[r.v?r.v.replace(/<[^>]+>/g,''):'—','',d.k.toLowerCase()],[String(rows.indexOf(r)+1),'','of '+rows.length]],body:{kind:'sib',me:r.t,l:rows.map(x=>[x.t,x.s,x.v||''])},acts:[{v:'Open',o:r.t},{v:'Ask',o:'Tess about '+r.t}]};
@@ -2607,11 +2618,7 @@ Object.keys(LV).forEach(room=>{const D=LV[room];const S=SCREENS[room];
      if(b&&b.textContent!==prev[i][0]){if(nv&&prev[i][2]&&(u?u.textContent:'')===prev[i][3]&&b.textContent.replace(nv.textContent,'')===prev[i][0].replace(prev[i][2],''))numRoll(nv,prev[i][2]);else if(b.children.length)lvSettle(c);else numRoll(b,prev[i][0])}if(l&&l.textContent!==prev[i][1])numRoll(l,prev[i][1])});
     else lvSettle(fx);lvSettle(bd)}
    /* 316 on items too: the action's object follows the item shown, when the verbs are the same */
-   const vs=it.acts.map(a=>a.v).join('|');if(el._act&&el._verbs===vs)el._act.retarget(it.acts.map(a=>a.o),dir);
-   else if(el._act){/* different verbs (Log a set, then Open): the old action word leaves left and the new one comes in, as between rooms */
-    const old=el._act;old.style.pointerEvents='none';
-    if(RM)old.remove();else old.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateX(-24px)'}],{duration:200,easing:'cubic-bezier(.5,0,.8,.4)',fill:'forwards'}).onfinish=()=>old.remove();
-    const nf=lvAct(el,D.color,it.acts);el.appendChild(old);el._act=nf;el._verbs=vs; /* the leaving one goes last, so the page finds the new one first */if(!RM)nf.animate([{opacity:0,transform:'translateX(24px)'},{opacity:1,transform:'none'}],{duration:320,delay:140,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}};
+   if(el._act)lvRefoot(el,D.color,it.acts,dir)};
   lvTitle(el,'ldt lit',i=>{const it=itemOf(rows[i]);return [it.name,it.line]},rows.length,ri,(i,dd)=>{ri=i;fill(dd)});fill(0);
   el._act=lvAct(el,D.color,itemOf(rows[ri]).acts);el._verbs=itemOf(rows[ri]).acts.map(a=>a.v).join('|');return stop}}});
 SECT.masthead.push('.ldt');
@@ -2638,7 +2645,7 @@ SECT.masthead.push('.ldt');
 .lbk{display:flex;align-items:baseline;gap:12px;height:44px;line-height:44px;font:400 17px/44px var(--sans);color:var(--ink2)}.lbk span{width:78px;flex:none;font-size:14px}
 .lbk em{flex:1;font-style:normal;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.lbk b{margin-left:auto;font:300 20px var(--num);color:var(--ink)}
 .lbk.dn{color:var(--green)}.lbk.dn b{color:var(--green)}.lbk.on{color:var(--ink)}.lbk.on b{color:var(--room,var(--ink));font-weight:400}.lbk.on span{color:var(--room,var(--ink));font-weight:600}
-.lfx b small{font:400 12px var(--sans);color:var(--ink2);margin-right:3px}.lbk em small{margin-left:10px;font-size:13px;color:var(--ink3)}
+.lvr .lv small,.lbk b small{font:400 12px var(--sans);color:var(--ink2);margin-right:3px}.lfx b small{font:400 12px var(--sans);color:var(--ink2);margin-right:3px}.lbk em small{margin-left:10px;font-size:13px;color:var(--ink3)}
 .lbn{margin:12px 0 0;font:400 15px/22px var(--sans);color:var(--ink2)}
 .lbt{margin:4px 0 0;font:italic 400 21px/31px Newsreader,Georgia,serif;color:var(--tessblue)}
 .lbp{margin:4px 0 0;font:400 18px/28px var(--sans);color:var(--ink)}
@@ -2677,7 +2684,7 @@ const LPAGES=[
  {id:'weather',name:'Lookout',col:'--weather',hold:{Switcher:'Now, Tonight, Tomorrow, This week',Keystone:'The skypiece: real sky and raised glass',Caption:'Rain gathers on the glass from 7',Widget:'Rain, the low, the driest day (no strike)',Dial:'Hours, Tonight, This week, Air, Sky',['Action word']:'Alert, Hours, Walk'}},
  {id:'training',name:'Deck',col:'--training',hold:{Switcher:'Today, This week, This month; up and down: Push A, Pull A, Legs',Keystone:'The blackboard',Caption:'Drag to write. Swipe fast left to wipe',Widget:'Tonight, this week, yesterday’s walk',Dial:'Today, This week, Library, Bests, Plan',['Action word']:'Start (hold), Log, Rest'}},
  {id:'kitchen',name:'Galley',col:'--kitchenText',hold:{Switcher:'Tonight, Tomorrow, This week',Keystone:'The pass: printed tickets on a rail',Caption:'Swipe a ticket up for its next page',Widget:'Tacos, rice, the shop, dishes',Dial:'Tonight, Pantry, Recipes, Groceries, Leftovers',['Action word']:'Cook, Get, Wash'}},
- {id:'routines',name:'Watch',col:'--routines',hold:{Switcher:'Evening, Night, Morning',Keystone:'The woodland',Caption:'Hold a tree to water it. Tap to see it',Widget:'Next, thirsty, tended',Dial:'Today, Body, Mind, Home, Weekly',['Action word']:'Plant, Water, Pause'}},
+ {id:'routines',name:'Watch',col:'--routines',hold:{Switcher:'Evening, Night, Morning',Keystone:'The woodland',Caption:'Hold a tree to water it. Tap to see it',Widget:'Next, thirsty, tended',Dial:'Today, Body, Mind, Home, Across the lake',['Action word']:'Plant, Water, Pause'}},
  {id:'money',name:'Purse',col:'--purse',hold:{Switcher:'October, This year, Since May',Keystone:'The indices',Caption:'Across for a category, up and down for an index',Widget:'Still yours, next drop, today (no strike)',Dial:'This month, Kinds, Saving, Investing, Debts, Mine',['Action word']:'Log, Look, Plan'}}];
 const LTOUCH={Masthead:'Title tap opens the room index; the nav word goes back',Title:'Tap opens the room index',['Nav word']:'Tap goes back',Switcher:'Swipe across or up and down; tap for the next',Needs:'Changes with the switcher',Keystone:'Its own gestures; a drag that starts here stays here',Caption:'None',Widget:'Swipe four ways for the next; hold the big line to strike; tap opens',Glyph:'Follows the item',Dial:'Turn up and down; tap the focus',['Door summary']:'Rises when the focus changes',['Action word']:'Tap; swipe across for others; hold to start',Tess:'Tap to hear her; hold to talk',Foot:'The action word and Tess','Back edge':'Swipe from here to go back'};
 const LMOVE={Masthead:'Folds away and open like the board',Title:'Folds open',Switcher:'Folds open; its letters stream on a swipe',Needs:'Folds open',Keystone:'Flips tile by tile',Caption:'Unrolls from the keystone',Widget:'Leaves upward, rises from below',Glyph:'Collapses to a point, forms again',Dial:'Spins too fast to read, slows onto the new doors',['Door summary']:'Off to the right, in from the right',['Action word']:'Streams out left, in from the left',Tess:'Stays; only her colour changes'};

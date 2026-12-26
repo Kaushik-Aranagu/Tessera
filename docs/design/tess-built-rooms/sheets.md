@@ -439,3 +439,24 @@ While checking the Lookout's door pages against sheet 284, the board itself had 
   A note's own text, and Tess's words in a note she kept, keep their stops
 - Checklists for the builders: `docs/design/levels/lookout-checklist.md` is new. The Log and Galley checklists now note what Builder A's `ios/deck-levels` already has
 - Probe: `docs/design/boards/r66/pft.js`. It reads every door page and item page in every room: Door title, line, caption, rows, facts, body note and foot. None ends in a full stop. On the Lookout, the level 1 foot is Alert before rain, and after across to Tonight it still is, with no Add anywhere. It fails on the v113 board with the four notes and "Add"
+
+## Sheet 392: the Watch's pages plant, and agree with themselves
+
+- **Fifth door.** It is "Across the lake" on the landing and on its page, as in the landing contract. It was "Weekly". Its line reads "3 weekly, Badminton is next"
+- **The Watch plants.** The level 1 foot is "Plant" with "a routine for today", "a routine in {door}" or "a routine across the lake", then "Ask". It was "Add"
+- **The page and its line count the same things.** Today said "3 tended, 4 to go" over five rows, and Stretch was both done and due at 8. Today now has all seven rows, with what's left first and what's done last. Stretch is at 8 everywhere, and Tidy is done
+- **Journal is dry since Thursday, not Saturday.** The woodland calls a tree thirsty after three days (248), so one dry day couldn't be it. Its last line was Wednesday, on the landing, in Tess's line and in the week
+- **The week has a story under it.** The `week` body filled a third of its block. Under the seven days there are now three plain facts: Last time, Usually and In all. They are a last time and a running total, never a run of days
+- Read's row no longer says "12 days", and is no longer green, since green means done
+- Builder checklist: `docs/design/levels/watch-checklist.md`
+
+## Sheet 393: the Purse's pages say about, and log
+
+- **"about" is small everywhere.** It sat at full size in the rows and the ledger, so it was as loud as the amount. It is now 12 pt in ink 2 before the number, as in the facts. The door's line drops its "$", since nothing else had one
+- **An index is not an amount.** "Closes at 179" is money, so it says about. Pace 74 is an index (100 is last month at the same day), so it doesn't. The landing called it "Spend a day about 74", and now says "Pace 74"
+- **October adds up.** Rent was in Kinds as already spent and also still to come on Friday. It's now only still to come: Phone on Monday, about 45, then Rent on Friday, about 1,450. Home is the lamp and the power bill, about 214
+- **The Purse logs.** The level 1 foot is "Log" with the door's own thing, and "Make, an index with Tess" on Mine. When the verb changes between doors, the word leaves left and the new one comes in, as it already did between items (`lvRefoot`)
+- **No rules on the page.** Food's note said "Amounts are about, never exact. Nothing here is red or green." That is a note to builders. It now says "The newest 5 of 12 this month"
+- **Mine** is India and Badminton, in sentence case. "DEBTS, 4 children" went, since Debts has its own door
+- Builder checklist: `docs/design/levels/purse-checklist.md`
+- Probe for both sheets: `docs/design/boards/r66/pwm.js`, in paper and black. `pft.js` also checks the Watch's foot

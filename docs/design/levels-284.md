@@ -46,7 +46,7 @@ Builds on `landings-283.md` (places, v5 shell) and `shell-contract-283.md` (diff
   - hours (Lookout): time, word, temperature; the hour you opened in the room colour; one advice line.
   - sets (Deck): warm-up and sets, done in green, the next set in the room colour; last time underneath.
   - steps (Galley): numbered steps, the current one in ink and the number in the room colour; tap to move.
-  - week (Watch): seven days, tended green, rested ink3, today in the room colour; never "missed" or "failed".
+  - week (Watch): seven days, tended green, rested ink3, today in the room colour; never "missed" or "failed"; under it Last time, Usually and In all (392).
   - ledger (Purse): date, what, about amount. Never red or green.
   - siblings (any row without its own page yet): the door's rows with this one in the room colour.
 
@@ -58,7 +58,7 @@ Builds on `landings-283.md` (places, v5 shell) and `shell-contract-283.md` (diff
 | Lookout | Hours, Tonight, This week, Air, Sky | 7 PM (hours) |
 | Deck | Today, This week, Library, Bests, Plan | Bench (sets); private workouts stay "Private workout" |
 | Galley | Tonight, Pantry, Recipes, Groceries, Leftovers | Tacos (steps) |
-| Watch | Today, Body, Mind, Home, Weekly | Walk, Journal (week) |
+| Watch | Today, Body, Mind, Home, Across the lake | Walk, Journal (week) |
 | Purse | This month, Kinds, Saving, Investing, Debts, Mine | Food (ledger) |
 
 Every other row opens the siblings body until its own page is drawn.
