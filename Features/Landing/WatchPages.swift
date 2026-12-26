@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import TesseraCore
 
 /// The Watch's level 1 pages (sheet 284, watch checklist): each door's routines as ranked rows, and the line under
@@ -30,6 +30,10 @@ enum WatchPages {
         var thirsty = false
         /// The last day of a pause holding today.
         var pausedUntil: Date?
+        /// The days it was done, all time, as the 4 am start of each.
+        var days: Set<Date> = []
+        /// The tree's stage in words ("tree", "shrub").
+        var stage = ""
 
         var done: Bool {
             doneAt != nil
@@ -89,6 +93,76 @@ enum WatchPages {
     static func page(_ door: String, items: [Item], now: Date, calendar: Calendar = .current) -> Door {
         let members = ordered(members(of: door, in: items))
         return Door(line: line(door, members), rows: members.map { row($0, now: now, calendar: calendar) })
+    }
+
+    /// The routine's page: three facts, then this week, what it usually is, and one line.
+    static func itemPage(_ item: Item, accent: Color, now: Date, calendar: Calendar = .current) -> ItemPageData {
+        let tessera = TesseraDay(calendar: calendar)
+        let today = tessera.day(of: now)
+        let monday = calendar.date(byAdding: .day, value: -((calendar.component(.weekday, from: today) + 5) % 7),
+                                   to: today) ?? today
+        var week: [WeekBody.Day] = []
+        var tended = 0
+        for index in 0 ..< 7 {
+            let day = calendar.date(byAdding: .day, value: index, to: monday) ?? monday
+            let kept = item.days.contains { calendar.isDate($0, inSameDayAs: day) }
+            let isToday = calendar.isDate(day, inSameDayAs: today)
+            let past = day < today
+            let due = item.daily || item.weekdays.contains(calendar.component(.weekday, from: day))
+            tended += kept ? 1 : 0
+            week.append(WeekBody.Day(
+                name: String(weekday(day, calendar: calendar).prefix(3)),
+                word: kept ? "tended" : isToday ? "today" : past && !due ? "rested" : "",
+                isToday: isToday
+            ))
+        }
+        let usually = item.minute.map { minute in
+            "Around \(RoutinesLandingWords.clock(minute))" + (item.length.map { ", \($0) min" } ?? "")
+        }
+        var facts: [WeekBody.Fact] = []
+        if let last = item.lastRun {
+            let day = tessera.day(of: last)
+            let said = calendar.isDate(day, inSameDayAs: today) ? "Today"
+                : calendar.date(byAdding: .day, value: -1, to: today).map { calendar.isDate(day, inSameDayAs: $0) }
+                == true ? "Yesterday" : weekday(day, calendar: calendar)
+            facts.append(WeekBody.Fact(label: "Last time", words: "\(said), \(clock(last, calendar: calendar))"))
+        }
+        if let usually {
+            facts.append(WeekBody.Fact(label: "Usually", words: usually))
+        }
+        if !item.days.isEmpty {
+            let days = item.days.count
+            facts.append(WeekBody.Fact(label: "In all", words: "\(days) \(days == 1 ? "day" : "days")"
+                    + (item.stage.isEmpty ? "" : ", a \(item.stage)")))
+        }
+        let numbers = [
+            ItemFact(number: item.length.map(String.init) ?? "—", unit: item.length == nil ? "" : "min",
+                     label: "today"),
+            ItemFact(number: "\(tended)", label: "this week"),
+            ItemFact(number: item.minute.map { String(RoutinesLandingWords.clock($0).prefix { $0 != " " }) } ?? "—",
+                     unit: item.minute.map { $0 >= 720 ? "pm" : "am" } ?? "", label: "usually"),
+        ]
+        let line = item.thirsty && !item.done ? "Thirsty, not lost, one line waters it" : ""
+        return ItemPageData(facts: numbers, body: .week(WeekBody(days: week, facts: facts, line: line)),
+                            accent: accent)
+    }
+
+    /// "Body, every day".
+    static func place(_ item: Item) -> String {
+        let grove = item.grove.isEmpty ? "body" : item.grove
+        return "\(grove.prefix(1).uppercased())\(grove.dropFirst()), \(rhythm(item).lowercased())"
+    }
+
+    static func steps(_ item: Item) -> [ShellStep] {
+        if item.pausedUntil != nil {
+            return [ShellStep(id: "resume", verb: "Resume", object: item.name)]
+        }
+        if item.done {
+            return [ShellStep(id: "ask", verb: "Ask", object: "Tess about \(item.name)"),
+                    ShellStep(id: "rest", verb: "Pause", object: "today")]
+        }
+        return [ShellStep(id: "water", verb: "Water", object: item.name),
+                ShellStep(id: "rest", verb: "Pause", object: "today, nothing is lost")]
     }
 
     static func line(_ door: String, _ members: [Item]) -> String {

@@ -39,6 +39,7 @@ enum ShownLines {
         case let .hours(hours): hours.lines.map(\.word) + [hours.advice]
         // Recipe steps are documents and keep their full stops.
         case .steps, .text: []
+        case let .week(week): week.days.map(\.word) + week.facts.map(\.words) + [week.line]
         case let .checks(checks): checks.lines.map(\.text)
         }
     }

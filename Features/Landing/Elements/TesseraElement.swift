@@ -245,6 +245,7 @@ enum ElementRegistry {
         ItemPageElement.hours,
         ItemPageElement.steps,
         ItemPageElement.checks,
+        ItemPageElement.week,
         ItemPageElement.text,
     ]
 

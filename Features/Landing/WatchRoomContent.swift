@@ -22,6 +22,8 @@ struct WatchRoomContent: RoomContent {
         var entries: [WatchWords.Entry] = []
         var doors: [DialDoor] = []
         var widget: [WidgetItem] = []
+        /// What the pages say about each routine.
+        var items: [WatchPages.Item] = []
         /// Each door's ranked page.
         var pages: [String: WatchPages.Door] = [:]
         var paused = false
@@ -95,7 +97,8 @@ struct WatchRoomContent: RoomContent {
                     lastRun: item.lastRun, doneAt: item.doneAt,
                     dueToday: tree?.dueToday ?? false,
                     thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
-                    pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now }
+                    pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now },
+                    days: item.runDays, stage: tree?.stageWords ?? ""
                 )
             }
         }
@@ -130,6 +133,7 @@ struct WatchRoomContent: RoomContent {
             facts.doors = doors(woodland, scheme: scheme)
             facts.widget = WatchWords.widget(woodland, wine: WatchRoomContent.wine)
             let items = items(woodland, front: front, model: model, now: now)
+            facts.items = items
             facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
                 ($0, WatchPages.page($0, items: items, now: now))
             })
@@ -145,7 +149,11 @@ struct WatchRoomContent: RoomContent {
     let facts: Facts
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
-        route.level == 0 ? landing(state) : door(route.door ?? "today")
+        switch route.level {
+        case 0: landing(state)
+        case 1: door(route.door ?? "today")
+        default: item(route.item ?? "", in: route.door ?? "today")
+        }
     }
 
     // MARK: Level 0
@@ -203,6 +211,48 @@ struct WatchRoomContent: RoomContent {
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
                                                                empty: "Nothing planted here yet", swipes: true))),
             .actionWord: doorAction(id, name),
+            .tess: nil,
+        ])
+    }
+
+    // MARK: Level 2
+
+    private func item(_ itemID: String, in id: String) -> Screen {
+        let rows = facts.pages[id]?.rows ?? []
+        let item = facts.items.first { $0.id.uuidString == itemID }
+        let index = rows.firstIndex { $0.id == itemID }
+        func neighbour(_ step: Int) -> ShellRoute? {
+            guard let index else { return nil }
+            var next = index
+            for _ in rows {
+                next = (next + step + rows.count) % rows.count
+                // A private routine has no page of its own here.
+                if !rows[next].isPrivate {
+                    break
+                }
+            }
+            return next == index ? nil : .item(Self.room, id, rows[next].id)
+        }
+        let title = PageTitle(name: item?.name ?? "Nothing here", line: item.map(WatchPages.place) ?? "",
+                              previous: neighbour(-1), next: neighbour(1), isItem: true)
+        let doorName = facts.doors.first { $0.id == id }?.name ?? "Today"
+        let data = item.map {
+            WatchPages.itemPage($0, accent: Self.accent, now: facts.now)
+        }
+        return Screen(layout: .door, slots: [
+            .title: self.title,
+            .navWord: SlotContent(id: "watch.nav.door", kind: .text, payload: .navWord(doorName)),
+            .doorTitle: SlotContent(id: ContentID("watch.item.\(itemID).title"), kind: .text,
+                                    payload: .pageTitle(title)),
+            .keystone: keystone,
+            .caption: doorCaption(id),
+            .page: data.map {
+                SlotContent(id: ContentID("watch.item.\(itemID).page"), kind: .rows, payload: .item($0))
+            },
+            .actionWord: item.map {
+                SlotContent(id: "watch.action", kind: .action,
+                            payload: .action(WatchPages.steps($0), accent: Self.accent))
+            },
             .tess: nil,
         ])
     }

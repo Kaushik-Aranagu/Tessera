@@ -97,6 +97,8 @@ enum ItemBody: Equatable, Sendable {
     /// Log: a list's checks, or a plain note's words.
     case checks(ChecksBody)
     case text(TextBody)
+    /// Watch: this week, Monday first, then what a routine usually is.
+    case week(WeekBody)
 
     var name: String {
         switch self {
@@ -106,6 +108,7 @@ enum ItemBody: Equatable, Sendable {
         case .steps: StepsBody.name
         case .checks: ChecksBody.name
         case .text: TextBody.name
+        case .week: WeekBody.name
         }
     }
 
@@ -117,6 +120,7 @@ enum ItemBody: Equatable, Sendable {
         case let .steps(body): body.render(in: frame, scale: scale)
         case let .checks(body): body.render(in: frame, scale: scale)
         case let .text(body): body.render(in: frame, scale: scale)
+        case let .week(body): body.render(in: frame, scale: scale)
         }
     }
 }

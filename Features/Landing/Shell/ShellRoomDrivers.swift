@@ -203,12 +203,15 @@ final class WatchRoomDriver: ShellRoomDriver {
             if id.hasPrefix("swiped:"), let uuid = UUID(uuidString: String(id.dropFirst("swiped:".count))) {
                 water(uuid)
             } else if let uuid = UUID(uuidString: id) {
-                opened = Opened(id: uuid)
+                openRoutine(uuid, navigator: navigator)
             } else {
                 navigator.push(.door(room, "today"))
             }
         case .action("water"):
-            if let target = facts?.waterTarget {
+            if let uuid = navigator.route.item.flatMap(UUID.init(uuidString:)) {
+                waterRequest = WoodlandWaterRequest(id: uuid, at: Date())
+                water(uuid)
+            } else if let target = facts?.waterTarget {
                 waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
                 water(target.id)
             }
@@ -216,6 +219,10 @@ final class WatchRoomDriver: ShellRoomDriver {
             if let model {
                 WatchActions.togglePause(model: model)
             }
+        case .action("rest"):
+            rest(navigator.route.item)
+        case .action("resume"):
+            resume(navigator.route.item)
         case .action("ask"):
             TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
         case .action:
@@ -224,6 +231,46 @@ final class WatchRoomDriver: ShellRoomDriver {
             planting = true
         }
         return true
+    }
+
+    /// A row or a tree opens the routine's page; a private routine keeps the page it had.
+    private func openRoutine(_ uuid: UUID, navigator: ShellNavigator) {
+        let route = navigator.route
+        guard route.level > 0, facts?.items.first(where: { $0.id == uuid })?.isPrivate == false else {
+            opened = Opened(id: uuid)
+            return
+        }
+        let door = route.door ?? "today"
+        if route.level == 1 {
+            navigator.push(.item(room, door, uuid.uuidString))
+        } else {
+            navigator.replace(.item(room, door, uuid.uuidString))
+        }
+    }
+
+    /// Rest this one routine for today, with a 10 s Undo.
+    private func rest(_ item: String?) {
+        guard let model, let id = item.flatMap(UUID.init(uuidString:)) else { return }
+        let now = AppClock.now
+        let action = TakeRest(scope: .routine, routine: id, from: now, until: now)
+        guard let result = try? model.engine.perform(action, by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        let line = action.receipt(in: model.store, output: result.output) ?? "Resting today"
+        TessVoice.shared.say(line, undo: result.record, holds: .seconds(10))
+    }
+
+    private func resume(_ item: String?) {
+        guard let model, let id = item.flatMap(UUID.init(uuidString:)),
+              let result = try? model.engine.perform(ResumeRoutine(routine: id, at: AppClock.now), by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say("Back on", undo: result.record, holds: .seconds(10))
     }
 
     private func water(_ id: UUID) {

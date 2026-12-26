@@ -165,7 +165,7 @@ struct RankedPageElement: TesseraElement {
 /// The item page: Facts over a Body drawn by the item's kind. One element per kind, so the suite proves each.
 struct ItemPageElement: TesseraElement {
     enum Sample {
-        case sets, siblings, hours, steps, checks, text
+        case sets, siblings, hours, steps, checks, text, week
     }
 
     var sample: Sample
@@ -193,6 +193,17 @@ struct ItemPageElement: TesseraElement {
     static var text: Self {
         Self(sample: .text)
     }
+
+    static var week: Self {
+        Self(sample: .week)
+    }
+
+    static let weekBody = WeekBody(days: [
+        .init(name: "Mon", word: "tended"), .init(name: "Tue"), .init(name: "Wed", word: "tended"),
+        .init(name: "Thu"), .init(name: "Fri"), .init(name: "Sat", word: "today", isToday: true),
+        .init(name: "Sun"),
+    ], facts: [.init(label: "Last time", words: "Yesterday, 6:10 pm"), .init(label: "Usually", words: "Around 6 pm")],
+    line: "Rain from 7 tonight, go before 6:30")
 
     static let checksBody = ChecksBody(lines: [
         .init(id: UUID(), text: "Passport", done: true), .init(id: UUID(), text: "Charger", done: false),
@@ -241,6 +252,7 @@ struct ItemPageElement: TesseraElement {
         case .steps: .steps(Self.stepsBody)
         case .checks: .checks(Self.checksBody)
         case .text: .text(Self.textBody)
+        case .week: .week(Self.weekBody)
         }
     }
 
