@@ -117,17 +117,17 @@ struct MakeAKindTests {
         let textKinds = own.dropLast().map(\.kind)
         #expect(textKinds == [.text, .text] && own.last?.kind == .ref)
         #expect(result.record.summary == "Kind made" && result.record.receipt == "Landlord, made")
-        #expect(result.record.ops.count == 1 || result.record.ops
-            .allSatisfy {
-                if case .createClass = $0 {
-                    true
-                } else {
-                    false
-                }
-            })
+        let ids = own.map(\.id)
+        #expect(result.record.ops.count == 4, "the class and its three fields")
         engine.undo(result.record)
         #expect(store.classDef(id: kind.id) == nil)
         #expect(store.context.all(FieldDef.self).allSatisfy { $0.owner?.id != kind.id })
+        // Redo brings the kind back whole, with the same field ids.
+        #expect(engine.redo(result.record) == .applied)
+        let back = try #require(store.classDef(id: kind.id))
+        let fields = (back.ownFields ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        #expect(fields.map(\.key) == ["phone", "dueDate", "sourceNote"] && fields.map(\.id) == ids)
+        #expect(fields.last?.targetClassID == engine.classes[.note]?.id)
     }
 
     @Test func makeKindRefusesBadInput() throws {

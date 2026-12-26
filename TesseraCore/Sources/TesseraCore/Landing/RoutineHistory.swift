@@ -82,7 +82,10 @@ public struct RoutineHistories {
             let minutes = steps.totalMinutes(of: routine)
             histories[routine.id] = RoutineHistory(
                 runs: own, days: days[routine.id] ?? [],
-                doneToday: own.last { tessera.day(of: $0.end) == today }?.end,
+                // Only a run near now can be today's, so the calendar is not asked about the rest.
+                doneToday: own.last {
+                    abs($0.end.timeIntervalSince(now)) < 3 * 86400 && tessera.day(of: $0.end) == today
+                }?.end,
                 stepMinutes: minutes > 0 ? minutes : nil
             )
         }

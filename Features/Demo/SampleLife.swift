@@ -1,7 +1,8 @@
 import Foundation
 import TesseraCore
 
-/// Sample data for the Watch and the Purse: a few weeks of tended routines, and four months of money with bills,
+/// Sample data for the Deck, the Watch and the Purse: eight weeks of the starter plan, a few weeks of tended routines,
+/// and four months of money with bills,
 /// saving goals, debts and two indices. Only ever called on `SampleData`'s in-memory store, never his; every name and
 /// amount is made up. The actions' own rules apply, but in one go and with no log: nobody undoes a sample.
 @MainActor
@@ -32,6 +33,58 @@ final class SampleLife {
         let today = TesseraDay(calendar: calendar).today(now)
         let day = calendar.date(byAdding: .day, value: -back, to: today) ?? today
         return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+    }
+
+    // MARK: Training
+
+    /// Eight weeks of the starter plan's own six routines, six workouts a week, ending yesterday on Legs B so
+    /// Push A is next. Each was done in the last week but Pull B, which has waited a month: one that needs care among
+    /// five that don't.
+    func seedTraining() {
+        let week: [(key: String, back: Int)] = [("pushA", 7), ("pullA", 5), ("legsA", 4), ("pushB", 3), ("pullB", 2),
+                                                ("legsB", 1)]
+        for weeksAgo in (0 ..< 8).reversed() {
+            for (key, back) in week where key != "pullB" || weeksAgo >= 4 {
+                train(key, daysAgo: back + weeksAgo * 7, weeksAgo: weeksAgo)
+            }
+        }
+    }
+
+    /// Kilograms for each lift's last week; every week before is a little lighter.
+    private static let loads: [String: [Double]] = [
+        "pushA": [82.5, 47.5, 26, 10, 25], "pullA": [67.5, 55, 50, 20, 14], "legsA": [97.5, 82.5, 140, 40, 60],
+        "pushB": [50, 28, 0, 7.5, 20], "pullB": [0, 30, 26, 35, 16], "legsB": [120, 70, 18, 45, 40],
+    ]
+
+    /// One finished workout from a starter routine, each slot's sets inside its own rep range.
+    private func train(_ key: String, daysAgo back: Int, weeksAgo: Int) {
+        let store = model.store
+        guard let routine = store.object(id: SystemCatalog.stableID("starter.routine.\(key)")),
+              let loads = Self.loads[key], let workoutClass = model.classDef(.workout),
+              let entryClass = model.classDef(.exerciseEntry), let setClass = model.classDef(.set) else { return }
+        let start = moment(daysAgo: back, 18, 5 + back * 7 % 25)
+        let workout = store.create(workoutClass, title: routine.title)
+        workout.createdAt = start
+        try? store.set("startedAt", to: .date(start), on: workout)
+        try? store.set("endedAt", to: .date(start.addingTimeInterval(Double(52 + back % 9) * 60)), on: workout)
+        try? store.setLinks("routine", on: workout, to: [routine])
+        for (index, slot) in routine.orderedChildren.enumerated() where loads.indices.contains(index) {
+            guard let exercise = store.linkedClass("exercise", of: slot) else { continue }
+            let entry = store.create(entryClass, parent: workout)
+            entry.sortIndex = index
+            try? store.setClassLink("exercise", on: entry, to: exercise)
+            try? store.setLinks("slot", on: entry, to: [slot])
+            let low = store.number("repMin", of: slot) ?? 8, high = store.number("repMax", of: slot) ?? 12
+            let step = loads[index] >= 40 ? 2.5 : loads[index] >= 14 ? 1 : 0
+            for number in 0 ..< Int(store.number("sets", of: slot) ?? 3) {
+                let set = store.create(setClass, parent: entry)
+                set.sortIndex = number
+                try? store.set("weight", to: .mass(loads[index] - step * Double(weeksAgo)), on: set)
+                try? store.set("reps", to: .number(max(low, high - Double(number + weeksAgo % 2))), on: set)
+                try? store.set("loggedAt", to: .date(start.addingTimeInterval(Double(index * 10 + number * 3) * 60)),
+                               on: set)
+            }
+        }
     }
 
     // MARK: Routines
