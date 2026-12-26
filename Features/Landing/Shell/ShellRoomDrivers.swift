@@ -124,6 +124,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
     @ObservationIgnored private weak var model: AppModel?
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
+        galleyContent(model: model, scheme: scheme)
+    }
+
+    func galleyContent(model: AppModel, scheme: ColorScheme) -> GalleyRoomContent {
         self.model = model
         let front = KitchenFront(model: model, now: AppClock.now)
         let facts = GalleyRoomContent.Facts.load(model: model, scheme: scheme, front: front)
@@ -152,6 +156,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
         }
     }
 
+    var isCovered: Bool {
+        link != nil || recipe != nil || cookCover != nil || shopping
+    }
+
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
         case .done, .notNow:
@@ -161,21 +169,71 @@ final class GalleyRoomDriver: ShellRoomDriver {
         case let .openDoor(id):
             navigator.push(.door(room, id))
         case let .openItem(id):
-            item(id)
+            open(id, navigator: navigator)
         case let .action(id):
-            if id == "get" {
-                if Tier1b.shopModeIsOn {
-                    shopping = true
-                } else {
-                    link = .groceries
-                }
-            } else if let meal = front?.tonight {
-                cook(meal)
-            } else {
-                link = .recipes
-            }
+            step(id, navigator: navigator)
         }
         return true
+    }
+
+    /// The landing opens the old pages; a door row opens its item page; "more" opens the door's full page.
+    private func open(_ id: String, navigator: ShellNavigator) {
+        let route = navigator.route
+        let door = route.door ?? "tonight"
+        if let swiped = id.hasPrefix("swiped:") ? String(id.dropFirst("swiped:".count)) : nil {
+            if let item = GalleyPages.uuid(swiped, kind: "toget") {
+                gotIt(item)
+            }
+        } else if route.level == 0 {
+            item(id)
+        } else if GalleyPages.isMore(id) {
+            openFullPage(String(id.dropFirst("more:".count)))
+        } else if route.level == 1 {
+            navigator.push(.item(route.room, door, id))
+        } else {
+            navigator.replace(.item(route.room, door, id))
+        }
+    }
+
+    private func openFullPage(_ door: String) {
+        switch door {
+        case "groceries": link = .groceries
+        case "recipes", "tonight": link = .recipes
+        default: link = .pantry
+        }
+    }
+
+    private func step(_ id: String, navigator: ShellNavigator) {
+        let route = navigator.route
+        let shown = route.item.flatMap { facts?.pages.items[$0] }
+        switch id {
+        case "add": openFullPage(route.door ?? "tonight")
+        case "ask": TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
+        case "cook":
+            if let shown {
+                cook(shown.recipe)
+            } else {
+                cookTonight()
+            }
+        case "swap":
+            if let swap = shown?.swap {
+                navigator.replace(.item(route.room, route.door ?? "tonight", GalleyPages.recipeID(swap.recipe)))
+            }
+        case "open":
+            let item = route.item ?? ""
+            if let uuid = GalleyPages.uuid(item, kind: "recipe") {
+                recipe = .init(id: uuid)
+            } else {
+                openFullPage(route.door ?? "tonight")
+            }
+        case "get":
+            if Tier1b.shopModeIsOn {
+                shopping = true
+            } else {
+                link = .groceries
+            }
+        default: break
+        }
     }
 
     private func item(_ id: String) {
@@ -184,28 +242,41 @@ final class GalleyRoomDriver: ShellRoomDriver {
         case "dinner": go(front?.tonight?.recipe.map { GalleyTicket.Opens.recipe($0) } ?? .recipes)
         case "toget": link = .groceries
         case "runsout": link = .pantry
-        default:
-            if let uuid = UUID(uuidString: id) {
-                recipe = .init(id: uuid)
-            } else if id.hasPrefix("pantry.") {
-                link = .pantry
-            } else if id.hasPrefix("toget.") {
-                link = .groceries
-            } else {
-                link = .recipes
-            }
+        default: link = .recipes
         }
     }
 
-    /// Cook: tonight's recipe starts at its size and its clock opens (the same as Cook on the landing).
-    private func cook(_ meal: KitchenFront.Meal) {
-        guard let model, let id = meal.recipe else {
-            link = .recipes
+    private func gotIt(_ id: UUID) {
+        guard let model else { return }
+        let name = Groceries(store: model.store, classes: model.classes).aisles().flatMap(\.items)
+            .first { $0.id == id }
+            .map {
+                ObjectPrivacy.isPrivateWord($0.text, in: model.store) ? RecipeStock.privateItem : GroceriesCopy
+                    .name($0)
+            }
+        guard let name, let result = try? model.engine.perform(CheckListItem(item: id, time: AppClock.now), by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
             return
         }
+        model.touch()
+        TessVoice.shared.say("\(GalleyPages.capitalized(name)), got it", undo: result.record)
+    }
+
+    private func cookTonight() {
+        if let id = front?.tonight?.recipe {
+            cook(id)
+        } else {
+            link = .recipes
+        }
+    }
+
+    /// The recipe starts at its size and its clock opens (the same as Cook on the landing).
+    private func cook(_ id: UUID) {
+        guard let model else { return }
         guard let cook = try? model.engine.perform(StartCooking(recipe: id, time: AppClock.now), by: .user).output
         else {
-            TessVoice.shared.say("Didn't start that. Try again.")
+            TessVoice.shared.say("Didn't start that. Try again")
             return
         }
         model.touch()

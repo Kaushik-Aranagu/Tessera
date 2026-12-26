@@ -165,7 +165,7 @@ struct RankedPageElement: TesseraElement {
 /// The item page: Facts over a Body drawn by the item's kind. One element per kind, so the suite proves each.
 struct ItemPageElement: TesseraElement {
     enum Sample {
-        case sets, siblings, hours
+        case sets, siblings, hours, steps
     }
 
     var sample: Sample
@@ -181,6 +181,12 @@ struct ItemPageElement: TesseraElement {
     static var hours: Self {
         Self(sample: .hours)
     }
+
+    static var steps: Self {
+        Self(sample: .steps)
+    }
+
+    static let stepsBody = StepsBody(steps: ["Warm the tortillas.", "Char the beans.", "Slice the lime.", "Serve."])
 
     static let hoursBody = HoursBody(
         lines: [
@@ -217,6 +223,7 @@ struct ItemPageElement: TesseraElement {
         case .sets: .sets(Self.setsBody)
         case .siblings: .siblings(Self.siblingsBody)
         case .hours: .hours(Self.hoursBody)
+        case .steps: .steps(Self.stepsBody)
         }
     }
 
@@ -228,6 +235,7 @@ struct ItemPageElement: TesseraElement {
         answers[.frame] = .says("Facts 24,412 354 x 64 (columns 1.2 : 1 : 1), Body 24,484 354 x 292")
         answers[.shape] = .says("few: three facts over the kind's body")
         answers[.touch] = .says(kind == "siblings" ? "tap a row opens it; across on the Item title goes to the next item"
+            : kind == "steps" ? "tap a step makes it current; across on the Item title goes to the next item"
             : "none of its own; across on the Item title goes to the next item")
         answers[.moves] = .says("replace: facts and body leave softly and settle from the top, 0.38 s")
         answers[.look] = .says("number Outfit Light 28 pt, the first in the room colour, unit at half size; label 10.5 pt "
