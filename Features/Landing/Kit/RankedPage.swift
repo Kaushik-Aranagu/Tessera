@@ -80,7 +80,7 @@ struct LevelRowLayout: Equatable, Sendable {
     var showsSub: Bool
 
     var titleLines: Int {
-        rect.height >= titleSize * 2.5 + (showsSub ? subSize * 1.3 : 0) ? 2 : 1
+        rect.height >= titleSize * 2.3 + (showsSub ? subSize * 1.3 : 0) ? 2 : 1
     }
 }
 
@@ -282,7 +282,8 @@ private struct LevelRowView: View {
                         .foregroundStyle(ink)
                         // A long name takes a second line where the row is tall enough for it.
                         .lineLimit(layout.titleLines)
-                        .minimumScaleFactor(0.6)
+                        // Down to 17 pt before a name is ever cut.
+                        .minimumScaleFactor(min(0.6, 17 / layout.titleSize))
                     if layout.showsSub, !row.sub.isEmpty {
                         // One size for every sub line; a long one is cut on whole words.
                         WholeWordLine(text: row.sub, size: layout.subSize)

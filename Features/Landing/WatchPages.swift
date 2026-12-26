@@ -124,7 +124,7 @@ enum WatchPages {
             let day = tessera.day(of: last)
             let said = calendar.isDate(day, inSameDayAs: today) ? "Today"
                 : calendar.date(byAdding: .day, value: -1, to: today).map { calendar.isDate(day, inSameDayAs: $0) }
-                == true ? "Yesterday" : weekday(day, calendar: calendar)
+                == true ? "Yesterday" : dayWord(day, now: now, calendar: calendar)
             facts.append(WeekBody.Fact(label: "Last time", words: "\(said), \(clock(last, calendar: calendar))"))
         }
         if let usually {
@@ -201,10 +201,12 @@ enum WatchPages {
         } else if item.thirsty {
             row.value = "thirsty"
             row.state = .late
-            row.sub = item.lastRun.map { "Last time on \(weekday($0, calendar: calendar))" } ?? "Not done yet"
+            row.sub = item.lastRun.map { "Last time on \(dayWord($0, now: now, calendar: calendar))" } ?? "Not done yet"
         } else if !item.dueToday {
             row.sub = rhythm(item)
-            row.value = nextDay(item, after: now, calendar: calendar).map { String($0.prefix(3)) } ?? ""
+            // Every row has a value: the next day it is due, else when it was last done.
+            row.value = nextDay(item, after: now, calendar: calendar).map { String($0.prefix(3)) }
+                ?? item.lastRun.map { String(dayWord($0, now: now, calendar: calendar).prefix(6)) } ?? "new"
         } else if let minute = item.minute {
             let time = RoutinesLandingWords.clock(minute)
             row.value = String(time.prefix { $0 != " " })
@@ -265,6 +267,16 @@ enum WatchPages {
             }
         }
         return nil
+    }
+
+    /// "Tuesday" within the past six days; older than that, "Nov 26".
+    static func dayWord(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let tessera = TesseraDay(calendar: calendar)
+        let then = tessera.day(of: date)
+        let days = calendar.dateComponents([.day], from: then, to: tessera.day(of: now)).day ?? 0
+        guard days > 6 else { return weekday(then, calendar: calendar) }
+        let month = calendar.shortMonthSymbols[calendar.component(.month, from: then) - 1]
+        return "\(month) \(calendar.component(.day, from: then))"
     }
 
     private static func weekday(_ date: Date, calendar: Calendar) -> String {

@@ -114,6 +114,7 @@ struct PurseIndexView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            // A category with no line yet draws nothing: the door's caption says so, once.
             header
             HStack(alignment: .top, spacing: 8) {
                 VStack(spacing: 2) {
@@ -127,6 +128,7 @@ struct PurseIndexView: View {
                     .frame(width: Self.scroller, alignment: .leading)
             }
         }
+        .opacity(series == nil ? 0 : 1)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 10).onEnded { value in
             let dx = value.translation.width

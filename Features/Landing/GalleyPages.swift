@@ -84,6 +84,9 @@ extension GalleyPages {
         var needed: Int
         var canMake: Bool
         var usesLeftover: String?
+        /// What the Pantry hasn't got, and what it is running low on.
+        var missing: [String] = []
+        var low: [String] = []
     }
 
     @MainActor
@@ -95,11 +98,28 @@ extension GalleyPages {
         }
         let book = RecipeBook(store: store, classes: classes)
         let covered = Set(TesseraCore.KitchenLanding(store: store, classes: classes).coveredRecipes().map(\.id))
-        let places = PantryPlaces(store: store, classes: classes)
+        // What the Pantry shows, placed by him or by its shop section: the same list its door counts.
+        let shelves = PantryBoard(store: store, classes: classes) { GroceriesCopy.name($0) }
+        var held: [UUID: PantryLedger.State] = [:]
+        for row in shelves.places.flatMap(\.groups).flatMap(\.rows) {
+            if case let .stock(entry) = row {
+                held[entry.id] = entry.state
+            }
+        }
         let recipes: [Recipe] = RecipesRoomBoard(store: store, classes: classes, now: now).items.map { item in
             let lines = store.object(id: item.id).map { book.lines(of: $0) } ?? []
             let needed = lines.filter { !$0.line.optional && !$0.line.toTaste && !$0.isStaple }
-            let here = needed.count { line in line.ingredient.map { places.place(of: $0) != nil } ?? false }
+            var missing = needed, low = needed
+            missing.removeAll()
+            low.removeAll()
+            for line in needed {
+                switch line.ingredient.flatMap({ held[$0.id] }) {
+                case nil, .out: missing.append(line)
+                case .low: low.append(line)
+                default: break
+                }
+            }
+            let here = needed.count - missing.count
             let used = leftovers.first { kept in
                 kept.shown != RecipeStock.privateItem && lines.contains {
                     IngredientLine.key(for: $0.line.name) == IngredientLine.key(for: kept.row.what)
@@ -107,7 +127,15 @@ extension GalleyPages {
             }
             return Recipe(item: item, name: item.isPrivate ? item.shown : item.name,
                           here: here, needed: needed.count,
-                          canMake: covered.contains(item.id) && !item.isPrivate, usesLeftover: used?.shown)
+                          canMake: covered.contains(item.id) && !item.isPrivate, usesLeftover: used?.shown,
+                          missing: missing.map { line in
+                              ObjectPrivacy.isPrivateWord(line.line.name, in: store) ? RecipeStock.privateItem
+                                  : line.line.name.lowercased()
+                          },
+                          low: low.map { line in
+                              ObjectPrivacy.isPrivateWord(line.line.name, in: store) ? RecipeStock.privateItem
+                                  : line.line.name.lowercased()
+                          })
         }
         // The ones he can make now first, then the board's own order (pinned, quickest).
         let ordered = recipes.filter(\.canMake) + recipes.filter { !$0.canMake }
@@ -142,12 +170,17 @@ extension GalleyPages {
 
     private static func sub(_ recipe: Recipe) -> String {
         var words: [String] = []
-        if recipe.canMake {
-            words.append("all \(recipe.needed) things here")
-        } else if recipe.here == 0, recipe.needed > 0 {
+        if recipe.needed == 0 {
+            words.append("nothing to buy")
+        } else if recipe.here == 0 {
             words.append("need all \(recipe.needed)")
-        } else if !recipe.item.shorts.isEmpty {
-            words.append("need \(joined(recipe.item.shorts))")
+        } else if !recipe.missing.isEmpty {
+            words.append("need \(joined(recipe.missing))")
+        } else if recipe.low.isEmpty {
+            words.append("all \(recipe.needed) things here")
+        }
+        if !recipe.low.isEmpty {
+            words.append("\(joined(recipe.low)) low")
         }
         if let leftover = recipe.usesLeftover {
             words.append("use the \(leftover.lowercased())")
