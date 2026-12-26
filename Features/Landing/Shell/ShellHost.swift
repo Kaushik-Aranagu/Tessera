@@ -126,14 +126,6 @@ extension EnvironmentValues {
     @Entry var openShellDoor: @MainActor (HomeV2Door) -> Bool = { _ in false }
 }
 
-/// Whether Bridge and its rooms run in the one standing shell. On by default; `-classicBridge` on the simulator
-/// draws Bridge as its own page with rooms as full-screen pages, as before.
-enum ShellHome {
-    static var isOn: Bool {
-        !LaunchFlags.has("-classicBridge")
-    }
-}
-
 /// The root of Home in the standing shell (sheet 283 v5): one persistent `ShellView` holds Bridge and every room the
 /// registry has a driver for. Opening a room from Bridge pushes its route, and every place changes in place: the
 /// masthead flaps, the mosaic flips into the room's keystone in the room's order, the widget rises, the dial reels,

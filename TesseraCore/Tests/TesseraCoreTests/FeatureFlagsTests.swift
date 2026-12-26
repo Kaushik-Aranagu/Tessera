@@ -60,7 +60,7 @@ struct FeatureFlagsTests {
 
     @Test func everythingShipsOnAndAClaudeFlagNeedsTheClaudeSwitchToo() {
         let state = FeatureChoices.shipped
-        for flag in FeatureFlags.all where !flag.needsClaude && flag.id != "homeV2" {
+        for flag in FeatureFlags.all where !flag.needsClaude {
             #expect(FeatureFlags.isOn(flag.id, off: state.off, asksClaude: false), "\(flag.id)")
         }
         #expect(!FeatureFlags.isOn("planMyDay", off: state.off, asksClaude: false))
@@ -71,25 +71,10 @@ struct FeatureFlagsTests {
 
     @Test func aFreshInstallPicksTheDefaultOfEachConflict() {
         let state = FeatureChoices.shipped
-        #expect(FeatureChoices.selected("homeIs", in: state)?.id == "mosaic")
+        #expect(FeatureChoices.choice("homeIs") == nil && FeatureFlags.flag("homeV2") == nil, "one Home, no choice")
+        #expect(state.off.isEmpty)
         #expect(FeatureChoices.selected("pagesTurnBy", in: state)?.id == "today")
-        #expect(!FeatureFlags.isOn("homeV2", off: state.off, asksClaude: false))
-        #expect(FeatureFlags.isOn("homeMosaic", off: state.off, asksClaude: false))
         #expect(state.values["pageTurn"] == "Today" && state.values["readingLayout"] == "Today")
-    }
-
-    @Test func choosingOneTurnsTheOtherOffAndBackAgain() {
-        var state = FeatureChoices.shipped
-        state = FeatureChoices.choosing("homeV2", in: "homeIs", state: state)
-        #expect(FeatureChoices.selected("homeIs", in: state)?.id == "homeV2")
-        for off in ["homeMosaic", "homeMosaicMoods", "homeMosaicMoments"] {
-            #expect(!FeatureFlags.isOn(off, off: state.off, asksClaude: false))
-        }
-        #expect(FeatureFlags.isOn("homeV2", off: state.off, asksClaude: false))
-        state = FeatureChoices.choosing("mosaic", in: "homeIs", state: state)
-        #expect(FeatureChoices.selected("homeIs", in: state)?.id == "mosaic")
-        #expect(!FeatureFlags.isOn("homeV2", off: state.off, asksClaude: false))
-        #expect(FeatureFlags.isOn("homeMosaicMoods", off: state.off, asksClaude: false))
     }
 
     @Test func pagesTurnByCarriesTheReadingLayout() {
@@ -124,9 +109,9 @@ struct FeatureFlagsTests {
 
     @Test func theStoredFormIsTheFewTurnedOffAndForgetsWhatIsGone() {
         #expect(FeatureFlags.encoded(off: []) == nil)
-        let text = FeatureFlags.encoded(off: ["restTimer", "homeV2", "removedLongAgo"])
-        #expect(text == "homeV2;restTimer")
-        #expect(FeatureFlags.off(encoded: "restTimer;removedLongAgo;homeV2") == ["restTimer", "homeV2"])
+        let text = FeatureFlags.encoded(off: ["restTimer", "cookNotes", "homeV2"])
+        #expect(text == "cookNotes;restTimer")
+        #expect(FeatureFlags.off(encoded: "restTimer;homeV2;cookNotes") == ["restTimer", "cookNotes"])
         #expect(FeatureFlags.off(encoded: nil).isEmpty)
     }
 }

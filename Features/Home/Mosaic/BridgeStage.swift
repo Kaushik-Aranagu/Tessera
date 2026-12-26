@@ -1,10 +1,8 @@
 import SwiftUI
 import TesseraCore
 
-/// Bridge's state and behaviour, lifted out of `HomeMosaicPage` so the same Bridge can be drawn two ways: as the page
-/// it always was, or place by place inside the standing shell (sheet 283 v5), where the departure board, the mosaic,
-/// the one-thing box and the apps dial are each a place's content. One stage, one engine, one set of moods, moments
-/// and faces, whichever way it is drawn.
+/// Bridge's state and behaviour, for the parts the standing shell draws place by place (sheet 283 v5): the departure
+/// board, the mosaic, the one-thing box and the apps dial. One stage, one engine, one set of moods, moments and faces.
 @MainActor
 @Observable
 final class BridgeStage {
@@ -96,7 +94,8 @@ final class BridgeStage {
 
     // MARK: Faces and the board's Now
 
-    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is none;
+    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is
+    /// none;
     /// the workout is only whether one is going, its length and its rest; Now is the board's own latest line.
     func updateFaces(backdrop: MosaicBackdrop, read: MosaicFacts, at now: Date) {
         guard let model else { return }
@@ -147,7 +146,7 @@ final class BridgeStage {
         guard HomeMosaic.moodsIsOn else {
             pick = nil
             // The plain 199 mosaic still needs the day's facts.
-            facts = HomeMosaic.isOn ? read : nil
+            facts = read
             return
         }
         let now = AppClock.now

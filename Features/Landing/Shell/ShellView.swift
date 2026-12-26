@@ -67,7 +67,7 @@ struct ShellView<Room: RoomContent>: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             // Bridge's mosaic measures its core and its shields in this space (its origin is the screen's top).
-            .coordinateSpace(.named(HomeMosaicPage.space))
+            .coordinateSpace(.named(BridgePlace.space))
         }
         .ignoresSafeArea()
         .background { (backdrop ?? AnyView(ThemedBackground())).ignoresSafeArea() }
@@ -322,7 +322,8 @@ struct ShellPlan {
 
     /// Bridge's apps, for the dial's reel when a room's doors come in from Bridge's dial.
     static var bridgeApps: [String] {
-        ["Log", "Lookout", "Deck", "Galley", "Watch", "Purse"] + (ChartRoomFlag.isOn ? ["Chart room"] : []) + ["Settings"]
+        ["Log", "Lookout", "Deck", "Galley", "Watch", "Purse"] + (ChartRoomFlag.isOn ? ["Chart room"] : []) +
+            ["Settings"]
     }
 
     init(from old: Screen, to new: Screen) {

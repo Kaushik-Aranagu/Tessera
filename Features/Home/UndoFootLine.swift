@@ -24,7 +24,7 @@ enum UndoRun {
     }
 }
 
-/// The page foot on Today and Home v2 (164, undoLogV2): the last change of the last 10 minutes as a quiet sentence,
+/// The page foot on Today (164, undoLogV2): the last change of the last 10 minutes as a quiet sentence,
 /// with an ink "Undo". Drawn only while its switch is On and there is such a change; otherwise nothing at all.
 struct UndoFootLine: View {
     @Environment(AppModel.self) private var model

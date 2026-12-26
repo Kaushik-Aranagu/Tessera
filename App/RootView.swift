@@ -38,36 +38,24 @@ struct RootView: View {
         GeometryReader { proxy in
             ZStack {
                 NavigationStack(path: $model.path) {
-                    Group {
-                        // Home v2 (sheet 137) while its Review switch is On; else Home as it was.
-                        if HomeMosaic.isOn {
-                            // Sheet 283 v5: Bridge and its rooms in the one standing shell.
-                            if ShellHome.isOn {
-                                RootShellHost()
-                            } else {
-                                HomeMosaicPage()
-                            }
-                        } else if HomeV2.isOn {
-                            HomeV2View()
-                        } else {
-                            HomeSpatialView()
+                    // Sheet 283 v5: Bridge and its rooms in the one standing shell. It is the only Home.
+                    RootShellHost()
+                        .environment(\.animateEntrance, model.consumeFirstVisit(nil))
+                        // Live only when seen: Home is the visible page only with nothing pushed over it and no cover
+                        // up.
+                        .liveScope(model.path.isEmpty && !covered)
+                        .toolbarVisibility(.hidden, for: .navigationBar)
+                        .navigationDestination(for: Route.self) { route in
+                            ObjectPage(route: route)
+                                .environment(\.animateEntrance, model.consumeFirstVisit(route))
+                                // Only the top of the stack is seen; the pages under it and any cover hide it.
+                                .liveScope(model.path.last == route && !covered)
+                                .modifier(ArrivalTransition(
+                                    id: route,
+                                    arrival: model.arrivals[route] ?? .crossFade,
+                                    namespace: zoom
+                                ))
                         }
-                    }
-                    .environment(\.animateEntrance, model.consumeFirstVisit(nil))
-                    // Live only when seen: Home is the visible page only with nothing pushed over it and no cover up.
-                    .liveScope(model.path.isEmpty && !covered)
-                    .toolbarVisibility(.hidden, for: .navigationBar)
-                    .navigationDestination(for: Route.self) { route in
-                        ObjectPage(route: route)
-                            .environment(\.animateEntrance, model.consumeFirstVisit(route))
-                            // Only the top of the stack is seen; the pages under it and any cover hide it.
-                            .liveScope(model.path.last == route && !covered)
-                            .modifier(ArrivalTransition(
-                                id: route,
-                                arrival: model.arrivals[route] ?? .crossFade,
-                                namespace: zoom
-                            ))
-                    }
                 }
                 .tint(Theme.Colors.ink)
                 .environment(\.zoomNamespace, zoom)

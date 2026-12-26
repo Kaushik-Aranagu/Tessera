@@ -43,7 +43,7 @@ struct MosaicSlot: View {
         let clear = Color.clear
             .frame(maxWidth: zone)
             .frame(height: HomeMosaic.moodsMosaicSize.height)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(HomeMosaicPage.space)).minY } action: {
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BridgePlace.space)).minY } action: {
                 coreTop = $0
             }
         if let faces {

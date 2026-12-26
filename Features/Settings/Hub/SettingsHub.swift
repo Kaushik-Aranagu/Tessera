@@ -55,7 +55,6 @@ struct SettingsHub: View {
                 }
                 group("Home") {
                     flagLine("homeAppsList", "Apps list under Next")
-                    conflictLine("homeIs")
                 }
                 group("Tess") {
                     SettingsPageLine(sentence: "Tess asks Claude", value: model.asksClaude ? "On" : "Off",

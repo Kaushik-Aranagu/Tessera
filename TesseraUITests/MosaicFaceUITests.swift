@@ -12,8 +12,16 @@ final class MosaicFaceUITests: SimulatorOnlyTestCase {
 
     private func launch(faces: [String]) -> XCUIApplication {
         let app = XCUIApplication()
-        var arguments = ["-review.sampleData", "On", "-demoTime", "18:10", "-review.homeMosaic", "On",
-                         "-review.homeMosaicMoods", "On", "-review.homeFaceTurn", "Off"]
+        var arguments = [
+            "-review.sampleData",
+            "On",
+            "-demoTime",
+            "18:10",
+            "-review.homeMosaicMoods",
+            "On",
+            "-review.homeFaceTurn",
+            "Off",
+        ]
         for kind in ["now", "gallery", "weather", "workout"] where !faces.contains(kind) {
             arguments += ["-review.homeFace.\(kind)", "Off"]
         }

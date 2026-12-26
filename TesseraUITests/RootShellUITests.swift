@@ -52,7 +52,7 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         door.tap()
         waitFor(app, route: "log/1/all", timeout: 10)
         XCTAssertEqual(token(app), wall, "The word wall stayed the same view through the door")
-        app.buttons["Back to Log"].tap()
+        app.buttons["Back to Doors"].tap()
         waitFor(app, route: "log/0", timeout: 10)
         XCTAssertEqual(token(app), wall, "and on the way back")
         app.buttons["Back to Bridge"].tap()

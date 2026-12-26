@@ -5,11 +5,13 @@ import XCTest
 final class WrapUpUndoUITests: SimulatorOnlyTestCase {
     func testEmptyWrapUpLineHasUndo() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "10:00", "-resetDemo"]
+        app.launchArguments = ["-demo", "-demoTime", "10:00", "-resetDemo", "-shellTess", "enter:deck"]
         app.launch()
-        let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Start")).firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 15))
-        start.tap()
+        let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Start, ")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 25))
+        sleep(2)
+        // A start is held.
+        start.press(forDuration: 0.9)
         sleep(3)
         app.terminate()
 

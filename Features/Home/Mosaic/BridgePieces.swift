@@ -1,7 +1,8 @@
 import SwiftUI
 import TesseraCore
 
-// Bridge's parts, each drawn at its own place's origin (sheet 283 v4). `HomeMosaicPage` positions them at the sheet's
+// Bridge's parts, each drawn at its own place's origin (sheet 283 v4). `BridgeRoomContent` positions them at the
+// sheet's
 // fixed points; the standing shell hands each to its place. All of them read one `BridgeStage`.
 
 /// The departure board in its masthead place (140, 74, 238 x 104). Its rows ride 8 pt above the place and may run

@@ -88,10 +88,10 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
         app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo",
                                "-review.tasksApp", "On", "-review.landingPages", "On"]
         app.launch()
-        let apps = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tasks"))
-        XCTAssertTrue(apps.firstMatch.waitForExistence(timeout: 20), "the apps list has Tasks")
+        let apps = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "To do"))
+        XCTAssertTrue(apps.firstMatch.waitForExistence(timeout: 20), "the apps list has To do")
         let doIt = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Do it")).firstMatch
-        // The first tap brings Tasks to the middle of the list; the next opens it.
+        // The first tap brings To do to the middle of the list; the next opens it.
         for _ in 0 ..< 3 where !doIt.exists {
             apps.firstMatch.tap()
             _ = doIt.waitForExistence(timeout: 4)

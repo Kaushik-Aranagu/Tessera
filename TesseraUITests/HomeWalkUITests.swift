@@ -1,21 +1,19 @@
 import XCTest
 
-/// The Home walk for Design 41's recording: start the routine, log two sets, come back to Home paused (RESUME with
-/// the progress line), resume, finish, and read the done hero. Snapshots name each state.
+/// The workout walk: start the routine from the Deck's foot, log two sets, come back to the Deck paused (Pick up),
+/// pick it up, finish, and come back. Snapshots name each state.
 @MainActor
 final class HomeWalkUITests: SimulatorOnlyTestCase {
     func testStartLogPauseResumeFinish() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-shellTess", "enter:deck"]
         app.launch()
-        let starts = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Start Push"))
-        XCTAssertTrue(starts.firstMatch.waitForExistence(timeout: 15))
+        // The Deck's foot starts the workout, and a start is held.
+        let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Start, ")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 25), "The Deck's foot starts today's workout")
         sleep(2)
-        snap(app, "home")
-        // The Training page's key sits off screen to the right; Today's is on screen.
-        let start = starts.allElementsBoundByIndex.first { $0.frame.minX >= 0 && $0.frame.minX < 400 }
-        XCTAssertNotNil(start)
-        start?.tap()
+        snap(app, "deck")
+        start.press(forDuration: 0.9)
         sleep(3)
         snap(app, "live")
         // Two sets by the hold on LOG; a rest sits between them (the third hold logs set 2 after skipping it).
@@ -33,12 +31,10 @@ final class HomeWalkUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(pause.waitForExistence(timeout: 5), "PAUSE is on the workout")
         pause.tap()
         sleep(3)
-        snap(app, "paused-home")
-        let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Resume Push"))
-            .allElementsBoundByIndex.first { $0.frame.minX >= 0 && $0.frame.minX < 400 }
-        XCTAssertNotNil(resume, "Home shows RESUME once the workout is paused")
-        sleep(3)
-        resume?.tap()
+        snap(app, "paused-deck")
+        let resume = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pick up")).firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 5), "The Deck's foot picks a paused workout up")
+        resume.tap()
         sleep(3)
         snap(app, "live2")
         // The title at the top opens the running order, where FINISH HERE is held.
@@ -57,10 +53,8 @@ final class HomeWalkUITests: SimulatorOnlyTestCase {
         sleep(2)
         back.tap()
         sleep(4)
-        snap(app, "home-after")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " done")).firstMatch
-            .waitForExistence(timeout: 5) || true)
-        sleep(2)
+        snap(app, "deck-after")
+        XCTAssertFalse(resume.exists, "Nothing is left to pick up once it is finished")
     }
 
     private func snap(_ app: XCUIApplication, _ name: String) {
