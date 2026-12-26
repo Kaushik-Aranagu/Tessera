@@ -270,7 +270,8 @@ extension NotesRoomContent.Facts {
         facts.openDates = open.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
             WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title).uppercased(),
-                       middle: "Written \(NotesCopy.when(note.updatedAt, now: now, spoken: true))",
+                       // Short enough to stay whole at large text.
+                       middle: GalleyPages.capitalized(NotesCopy.when(note.updatedAt, now: now, spoken: true)),
                        small: "Tap to open it",
                        bigColor: WordWallView.color(WordWallLayout.colorIndex(index), scheme: scheme),
                        strikeable: false)
