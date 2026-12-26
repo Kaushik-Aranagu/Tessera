@@ -72,13 +72,17 @@ extension TessTools {
     static var changeKeeps: Tool {
         Tool(
             name: "changeKeeps",
-            description: "Change what a kind of thing he made keeps about each one: add a field, take one out, or put "
-                + "one back. What he already said for a field stays with it",
+            description: "Change what a kind of thing he made keeps about each one: add a field, rename one, take one "
+                + "out, or put one back. What he already said for a field stays with it",
             input: .object([
                 ("kind", .string("The kind, as listed, e.g. Coffee")),
                 ("add", .array(fieldSchema)),
                 ("out", .array(.string("The name of a field to take out"))),
                 ("back", .array(.string("The name of a field he took out before, to put back"))),
+                ("rename", .array(.object([
+                    ("field", .string("The field's name now")),
+                    ("name", .string("What he calls it from now on, sentence case")),
+                ]))),
             ])
         ) { args, call in
             let action = try changeKeepsAction(args, sentence: nil)
@@ -88,7 +92,10 @@ extension TessTools {
 
     static func changeKeepsAction(_ args: [String: Any], sentence: String?) throws -> ChangeKeeps {
         try ChangeKeeps(kind: args.string("kind"), add: fields(args["add"]), out: args["out"] as? [String] ?? [],
-                        back: args["back"] as? [String] ?? [], sentence: sentence)
+                        back: args["back"] as? [String] ?? [],
+                        rename: (args["rename"] as? [[String: Any]] ?? []).map {
+                            try .init($0.string("field"), to: $0.string("name"))
+                        }, sentence: sentence)
     }
 
     private static func fields(_ raw: Any?) throws -> [TrackedField] {

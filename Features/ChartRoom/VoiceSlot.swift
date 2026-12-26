@@ -120,9 +120,12 @@ struct TypingLine: View {
     static let top: CGFloat = 436
 
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The line comes up once the details that had its place have left (0.26 s), so the two never share it.
+    @State private var isUp = false
 
     var body: some View {
-        TextField("What to keep track of", text: line, prompt: prompt, axis: .vertical)
+        TextField(label, text: line, prompt: prompt, axis: .vertical)
             .font(.custom("Newsreader", size: 20, relativeTo: .body).italic())
             .foregroundStyle(Theme.Colors.ink)
             .tint(accent)
@@ -132,7 +135,12 @@ struct TypingLine: View {
             .onSubmit { model.go() }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .frame(width: VoiceSlot.frame.width, alignment: .topLeading)
-            .onAppear { focused = true }
+            .opacity(isUp ? 1 : 0)
+            .onAppear {
+                focused = true
+                withTesseraAnimation(.easeOut(duration: 0.16).delay(reduceMotion ? 0 : 0.26),
+                                     reduceMotion: reduceMotion) { isUp = true }
+            }
             .onChange(of: focused) { was, now in
                 if was, !now {
                     model.putDown()
@@ -141,8 +149,12 @@ struct TypingLine: View {
             .accessibilityIdentifier("chart.typing")
     }
 
+    private var label: String {
+        model.renaming.map { "A new name for \($0.name.lowercased())" } ?? "What to keep track of"
+    }
+
     private var prompt: Text {
-        Text(MadeRoomPages.sentence(model.sayObject)).foregroundStyle(Theme.Colors.inkTertiary)
+        Text(model.renaming == nil ? MadeRoomPages.sentence(model.sayObject) : label).foregroundStyle(Theme.Colors.inkTertiary)
     }
 
     /// A line that wraps takes Return as a new line, so Return's own line break is what sends.

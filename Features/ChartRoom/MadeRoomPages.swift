@@ -138,6 +138,9 @@ extension DocumentRoom {
                 ? ShellStep(id: "back:\(keep.key)", verb: "Put back", object: "with what you said")
                 : ShellStep(id: "out:\(keep.key)", verb: "Take out", object: "what you said stays"))
         }
+        if !keep.isOut {
+            steps.append(ShellStep(id: "name:\(keep.key)", verb: "Rename", object: "what you said stays"))
+        }
         steps.append(ShellStep(id: "say", verb: "Say", object: "what to change"))
         return SlotContent(id: ContentID("chart.action.\(steps[0].id)"), kind: .action,
                            payload: .action(steps, accent: accent))
@@ -161,6 +164,24 @@ extension ChartRoomModel {
         return pages
     }
 
+    /// Gives a detail the name he typed. A name it can't take is said in the room, and the old one stays.
+    func rename(_ keep: TrackedPages.Keep, to name: String) {
+        guard let engine, pending == nil, let kind = pages(for: nil)?.kind else { return }
+        do {
+            let done = try engine.perform(ChangeKeeps(kind: kind, rename: [.init(keep.key, to: name)]), by: .user)
+            reload()
+            tick()
+            showReceipt(done.output.say) { [weak self] in
+                engine.undo(done.record)
+                self?.reload()
+            }
+        } catch let ActionError.invalidArguments(_, reason) {
+            refuse(reason)
+        } catch {
+            refuse("That did not change its name")
+        }
+    }
+
     /// Takes a detail out of the room, or puts it back. What he said for it is never touched.
     func setKeep(_ key: String, out: Bool) {
         guard let engine, pending == nil, let kind = pages(for: nil)?.kind else { return }
@@ -168,7 +189,7 @@ extension ChartRoomModel {
             let change = ChangeKeeps(kind: kind, out: out ? [key] : [], back: out ? [] : [key])
             let done = try engine.perform(change, by: .user)
             reload()
-            cue.play(.selection)
+            tick()
             // The landing's own receipt is a level up, so Tess's line says it here, with Undo.
             TessVoice.shared.say(done.output.say, takeBack: { [weak self] in
                 engine.undo(done.record)

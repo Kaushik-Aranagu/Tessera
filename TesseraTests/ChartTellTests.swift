@@ -66,6 +66,36 @@ struct ChartTellTests {
         #expect(kinds(rig).contains("Coffee"))
     }
 
+    @Test func theReceiptKeepsItsUndoForTenSeconds() async {
+        let room = ChartRoomModel(defaults: nil)
+        let start = ContinuousClock.now
+        room.showReceipt("Watered, set") {}
+        while room.receipt != nil, ContinuousClock.now - start < .seconds(60) {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(room.receipt == nil && ContinuousClock.now - start >= .seconds(10))
+    }
+
+    /// The recording's script (`-rehearse coffee`): both of its sentences go through the real room job and add up.
+    @Test func theRehearsalMakesCoffeeAndAddsTwoCups() async {
+        let rig = Rig { _ in .init(result: .noAnswer) }
+        let room = rig.room
+        room.listener = { sentence, name, picked in
+            await Rehearsal.answer(sentence, room: name, picked: picked, engine: rig.app.engine, wait: .zero)
+        }
+        for line in Rehearsal.coffee {
+            #expect(room.tell(line.sentence))
+            await room.told()
+            #expect(room.pending != nil, "\(line.sentence): \(room.note?.line ?? "")")
+            room.tapGhost()
+        }
+        guard case let .block(_, block)? = room.nodes[.keystone]?.first else {
+            Issue.record("the room leads with his cups")
+            return
+        }
+        #expect(block.value == "2" && block.unit == "cups")
+    }
+
     @Test func undoTakesTheKindTheEntryAndTheRoomBack() async throws {
         let rig = Rig(Self.coffee)
         rig.room.reduceMotionForTests = true
@@ -227,13 +257,41 @@ struct ChartTellTests {
             guard case let .action(steps, _)? = screen(cups)[.actionWord]?.payload else { return [] }
             return steps.map(\.verb)
         }
-        #expect(verbs() == ["Take out", "Say"])
+        #expect(verbs() == ["Take out", "Rename", "Say"])
         rig.room.setKeep("cups", out: true)
         #expect(verbs() == ["Put back", "Say"])
         guard case let .block(_, block)? = rig.room.nodes[.keystone]?.first else { return }
         #expect(block.value == "1", "with no number of its own it counts them")
         rig.room.setKeep("cups", out: false)
-        #expect(verbs() == ["Take out", "Say"])
+        #expect(verbs() == ["Take out", "Rename", "Say"])
+    }
+
+    @Test func aDetailTakesTheNameHeTypesAndNothingIsSent() async throws {
+        let rig = Rig(Self.coffee)
+        let room = rig.room
+        room.tell("I want to keep track of my coffee")
+        await room.told()
+        room.tapGhost()
+        func unit() -> String? {
+            guard case let .block(_, block)? = room.nodes[.keystone]?.first else { return nil }
+            return block.unit
+        }
+        room.typeName(of: "cups")
+        #expect(room.typed == "Cups" && room.renaming?.key == "cups")
+        room.typed = "Mug"
+        room.putDown()
+        #expect(room.typed == nil && room.renaming == nil && room.kept == nil && unit() == "cups")
+        room.typeName(of: "cups")
+        room.typed = "price"
+        room.go()
+        #expect(room.note?.line == StartTracking.wallLine && unit() == "cups")
+        room.typeName(of: "cups")
+        room.typed = "mugs"
+        room.go()
+        #expect(unit() == "mugs" && rig.sent.count == 1 && !room.isThinking)
+        #expect(room.receipt?.text == "Cups is now mugs")
+        room.undoReceipt()
+        #expect(unit() == "cups" && room.receipt == nil)
     }
 
     @Test func openingByNameOnlyMeansWhatHeMade() {

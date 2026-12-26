@@ -86,6 +86,46 @@ extension StartTrackingTests {
         #expect(try reading("Coffee").pick == nil)
     }
 
+    @Test func aRenamedDetailKeepsWhatHeSaidAndItsUnitFollows() throws {
+        try engine.perform(coffee, by: .tess)
+        let done = try engine.perform(ChangeKeeps(kind: "Coffee", rename: [.init("cups", to: "mugs")]), by: .user)
+        #expect(done.output.say == "Cups is now mugs")
+        let read = try reading("Coffee")
+        #expect(read.value == 2 && read.unit == "mugs" && read.line == "2 mugs today, both flat white")
+        #expect(try pages("Coffee").keeps[0].name == "Mugs" && pages("Coffee").keeps[0].hint == "a number, in mugs")
+        // Either word still finds it when he says the next one.
+        try engine.perform(LogThing(kind: "Coffee", values: ["mugs": "1"]), by: .tess)
+        try engine.perform(LogThing(kind: "Coffee", values: ["cups": "1"]), by: .tess)
+        #expect(try reading("Coffee").value == 4)
+        engine.undo(done.record)
+        #expect(try reading("Coffee").unit == "cups" && pages("Coffee").keeps[0].name == "Cups")
+    }
+
+    @Test func aWordHeRenamedAwayFromCanBeKeptAgain() throws {
+        try engine.perform(coffee, by: .tess)
+        let done = try engine.perform(ChangeKeeps(kind: "Coffee", add: [TrackedField(name: "Kind", kind: .text)],
+                                                  rename: [.init("Kind", to: "Roast")]), by: .tess, pending: true)
+        #expect(done.output.say == "Coffee, changed")
+        #expect(try pages("Coffee").keeps.map(\.name) == ["Cups", "Roast", "When", "Kind"])
+        #expect(try pages("Coffee").keeps[1].recent == ["Flat white"] && pages("Coffee").keeps[3].said == 0)
+        try engine.discard(done.record)
+        #expect(try pages("Coffee").keeps.map(\.name) == ["Cups", "Kind", "When"])
+    }
+
+    @Test func aNameItCannotTakeIsSaidPlainly() throws {
+        try engine.perform(coffee, by: .tess)
+        func renaming(_ field: String, _ name: String) -> String? {
+            refusal(ChangeKeeps(kind: "Coffee", rename: [.init(field, to: name)]))
+        }
+        #expect(renaming("Cups", "Price") == StartTracking.wallLine)
+        #expect(renaming("Cups", "Password") == StartTracking.secretLine)
+        #expect(renaming("Cups", "kind") == "Coffee already keeps kind")
+        #expect(renaming("Cups", "cups") == "It's called cups already")
+        #expect(renaming("Cups", "  ") == "Cups needs a short name of its own")
+        #expect(renaming("Size", "Mugs") == "Coffee doesn't keep size")
+        #expect(try pages("Coffee").keeps.map(\.name) == ["Cups", "Kind", "When"])
+    }
+
     @Test func whatItCannotKeepIsSaidPlainly() throws {
         try engine.perform(coffee, by: .tess)
         #expect(refusal(ChangeKeeps(kind: "Coffee", out: ["when"])) == "When is kept for every one")
@@ -94,7 +134,7 @@ extension StartTrackingTests {
         #expect(refusal(ChangeKeeps(kind: "Coffee", add: [TrackedField(name: "Cups", kind: .number)]))
             == "Coffee already keeps cups")
         #expect(refusal(ChangeKeeps(kind: "Coffee", out: ["Size"])) == "Coffee doesn't keep size")
-        #expect(refusal(ChangeKeeps(kind: "Coffee")) == "Say what to add or take out")
+        #expect(refusal(ChangeKeeps(kind: "Coffee")) == "Say what to add, rename or take out")
         #expect(refusal(ChangeKeeps(kind: "Tea", out: ["Kind"])) == "You don't keep track of tea yet")
         let many = (1 ... 5).map { TrackedField(name: "Note \($0)", kind: .text) }
         #expect(refusal(ChangeKeeps(kind: "Coffee", add: many)) == "Coffee keeps 6 things at most, take one out first")

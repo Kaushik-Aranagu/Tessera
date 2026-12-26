@@ -77,7 +77,8 @@ enum TrackEvalCorpus {
     }
 
     private static func keep(_ sentence: String, _ kind: String, add: [[String: Any]] = [], out: [String] = [],
-                             back: [String] = [], shows: [String] = [], hides: [String] = []) -> Case
+                             back: [String] = [], rename: [[String: Any]] = [], shows: [String] = [],
+                             hides: [String] = []) -> Case
     {
         Case(sentence: sentence, want: "keep", check: { result, engine in
             guard case .keeping = result else { return "what it keeps didn't change" }
@@ -88,7 +89,7 @@ enum TrackEvalCorpus {
             let missing = shows.filter { word in !names.contains { $0.contains(word) } }
             let left = hides.filter(names.contains)
             return missing.isEmpty && left.isEmpty ? nil : "it keeps \(names)"
-        }, golden: ("changeKeeps", ["kind": kind, "add": add, "out": out, "back": back]))
+        }, golden: ("changeKeeps", ["kind": kind, "add": add, "out": out, "back": back, "rename": rename]))
     }
 
     private static func said(_ sentence: String) -> Case {
@@ -138,7 +139,8 @@ enum TrackEvalCorpus {
         keep("I don't need the water every on my plants", "Plant", out: ["Water every"], hides: ["water every"]),
         keep("Keep where I had each coffee, and drop the kind", "Coffee", add: [field("Where", .text)], out: ["Kind"],
              shows: ["where"], hides: ["kind"]),
-        said("Can you rename cups to mugs?"),
+        keep("Can you rename cups to mugs?", "Coffee", rename: [["field": "Cups", "name": "Mugs"]], shows: ["mugs"],
+             hides: ["cups"]),
         said("What can you keep track of?"),
         said("How do I take something out?"),
     ]
