@@ -177,6 +177,14 @@ final class ChartRoomModel {
     }
 
     private(set) var receipt: Receipt?
+    /// The room on screen was put there by a simulator flag or a test, so a store with no room does not blank it.
+    @ObservationIgnored private var loaded = false
+
+    /// Whether a room with no store is taken down. A store knows by itself (`ChartRoomSummary.isUp(engine:)`).
+    private func markArchived(_ archived: Bool) {
+        guard engine == nil else { return }
+        defaults?.set(archived, forKey: Self.archivedKey)
+    }
 
     /// Tess's receipt line with Undo for 10 s. Drawn by the shared `UndoLine`, never by the room.
     func showReceipt(_ text: String, undo: @escaping () -> Void) {
@@ -235,14 +243,23 @@ final class ChartRoomModel {
         {
             _ = try? engine.perform(TakeDownRoom(room: room.id), by: .user)
         }
-        if let stored = storedDocument() {
-            document = stored
-            syncPhase()
-            // The sentences already in the room are the first ones he said: the next is the one after them.
-            cursor = Self.canned.prefix { step in
-                step.patch.ops.filter { $0.op == "add" }.allSatisfy { stored.part($0.id ?? "") != nil }
-            }.count
+        // From here the store is the room. The document kept in defaults is the shared one a room without a store uses:
+        // his store and the sample's both have it in view, so with a store it is never shown and never written (and
+        // never deleted, in case it is a room he wants back).
+        guard let stored = storedDocument() else {
+            if !loaded {
+                document = Self.blank
+                cursor = 0
+                syncPhase()
+            }
+            return
         }
+        document = stored
+        syncPhase()
+        // The sentences already in the room are the first ones he said: the next is the one after them.
+        cursor = Self.canned.prefix { step in
+            step.patch.ops.filter { $0.op == "add" }.allSatisfy { stored.part($0.id ?? "") != nil }
+        }.count
     }
 
     // MARK: Taking a room down (sheet 371)
@@ -304,11 +321,11 @@ final class ChartRoomModel {
         }
         document = Self.blank
         persist()
-        defaults?.set(true, forKey: Self.archivedKey)
+        markArchived(true)
         say("Room taken down, not the plants") { [weak self] in
             guard let self else { return }
             fire(RoomEvent.restore)
-            defaults?.set(false, forKey: Self.archivedKey)
+            markArchived(false)
             if let engine {
                 // Bring back: the room, its history and its grants, from the room Core finds taken down.
                 if let down = RoomBook(store: engine.store, classes: engine.classes).takenDownRoom(named: was.name) {
@@ -617,7 +634,7 @@ final class ChartRoomModel {
         heard = said
         fire(.sentence)
         receipt = nil
-        defaults?.set(false, forKey: Self.archivedKey)
+        markArchived(false)
         stagedAt = .now
         let next = PendingPatch(patch: patch, before: before, after: after)
         pending = next
@@ -901,13 +918,15 @@ final class ChartRoomModel {
             doc = doc.applying(ChartPatch(step.patch))
         }
         document = doc
+        loaded = true
         syncPhase()
         cursor = min(count, Self.canned.count)
     }
 
     func load(_ doc: ChartDoc) {
         document = doc
-        defaults?.set(false, forKey: Self.archivedKey)
+        loaded = true
+        markArchived(false)
         syncPhase()
         cursor = Self.canned.count
         persist()
@@ -1074,7 +1093,9 @@ final class ChartRoomModel {
         persist()
     }
 
+    /// Only for a room with no store: with one, the room is its objects.
     private func persist() {
+        guard engine == nil else { return }
         defaults?.set(document.encoded(), forKey: Self.defaultsKey)
         defaults?.set(cursor, forKey: Self.cursorKey)
     }

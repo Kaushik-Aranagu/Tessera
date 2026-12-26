@@ -522,6 +522,57 @@ struct ChartRoomTests {
         #expect(sample.store.objects(of: plants).count == 4)
     }
 
+    /// The document kept in defaults is one key for the whole phone. A room built while Sample data is on must not show
+    /// in his own room or his dial, nor his in the sample's; an old document under that key is left as it was.
+    @Test func aRoomBuiltInTheSampleNeverShowsInHisStore() throws {
+        let suite = UserDefaults(suiteName: "chart.\(UUID().uuidString)") ?? .standard
+        var old = ChartDoc(name: "Chart room", color: "olive")
+        old.parts = [ChartPart(id: "title", kind: .title, place: "title", props: ["text": .text("Old plants")])]
+        let kept = old.encoded()
+        suite.set(kept, forKey: ChartRoomModel.defaultsKey)
+        func app(sample: Bool) -> AppModel {
+            AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext, launchDefaults: .testSuite(),
+                     isSample: sample)
+        }
+        let sample = app(sample: true)
+        let his = app(sample: false)
+        let sampleRoom = ChartRoomModel(defaults: suite, drying: .milliseconds(60)) { _, _ in }
+        sampleRoom.attach(sample.engine, seedsPlants: true)
+        #expect(sampleRoom.document.parts.isEmpty, "the shared document is nobody's room")
+        for _ in 0 ..< 3 {
+            sampleRoom.saySomething()
+            sampleRoom.tapGhost()
+        }
+        #expect(ChartRoomSummary.row(engine: sample.engine).name == "Plants")
+        #expect(suite.string(forKey: ChartRoomModel.defaultsKey) == kept, "not written, not deleted")
+
+        let hisRoom = ChartRoomModel(defaults: suite, drying: .milliseconds(60)) { _, _ in }
+        hisRoom.attach(his.engine)
+        #expect(hisRoom.document.parts.isEmpty && hisRoom.phase == .blank)
+        let row = ChartRoomSummary.row(engine: his.engine)
+        #expect(row.name == "Chart room" && row.line == "Say what it's for")
+        let dial = AppsListRows.make([], engine: his.engine).first { $0.extra == .chart }
+        #expect(dial?.name == "Chart room")
+        let sampleDial = AppsListRows.make([], engine: sample.engine).first { $0.extra == .chart }
+        #expect(sampleDial?.name == "Plants")
+    }
+
+    /// Taking the sample's room down never takes his row out of the dial.
+    @Test func theDialRowFollowsItsOwnStore() throws {
+        let app = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                           launchDefaults: .testSuite())
+        #expect(ChartRoomSummary.isUp(engine: app.engine), "no room yet: the row invites him")
+        let patch = RoomPatch(room: "Chart room", say: "Films, set", ops: [
+            .init(op: "add", id: "title", kind: "title", place: "title", props: ["text": .string("Films")]),
+        ])
+        let room = try app.engine.perform(PatchRoom(patch: patch), by: .user).output.room
+        #expect(ChartRoomSummary.row(engine: app.engine).name == "Films")
+        let down = try app.engine.perform(TakeDownRoom(room: room), by: .user).record
+        #expect(!ChartRoomSummary.isUp(engine: app.engine))
+        app.engine.undo(down)
+        #expect(ChartRoomSummary.isUp(engine: app.engine))
+    }
+
     @Test func aKitMissOnARealStoreIsQueuedWithUndo() {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
