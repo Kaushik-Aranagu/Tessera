@@ -43,6 +43,7 @@ public enum ActionRegistry {
         CreateOccasion.descriptor, LinkToOccasion.descriptor, UnlinkFromOccasion.descriptor, SetAway.descriptor,
         MarkArrived.descriptor, RepeatWorkout.descriptor, JoinTwins.descriptor, KeepTwinsApart.descriptor,
         AddLeftover.descriptor, FinishLeftover.descriptor,
+        AddDishes.descriptor, WashDishes.descriptor,
     ]
 
     /// The actions Tess and the model's tool list may call; unoffered ones stay in `descriptors` for decoding.
@@ -216,6 +217,8 @@ public enum ActionRegistry {
         TendRoutineStep.descriptor.name: { try decode(TendRoutineStep.self, TendRoutineStep.descriptor.name, $0) },
         AddLeftover.descriptor.name: { try decode(AddLeftover.self, AddLeftover.descriptor.name, $0) },
         FinishLeftover.descriptor.name: { try decode(FinishLeftover.self, FinishLeftover.descriptor.name, $0) },
+        AddDishes.descriptor.name: { try decode(AddDishes.self, AddDishes.descriptor.name, $0) },
+        WashDishes.descriptor.name: { try decode(WashDishes.self, WashDishes.descriptor.name, $0) },
         SetPinned.descriptor.name: { try decode(SetPinned.self, SetPinned.descriptor.name, $0) },
         SetRainAlert.descriptor.name: { try decode(SetRainAlert.self, SetRainAlert.descriptor.name, $0) },
         TakeRest.descriptor.name: { try decode(TakeRest.self, TakeRest.descriptor.name, $0) },

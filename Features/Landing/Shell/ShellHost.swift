@@ -30,6 +30,9 @@ protocol ShellRoomDriver: AnyObject {
     func overlay(navigator: ShellNavigator) -> AnyView
     /// Called when the room's landing comes in from Bridge.
     func entered(navigator: ShellNavigator)
+    /// What Tess can't read off the room's rows by themselves: a row with a plain id, or a keystone the room draws
+    /// itself (docs/ai/harness/tess-screen.md). A row whose id holds its object's id needs nothing here.
+    var tessHook: TessRoomHook { get }
 }
 
 extension ShellRoomDriver {
@@ -62,6 +65,10 @@ extension ShellRoomDriver {
     }
 
     func entered(navigator _: ShellNavigator) {}
+
+    var tessHook: TessRoomHook {
+        TessRoomHook()
+    }
 }
 
 /// The rooms of the root shell, by id, routing each route to its room's content.

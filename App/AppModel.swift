@@ -340,7 +340,9 @@ final class AppModel {
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
             isAskingClaude = asksClaude
-            result = await live.capture(phrase, screen: nil)
+            let map = tessScreen.read?()
+            result = await live.capture(phrase, frame: map?.frame)
+            tessScreen.answer(live.lastShell, on: map)
         }
         isAskingClaude = false
         lastAnswerSource = result.source
@@ -360,10 +362,8 @@ final class AppModel {
 
     /// The live Tess (`TessRun` behind the Door). Nil in a demo, where nothing leaves the phone.
     @ObservationIgnored var tessLive: TessLive?
-    /// The view changes Tess's last answer called for (open this, go back), for the shell's navigator to play.
-    var tessShellCalls: [TesseraTess.ShellIntent] {
-        tessLive?.lastShell ?? []
-    }
+    /// What Tess knows about the screen he is on, and how her view changes play on it (`TessScreenMap`).
+    @ObservationIgnored let tessScreen = TessScreen()
 
     /// The open set-count ask ("2 × 10: 2 sets, or 2 kg?"), if the last phrase raised one.
     var pendingSetAsk: TessSetCountAsk? {
