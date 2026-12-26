@@ -91,7 +91,7 @@ struct PurseRoomContent: RoomContent {
             .doorTitle: SlotContent(id: ContentID("purse.door.\(id).title"), kind: .text, payload: .pageTitle(title)),
             .keystone: keystone,
             .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
-                                  payload: .lines([PursePages.caption(id)])),
+                                  payload: .lines([doorCaption(id)])),
             .page: SlotContent(id: ContentID("purse.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent))),
             .actionWord: doorAction(id, name),
@@ -120,7 +120,7 @@ struct PurseRoomContent: RoomContent {
                                     payload: .pageTitle(title)),
             .keystone: keystone,
             .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
-                                  payload: .lines([PursePages.caption(id)])),
+                                  payload: .lines([doorCaption(id)])),
             .page: kind.map {
                 SlotContent(id: ContentID("purse.item.\(itemID).page"), kind: .rows, payload: .item($0.page))
             },
@@ -142,6 +142,12 @@ struct PurseRoomContent: RoomContent {
         }
         steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)"))
         return SlotContent(id: "purse.action", kind: .action, payload: .action(steps, accent: accent))
+    }
+
+    /// A door with no line on the chart says so, rather than naming one that isn't there.
+    private func doorCaption(_ id: String) -> String {
+        facts.categories.first { $0.id == id }?.indices.isEmpty == true ? "Nothing on the chart yet"
+            : PursePages.caption(id)
     }
 
     // MARK: Shared by both levels (same ids: the chart, title, caption and action are not touched)
