@@ -47,6 +47,13 @@ final class DeckRoomDriver: ShellRoomDriver {
         }
     }
 
+    /// The rows of the Deck that don't name a thing by an object's id: today's workout, a day of the week, a lift (a
+    /// class, not an object), and the blackboard's bests.
+    var tessHook: TessRoomHook {
+        guard let model, let facts else { return TessRoomHook() }
+        return DeckTess.hook(model: model, board: facts.deck.board)
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key == DeckRoomContent.boardKey, let facts, let actions else { return nil }
         return AnyView(TrainingBlackboard(board: facts.deck.board, openToday: { actions.goTo(.page) },
@@ -570,6 +577,11 @@ final class LookoutRoomDriver: ShellRoomDriver {
         self.facts = facts
         plate = LookoutPlate.pick(kind: facts.snapshot.kind, at: facts.snapshot.now, dark: scheme == .dark)
         return LookoutRoomContent(facts: facts)
+    }
+
+    var tessHook: TessRoomHook {
+        guard let facts else { return TessRoomHook() }
+        return LookoutTess.hook(facts)
     }
 
     func scene(_ key: String) -> AnyView? {
