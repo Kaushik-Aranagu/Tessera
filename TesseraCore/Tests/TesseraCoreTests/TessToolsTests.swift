@@ -22,7 +22,7 @@ struct TessToolsTests {
                                               "logSpend", "pinNote", "rainAlert", "restDay", "tendRoutine",
                                               "plantRoutine",
                                               "pauseRoutine", "addDishes", "washDishes",
-                                              "rehearse", "patchRoom"])
+                                              "rehearse", "patchRoom", "startTracking", "logThing"])
 
         let set = try call("logSet", #"{"exercise":"bench","weight":80,"reps":8,"sets":1,"unit":"kg"}"#, engine)
         #expect(set.first?.action == "logExercise" && set.first?.state == .pending)

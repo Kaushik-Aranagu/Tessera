@@ -18,7 +18,8 @@ public enum RoomHistory {
         "Told \(room): \(sentence)"
     }
 
-    private static let actions: Set<String> = [PatchRoom.descriptor.name, GoBackRoom.descriptor.name,
+    private static let actions: Set<String> = [PatchRoom.descriptor.name, StartTracking.descriptor.name,
+                                               GoBackRoom.descriptor.name,
                                                QueueRoomPart.descriptor.name]
 
     /// Every sentence said to a room, newest first: groups that are applied (committed or still drying), not undone.
@@ -148,19 +149,24 @@ public enum RoomPatcher {
         case refused(RoomRefusal, queued: OpRecord?)
     }
 
+    /// Only one change is staged at a time (R1 spec section 9): a new sentence sets the one still drying, so Undo on its
+    /// receipt can never land on the wrong change. One waiting for Allow stays where it is.
+    public static func settle(_ engine: ActionEngine) throws {
+        for record in engine.pendingRecords() where !RoomReach.holds(record, in: engine.store)
+            && [PatchRoom.descriptor.name, QueueRoomPart.descriptor.name, TakeDownRoom.descriptor.name,
+                StartTracking.descriptor.name, LogThing.descriptor.name]
+            .contains(record.action)
+        {
+            try engine.commit(record)
+        }
+    }
+
     /// Runs a patch the way the room does: house rules first, then one pending op group as Tess. `picked` is the place
     /// he has picked for 30 s, which the patch must stay inside.
     public static func apply(_ patch: RoomPatch, sentence: String, picked: String? = nil, engine: ActionEngine,
                              pending: Bool = true) throws -> Outcome
     {
-        // Only one change is staged at a time (R1 spec section 9): a new sentence sets the one still drying, so Undo on
-        // its receipt can never land on the wrong change. One waiting for Allow stays where it is.
-        for record in engine.pendingRecords() where !RoomReach.holds(record, in: engine.store)
-            && [PatchRoom.descriptor.name, QueueRoomPart.descriptor.name, TakeDownRoom.descriptor.name]
-            .contains(record.action)
-        {
-            try engine.commit(record)
-        }
+        try settle(engine)
         let book = RoomBook(store: engine.store, classes: engine.classes)
         let current = book.room(named: patch.room).map(book.document(of:)) ?? RoomDocument(name: patch.room)
         if let refusal = RoomRefusals.refusal(for: patch, against: current, store: engine.store,

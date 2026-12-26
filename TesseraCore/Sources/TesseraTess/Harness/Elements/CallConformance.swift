@@ -60,9 +60,9 @@ public enum CallConformance {
     public static var unregistered: [String] {
         let placed = Set(ElementCatalog.everyCall.map(\.name))
         // The rehearsal is the harness's own, never a place's call: it writes nothing and is offered by the picker.
-        // patchRoom is the Chart room job's own tool: `RoomJob` sends it in its own request, so no screen place offers
-        // it.
-        let own: Set<String> = [RehearseFlags.tool, RoomJob.toolName]
+        // The Chart room job's own tools (`patchRoom`, `startTracking`, `logThing`): `RoomJob` sends them in its own
+        // request, so no screen place offers them.
+        let own = Set([RehearseFlags.tool] + RoomJob.toolNames)
         return TessTools.all.map(\.name).filter { !placed.contains($0) && !own.contains($0) }
     }
 

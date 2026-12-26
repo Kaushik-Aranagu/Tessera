@@ -74,7 +74,9 @@ public struct RoomDocument: Codable, Equatable, Sendable {
 
     /// "Plant" or "Plant where ..." is the class "Plant".
     static func className(of bind: String) -> String {
-        bind.split(separator: " ", maxSplits: 1).first.map(String.init) ?? bind
+        // A kind he made can be two words ("Board game"), so only " where " ends the name.
+        let name = bind.range(of: " where ", options: .caseInsensitive).map { bind[..<$0.lowerBound] } ?? bind[...]
+        return name.trimmingCharacters(in: .whitespaces)
     }
 
     /// The color roles in use: the room's own and every part's.
