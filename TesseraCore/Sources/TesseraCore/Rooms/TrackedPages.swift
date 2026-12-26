@@ -175,7 +175,7 @@ public struct TrackedPages {
     }
 
     private func hint(_ field: ResolvedField) -> String {
-        if field.kind == .number, let unit = field.unit {
+        if field.kind == .number, let unit = reader.ownUnit(field) {
             return "a number, in \(unit)"
         }
         guard field.kind == .choice, field.enumOptions.count > 1 else { return reader.hint(field) }
@@ -199,7 +199,8 @@ extension TrackedKind {
     }
 }
 
-/// Changes what a kind of his keeps: "note the size too", "stop asking for the kind". Something taken out is only put
+/// Changes what a kind of his keeps: "note the size too", "stop asking for the kind", "call cups mugs". A new name
+/// changes nothing he said. Something taken out is only put
 /// away: what he said for it stays with each one and comes back with it.
 public struct ChangeKeeps: EngineAction {
     public struct Output: Equatable, Sendable {
@@ -209,6 +210,17 @@ public struct ChangeKeeps: EngineAction {
         public let say: String
     }
 
+    /// A field and what he calls it from now on.
+    public struct Rename: Codable, Equatable, Sendable {
+        public var field: String
+        public var name: String
+
+        public init(_ field: String, to name: String) {
+            self.field = field
+            self.name = name
+        }
+    }
+
     public static let descriptor = ActionDescriptor(
         name: "changeKeeps", summary: "Change what a kind of thing he made keeps",
         parameters: [
@@ -216,6 +228,7 @@ public struct ChangeKeeps: EngineAction {
             .init("add", .json, "Fields to add: name, kind, unit and options"),
             .init("out", .json, "Names of fields to take out"),
             .init("back", .json, "Names of fields to put back"),
+            .init("rename", .json, "Fields to rename: field and name", required: false),
             .init("sentence", .string, "What he said", required: false),
         ],
         isOfferedToModel: false
@@ -225,15 +238,17 @@ public struct ChangeKeeps: EngineAction {
     public var add: [TrackedField]
     public var out: [String]
     public var back: [String]
+    public var rename: [Rename]
     public var sentence: String?
 
     public init(kind: String, add: [TrackedField] = [], out: [String] = [], back: [String] = [],
-                sentence: String? = nil)
+                rename: [Rename] = [], sentence: String? = nil)
     {
         self.kind = kind
         self.add = add
         self.out = out
         self.back = back
+        self.rename = rename
         self.sentence = sentence
     }
 
@@ -257,6 +272,10 @@ public struct ChangeKeeps: EngineAction {
         }
         var taken = TrackedKind.takenOut(lead)
         var said: [String] = []
+        // Renames go first, so the rest of his sentence can use either name.
+        for change in rename {
+            try said.append(Self.rename(change, of: classDef, in: &transaction))
+        }
         for name in out {
             let field = try Self.field(name, of: classDef)
             guard field.key != TrackedKind.whenKey else { throw TrackRefusal(line: "When is kept for every one") }
@@ -272,7 +291,7 @@ public struct ChangeKeeps: EngineAction {
         // Checked as a thing's fields, so a date he adds is never taken for when it happened.
         let (checked, left) = try StartTracking.checked(add, shape: .things, in: store)
         for (field, key) in checked {
-            if let has = TrackedKind.field(field.name, of: classDef) {
+            if let has = Self.sameField(as: field.name, of: classDef) {
                 // One he took out comes back with what it held.
                 guard taken.remove(has.key) != nil else {
                     throw TrackRefusal(line: "\(classDef.name) already keeps \(has.name.lowercased())")
@@ -288,7 +307,7 @@ public struct ChangeKeeps: EngineAction {
                 part.props["pick"] = .string(made.key)
             }
         }
-        guard !said.isEmpty else { throw TrackRefusal(line: "Say what to add or take out") }
+        guard !said.isEmpty else { throw TrackRefusal(line: "Say what to add, rename or take out") }
         let kept = ClassResolver.effectiveFields(of: classDef).filter {
             TrackedKind.fieldKinds.contains($0.kind) && $0.key != TrackedKind.whenKey && !taken.contains($0.key)
         }
@@ -300,6 +319,38 @@ public struct ChangeKeeps: EngineAction {
         after.parts = before.parts.map { $0.id == part.id ? part : $0 }
         try PatchRoom.write(after, over: before, on: room, in: &transaction)
         return Output(kind: classDef.id, roomName: room.title, say: said.count == 1 ? said[0] : "\(classDef.name), changed")
+    }
+
+    /// The new name is held to the same words as a new field's.
+    @MainActor
+    private static func rename(_ change: Rename, of classDef: ClassDef, in transaction: inout Transaction) throws
+        -> String
+    {
+        let field = try field(change.field, of: classDef)
+        let name = KindRules.capitalized(change.name.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !KindRules.key(for: name).isEmpty, name.count <= TrackedKind.maxNameLength,
+              !["name", "title"].contains(name.lowercased())
+        else { throw TrackRefusal(line: "\(field.name) needs a short name of its own") }
+        guard !TrackedKind.isSecret(name) else { throw TrackRefusal(line: StartTracking.secretLine) }
+        guard !TrackedKind.isWalled(name, in: transaction.store) else { throw TrackRefusal(line: StartTracking.wallLine) }
+        guard name != field.name else { throw TrackRefusal(line: "It's called \(name.lowercased()) already") }
+        guard let own = (classDef.ownFields ?? []).first(where: { $0.key == field.key }) else {
+            throw TrackRefusal(line: "\(field.name) can't be renamed")
+        }
+        do {
+            try transaction.renameField(own, on: classDef, to: name)
+        } catch ActionError.fieldNameTaken {
+            throw TrackRefusal(line: "\(classDef.name) already keeps \(name.lowercased())")
+        }
+        return "\(field.name) is now \(name.lowercased())"
+    }
+
+    /// The field that already is what he asks to add. One he renamed away from that word isn't.
+    @MainActor
+    private static func sameField(as name: String, of classDef: ClassDef) -> ResolvedField? {
+        guard let field = TrackedKind.field(name, of: classDef) else { return nil }
+        let wasRenamed = KindRules.key(for: field.name).lowercased() != field.key.lowercased()
+        return wasRenamed && field.name.caseInsensitiveCompare(name) != .orderedSame ? nil : field
     }
 
     @MainActor

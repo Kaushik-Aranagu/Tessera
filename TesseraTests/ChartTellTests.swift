@@ -257,13 +257,41 @@ struct ChartTellTests {
             guard case let .action(steps, _)? = screen(cups)[.actionWord]?.payload else { return [] }
             return steps.map(\.verb)
         }
-        #expect(verbs() == ["Take out", "Say"])
+        #expect(verbs() == ["Take out", "Rename", "Say"])
         rig.room.setKeep("cups", out: true)
         #expect(verbs() == ["Put back", "Say"])
         guard case let .block(_, block)? = rig.room.nodes[.keystone]?.first else { return }
         #expect(block.value == "1", "with no number of its own it counts them")
         rig.room.setKeep("cups", out: false)
-        #expect(verbs() == ["Take out", "Say"])
+        #expect(verbs() == ["Take out", "Rename", "Say"])
+    }
+
+    @Test func aDetailTakesTheNameHeTypesAndNothingIsSent() async throws {
+        let rig = Rig(Self.coffee)
+        let room = rig.room
+        room.tell("I want to keep track of my coffee")
+        await room.told()
+        room.tapGhost()
+        func unit() -> String? {
+            guard case let .block(_, block)? = room.nodes[.keystone]?.first else { return nil }
+            return block.unit
+        }
+        room.typeName(of: "cups")
+        #expect(room.typed == "Cups" && room.renaming?.key == "cups")
+        room.typed = "Mug"
+        room.putDown()
+        #expect(room.typed == nil && room.renaming == nil && room.kept == nil && unit() == "cups")
+        room.typeName(of: "cups")
+        room.typed = "price"
+        room.go()
+        #expect(room.note?.line == StartTracking.wallLine && unit() == "cups")
+        room.typeName(of: "cups")
+        room.typed = "mugs"
+        room.go()
+        #expect(unit() == "mugs" && rig.sent.count == 1 && !room.isThinking)
+        #expect(room.receipt?.text == "Cups is now mugs")
+        room.undoReceipt()
+        #expect(unit() == "cups" && room.receipt == nil)
     }
 
     @Test func openingByNameOnlyMeansWhatHeMade() {

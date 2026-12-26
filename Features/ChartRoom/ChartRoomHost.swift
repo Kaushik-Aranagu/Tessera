@@ -143,7 +143,12 @@ final class ChartRoomDriver: ShellRoomDriver {
             while navigator.route.level > 0, navigator.canPop {
                 navigator.pop()
             }
-            run(id, chart)
+            // The name is typed on the landing, where the detail is seen taking it.
+            if id.hasPrefix("name:") {
+                chart.typeName(of: String(id.dropFirst(5)))
+            } else {
+                run(id, chart)
+            }
         default: break
         }
         return true

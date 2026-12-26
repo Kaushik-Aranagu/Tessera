@@ -125,7 +125,7 @@ struct TypingLine: View {
     @State private var isUp = false
 
     var body: some View {
-        TextField("What to keep track of", text: line, prompt: prompt, axis: .vertical)
+        TextField(label, text: line, prompt: prompt, axis: .vertical)
             .font(.custom("Newsreader", size: 20, relativeTo: .body).italic())
             .foregroundStyle(Theme.Colors.ink)
             .tint(accent)
@@ -149,8 +149,12 @@ struct TypingLine: View {
             .accessibilityIdentifier("chart.typing")
     }
 
+    private var label: String {
+        model.renaming.map { "A new name for \($0.name.lowercased())" } ?? "What to keep track of"
+    }
+
     private var prompt: Text {
-        Text(MadeRoomPages.sentence(model.sayObject)).foregroundStyle(Theme.Colors.inkTertiary)
+        Text(model.renaming == nil ? MadeRoomPages.sentence(model.sayObject) : label).foregroundStyle(Theme.Colors.inkTertiary)
     }
 
     /// A line that wraps takes Return as a new line, so Return's own line break is what sends.

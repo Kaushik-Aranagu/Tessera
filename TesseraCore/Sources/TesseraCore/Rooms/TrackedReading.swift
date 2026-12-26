@@ -263,7 +263,12 @@ struct TrackedReader {
 
     func plainUnit(_ lead: ResolvedField?) -> String {
         guard let lead else { return title.lowercased() }
-        return lead.unit ?? lead.name.lowercased()
+        return ownUnit(lead) ?? lead.name.lowercased()
+    }
+
+    /// The unit he gave it. One that was only its first name again ("cups") follows it when he renames it to mugs.
+    func ownUnit(_ field: ResolvedField) -> String? {
+        field.unit.map { KindRules.key(for: $0).lowercased() == field.key.lowercased() ? field.name.lowercased() : $0 }
     }
 
     /// "cups", and "cup" for one; a short unit ("mi", "oz") stays as it is.
@@ -273,7 +278,7 @@ struct TrackedReader {
     }
 
     private func measured(_ field: ResolvedField) -> String {
-        field.unit.flatMap { $0.caseInsensitiveCompare(field.name) == .orderedSame ? nil : "\(field.name), in \($0)" }
+        ownUnit(field).flatMap { $0.caseInsensitiveCompare(field.name) == .orderedSame ? nil : "\(field.name), in \($0)" }
             ?? field.name
     }
 

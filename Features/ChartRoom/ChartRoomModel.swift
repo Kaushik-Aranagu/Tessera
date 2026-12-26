@@ -1012,6 +1012,19 @@ final class ChartRoomModel {
         }
     }
 
+    /// The detail whose new name he is typing; nil when the line is a sentence for her.
+    private(set) var renaming: TrackedPages.Keep?
+
+    /// Opens the keyboard on a detail's name. The phone changes it by itself, so nothing is sent.
+    func typeName(of key: String) {
+        guard !isThinking, pending == nil, let keep = pages(for: .door(home, TrackedPages.keepsID))?.keeps
+            .first(where: { $0.key == key }) else { return }
+        renaming = keep
+        typed = keep.name
+        kept = nil
+        note = nil
+    }
+
     /// Opens the keyboard, with the words she stopped on when there are some.
     func type() {
         guard listener != nil, !isThinking, pending == nil else { return }
@@ -1024,7 +1037,12 @@ final class ChartRoomModel {
     func go() {
         guard let words = typed?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         typed = nil
-        if !words.isEmpty {
+        if let keep = renaming {
+            renaming = nil
+            if !words.isEmpty, words != keep.name {
+                rename(keep, to: words)
+            }
+        } else if !words.isEmpty {
             tell(words)
         }
     }
@@ -1033,6 +1051,11 @@ final class ChartRoomModel {
     func putDown() {
         guard let words = typed?.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         typed = nil
+        // A name he didn't finish: the old one stays.
+        guard renaming == nil else {
+            renaming = nil
+            return
+        }
         guard !words.isEmpty else {
             retry = nil
             return
@@ -1069,6 +1092,7 @@ final class ChartRoomModel {
             heard = ""
         }
         typed = nil
+        renaming = nil
         kept = nil
         retry = nil
     }
