@@ -460,3 +460,94 @@ While checking the Lookout's door pages against sheet 284, the board itself had 
 - **Mine** is India and Badminton, in sentence case. "DEBTS, 4 children" went, since Debts has its own door
 - Builder checklist: `docs/design/levels/purse-checklist.md`
 - Probe for both sheets: `docs/design/boards/r66/pwm.js`, in paper and black. `pft.js` also checks the Watch's foot
+
+## Sheet 394: a word wall with a few notes
+
+Amends 246 and the Oct 24 repeat rule on the Notes doors. Kaushik's own words were "too few words, repeat words in other colors and sizes", so words may repeat. A whole note may not: two copies of a title read as two notes.
+
+- **Six notes or fewer:** every title appears once, newest first. A title may break into 1 to 3 lines at any space, each line set to its brick's full width. The 64 pt cap goes, so one note can fill most of the wall. Minimum 13 pt. Seven or more keep the 246 packing, with no repeats
+- **A row solves its own height.** For a brick of k lines, width(h) = (h - (k - 1) x 3) / (cap x sum(1 / a)), where a is a line's width per point of size. The row's h makes the widths and 3 pt gaps add up to 354. Try every set of breaks and every split into rows of up to 3 bricks, and keep the one with the least height left over
+- **Fillers only when more than 8 pt is left.** One or two rows at the foot, three for a lone note. Each filler is one word: area names, then words from the titles, then nouns from a note's first line (`NLTagger`, `.lexicalClass`). If those give fewer than four, a one-word title may repeat as a word
+- Two words from one title never sit side by side in title order, so fillers can't spell the title again. Skip small words ("the", "about"). A filler is no bigger than the biggest title line. It takes another color and opens its own note
+- VoiceOver reads each title once and skips fillers. Private notes never supply a word. The locked Private band is made from its own label
+- **What's left over** is shared between the rows. In 174 walls made from the board's notes, 159 had 8 pt or less left. The worst was 29.7 pt, for one note titled "Old recipes", which spreads to about 10 pt between rows. On the phone, a lone note may take the next word from its text until it is under 8
+- `WordWallLayout.swift`: this replaces `repeats = ordered.count >= 4`. Working code to port: `packFew` in the board's `index.html`. It takes 10 ms or less for six notes
+- Probe: `docs/design/boards/r66/pwf.js` (each title once, nothing outside the band or overlapping, 13 pt or more)
+
+## Sheet 395: the empty room asks
+
+For Kaushik's real data, where the Chart room opens with nothing in it. Board map: "Make your own (Chart room)". It replaces the blank opening of 357; the dashed outlines (his pick) and the sketch-in (366) stay.
+
+- **One question** in the line place, 26 pt light: "What do you want to keep track of?" The line place has no outline while the question is in it
+- **The outlines say what goes in them, in plain words:** Its name, How it's going, The number that matters, What the number means, What you said last, Its doors. 13 pt, ink 2. "Keystone" and "Widget" were our words, not his
+- **One example at a time** in the voice slot (24, 528, 354 x 84), Newsreader italic 20: "Try" then "My coffee, how many cups and what kind". While it shows, the outlines read what it would put there: Coffee, Cups, What you had last, A door for each kind. It changes every 5.2 s: coffee, books he lends, swims. They are examples and never use his data. A tap on one says it
+- The widget outline is 110 pt tall here, so the voice slot is clear of it. The voice slot never moves: Tess's lines and his words both use it in all three moments
+- Action word: "Say", "what to keep track of", in slate
+- **Typing is the same as talking.** Tap the voice slot below the example for the keyboard; the line he types sits just above it, and the parts form as he types. Return is the pause. Not drawn on the board
+- Reduce Motion: the outlines are simply there, and the first example stays
+- **The Chart room is always the empty one.** What he makes gets its own row in Bridge's dial, just above the Chart room, so the next thing always has somewhere to start. This amends 365, where the Chart room row itself was renamed
+
+## Sheet 396: it takes shape as he speaks
+
+- **His words come up as he says them** in the voice slot, ink 2, in quotes. A word that decides something turns the room's color, lifts off the line and lands in its place: "coffee" grows into the title, "cups" becomes the unit beside the number, "kind" becomes the word under it. 480 to 580 ms, the travel from 377
+- The room takes its own color the moment it has a name. Everything is a ghost at 38% until it sets, and nothing is written. If the recognizer changes its mind, the part changes in place
+- **What isn't known yet is a dashed outline.** The number is a dashed 0 and the pick is a dashed "kind". An outline is not a zero: the room never claims he had none
+- **The details are read back** in the widget place as three lines, 17 pt, name at 24 and value at 128: Cups, a number. Kind, in your words. When, on its own. Up to 3 show; more are behind the door "What it keeps"
+- **He stops, it dries.** A 700 ms pause, or "Done", ends the sentence. Then the 2-second drying line, and it sets. While it dries the action word is "Stop", "nothing is kept yet". Stop runs the line back, and Tess says "Stopped, nothing kept"
+- Tess then asks for the first entry in one line: "How many so far today, and what kind?" She never makes one up. The action word is "Say", "how many, and what kind"
+- **If the sentence already has an entry** ("Track my coffee, I've had two flat whites today"), the thing, its room and the entry arrive together. One receipt, "Coffee and 2 flat whites, kept", and one Undo for all three
+- Receipt: "Coffee, made" with Undo. Undo takes down the thing and its room (368, played backwards)
+- Reduce Motion: no travel and no drying line; parts appear in place and still wait 2 s
+
+Fields to places. This is all the room is drawn from:
+
+| Kind of detail | Where it goes | Before it has a value |
+| --- | --- | --- |
+| Number, amount, length of time | the big number, with its unit | dashed 0 |
+| Day or time | days since, as the big number, if there is no number. "When" is added to every thing | dashed 0 |
+| Choice, person, short words | the word under the unit, and a door for each | its name, dashed |
+| Yes or no | the word under the unit: "Back" or "Still out" | its name, dashed |
+| The thing's own name (a book) | the first detail line | "its name" |
+| No number and no day | the count of entries, with the thing as its unit | dashed 0 |
+
+## Sheet 397: the finished room, with its first entry
+
+- **The first entry pours in.** Two fills the dashed 0 as a 2, and its ink climbs from the foot over 760 ms (385). "Flat white" lands in the dashed "kind". One light haptic
+- **The keystone** fills the whole 354 x 182 slot. The number is Outfit 300 with its figures 178 pt tall. The unit (Outfit 300) and the pick (Figtree 700) are each sized to the full width that is left, 96 pt at most: the unit's top meets the number's top, and the pick's lowest ink meets its foot. The number is the room's color, the unit is ink, the pick has its own color. If a number is so wide that the words fall under 20 pt, shrink the number until they are 20
+- The line reads "2 cups today, both flat white". The caption is "Cups today". The detail lines now hold the entry: Cups 2, Kind Flat white, When 9:20 am. The pick keeps one color in all three places it shows
+- The doors: one for each pick, newest first, then "Every cup", then "What it keeps", where a detail can be renamed, added or taken out
+- Tess: "Say the next one whenever, I'll add it up". Action word "Say", "the next one, or a change"
+- Receipt: "2 flat whites, kept" with Undo. This Undo takes back only the entry, and the number goes back to its outline
+- Bridge's row reads "Coffee", with "2 cups today" as its fact
+- **No one-tap logging yet.** An entry he says is him logging through Tess, as in any room, so it needs no Allow. A button in the room that writes would widen what the room can do, so "let me add a cup with a tap" waits for Allow (370)
+- **A second shape, to prove it's general:** "Keep track of books I lend, who has them and since when" gives Lent books in indigo, 5 days, Maya, Dune. Same rules, no drawing of its own
+
+Room colors for things he makes. Each is ΔE76 20 or more from every room, slate and olive, and from each other, and 7 to 1 or better on the page. Tess picks the nearest in meaning that is free, then the first that is free:
+
+| Name | Light | Dark |
+| --- | --- | --- |
+| Brown | 61401A | D6AE94 |
+| Indigo | 323A7B | 8F90E9 |
+| Pine | 2E593B | 74B17B |
+| Brick | 7D3120 | EE8F7F |
+| Magenta | 91195E | F281B7 |
+| Leaf | 204906 | 9CCD62 |
+
+When it can't go as asked, Tess says so in the voice slot, nothing changes, and his sentence stays there to fix:
+
+| What happened | Tess says | Action word |
+| --- | --- | --- |
+| Nothing to keep in the sentence | "What should I keep about it? A number, a kind, a day?" | Say, what to keep |
+| He already has one | "You already have Coffee. Add this to it?" | Add, to Coffee |
+| More than 6 details | "I kept the first 6. Say what to swap" | Say, what to swap |
+| A key or a password | "I can't keep that here" | Say, something else |
+| The microphone is off | "I can't hear you yet. Type it, or turn the microphone on" | Type, what to keep |
+| Heard nothing for 5 s | the question again | Say, what to keep track of |
+
+For the engine side:
+
+- The parts come from the partial result, so the job should stream its fields as it finds them (name, then each detail with its kind). The room needs each detail's source word to fly it
+- The thing, its fields, its room and an entry from the same sentence are one action with one Undo. An entry he says later is its own
+- A thing about money or health that he makes has to stay out of backups, logs and widgets like the built-in ones. If it can't tell, treat it as private. "What it keeps" then has the line "Stays on this phone"
+- `row` with one bound object needs a new way, `block`: number, unit, pick. The other ways (363) still work on it
+- Probe: `docs/design/boards/r66/pmk.js` (paper, black, Reduce Motion; three sentences; Stop, Undo and one Undo; every part in its place; never a zero before an entry)
