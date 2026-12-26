@@ -261,6 +261,8 @@ struct ItemBodyView: View {
         case let .siblings(data): SiblingsBodyView(data: data, accent: accent, open: open)
         case let .hours(data): HoursBodyView(data: data, accent: accent)
         case let .steps(data): StepsBodyView(data: data, accent: accent)
+        case let .checks(data): ChecksBodyView(data: data, open: open)
+        case let .text(data): TextBodyView(data: data)
         }
     }
 }

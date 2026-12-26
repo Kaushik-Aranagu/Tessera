@@ -244,6 +244,8 @@ enum ElementRegistry {
         ItemPageElement.siblings,
         ItemPageElement.hours,
         ItemPageElement.steps,
+        ItemPageElement.checks,
+        ItemPageElement.text,
     ]
 
     static func contains(_ name: String) -> Bool {
