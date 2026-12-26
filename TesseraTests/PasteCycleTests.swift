@@ -116,4 +116,20 @@ struct PasteCycleTests {
         #expect(line == PasteCopy.duplicate("Private recipe") && !line.lowercased().contains("ibuprofen"))
         #expect(log.all().isEmpty)
     }
+
+    /// A recipe read from a link is saved as web text; one he pasted himself is not.
+    @Test func wordsReadFromALinkAreSavedAsWebText() throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext)
+        func saved(_ text: String, fromWeb: Bool) -> ObjectRecord? {
+            guard case let .saved(recipe, _) = PasteCopy.save(text, corrections: [:], engine: model.engine,
+                                                              store: model.store, classes: model.classes,
+                                                              missLog: nil, fromWeb: fromWeb) else { return nil }
+            return recipe
+        }
+        let web = try #require(saved("Web dal\n1 cup lentils\n\nSimmer.", fromWeb: true))
+        let own = try #require(saved("Own toast\n2 slices bread\n\nToast.", fromWeb: false))
+        #expect(model.store.value("fromWeb", of: web) == .bool(true))
+        #expect(model.store.value("fromWeb", of: own) != .bool(true))
+    }
 }
