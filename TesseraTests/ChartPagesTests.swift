@@ -26,7 +26,7 @@ struct ChartPagesTests {
 
     private func doorsRoom() -> ChartRoomModel {
         let room = ChartRoomModel(data: DemoRoomData(), defaults: nil) { _, _ in }
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         var doc = ChartDoc(name: "Chart room", color: "olive")
         doc.parts = [
             ChartPart(id: "title", kind: .title, place: "title", props: ["text": .text("Plants")]),
@@ -224,7 +224,7 @@ struct ChartPagesTests {
             lines.append(text)
             undo = take
         }
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         var doc = ChartDoc(name: "Chart room", color: "olive", reach: ["write Plant.lastWatered"])
         doc.parts = [
             ChartPart(id: "row", kind: .row, place: "keystone",

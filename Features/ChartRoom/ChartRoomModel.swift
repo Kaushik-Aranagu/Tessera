@@ -197,17 +197,19 @@ final class ChartRoomModel {
         current.undo()
     }
 
-    /// Attaches Core's engine: the room is read from, and written to, its objects from here on.
-    func attach(_ engine: ActionEngine) {
+    /// Attaches Core's engine: the room is read from, and written to, its objects from here on. `seedsPlants` writes
+    /// Core's sample Plant class, four plants and their routine: only ever for a store that is not his (`seeds(in:)`).
+    func attach(_ engine: ActionEngine, seedsPlants: Bool = false) {
         guard self.engine == nil else { return }
         self.engine = engine
-        // The real store: Core's sample Plant class (until he says production-ready) and the binds read through it.
-        do {
-            try RoomSample.seedPlants(store: engine.store, classes: engine.classes, now: AppClock.now)
-            UserDefaults.standard.removeObject(forKey: "chartRoom.seedError")
-        } catch {
-            // Core's sample seeding stopped part way: kept for the simulator's diagnostics line.
-            UserDefaults.standard.set("\(error)", forKey: "chartRoom.seedError")
+        if seedsPlants {
+            do {
+                try RoomSample.seedPlants(store: engine.store, classes: engine.classes, now: AppClock.now)
+                UserDefaults.standard.removeObject(forKey: "chartRoom.seedError")
+            } catch {
+                // Core's sample seeding stopped part way: kept for the simulator's diagnostics line.
+                UserDefaults.standard.set("\(error)", forKey: "chartRoom.seedError")
+            }
         }
         engine.store.invalidateCaches()
         data = EngineRoomData(engine: engine)
