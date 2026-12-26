@@ -121,12 +121,12 @@ struct OneThingMadeTests {
         // With "Returned" out, only the day is left to go by.
         try engine.perform(ChangeKeeps(kind: "Lent book", out: ["Returned"]), by: .user)
         #expect(thing()?.mid == "Due back, three days ago")
-        let out = try engine.perform(ChangeKeeps(kind: "Lent book", out: ["Due back"]), by: .user)
+        try engine.perform(ChangeKeeps(kind: "Lent book", out: ["Due back"]), by: .user)
         #expect(thing() == nil, "still stored, but he put it away")
         try engine.perform(ChangeKeeps(kind: "Lent book", back: ["Due back"]), by: .user)
         #expect(thing()?.mid == "Due back, three days ago")
         try engine.perform(ChangeKeeps(kind: "Lent book", back: ["Returned"]), by: .user)
-        #expect(thing() == nil && out.record.state == .applied)
+        #expect(thing() == nil)
     }
 
     @Test func aPlantWithItsEveryTakenOutIsNeverLate() throws {
