@@ -61,6 +61,7 @@ enum HomeApp: String, CaseIterable {
             (.routine, .routines),
             (.ingredient, .kitchen), (.recipe, .kitchen), (.cook, .kitchen), (.place, .kitchen),
             (.spend, .money), (.pool, .money), (.inflow, .money), (.poolMove, .money),
+            (.bill, .money), (.debt, .money), (.moneyIndex, .money),
             (.note, .notes),
             (.list, .lists), (.listItem, .lists),
         ]

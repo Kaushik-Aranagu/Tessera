@@ -58,6 +58,9 @@ public final class ActionEngine {
         do {
             output = try action.apply(&transaction)
         } catch {
+            // Not in the log yet, so the way back is told here: a class it made goes with what it held.
+            unlogged = transaction.ops
+            defer { unlogged = [] }
             _ = replay(transaction.ops.reversed().map(\.inverse), guarded: false)
             throw error
         }
@@ -108,6 +111,8 @@ public final class ActionEngine {
     }
 
     private var observers: [@MainActor (OpRecord) -> Void] = []
+    /// What a failed action did, while it is being taken back.
+    private var unlogged: [Op] = []
 
     private func notify(_ record: OpRecord) {
         for observer in observers {
@@ -259,15 +264,23 @@ public final class ActionEngine {
 
     private func replay(_ ops: [Op], guarded: Bool) -> ReplayOutcome {
         var skipped: [Op] = []
-        for operation in ops where !apply(operation, guarded: guarded) {
+        let removed = Set(ops.compactMap { op -> UUID? in
+            if case let .deleteClass(classID, _, _, _, _) = op {
+                classID
+            } else {
+                nil
+            }
+        })
+        for operation in ops where !apply(operation, guarded: guarded, removedClasses: removed) {
             skipped.append(operation)
         }
         return skipped.isEmpty ? .applied : .partial(skipped: skipped)
     }
 
     /// Applies one op. When guarded, only if the current state still matches the op's "before".
-    private func apply(_ operation: Op, guarded: Bool) -> Bool {
-        // Classes are not objects: the two class ops are applied here.
+    /// `removedClasses` are the classes this replay takes away: their fields go only when they do.
+    private func apply(_ operation: Op, guarded: Bool, removedClasses: Set<UUID>) -> Bool {
+        // Classes and fields are not objects: their ops are applied here.
         switch operation {
         case let .createClass(classID, parent, name, symbol, color):
             guard store.classDef(id: classID) == nil else { return !guarded }
@@ -276,7 +289,20 @@ public final class ActionEngine {
             return true
         case let .deleteClass(classID, _, _, _, _):
             guard let classDef = store.classDef(id: classID) else { return !guarded }
-            return store.deleteClass(classDef)
+            return store.deleteClass(classDef, canMove: canFindTheirWayBack)
+        case let .createField(classID, shape):
+            guard store.context.fields[shape.id] == nil else { return !guarded }
+            guard let classDef = store.classDef(id: classID) else { return false }
+            store.addField(shape.makeField(), to: classDef)
+            return true
+        case let .deleteField(classID, shape):
+            guard let field = store.context.fields[shape.id] else { return !guarded }
+            if removedClasses.contains(classID), let classDef = store.classDef(id: classID),
+               !store.canDeleteClass(classDef, canMove: canFindTheirWayBack)
+            {
+                return false
+            }
+            return store.deleteField(field)
         default:
             break
         }
@@ -310,7 +336,7 @@ public final class ActionEngine {
                 return false
             }
             store.setLinksRaw(fieldID: field, on: object, to: new)
-        case .createClass, .deleteClass:
+        case .createClass, .deleteClass, .createField, .deleteField:
             return false
         }
         return true
@@ -321,8 +347,63 @@ public final class ActionEngine {
         if deleted {
             store.softDelete(object)
         } else {
+            guard returnToClass(object) else { return false }
             store.restore(object)
         }
         return true
+    }
+
+    // MARK: Objects of a class that was undone
+
+    /// The class each object was made in, from the op log.
+    private func madeIn(_ ids: Set<UUID>) -> [UUID: UUID] {
+        var found: [UUID: UUID] = [:]
+        for record in store.context.operations.values where record.objectIDs.contains(where: ids.contains) {
+            for case let .create(object, classID, _, _) in record.ops where ids.contains(object) {
+                found[object] = classID
+            }
+        }
+        for case let .create(object, classID, _, _) in unlogged where ids.contains(object) {
+            found[object] = classID
+        }
+        return found
+    }
+
+    /// Deleted objects may outlive their class only when the log says which class to put them back in.
+    private func canFindTheirWayBack(_ objects: [ObjectRecord]) -> Bool {
+        guard !objects.isEmpty else { return true }
+        let made = madeIn(Set(objects.map(\.id)))
+        return objects.allSatisfy { made[$0.id] != nil && made[$0.id] == $0.classDef?.id }
+    }
+
+    /// Before an object comes back: it and what is inside it return to the class they were made in, if undoing that
+    /// class moved them up. False while that class is still undone; it has to come back first.
+    private func returnToClass(_ object: ObjectRecord) -> Bool {
+        var family = [object]
+        var index = 0
+        while index < family.count {
+            family.append(contentsOf: Array(family[index].children ?? []))
+            index += 1
+        }
+        let made = madeIn(Set(family.map(\.id)))
+        var moves: [(ObjectRecord, ClassDef)] = []
+        for item in family {
+            guard let home = made[item.id], home != item.classDef?.id else { continue }
+            if let classDef = store.classDef(id: home) {
+                moves.append((item, classDef))
+            } else if isUndone(classID: home) {
+                return false
+            }
+        }
+        for (item, classDef) in moves {
+            item.classDef = classDef
+        }
+        return true
+    }
+
+    private func isUndone(classID: UUID) -> Bool {
+        store.context.operations.values.contains { record in
+            record.state == .undone && record.objectIDs.contains(classID)
+        }
     }
 }

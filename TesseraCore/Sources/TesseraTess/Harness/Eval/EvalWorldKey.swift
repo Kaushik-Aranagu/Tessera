@@ -271,8 +271,10 @@ public struct EvalWorldKey: Sendable {
     }
 
     /// The same names as `Door.moneyActions` (a test holds them equal); copied, since the Door is main-actor bound.
-    static let moneyActions = ["archivePool", "createPool", "editSpend", "logInflow", "logMove", "logShopTotal",
-                               "logSpend", "reassignSpend", "recordRate", "skipShopTotal"]
+    static let moneyActions = ["addBill", "addDebt", "archivePool", "createPool", "editBill", "editDebt",
+                               "editIndex", "editSpend", "logInflow", "logMove", "logShopTotal", "logSpend",
+                               "makeIndex", "payBill", "payDebt", "reassignSpend", "recordRate", "setSavingGoal",
+                               "skipShopTotal", "stopBill"]
 
     func actions() -> [WorldQuestion] {
         let logs = ClaudeSees.moneyWrites
