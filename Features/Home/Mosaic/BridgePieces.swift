@@ -216,12 +216,6 @@ struct BridgeLife: ViewModifier {
                     }
                 }
             )
-            // The words are read before the first frame is up, so the board never waits on the mosaic.
-            .onAppear {
-                if stage.dayClauses == nil {
-                    stage.refreshPick()
-                }
-            }
             .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) { stage.refreshPick() }
             .task {
                 while !Task.isCancelled {

@@ -251,7 +251,7 @@ struct AppsListSlot: View {
             let now = AppClock.now
             rows = AppsListRows.make(AppSummaryLines.lines(
                 engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: now),
-                routines: .make(engine: model.engine, now: now), now: now
+                routines: RoutinesPartCache.part(model: model, now: now), now: now
             ))
         }
         .accessibilityElement(children: .contain)

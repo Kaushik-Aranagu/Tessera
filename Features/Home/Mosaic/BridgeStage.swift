@@ -133,7 +133,7 @@ final class BridgeStage {
     func refreshPick() {
         guard let model else { return }
         let at = AppClock.now
-        let routinesPart = HomeSentence.RoutinesPart.make(engine: model.engine, now: at)
+        let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
         things = HomeThings.make(model: model, facts: read, routines: routinesPart)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
@@ -166,7 +166,7 @@ final class BridgeStage {
         facts = read
         notices = HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
                                      moneyDue: .next(engine: model.engine, now: now),
-                                     routines: .make(engine: model.engine, now: now))
+                                     routines: routinesPart)
         if next != pick {
             pick = next
         }
