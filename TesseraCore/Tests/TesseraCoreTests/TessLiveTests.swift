@@ -97,6 +97,20 @@ struct TessLiveTests {
         #expect(tess.lastShell.isEmpty)
     }
 
+    @Test func fromTheFrameAShortCommandAboutThisRunsWithNoModelAndReachesTheHost() async {
+        let haiku = ScriptedBrain(.haiku, rounds: [])
+        let tess = live(haiku)
+        let id = UUID()
+        let item = ElementItem(id: id, kind: "note", name: "Milk run")
+        let frame = TessFrame(room: "log", elements: [
+            ElementMeaning(place: .widget, items: [item], focus: 0, calls: ElementCatalog.calls(room: "log",
+                                                                                                place: .widget)),
+        ])
+        let capture = await tess.capture("open this", frame: frame)
+        #expect(capture.line == "Opening Milk run" && capture.records.isEmpty)
+        #expect(tess.lastShell.map(\.call) == ["openItem"] && tess.lastShell.first?.object == id)
+    }
+
     @Test func theCaptureEngineLeavesTheMissToTessWhenTheInlineClaudeStepIsOff() {
         let capture = TessCaptureEngine(engine: engine)
         #expect(capture.claudeInline == true)
