@@ -55,6 +55,11 @@ final class DeckRoomDriver: ShellRoomDriver {
         return DeckTess.hook(model: model, board: facts.deck.board)
     }
 
+    /// Her line about today, on the landing and on Today; every other page keeps her question.
+    func tessLine(on route: ShellRoute) -> String? {
+        route.level == 0 || (route.level == 1 && route.door == DeckRoomContent.firstDoor) ? facts?.tessLine : nil
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key == DeckRoomContent.boardKey, let facts, let actions else { return nil }
         return AnyView(DeckRouting.board(facts, navigator: { [weak self] in self?.navigator }, actions: actions))

@@ -14,6 +14,8 @@ struct ItemFact: Equatable, Sendable {
     var label: String
     /// Money reads "about" small before the number.
     var about = false
+    /// A best: its number is gold, wherever the page was opened from.
+    var isBest = false
 }
 
 /// What the item page carries.
@@ -166,7 +168,7 @@ struct ItemPage: View {
     }
 }
 
-/// Three facts in columns of 1.2 : 1 : 1; the first number wears the room colour.
+/// Three facts in columns of 1.2 : 1 : 1; the first number wears the room colour, a best is gold.
 struct FactsRow: View {
     let facts: [ItemFact]
     let accent: Color
@@ -181,7 +183,7 @@ struct FactsRow: View {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                     Group {
                         if facts.indices.contains(index) {
-                            FactCell(fact: facts[index], color: index == 0 ? accent : Theme.Colors.ink, scale: scale,
+                            FactCell(fact: facts[index], color: color(facts[index], at: index), scale: scale,
                                      weight: index == 0 ? .regular : .light)
                         } else {
                             Color.clear
@@ -193,6 +195,13 @@ struct FactsRow: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func color(_ fact: ItemFact, at index: Int) -> Color {
+        if fact.isBest {
+            return Theme.Colors.RankInk.best
+        }
+        return index == 0 ? accent : Theme.Colors.ink
     }
 }
 

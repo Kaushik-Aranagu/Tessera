@@ -83,7 +83,10 @@ struct DeckRowsTests {
         #expect(path("week") == [.door(deck, "week")])
         #expect(path("yesterday") == [.door(deck, "week")])
         #expect(path(bench) == [.door(deck, "today"), .item(deck, "today", "\(bench)#t0")])
-        #expect(path("best:\(Self.row.uuidString)") == [.door(deck, "bests"), .item(deck, "bests", row)])
+        #expect(path("best:\(Self.row.uuidString)") == [
+            .door(deck, "bests"),
+            .item(deck, "bests", "best:\(Self.row.uuidString)#b"),
+        ])
         #expect(path(push) == [.door(deck, "library"), .item(deck, "library", push)])
         #expect(path(TrainingWallTarget.exercise(UUID()).id) == nil, "a lift never done has no page yet")
         #expect(path(TrainingWallTarget.routine(UUID()).id) == nil)

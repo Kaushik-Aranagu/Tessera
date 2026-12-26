@@ -166,6 +166,52 @@ struct DeckRoomContentTests {
         #expect(title.previous == .item("deck", "today", "page#t1"))
     }
 
+    @Test func aLiftHasOnePageWhicheverDoorOpenedIt() {
+        let lift = UUID().uuidString
+        #expect(DeckPages.itemKey("x:\(lift)#t0") == "x:\(lift)")
+        #expect(DeckPages.itemKey("best:\(lift)#b") == "x:\(lift)")
+        var facts = Self.facts()
+        var item = DeckItem(
+            title: "Dips",
+            line: "Last Oct 9",
+            facts: [ItemFact(number: "20", unit: "kg", label: "Best")],
+            sets: SetsBody(lines: [], lastTime: "20 kg, 3 sets of 8")
+        )
+        item.facts[0].isBest = true
+        facts.pages.items["x:\(lift)"] = item
+        facts.pages.doors["bests"] = DeckDoorPage(line: "", rows: [LevelRow(id: "best:\(lift)#b", title: "Dips")])
+        let content = DeckRoomContent(facts: facts)
+        let bodies = [ShellRoute.item("deck", "bests", "best:\(lift)#b"), .item("deck", "library", "x:\(lift)")].map {
+            content.screen(for: $0, state: RoomState())[.page]?.payload
+        }
+        guard case let .item(first)? = bodies[0], case let .item(second)? = bodies[1] else {
+            Issue.record("both open the lift's page")
+            return
+        }
+        #expect(first == second && first.facts.first?.isBest == true)
+    }
+
+    @Test func todaysLineNamesTwoMusclesAndAPrivateWorkoutNone() {
+        #expect(DeckPages.todayLine(.ready(name: "Push A", minutes: 45, lifts: 5), muscles: ["chest", "triceps"])
+            == "Push A, chest and triceps, 45 min")
+        #expect(DeckPages.todayLine(.ready(name: "Push A", minutes: 45, lifts: 5), muscles: []) == "Push A, 45 min")
+        #expect(DeckPages.todayLine(.ready(name: "Private workout", minutes: 45, lifts: 5), muscles: ["chest"]) == nil)
+        #expect(DeckPages.todayLine(.nothing, muscles: ["chest"]) == nil)
+    }
+
+    @Test func todaysFootEndsWithWhereHeTrains() {
+        var facts = Self.facts()
+        func third(_ door: String) -> ShellStep? {
+            let screen = DeckRoomContent(facts: facts).screen(for: .door("deck", door), state: RoomState())
+            guard case let .action(steps, _)? = screen[.actionWord]?.payload else { return nil }
+            return steps.count > 2 ? steps[2] : nil
+        }
+        #expect(third("today")?.verb == "Train" && third("today")?.object == "at the gym")
+        facts.place = .home
+        #expect(third("today")?.object == "at home")
+        #expect(third("week") == nil, "only Today says where")
+    }
+
     @Test func aRowWithoutItsOwnPageDrawsItsSiblings() {
         let item = DeckRoomContent(facts: Self.facts()).screen(for: .item("deck", "today", "page#t1"),
                                                                state: RoomState())

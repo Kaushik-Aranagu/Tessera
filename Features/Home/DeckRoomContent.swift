@@ -25,6 +25,10 @@ struct DeckRoomContent: RoomContent {
         var pages = DeckPages()
         /// The ready workout "Try today" put in today's place, while it can still be taken back.
         var tried: String?
+        /// What Tess says about today when he touches her here.
+        var tessLine: String?
+        /// Where he trains, the third word at Today's foot.
+        var place = TrainingPlace.gym
     }
 
     let facts: Facts
@@ -161,12 +165,19 @@ struct DeckRoomContent: RoomContent {
 
     /// The foot at level 1: Add to the door, Ask Tess about it. The id is the same for every door, so the verb stays
     /// put and only the object eases over as the door turns.
-    /// Today also takes back a workout he only tried.
+    /// Today also takes back a workout he only tried, and says where he trains (a tap turns it to the other place).
     private func doorFoot(_ id: String, name: String) -> SlotContent {
         var steps = [ShellStep(id: "add", verb: "Add", object: "to \(name)"),
                      ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
-        if id == Self.firstDoor, let tried = facts.tried {
-            steps.insert(ShellStep(id: "undoTry", verb: "Undo", object: tried), at: 1)
+        if id == Self.firstDoor {
+            steps.append(ShellStep(
+                id: "place",
+                verb: "Train",
+                object: "at \(facts.place == .gym ? "the gym" : "home")"
+            ))
+            if let tried = facts.tried {
+                steps.insert(ShellStep(id: "undoTry", verb: "Undo", object: tried), at: 1)
+            }
         }
         return SlotContent(id: "deck.action.door", kind: .action, payload: .action(steps, accent: accent))
     }
@@ -336,6 +347,7 @@ struct DeckActions {
         case "startNext": startNext()
         case "library": goTo(.library)
         case "undoTry": model.undoTryToday()
+        case "place": TrainingPlace.set(TrainingPlace.current() == .gym ? .home : .gym)
         default: break
         }
     }
@@ -382,7 +394,9 @@ extension DeckRoomContent.Facts {
         let deck = TrainingDeckFacts.load(model, wall: wall, dark: scheme == .dark)
         return Self(wall: wall, deck: deck, rows: rows(wall: wall, deck: deck),
                     pages: DeckPages.load(model: model, wall: wall),
-                    tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) })
+                    tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) },
+                    tessLine: DeckPages.tessLine(model: model, wall: wall, now: AppClock.now),
+                    place: TrainingPlace.current())
     }
 
     /// Each door's page: Today's lifts, the week's days, the library's lifts, the bests and the plan's routines.
@@ -563,7 +577,10 @@ enum DeckRouting {
             if let today = row("today", lift) {
                 return item("today", today.id)
             }
-            return item(row("bests", "best:\(uuid.uuidString)") == nil ? "library" : "bests", lift)
+            if let best = row("bests", lift) {
+                return item("bests", best.id)
+            }
+            return item("library", lift)
         case let .routine(uuid):
             let routine = TrainingWallTarget.routine(uuid).id
             return ["library", "plan"].first { row($0, routine) != nil }.map { item($0, routine) }

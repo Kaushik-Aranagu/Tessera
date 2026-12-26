@@ -30,6 +30,8 @@ protocol ShellRoomDriver: AnyObject {
     func overlay(navigator: ShellNavigator) -> AnyView
     /// Called when the room's landing comes in from Bridge.
     func entered(navigator: ShellNavigator)
+    /// What she says when he touches her on `route`; nil keeps her usual question.
+    func tessLine(on route: ShellRoute) -> String?
     /// What Tess can't read off the room's rows by themselves: a row with a plain id, or a keystone the room draws
     /// itself (docs/ai/harness/tess-screen.md). A row whose id holds its object's id needs nothing here.
     var tessHook: TessRoomHook { get }
@@ -68,6 +70,10 @@ extension ShellRoomDriver {
 
     var tessHook: TessRoomHook {
         TessRoomHook()
+    }
+
+    func tessLine(on _: ShellRoute) -> String? {
+        nil
     }
 }
 
@@ -276,7 +282,8 @@ struct RootShellHost: View {
         if onBridge, stage.layerOn, HomeMosaic.appsListIsOn {
             BridgeTess(stage: stage)
         } else {
-            BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom)
+            BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom,
+                         opening: driver?.tessLine(on: navigator.route))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
     }

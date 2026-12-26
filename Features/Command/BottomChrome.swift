@@ -10,6 +10,8 @@ struct BottomChrome: View {
     var onSoulDoubleTap: () -> Void = {}
     /// On a room's landing she wears the room's colour (sheet 283); nil keeps her own palette.
     var room: AppID?
+    /// What she says when she opens here (the Deck's line about today); nil asks what is on his mind.
+    var opening: String?
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -324,7 +326,7 @@ struct BottomChrome: View {
 
     /// One question, on the mode layer only (calm-capture.md): never a command list.
     private var question: String {
-        model.session != nil ? "Tell me a set" : "What’s on your mind?"
+        model.session != nil ? "Tell me a set" : opening ?? "What’s on your mind?"
     }
 
     /// At most one fast path, the likeliest for right now. "Today" is gone: a double tap on the soul goes home.
@@ -351,6 +353,7 @@ struct BottomChrome: View {
                     Text(question)
                         .font(Theme.voice)
                         .foregroundStyle(Theme.Colors.tess)
+                        .multilineTextAlignment(.trailing)
                     if let fastPath {
                         Button(fastPath.0, action: fastPath.1)
                             .buttonStyle(.labelWord)
