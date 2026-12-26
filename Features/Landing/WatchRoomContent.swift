@@ -91,6 +91,7 @@ struct WatchRoomContent: RoomContent {
                     id: item.id, name: item.name, isPrivate: item.isPrivate,
                     grove: model.store.value("grove", of: item.record)?.stringValue ?? "body",
                     daily: item.daily, weekdays: item.weekdays, minute: item.usual?.startMinuteOfDay,
+                    length: item.usual?.lengthMinutes,
                     lastRun: item.lastRun, doneAt: item.doneAt,
                     dueToday: tree?.dueToday ?? false,
                     thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
@@ -201,7 +202,7 @@ struct WatchRoomContent: RoomContent {
             .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
                                                                empty: "Nothing planted here yet", swipes: true))),
-            .actionWord: doorAction(name),
+            .actionWord: doorAction(id, name),
             .tess: nil,
         ])
     }
@@ -213,8 +214,8 @@ struct WatchRoomContent: RoomContent {
                            payload: .lines([WatchPages.caption(id)]))
     }
 
-    private func doorAction(_ name: String) -> SlotContent {
-        let steps = [ShellStep(id: "plant", verb: "Plant", object: "a routine"),
+    private func doorAction(_ id: String, _ name: String) -> SlotContent {
+        let steps = [ShellStep(id: "plant", verb: "Plant", object: WatchPages.planted(id)),
                      ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
         return SlotContent(id: "watch.action", kind: .action, payload: .action(steps, accent: Self.accent))
     }
@@ -245,19 +246,22 @@ struct WatchRoomContent: RoomContent {
 @MainActor
 enum WatchActions {
     /// "Plant" plants a routine with its rhythm and grove, outside the training plan; returns the new routine's id.
-    static func plant(_ draft: String, model: AppModel) -> UUID? {
+    static func plant(_ draft: String, door: String? = nil, model: AppModel) -> UUID? {
         let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
         if looksLikeClaudeKey(title) {
             TessVoice.shared.say(claudeKeyLine)
             return nil
         }
-        guard let made = try? model.engine.perform(PlantRoutine(name: title), by: .user) else {
+        // A grove door plants into that grove, Across the lake plants weekly; elsewhere the name picks the grove.
+        let grove = door.flatMap { ["body", "mind", "home"].contains($0) ? $0 : nil }
+        let plant = PlantRoutine(name: title, cadence: door == "lake" ? "week" : nil, grove: grove)
+        guard let made = try? model.engine.perform(plant, by: .user) else {
             TessVoice.shared.say("Didn't save that. Try again")
             return nil
         }
         model.touch()
-        TessVoice.shared.say(PlantRoutine(name: title).receipt(in: model.store, output: made.output) ?? "Planted",
+        TessVoice.shared.say(plant.receipt(in: model.store, output: made.output) ?? "Planted",
                              undo: made.record, holds: .seconds(10))
         return made.output.id
     }

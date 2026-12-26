@@ -21,6 +21,8 @@ enum WatchPages {
         var weekdays: Set<Int> = []
         /// The usual start, minutes of the day; nil before there is one.
         var minute: Int?
+        /// How long it usually takes; nil when nothing says.
+        var length: Int?
         var lastRun: Date?
         /// When it was done today, if it was.
         var doneAt: Date?
@@ -39,6 +41,17 @@ enum WatchPages {
     }
 
     static let doorIDs = ["today", "body", "mind", "home", "lake"]
+
+    /// What the foot's Plant makes from this door.
+    static func planted(_ door: String) -> String {
+        switch door {
+        case "body": "a routine in Body"
+        case "mind": "a routine in Mind"
+        case "home": "a routine in Home"
+        case "lake": "a routine across the lake"
+        default: "a routine for today"
+        }
+    }
 
     static func caption(_ door: String) -> String {
         switch door {
@@ -121,7 +134,7 @@ enum WatchPages {
         } else if let minute = item.minute {
             let time = RoutinesLandingWords.clock(minute)
             row.value = String(time.prefix { $0 != " " })
-            row.sub = "Around \(time)"
+            row.sub = "Around \(time)" + (item.length.map { ", \($0) min" } ?? "")
         } else {
             row.sub = rhythm(item)
         }

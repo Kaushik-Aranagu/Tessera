@@ -131,6 +131,7 @@ final class WatchRoomDriver: ShellRoomDriver {
     var opened: Opened?
     var planting = false
     var draft = ""
+    @ObservationIgnored private var plantingFrom: String?
     @ObservationIgnored var handOver = WatchHandOver.Moment(kind: .bird, at: Date())
     @ObservationIgnored private var facts: WatchRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
@@ -219,6 +220,7 @@ final class WatchRoomDriver: ShellRoomDriver {
             TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
         case .action:
             draft = ""
+            plantingFrom = navigator.route.door
             planting = true
         }
         return true
@@ -231,7 +233,7 @@ final class WatchRoomDriver: ShellRoomDriver {
 
     func plant() {
         guard let model else { return }
-        if let id = WatchActions.plant(draft, model: model) {
+        if let id = WatchActions.plant(draft, door: plantingFrom, model: model) {
             opened = Opened(id: id)
         }
         draft = ""

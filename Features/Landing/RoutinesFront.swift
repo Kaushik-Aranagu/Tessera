@@ -2,9 +2,8 @@ import SwiftUI
 import TesseraCore
 
 /// What the Routines landing and its Browse rail know, read once from the store (Design 131 §2 Routines, 2c; build
-/// sheet LR-n). Today every routine is a workout routine (Push A), so a run is a finished workout made from it; the
-/// default runner for morning and night routines waits on run mode (PR 3), and until then the landing never shows a
-/// routine that cannot run (a routine with no exercises is left out). Names are masked at the source: a private
+/// sheet LR-n). A run is a finished workout made from a routine or a day it was tended (`RoutineHistories`); a routine
+/// with no exercises shows too and is tended, not started. Names are masked at the source: a private
 /// routine reads "Private routine" and its counts are left off.
 struct RoutinesFront {
     /// The rose: dusk rose #D79AA6 in the dark, #A4505F in the light (131 table E). Cobalt and violet are Tess's.
@@ -13,7 +12,8 @@ struct RoutinesFront {
     struct Usual: Equatable {
         let days: Int
         let startMinuteOfDay: Int
-        let lengthMinutes: Int
+        /// Nil when nothing says how long it takes.
+        let lengthMinutes: Int?
     }
 
     struct Item: Identifiable {
@@ -90,41 +90,29 @@ struct RoutinesFront {
     init(model: AppModel, now: Date, calendar: Calendar = .current) {
         self.now = now
         let store = model.store
-        let tesseraDay = TesseraDay(calendar: calendar)
-        let today = tesseraDay.day(of: now)
-
-        // Every finished workout made from a routine is one run of it.
-        var runs: [UUID: [RoutineRun]] = [:]
-        var finishedToday: [UUID: Date] = [:]
-        if let workoutClass = model.classDef(.workout) {
-            for workout in store.objects(of: workoutClass) where !workout.isDeleted {
-                guard let routine = store.linkedObjects("routine", of: workout).first,
-                      let start = store.value("startedAt", of: workout)?.dateValue,
-                      let end = store.value("endedAt", of: workout)?.dateValue, end > start else { continue }
-                runs[routine.id, default: []].append(RoutineRun(start: start, end: end))
-                if tesseraDay.day(of: end) == today {
-                    finishedToday[routine.id] = max(finishedToday[routine.id] ?? end, end)
-                }
-            }
-        }
-
+        // Core's one answer for what was done: workouts made from the routine and the days it was tended.
+        let histories = RoutineHistories(store: store, classes: model.classes).all(now: now, calendar: calendar)
         let cutoff = now.addingTimeInterval(-30 * 86400)
-        items = model.objects(of: .routine).filter { model.canStart($0) }.map { routine in
+        // Every routine shows: one with no exercises can't start as a workout, and is tended instead.
+        items = model.objects(of: .routine).map { routine in
             let label = LandingNames.shown(routine, in: store, classes: model.classes)
             let isPrivate = label != routine.title
-            let own = runs[routine.id] ?? []
+            let history = histories[routine.id] ?? .none
+            let usual = history.usual(now: now, calendar: calendar).map {
+                Usual(days: $0.days, startMinuteOfDay: $0.minuteOfDay, lengthMinutes: $0.lengthMinutes)
+            }
             return Item(
                 id: routine.id,
                 record: routine,
                 name: isPrivate ? RoutinesLandingWords.privateName : routine.title,
                 isPrivate: isPrivate,
                 exercises: routine.orderedChildren.filter { !$0.isDeleted }.count,
-                usual: isPrivate ? nil : Self.usual(of: own, now: now, calendar: calendar),
-                runsIn30: own.filter { $0.start >= cutoff }.count,
-                lastRun: own.map(\.start).max(),
-                doneAt: finishedToday[routine.id],
+                usual: isPrivate ? nil : usual,
+                runsIn30: history.runs.count { $0.start >= cutoff },
+                lastRun: history.runs.map(\.start).max(),
+                doneAt: history.doneToday,
                 weekdays: PlanSchedule.weekdays(of: routine, store: store),
-                runDays: Set(own.map { tesseraDay.day(of: $0.start) }),
+                runDays: history.days,
                 daily: store.value("cadence", of: routine)?.stringValue == "day"
             )
         }
@@ -143,22 +131,6 @@ struct RoutinesFront {
         }
 
         todayIDs = Self.todayIDs(model: model, items: items, now: now, calendar: calendar)
-    }
-
-    // MARK: Counts
-
-    /// Usual start (median of the last 14 runs, five minutes), usual length and the days he ran in the last 30. Core's
-    /// `RoutineUsual` does the medians; nil before seven finished runs.
-    static func usual(of runs: [RoutineRun], now: Date, calendar: Calendar) -> Usual? {
-        guard runs.count >= RoutineUsual.runsNeeded else { return nil }
-        let newest = runs.sorted { $0.start > $1.start }
-        guard let counts = RoutineUsual.counts(of: Array(newest.prefix(14)), calendar: calendar) else { return nil }
-        let tesseraDay = TesseraDay(calendar: calendar)
-        let recent = newest.filter { $0.start >= now.addingTimeInterval(-30 * 86400) }
-        let days = Set(recent.map { tesseraDay.day(of: $0.start) }).count
-        guard days > 0 else { return nil }
-        return Usual(days: days, startMinuteOfDay: (TesseraDay.startHour * 60 + counts.startMinutes) % 1440,
-                     lengthMinutes: counts.lengthMinutes)
     }
 
     // MARK: Today
