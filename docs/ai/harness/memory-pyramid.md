@@ -347,3 +347,15 @@ Each has a pass line set before it runs. A failure gets written up here too.
 6. **P6: learned parts.**
    - A small router that picks the start level, and a small distiller.
    - This is the first step that may need more compute than the Mac. He offered to arrange it.
+
+## In the app (`TessUpkeep`)
+
+`TessLive` hangs one `TessUpkeep` on its `TessRun`. It needs no night task: the daily upkeep runs after the first ask
+of a new day, once the reply is out.
+
+- **Router** (`tess-router.json`): learns from a run that answered, read no page, and opened a node with `zoom`. The
+  last node opened stands in for "the node the answer cited", which the app does not track.
+- **Run memory** (`tess-run-log.json`, 200 runs or 90 days): a digest of each run. Tool paths are learned from the
+  log and ride in the pack as one line once a path has three tries; runs that used a tool or got no answer are leaves.
+- **Gists** (`tess-gists.json`): read and pruned. Writing them calls Claude, so `gistsPerDay` is 0 until turned on.
+- A store held only in memory (Sample data) writes none of the three.

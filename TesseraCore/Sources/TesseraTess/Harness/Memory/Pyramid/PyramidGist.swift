@@ -10,7 +10,7 @@ import Foundation
 // separate gists.
 
 /// One sentence of a gist and the child paths that show it.
-public struct PyramidSentence: Sendable, Equatable {
+public struct PyramidSentence: Sendable, Equatable, Codable {
     public var text: String
     public var cites: [String]
     /// `deviceOnly` when anything it could rest on was walled.
@@ -18,7 +18,7 @@ public struct PyramidSentence: Sendable, Equatable {
 }
 
 /// Why the check dropped a sentence.
-public enum PyramidDrop: String, Sendable, Equatable {
+public enum PyramidDrop: String, Sendable, Equatable, Codable {
     /// The reply was not a gist at all.
     case unreadable
     case empty
@@ -31,7 +31,7 @@ public enum PyramidDrop: String, Sendable, Equatable {
     case overBudget
 }
 
-public struct PyramidGist: Sendable, Equatable {
+public struct PyramidGist: Sendable, Equatable, Codable {
     public var path: String
     /// The node's fingerprint when the gist was written: a node whose hash moved has a stale gist.
     public var hash: UInt64
@@ -41,7 +41,7 @@ public struct PyramidGist: Sendable, Equatable {
 }
 
 /// The gists of one pyramid, kept apart by policy.
-public struct PyramidGists: Sendable, Equatable {
+public struct PyramidGists: Sendable, Equatable, Codable {
     var lab: [String: PyramidGist] = [:]
     var strict: [String: PyramidGist] = [:]
 
@@ -56,6 +56,12 @@ public struct PyramidGists: Sendable, Equatable {
                 strict[path] = newValue
             }
         }
+    }
+
+    /// Drops every gist whose node changed or is gone.
+    public mutating func keepFresh(in pyramid: MemoryPyramid) {
+        lab = lab.filter { $0.value.hash == pyramid.nodes[$0.key]?.hash }
+        strict = strict.filter { $0.value.hash == pyramid.nodes[$0.key]?.hash }
     }
 
     /// A gist still true of its node: written under this policy over the node as it is now.

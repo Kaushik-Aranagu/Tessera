@@ -61,6 +61,26 @@ public struct RunProvenance: Sendable, Equatable {
         sources.insert(untrusted.source)
     }
 
+    /// What a checkpoint says an interrupted run had read: a page or a walled thing stays read after a resume.
+    mutating func read(_ reading: RunDigest.Reading) {
+        if reading.untrusted {
+            sources.insert(.web(site: "page"))
+        }
+        if reading.deviceOnly {
+            taint = .deviceOnly
+        }
+    }
+
+    /// A tool's text that carries a page block (`Untrusted.packed`), or names something whose words came from a page
+    /// (`pageWords`), is a page read, whichever tool returned it.
+    mutating func read(toolResult text: String, pageWords: [String] = []) {
+        if text.contains("<page source=")
+            || pageWords.contains(where: { $0.count >= 3 && text.localizedCaseInsensitiveContains($0) })
+        {
+            sources.insert(.web(site: "page"))
+        }
+    }
+
     /// An assistant message's blocks, as the API sent them: a web search or fetch result is a page read.
     public mutating func read(blocks: [Data]) {
         sources.formUnion(blocks.compactMap(Provenance.ofServerBlock))
