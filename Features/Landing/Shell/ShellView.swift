@@ -161,7 +161,7 @@ struct ShellView<Room: RoomContent>: View {
         }
     }
 
-    /// The opening: places in order, 80 ms apart, each rising 10 pt from 95% (sheet 283).
+    /// The opening: places in order, 30 ms apart, each rising 10 pt from 95% (sheet 283).
     private func open(_ screen: Screen) {
         appliedRoute = navigator.route
         layout = screen.layout
@@ -322,7 +322,8 @@ struct ShellPlan {
 
     /// Bridge's apps, for the dial's reel when a room's doors come in from Bridge's dial.
     static var bridgeApps: [String] {
-        ["Log", "Lookout", "Deck", "Galley", "Watch", "Purse"] + (ChartRoomFlag.isOn ? ["Chart room"] : []) + ["Settings"]
+        ["Log", "Lookout", "Deck", "Galley", "Watch", "Purse"] + (ChartRoomFlag.isOn ? ["Chart room"] : []) +
+            ["Settings"]
     }
 
     init(from old: Screen, to new: Screen) {
