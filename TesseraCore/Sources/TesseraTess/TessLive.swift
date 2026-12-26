@@ -84,7 +84,7 @@ public final class TessLive {
     }
 
     /// What a sentence said in a room he builds came to, and why Claude gave no answer when it didn't.
-    public struct RoomAnswer {
+    public struct RoomAnswer: Sendable {
         public var result: RoomJob.Result
         public var failure: ClaudeFailure?
 

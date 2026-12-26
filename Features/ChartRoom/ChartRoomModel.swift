@@ -1185,7 +1185,10 @@ final class ChartRoomModel {
 
     /// What the Say word's small line reads: "what to change about the keystone", or "what to build".
     var sayObject: String {
-        picked.map { "what to change about the \(Self.name(of: $0))" } ?? (listener != nil && document.parts.isEmpty ? "what to keep track of" : DocumentRoom.sayObject)
+        if let picked {
+            return "what to change about the \(Self.name(of: picked))"
+        }
+        return listener != nil && document.parts.isEmpty ? "what to keep track of" : DocumentRoom.sayObject
     }
 
     // MARK: How the room says no (sheet 361)

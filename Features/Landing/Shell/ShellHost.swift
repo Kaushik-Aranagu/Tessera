@@ -307,7 +307,8 @@ struct RootShellHost: View {
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
         model.tessScreen.hear = { sentence in
-            guard !onBridge, !ShellTess.isCovered(model), let driver = drivers[navigator.route.room] else { return false }
+            guard !onBridge, !ShellTess.isCovered(model), let driver = drivers[navigator.route.room]
+            else { return false }
             return driver.hear(sentence)
         }
     }

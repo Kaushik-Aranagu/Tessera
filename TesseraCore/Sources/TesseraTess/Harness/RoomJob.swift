@@ -14,7 +14,7 @@ public enum RoomJob {
     /// The most entries one sentence may add ("two coffees, one at eight and one at ten").
     static let maxLogged = 10
 
-    public enum Result {
+    public enum Result: Sendable {
         case applied(OpRecord, PatchRoom.Output)
         /// A new kind, its room and its first entries, in one group: one Undo takes all of it back.
         case tracking(OpRecord, StartTracking.Output)

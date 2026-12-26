@@ -41,7 +41,7 @@ extension ChartRoomModel {
             if app.commandDraft.isEmpty, let again = self?.retry {
                 app.commandDraft = again
             }
-            withTesseraAnimation(Theme.Motion.house) { app.isCommandExpanded = true }
+            withTesseraAnimation(reduceMotion: self?.reduceMotion ?? false) { app.isCommandExpanded = true }
         }
     }
 

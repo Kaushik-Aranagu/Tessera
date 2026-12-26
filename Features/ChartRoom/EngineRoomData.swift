@@ -76,7 +76,8 @@ final class EngineRoomData: RoomData {
         guard does.hasPrefix("write ") else { return nil }
         let target = does.dropFirst(6).split(separator: ".").map(String.init)
         guard target.count == 2, let classDef = bind.classDef(for: target[0]),
-              let object = engine.store.objects(of: classDef).first(where: { $0.id.uuidString == item || $0.title == item }),
+              let object = engine.store.objects(of: classDef)
+              .first(where: { $0.id.uuidString == item || $0.title == item }),
               let record = try? engine.perform(RoomWriteField(object: object.id, key: target[1]), by: .user).record
         else { return nil }
         return { [engine] in engine.undo(record) }

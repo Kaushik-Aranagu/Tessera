@@ -10,7 +10,8 @@ import Testing
 struct ChartTellTests {
     @MainActor
     private final class Rig {
-        let app = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext, launchDefaults: .testSuite())
+        let app = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                           launchDefaults: .testSuite())
         var lines: [String] = []
         var undo: (() -> Void)?
         var sent: [(sentence: String, room: String)] = []
@@ -154,7 +155,8 @@ struct ChartTellTests {
         #expect(RoomWalls.className(of: "Dog walk where days > 3") == "Dog walk")
         #expect(PartResolver.bind(of: "write Dog walk.lastDone") == "Dog walk")
         #expect(RoomWalls.refusesWrite("write Spend.amount"))
-        #expect(RoomWriteField.done("lastWatered") == "watered" && RoomWriteField.done("lastWashedDown") == "washed down")
+        #expect(RoomWriteField.done("lastWatered") == "watered")
+        #expect(RoomWriteField.done("lastWashedDown") == "washed down")
     }
 
     @Test func aCountReadsEveryOneOfThem() async throws {
