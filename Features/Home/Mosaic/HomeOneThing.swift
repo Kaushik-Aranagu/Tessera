@@ -12,6 +12,8 @@ struct HomeThing: Identifiable, Equatable {
         case birthday
         /// The sky: the weather.
         case sky
+        /// The color of the room of a kind he made.
+        case made(String)
     }
 
     let id: String
@@ -37,6 +39,7 @@ struct HomeThing: Identifiable, Equatable {
         case let .app(app): app.accent
         case .birthday: Color(light: 0xB0466A, dark: 0xE07A9A)
         case .sky: Theme.Colors.Accent.skyTo
+        case let .made(role): ChartRoomSummary.color(role)
         }
     }
 
@@ -54,6 +57,7 @@ struct HomeThing: Identifiable, Equatable {
         case let .app(app): HomeApp(appID: app).map(Accent.app) ?? .ink
         case .birthday: .birthday
         case .sky: .sky
+        case let .made(role): .made(role)
         }
         mid = thing.mid
         keyword = thing.midKeyword
@@ -302,6 +306,7 @@ struct HomeOneThing: View {
         case .list: "Log"
         case .weather: "Lookout"
         case .routine: "Watch"
+        case .made: "Yours"
         }
     }
 

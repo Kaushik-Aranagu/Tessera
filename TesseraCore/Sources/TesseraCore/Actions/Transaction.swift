@@ -134,6 +134,22 @@ public struct Transaction {
         return field
     }
 
+    /// Renames a field of a user class and logs it. Its key and values stay, so rooms and formulas that read it still
+    /// do. The action checks the words; a built-in class, a field from another class, an empty name and a name the
+    /// class already uses are refused.
+    public mutating func renameField(_ field: FieldDef, on classDef: ClassDef, to name: String) throws {
+        guard classDef.systemKey == nil else { throw ActionError.builtInClass(classDef.name) }
+        let new = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard field.owner === classDef, !new.isEmpty else { throw ObjectStore.StoreError.unknownField(field.name) }
+        guard !ClassResolver.effectiveFields(of: classDef).contains(where: {
+            $0.id != field.id && $0.name.caseInsensitiveCompare(new) == .orderedSame
+        }) else { throw ActionError.fieldNameTaken(new) }
+        guard field.name != new else { return }
+        ops.append(.renameField(classID: classDef.id, field: field.id, old: field.name, new: new))
+        field.name = new
+        store.invalidateCaches()
+    }
+
     /// Soft-deletes the object and its children; undo restores them.
     public mutating func delete(_ object: ObjectRecord) {
         guard !object.isDeleted else { return }
@@ -157,5 +173,7 @@ public enum ActionError: Error, Equatable {
     case missingSystemClass(String)
     /// A field can only be added to a class he made.
     case builtInClass(String)
+    /// The class already has a field by that name.
+    case fieldNameTaken(String)
     case notPending(UUID)
 }

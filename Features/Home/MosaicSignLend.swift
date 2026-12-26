@@ -162,6 +162,8 @@ extension ThingSignKind {
         case .list: .list
         case .weather: .weather
         case .routine: .routine
+        // No sign of its own yet.
+        case .made: .task
         }
     }
 }

@@ -77,6 +77,8 @@ public enum Op: Codable, Hashable, Sendable {
     /// A new field on a user class. Undo removes it, unless something live holds a value in it.
     case createField(classID: UUID, field: FieldShape)
     case deleteField(classID: UUID, field: FieldShape)
+    /// A field's shown name. Its key and what is stored in it stay.
+    case renameField(classID: UUID, field: UUID, old: String, new: String)
 
     /// The op that undoes this one.
     public var inverse: Op {
@@ -94,6 +96,8 @@ public enum Op: Codable, Hashable, Sendable {
             .createClass(classID: classID, parent: parent, name: name, symbolName: symbol, colorRole: color)
         case let .createField(classID, field): .deleteField(classID: classID, field: field)
         case let .deleteField(classID, field): .createField(classID: classID, field: field)
+        case let .renameField(classID, field, old, new):
+            .renameField(classID: classID, field: field, old: new, new: old)
         }
     }
 
@@ -103,7 +107,8 @@ public enum Op: Codable, Hashable, Sendable {
         case let .create(object, _, _, _), let .softDelete(object), let .restore(object),
              let .setTitle(object, _, _), let .setSortIndex(object, _, _), let .setValue(object, _, _, _),
              let .setLinks(object, _, _, _), let .createClass(object, _, _, _, _), let .deleteClass(object, _, _, _, _),
-             let .createField(object, _), let .deleteField(object, _):
+             let .createField(object, _), let .deleteField(object, _),
+             let .renameField(object, _, _, _):
             object
         }
     }
