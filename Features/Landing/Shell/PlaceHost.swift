@@ -94,7 +94,7 @@ private struct PlaceRenderer: View {
         case let .glyph(item, color):
             LandingGlyph(item: item, color: color, formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)
         case let .dial(doors):
-            ShellDial(doors: doors, reelFrom: reduceMotion ? [] : style.reelFrom, navigator: navigator, act: act)
+            ShellDial(doors: doors, navigator: navigator, act: act)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .summary(door):
             DoorSummary(door: door, ownMove: false)
@@ -124,7 +124,8 @@ private struct PlaceRenderer: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .action(steps, accent):
             LandingActionWord(action: footAction(steps), accent: accent,
-                              arrival: style.context == .route && style.move != .untouched ? 0.42 : nil)
+                              arrival: style.context == .route && style.move != .untouched ? ShellTiming
+                                  .footArrive : nil)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
     }
@@ -240,38 +241,15 @@ private struct ShellSceneKeystone: View {
     }
 }
 
-/// The dial place: the landing dial bound to the navigator's focus, with the reel over it when the doors change.
+/// The dial place: the landing dial bound to the navigator's focus.
 private struct ShellDial: View {
     let doors: [DialDoor]
-    let reelFrom: [String]
     let navigator: ShellNavigator
     let act: (ShellIntent) -> Void
 
-    @State private var shown = false
-
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            DoorsDial(
-                doors: doors,
-                focus: navigator.binding(\.dialFocus),
-                open: { act(.openDoor($0.id)) },
-                style: .landing
-            )
+        DoorsDial(doors: doors, focus: navigator.binding(\.dialFocus), open: { act(.openDoor($0.id)) }, style: .landing)
             .frame(width: 160)
-            .opacity(reelFrom.isEmpty || shown ? 1 : 0)
-            if !reelFrom.isEmpty {
-                DialReel(from: reelFrom, to: doors.map(\.name))
-            }
-        }
-        .onAppear {
-            guard !reelFrom.isEmpty else { return }
-            withAnimation(MotionPolicy.resolve(
-                .easeOut(duration: 0.14).delay(ShellTiming.reel - 0.14),
-                reduceMotion: false
-            )) {
-                shown = true
-            }
-        }
     }
 }
 

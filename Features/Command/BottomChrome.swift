@@ -256,7 +256,7 @@ struct BottomChrome: View {
     private var soulKey: some View {
         TessSoul(mode: model.tessMode, hostScale: 0.72, eyes: model.tessHasEyes, gaze: model.soul.gaze,
                  pageAccents: room.map { [$0] } ?? [],
-                 director: room.map { SoulRoomTint.director($0) } ?? CoreSoulDirector(),
+                 director: room.map { SoulRoomDirector(room: $0) as any SoulDirecting } ?? CoreSoulDirector(),
                  wake: model.soul.wake, stroke: model.soul.stroke, strokeBlink: model.soul.strokeBlink,
                  smileStart: model.soul.smileStart,
                  beat: model.soul.beat, wear: model.soul.wear(at:)) { model.soul.placeDock($0) }

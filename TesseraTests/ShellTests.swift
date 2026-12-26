@@ -232,6 +232,15 @@ struct ShellMergeTests {
         }
     }
 
+    @Test func theNewRoomsWordsWaitUntilTheOldRoomsAreGone() {
+        #expect(ShellTiming.contentOut < ShellTiming.roomArrive)
+        for place in Place.allCases {
+            #expect(ShellTiming.roomEntryEnd(place) < 1, "\(place)")
+        }
+        // The foot's old pair leaves in 0.22 s; the new one waits for it.
+        #expect(ShellTiming.footArrive >= 0.22)
+    }
+
     @Test func theWholeChangeEndsWithinASecond() {
         for place in Place.allCases {
             for move in [PlaceMove.move, .collapseAndForm, .enter, .leave] {
@@ -309,14 +318,67 @@ struct RootShellTests {
         }
         #expect(enter.flip == .rows)
         #expect(enter.flipIn)
-        #expect(enter.style(.keystone, dial: bridge[.dial]).flip == .rows)
-        #expect(
-            enter.style(.dial, dial: bridge[.dial]).reelFrom == ShellPlan.bridgeApps,
-            "the dial reels from the apps"
-        )
+        #expect(enter.style(.keystone).flip == .rows)
         let back = ShellPlan(from: log, to: bridge)
         #expect(back.flip == .rows)
         #expect(!back.flipIn)
+    }
+
+    @Test func aChangeOfRoomEmptiesEveryPlaceBeforeItFillsThem() {
+        let bridge = BridgeRoomContent().screen(for: .landing("bridge"), state: RoomState())
+        let log = NotesRoomContent(facts: ShellDiffTests.facts).screen(for: .landing("log"), state: RoomState())
+        for plan in [
+            ShellPlan(from: bridge, to: log, crossing: true),
+            ShellPlan(from: log, to: bridge, crossing: true),
+        ] {
+            for place in Place.allCases {
+                #expect(plan.style(place).context == .merge, "\(place) leaves and arrives in turn")
+            }
+            #expect(plan.style(.keystone).flip == .rows, "only the keystone turns across the change")
+        }
+    }
+
+    @Test func aRoomLoadsOncePerChangeNotOncePerDraw() async {
+        let cache = RoomContentCache()
+        let watched = ShellNavigator(root: .landing("log"))
+        var loads = 0
+        func draw(_ revision: Int) {
+            _ = cache.content("log", stamp: .init(revision: revision, dark: false, minute: 0)) {
+                loads += 1
+                _ = watched.route
+                return BridgeRoomContent()
+            }
+        }
+        for _ in 0 ..< 10 {
+            draw(1)
+        }
+        #expect(loads == 1)
+        draw(2)
+        #expect(loads == 2, "his change loads it again")
+        cache.invalidate("log")
+        draw(2)
+        #expect(loads == 3, "a tap inside the room loads it again")
+        watched.push(.door("log", "all"))
+        for _ in 0 ..< 50 where cache.tick < 2 {
+            await Task.yield()
+        }
+        draw(2)
+        #expect(loads == 4, "something the load read moved")
+    }
+
+    @Test func tessWearsTheRoomsOwnColor() {
+        let rooms: [AppID] = [.training, .kitchen, .money, .notes, .routines]
+        for room in rooms {
+            for dark in [false, true] {
+                let paints = SoulRoomDirector(room: room).paints(dark: dark, pageAccents: [room])
+                #expect(paints.first == SoulRoomTint.hex(room, dark: dark))
+                let own = SoulPaints.lch(SoulRoomTint.hex(room, dark: dark))
+                for paint in paints {
+                    let near = SoulPaints.lch(paint)
+                    #expect(abs(near.lightness - own.lightness) < 0.06 && near.chroma < own.chroma + 0.02, "\(room)")
+                }
+            }
+        }
     }
 
     @Test func eachRoomFlipsInItsOwnOrder() {

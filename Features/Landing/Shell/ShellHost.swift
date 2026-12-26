@@ -127,21 +127,23 @@ extension EnvironmentValues {
 }
 
 /// The root of Home in the standing shell (sheet 283 v5): one persistent `ShellView` holds Bridge and every room the
-/// registry has a driver for. Opening a room from Bridge pushes its route, and every place changes in place: the
-/// masthead flaps, the mosaic flips into the room's keystone in the room's order, the widget rises, the dial reels,
-/// the action word streams. Back (the Nav word, the edge pull, Tess's double tap) runs it the other way, every place
+/// registry has a driver for. Opening a room from Bridge pushes its route, and Bridge's
+/// words leave, the mosaic flips into the room's keystone in the room's order, then the room's words arrive. Back (the
+/// Nav word, the edge pull, Tess's double tap) runs it the other way, every place
 /// restored. Rooms without a driver yet open on their own pages, as before.
 struct RootShellHost: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.realModel) private var realModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var navigator = ShellNavigator(root: .landing(BridgeRoomContent.room))
     @State private var stage = BridgeStage()
     @State private var drivers: [String: any ShellRoomDriver] = ShellRooms.drivers()
     /// The mosaic's own pixels behind Bridge: kept while it flips away, gone in a room.
     @State private var field = FieldState()
     @State private var minute = 0
+    @State private var cache = RoomContentCache()
 
     private var onBridge: Bool {
         navigator.route.room == BridgeRoomContent.room
@@ -149,6 +151,7 @@ struct RootShellHost: View {
 
     var body: some View {
         let _ = model.revision
+        let _ = cache.tick
         let route = navigator.route
         let driver = drivers[route.room]
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
@@ -183,8 +186,17 @@ struct RootShellHost: View {
             }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
-                if !now, let driver {
+                if now {
+                    // A room reads settings and files when it opens, so nothing old waits for the next visit.
+                    cache.clear()
+                } else if let driver {
                     driver.entered(navigator: navigator)
+                }
+            }
+            // Back from another app: settings, files and the calendar may have moved without the model knowing.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    cache.invalidate(navigator.route.room)
                 }
             }
             // Rooms that read the clock (Lookout's sky) refresh each minute.
@@ -217,7 +229,8 @@ struct RootShellHost: View {
         // privacy scan alone), and the shell only ever asks for the current route.
         let current = navigator.route.room
         if let driver = drivers[current] {
-            rooms[current] = driver.content(model: model, scheme: scheme)
+            let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
+            rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
         }
         return RootShellContent(rooms: rooms, flips: flips)
     }
@@ -294,6 +307,8 @@ struct RootShellHost: View {
 
     private func handle(_ intent: ShellIntent) {
         if let driver = drivers[navigator.route.room], driver.handle(intent, navigator: navigator) {
+            // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
+            cache.invalidate(driver.room)
             return
         }
         if case let .openItem(id) = intent, onBridge {
@@ -398,7 +413,10 @@ struct FieldFlip: ViewModifier, Animatable {
                 let rect = CGRect(x: slot.minX + dx, y: slot.minY * scale, width: slot.width, height: slot.height)
                 Canvas { context, size in
                     // Outside the slot the field fades with the change.
-                    let outside = entering ? time : 1 - time
+                    // It is gone before the room's words arrive, and comes back once they have left.
+                    let gone = ShellTiming.contentOut / TileFlipTransition.whole
+                    let back = ShellTiming.roomArrive / TileFlipTransition.whole
+                    let outside = entering ? min(1, max(0, (time - back) / (1 - back))) : max(0, 1 - time / gone)
                     var around = Path(CGRect(origin: .zero, size: size))
                     around.addRect(rect)
                     context.fill(around, with: .color(.black.opacity(outside)), style: FillStyle(eoFill: true))

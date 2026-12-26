@@ -40,7 +40,7 @@ struct TessSoul: View {
     /// How much the host scales this view (the chrome draws her at 0.72), so the working constellation keeps the
     /// lab's on-screen sizes.
     var hostScale: CGFloat = 1
-    /// Two ink dots (tess-motion.md §1): a setting, off by default.
+    /// Two ink dots (tess-motion.md §1): a setting, on by default.
     var eyes = false
     var gaze: SoulGaze = .ahead
     /// A finger or drag near her, as a direction her eyes follow, and her reaction to touch, a line or a deed.
@@ -272,7 +272,11 @@ struct TessSoul: View {
         // The workout corner stands on the workout's look (one base); everywhere else, the paint look.
         let look = onWorkoutGround ? ThemeStore.shared.workoutLook : ThemeStore.shared.paintLook
         // Light looks: ink mixed 14% toward the ground at full opacity (a solid tone, never faded).
-        let dark = look.isDark ? Color(hex: look.ground) : Color(hex: SoulPalette.mixed(
+        // A room's color can be as deep as ink (the Log's violet), so on a deep body her eyes are the page's color.
+        let deep = !pageAccents.isEmpty && !look.isDark
+            && (director.paints(dark: false, pageAccents: pageAccents).first.map { SoulPaints.lch($0).lightness < 0.6 }
+                ?? false)
+        let dark = look.isDark || deep ? Color(hex: look.ground) : Color(hex: SoulPalette.mixed(
             look.ink,
             toward: look.ground,
             by: 0.14

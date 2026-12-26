@@ -2,7 +2,8 @@ import Foundation
 @testable import Tessera
 import Testing
 
-/// The "Tess has eyes" review switch (key review.tessFace): off by default, and an unknown stored value reads Off.
+/// The "Tess has eyes" review switch (key review.tessFace): on by default, and an unknown stored value
+/// reads as eyes. Only a stored Off is the plain mark.
 struct TessFaceChoiceTests {
     private func suite(_ name: String) throws -> UserDefaults {
         let defaults = try #require(UserDefaults(suiteName: name))
@@ -10,9 +11,9 @@ struct TessFaceChoiceTests {
         return defaults
     }
 
-    @Test func tessHasNoEyesUntilTheSwitchSaysSo() throws {
+    @Test func tessHasEyesUntilTheSwitchSaysOff() throws {
         let defaults = try suite("TessFaceChoiceTests.default")
-        #expect(!Choice.tessHasEyes(defaults: defaults))
+        #expect(Choice.tessHasEyes(defaults: defaults))
         defaults.set("Eyes", forKey: "review.tessFace")
         #expect(Choice.tessHasEyes(defaults: defaults))
         defaults.set("Eyes and mouth", forKey: "review.tessFace")
@@ -27,10 +28,10 @@ struct TessFaceChoiceTests {
         #expect(!Choice.tessFaceOffered.contains("Eyes and mouth"))
     }
 
-    @Test func anUnknownValueReadsOff() throws {
+    @Test func anUnknownValueReadsAsEyes() throws {
         let defaults = try suite("TessFaceChoiceTests.unknown")
         defaults.set("Googly", forKey: "review.tessFace")
-        #expect(!Choice.tessHasEyes(defaults: defaults))
+        #expect(Choice.tessHasEyes(defaults: defaults))
         defaults.removePersistentDomain(forName: "TessFaceChoiceTests.unknown")
     }
 }

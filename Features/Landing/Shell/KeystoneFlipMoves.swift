@@ -81,15 +81,6 @@ private struct TileFlip: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         content
-            .mask {
-                Canvas { context, size in
-                    forEachTile(size) { rect, open, _ in
-                        let height = rect.height * open
-                        context.fill(Path(CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width,
-                                                 height: height)), with: .color(.black))
-                    }
-                }
-            }
             .overlay {
                 Canvas { context, size in
                     forEachTile(size) { rect, open, dark in
@@ -100,6 +91,19 @@ private struct TileFlip: ViewModifier, Animatable {
                     }
                 }
                 .allowsHitTesting(false)
+                // Only the drawing darkens as it turns: a keystone with no ground of its own (the Log's words) would
+                // show the tiles as gray bands on the page.
+                .blendMode(.sourceAtop)
+            }
+            .compositingGroup()
+            .mask {
+                Canvas { context, size in
+                    forEachTile(size) { rect, open, _ in
+                        let height = rect.height * open
+                        context.fill(Path(CGRect(x: rect.minX, y: rect.midY - height / 2, width: rect.width,
+                                                 height: height)), with: .color(.black))
+                    }
+                }
             }
     }
 

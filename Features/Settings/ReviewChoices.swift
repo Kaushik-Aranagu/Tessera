@@ -84,8 +84,8 @@ final class ReviewChoices {
                       "Blurred": "The tabs beside the current one soften into a blur"],
                readiness: .live),
         // Off and Eyes only until the mouth is drawn (Builder A's #1125 reads it).
-        Choice(id: "tessFace", name: "Tess has eyes", values: ["Off", "Eyes"], defaultValue: "Off",
-               says: ["Off": "Tess is a plain mark, as now", "Eyes": "Tess has eyes"],
+        Choice(id: "tessFace", name: "Tess has eyes", values: ["Off", "Eyes"], defaultValue: "Eyes",
+               says: ["Off": "Tess is a plain mark", "Eyes": "Tess has eyes, as now"],
                readiness: .live),
         Choice(id: "planMyDay", name: "Plan my day, Claude wording", values: ["Off", "On"], defaultValue: "Off",
                says: ["Off": "The morning plan in Tess's own words, as now",
