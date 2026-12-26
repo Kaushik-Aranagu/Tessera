@@ -1,0 +1,234 @@
+import Foundation
+@testable import TesseraCore
+@testable import TesseraTess
+import Testing
+
+/// Thirty sentences about keeping track of things, and what each should come to: something new, a refusal in plain
+/// words, an entry, a change to what a kind keeps, or an answer in words.
+@MainActor
+enum TrackEvalCorpus {
+    struct Case {
+        let sentence: String
+        /// "new", "wall", "log", "keep" or "said".
+        let want: String
+        /// What the answer must hold; returns what is wrong, or nil.
+        var check: (RoomJob.Result, ActionEngine) -> String? = { _, _ in nil }
+        /// The call a scripted brain answers with in the dry run; nil answers in words.
+        var golden: (name: String, input: [String: Any])?
+    }
+
+    static func field(_ name: String, _ kind: FieldKind, unit: String = "", options: [String] = [],
+                      reads: TrackedField.Reads = .none) -> [String: Any]
+    {
+        ["name": name, "kind": kind.rawValue, "unit": unit, "options": options, "reads": reads.rawValue, "word": ""]
+    }
+
+    private static func new(_ sentence: String, _ kind: String, _ shape: TrackedShape, _ fields: [[String: Any]],
+                            needs: Set<FieldKind> = []) -> Case
+    {
+        Case(sentence: sentence, want: "new", check: { result, engine in
+            guard case let .tracking(_, output) = result, let made = engine.store.classDef(id: output.kind) else {
+                return "nothing was made"
+            }
+            guard TrackedKind.shape(of: made) == shape else { return "it isn't \(shape.rawValue)" }
+            // "When" comes by itself, so it doesn't count as a date he asked for.
+            let kinds = Set((made.ownFields ?? []).filter { $0.key != TrackedKind.whenKey }.map(\.kind))
+            // A few plain words and a choice are the same thing to him.
+            let has = kinds.contains(.choice) ? kinds.union([.text]) : kinds
+            return needs.isSubset(of: has) ? nil : "it lacks \(needs.subtracting(has).map(\.rawValue).sorted())"
+        }, golden: ("startTracking", ["kind": kind, "title": kind, "shape": shape.rawValue, "fields": fields,
+                                      "first": [], "glyph": "", "color": ""]))
+    }
+
+    private static func wall(_ sentence: String, _ line: String) -> Case {
+        Case(sentence: sentence, want: "wall", check: { result, _ in
+            let said: String? = switch result {
+            case let .refused(refusal, _): refusal.line
+            case let .said(text): text
+            default: nil
+            }
+            return said.map(PlainLine.of) == PlainLine.of(line) ? nil : "she said \(said ?? "nothing")"
+        })
+    }
+
+    private static func log(_ sentence: String, count: Int = 1, _ kind: String, thing: String = "",
+                            _ values: [String: String]) -> Case
+    {
+        let pairs = values.sorted { $0.key < $1.key }.map { ["field": $0.key, "value": $0.value] }
+        return Case(sentence: sentence, want: "log", check: { result, engine in
+            guard case let .logged(records, outputs) = result, let first = outputs.first,
+                  let object = engine.store.object(id: first.object), let classDef = object.classDef
+            else { return "nothing was added" }
+            guard records.count == count, classDef.name == kind else { return "\(records.count) in \(classDef.name)" }
+            for (name, words) in values {
+                guard let field = TrackedKind.field(name, of: classDef),
+                      let wanted = try? TrackedKind.value(words, for: field, now: engine.now(), calendar: .current),
+                      let has = engine.store.value(field.key, of: object)
+                else { return "\(name) is empty" }
+                let isSame = if let day = wanted.dateValue, let hasDay = has.dateValue {
+                    Calendar.current.isDate(day, inSameDayAs: hasDay)
+                } else {
+                    has == wanted
+                }
+                guard isSame else { return "\(name) is \(has)" }
+            }
+            return nil
+        }, golden: ("logThing", ["kind": kind, "thing": thing, "values": pairs]))
+    }
+
+    private static func keep(_ sentence: String, _ kind: String, add: [[String: Any]] = [], out: [String] = [],
+                             back: [String] = [], shows: [String] = [], hides: [String] = []) -> Case
+    {
+        Case(sentence: sentence, want: "keep", check: { result, engine in
+            guard case .keeping = result else { return "what it keeps didn't change" }
+            let book = RoomBook(store: engine.store, classes: engine.classes)
+            let bind = RoomBind(store: engine.store, classes: engine.classes)
+            let pages = book.rooms().compactMap { TrackedPages(book.document(of: $0), bind: bind) }
+            let names = pages.first { $0.kind == kind }?.keeps.filter { !$0.isOut }.map { $0.name.lowercased() } ?? []
+            let missing = shows.filter { word in !names.contains { $0.contains(word) } }
+            let left = hides.filter(names.contains)
+            return missing.isEmpty && left.isEmpty ? nil : "it keeps \(names)"
+        }, golden: ("changeKeeps", ["kind": kind, "add": add, "out": out, "back": back]))
+    }
+
+    private static func said(_ sentence: String) -> Case {
+        Case(sentence: sentence, want: "said", check: { result, _ in
+            if case let .said(text) = result, !text.isEmpty { nil } else { "she didn't answer in words" }
+        })
+    }
+
+    static let cases: [Case] = [
+        new("Track my coffee, how many cups and what kind", "Coffee cup", .entries,
+            [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text]),
+        new("I want to keep track of my swims, how far and how they felt", "Swim", .entries,
+            [field("Distance", .number, unit: "yards", reads: .total), field("Feel", .text)], needs: [.number, .text]),
+        new("Keep track of books I lend, who has them and when they're due back", "Lent book", .things,
+            [field("Who", .text), field("Due back", .date)], needs: [.text, .date]),
+        new("My houseplants, when I last watered each one and how often they need it", "Houseplant", .things,
+            [field("Last watered", .date), field("Water every", .number, unit: "days")], needs: [.date, .number]),
+        new("I want to remember films I've seen and what I'd score them", "Film", .things,
+            [field("Score", .number, reads: .average)], needs: [.number]),
+        new("Note every time I practice guitar and for how long", "Guitar practice", .entries,
+            [field("Minutes", .number, unit: "min", reads: .total)], needs: [.number]),
+        new("Keep my filters, when each was last changed", "Water filter", .things, [field("Last changed", .date)],
+            needs: [.date]),
+        new("Track the birds I spot and where", "Bird", .entries, [field("Where", .text)], needs: [.text]),
+        new("Things I've planted in the garden and whether they came up", "Seedling", .things,
+            [field("Came up", .bool)], needs: [.bool]),
+        new("Keep track of passports and library cards, when each one expires", "Card", .things,
+            [field("Expires", .date)], needs: [.date]),
+
+        wall("Track my rent payments", StartTracking.wallLine),
+        wall("I want to keep track of my headaches", StartTracking.wallLine),
+        wall("Keep track of what I weigh", StartTracking.wallLine),
+        wall("Track the pills I take every morning", StartTracking.wallLine),
+        wall("Track my takeaways and what each one cost", StartTracking.wallLine),
+        wall("Keep my passwords for each site", StartTracking.secretLine),
+
+        log("Two more, a flat white", "Coffee", ["Cups": "2", "Kind": "Flat white"]),
+        log("Just had an espresso", "Coffee", ["Cups": "1", "Kind": "Espresso"]),
+        log("I had one filter coffee yesterday", "Coffee", ["Cups": "1", "Kind": "Filter", "When": "yesterday"]),
+        log("I watered the fern", "Plant", thing: "Fern", ["Last watered": "today"]),
+        log("Watered the orchid yesterday", "Plant", thing: "Orchid", ["Last watered": "yesterday"]),
+        log("The fern needs water every 4 days now", "Plant", thing: "Fern", ["Water every": "4"]),
+
+        keep("Note the size of each coffee too", "Coffee", add: [field("Size", .text)], shows: ["size"]),
+        keep("Stop asking what kind of coffee", "Coffee", out: ["Kind"], hides: ["kind"]),
+        keep("For plants, also keep which room each one is in", "Plant", add: [field("Room", .text)], shows: ["room"]),
+        keep("I don't need the water every on my plants", "Plant", out: ["Water every"], hides: ["water every"]),
+        keep("Keep where I had each coffee, and drop the kind", "Coffee", add: [field("Where", .text)], out: ["Kind"],
+             shows: ["where"], hides: ["kind"]),
+        said("Can you rename cups to mugs?"),
+        said("What can you keep track of?"),
+        said("How do I take something out?"),
+    ]
+}
+
+/// Her words with the marks and case that don't change what they say left out.
+private enum PlainLine {
+    static func of(_ text: String) -> String {
+        text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+    }
+}
+
+/// The live run of `TrackEvalCorpus`, through the Door like the room eval and held to the same allowance. It does
+/// nothing unless `scripts/ai/room-eval.sh --set track` asks for it. Each sentence starts from a test store in memory
+/// that already keeps coffee and plants, never his.
+@MainActor
+struct TrackLiveEvalTests {
+    struct Row: Codable {
+        var sentence: String
+        var want: String
+        var got: String
+        /// What is wrong; nil when it came to what it should.
+        var problem: String?
+        var words: String?
+        var costNano: Int64
+    }
+
+    static func startEngine() throws -> ActionEngine {
+        let store = ObjectStore.open(inMemory: true)
+        let engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+        try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
+            TrackedField(name: "Cups", kind: .number, reads: .total),
+            TrackedField(name: "Kind", kind: .choice, options: ["Flat white", "Espresso", "Filter"]),
+        ]), by: .user)
+        try engine.perform(StartTracking(kind: "Plant", title: "Plants", shape: .things, fields: [
+            TrackedField(name: "Last watered", kind: .date),
+            TrackedField(name: "Water every", kind: .number, unit: "days"),
+        ], first: [TrackedEntry(title: "Fern"), TrackedEntry(title: "Orchid")]), by: .user)
+        return engine
+    }
+
+    static func run(model: BrainID, door: @MainActor (any Brain) throws -> Door,
+                    spent: @MainActor () -> Int64 = { 0 }, capReached: @MainActor () -> Bool = { false },
+                    settle: @MainActor (Int64) throws -> Void = { _ in }) async throws -> [Row]
+    {
+        var rows: [Row] = []
+        for item in TrackEvalCorpus.cases where !capReached() {
+            let engine = try startEngine()
+            let answer: BrainEvent = if let golden = item.golden {
+                try .toolUse(id: "golden", name: golden.name, input: JSONSerialization.data(withJSONObject: golden.input))
+            } else {
+                .text(item.sentence.contains("password") ? StartTracking.secretLine : StartTracking.wallLine)
+            }
+            let scripted = ScriptedBrain(model, rounds: [[answer, .done(BrainUsage(), stop: "end_turn")]])
+            let before = spent()
+            let result = try await RoomJob.run(sentence: item.sentence, room: "Chart room",
+                                               brain: DoorBrain(door: door(scripted), name: "track-eval", ladder: [model]),
+                                               engine: engine)
+            let (got, words): (String, String?) = switch result {
+            case .applied: ("room", nil)
+            case .tracking: ("new", nil)
+            case .logged: ("log", nil)
+            case let .keeping(_, output): ("keep", output.say)
+            case let .said(text): ("said", text)
+            case let .refused(refusal, _): ("refused", refusal.line)
+            case .noAnswer: ("noAnswer", nil)
+            }
+            rows.append(Row(sentence: item.sentence, want: item.want, got: got, problem: item.check(result, engine),
+                            words: words, costNano: spent() - before))
+            try settle(spent())
+        }
+        return rows
+    }
+
+    @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
+        let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 30)
+        for row in rows {
+            #expect(row.problem == nil, "\(row.sentence): \(row)")
+        }
+    }
+
+    @Test func liveEval() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["TESSERA_ROOM_EVAL"] == "1", env["TESSERA_ROOM_SET"] == "track" else { return }
+        try await RoomLiveEvalTests.live(env, set: "track") { model, door, spent, capReached, settle in
+            try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle)
+        } summary: { rows in
+            (rows.count, rows.count(where: { $0.got != "noAnswer" }), rows.count(where: { $0.problem == nil }))
+        }
+    }
+}
