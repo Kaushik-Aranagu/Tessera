@@ -86,7 +86,8 @@ struct LookoutRoomContent: RoomContent {
         /// The Door title's second line.
         func line(_ door: WeatherDoor) -> String {
             switch door {
-            case .hours: "The next \(snapshot.hours.count) hours"
+            // Only the hours the page has rows for; the later ones are across from an hour's own page.
+            case .hours: "The next \(min(snapshot.hours.count, RankedLayout.maxRows)) hours"
             case .week: WeatherWords.weekLines(snapshot).isEmpty ? "A steady week" : "The days to note"
             case .air: "Air, sun and wind now"
             }
@@ -112,10 +113,11 @@ struct LookoutRoomContent: RoomContent {
                 [
                     LevelRow(id: "air.0", title: "Wind", value: "\(snapshot.wind)",
                              unit: WeatherWords.windUnit(snapshot.fahrenheit)),
+                    // The word is the value, so it stays at the largest text, where subs are left out.
                     LevelRow(
                         id: "air.1",
                         title: "Air",
-                        sub: snapshot.air.prefix(1).uppercased() + snapshot.air.dropFirst()
+                        value: snapshot.air.prefix(1).uppercased() + snapshot.air.dropFirst()
                     ),
                     LevelRow(id: "air.2", title: "UV", value: "\(snapshot.uvIndex)"),
                 ]
@@ -139,9 +141,7 @@ struct LookoutRoomContent: RoomContent {
             }
             let row = all[index]
             guard door == .hours else {
-                let facts = DeckRoomContent.plainFacts(row, index: index, count: all.count, door: door.name,
-                                                       doorID: door.rawValue)
-                return LookoutItem(title: row.title, line: row.sub, facts: facts,
+                return LookoutItem(title: row.title, line: row.sub, facts: plainFacts(door, row: row, index: index),
                                    body: .siblings(SiblingsBody.make(rows: all, current: rowID)))
             }
             let hour = snapshot.hours[index]
@@ -163,6 +163,16 @@ struct LookoutRoomContent: RoomContent {
                 body: .hours(HoursBody(lines: lines, advice: wet ? "Wet, take a coat" : "Dry")),
                 isHour: true
             )
+        }
+
+        /// A day's high and low; the air's own reading.
+        private func plainFacts(_ door: WeatherDoor, row: LevelRow, index: Int) -> [ItemFact] {
+            guard door == .week else {
+                return [ItemFact(number: row.value, unit: row.unit, label: row.title)]
+            }
+            let day = Array(snapshot.week.dropFirst())[index]
+            return [ItemFact(number: "\(day.high)", unit: "\u{00B0}", label: "High"),
+                    ItemFact(number: "\(day.low)", unit: "\u{00B0}", label: "Low")]
         }
 
         /// What a door page row opens: one hour, one day, or the air now (`ShellRow.id` is "door.index").
@@ -306,7 +316,7 @@ struct LookoutRoomContent: RoomContent {
         ], accent: accent))
     }
 
-    /// The foot at level 2: an hour has its own verbs; any other row opens or asks.
+    /// The foot at level 2: an hour has its own verbs; any other row asks Tess (no Open: it has no deeper page).
     private func itemFoot(_ page: LookoutItem) -> SlotContent {
         if page.isHour {
             return SlotContent(id: "lookout.action.hour", kind: .action, payload: .action([
@@ -315,7 +325,6 @@ struct LookoutRoomContent: RoomContent {
             ], accent: accent))
         }
         return SlotContent(id: "lookout.action.row", kind: .action, payload: .action([
-            ShellStep(id: "open", verb: "Open", object: page.title),
             ShellStep(id: "ask", verb: "Ask", object: "Tess about \(page.title)"),
         ], accent: accent))
     }
@@ -475,8 +484,6 @@ struct LookoutShellHost: View {
             LookoutActions.walk(facts.snapshot)
         case .action("ask"):
             LookoutActions.ask(navigator.route.door)
-        case .action("open"):
-            break
         case .action:
             LookoutActions.toggleAlert { alertOn = $0 }
         }

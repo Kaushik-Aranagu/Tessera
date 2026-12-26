@@ -101,6 +101,16 @@ struct LookoutRoomContentTests {
         #expect(steps.first?.object == "before rain")
     }
 
+    @Test func theHoursLineCountsOnlyTheRowsShownAndTheAirWordIsAValue() {
+        let facts = LookoutRoomContent
+            .Facts(snapshot: WeatherSample.snapshot(now: Date(timeIntervalSince1970: 1_790_000_000)))
+        #expect(facts.snapshot.hours.count > RankedLayout.maxRows)
+        #expect(facts.line(.hours) == "The next \(RankedLayout.maxRows) hours")
+        #expect(facts.rows(.air).allSatisfy { !$0.value.isEmpty })
+        #expect(facts.item(door: .week, rowID: "week.0").facts.map(\.label) == ["High", "Low"])
+        #expect(facts.item(door: .air, rowID: "air.0").facts.map(\.label) == ["Wind"])
+    }
+
     @Test func anHourOpensTheHoursBodyWithFourRowsAndOneAdviceLine() {
         let screen = content.screen(for: .item("lookout", "hours", "hours.2"), state: RoomState())
         guard case let .item(data)? = screen[.page]?.payload, case let .hours(body) = data.body else {

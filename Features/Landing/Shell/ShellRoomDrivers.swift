@@ -618,8 +618,6 @@ final class LookoutRoomDriver: ShellRoomDriver {
             LookoutActions.walk(facts.snapshot)
         case .action("ask"):
             LookoutActions.ask(navigator.route.door)
-        case .action("open"):
-            break
         case .action:
             LookoutActions.toggleAlert { [weak self] in self?.alertOn = $0 }
         }
