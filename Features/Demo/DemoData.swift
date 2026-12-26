@@ -31,6 +31,8 @@ enum DemoData {
         if LaunchFlags.has("-galleySample") {
             seedKitchen(model)
             _ = try? Leftovers.seedSample(store: model.store, classes: model.classes, now: AppClock.now)
+            let lunch = AppClock.now.addingTimeInterval(-6 * 3600)
+            _ = try? model.engine.perform(AddDishes(count: 7, label: "Lunch", at: lunch), by: .system)
         }
         model.touch()
     }

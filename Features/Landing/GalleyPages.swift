@@ -183,6 +183,12 @@ extension GalleyPages {
                                  sub: "Leftover, \(kept.sub.lowercased())", state: .late,
                                  isPrivate: shown == RecipeStock.privateItem))
         }
+        let sink = Sink.facts(store: model.store, now: now)
+        if sink.waiting > 0 {
+            let since = sink.since.map { " since \(Sink.when($0, now: now))" } ?? ""
+            rows.append(LevelRow(id: "sink", title: "Dishes", value: "\(sink.waiting)",
+                                 sub: "\(sink.waiting) waiting\(since)"))
+        }
         return Door(line: line, rows: rows)
     }
 

@@ -169,6 +169,12 @@ struct GalleyRoomContent: RoomContent {
             }
             return SlotContent(id: "galley.action.recipe", kind: .action, payload: .action(steps, accent: accent))
         }
+        if row?.id == "sink" {
+            return SlotContent(id: "galley.action.sink", kind: .action, payload: .action([
+                ShellStep(id: "wash", verb: "Wash", object: "the dishes"),
+                ShellStep(id: "ask", verb: "Ask", object: "Tess about them"),
+            ], accent: accent))
+        }
         let isPrivate = row?.isPrivate ?? false
         var steps = isPrivate ? [] : [ShellStep(id: "open", verb: "Open", object: row?.title ?? "")]
         steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(isPrivate ? "this" : row?.title ?? "it")"))
