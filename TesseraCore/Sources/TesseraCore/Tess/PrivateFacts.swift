@@ -53,20 +53,23 @@ public enum PrivateFacts {
         guard !lower.isEmpty else { return false }
         // "paid" or "spent" with an amount is always money, even shaped like a set: "paid 20 for 2 tickets" (L3).
         // "bought a tv for 800" is a spend too; "bought 2 lemons" is not (QA F2 on #534).
-        let spent = (lower.firstMatch(of: /\b(?:paid|spent|spend)\b/) != nil
-            || lower.firstMatch(of: /\bbought\b.*\bfor\s+\d/) != nil) && hasAmount(lower)
-        if spent || lower.contains(where: { "$£€₹¥".contains($0) }) {
+        let signed = lower.contains { "$£€₹¥".contains($0) }
+        // Every other rule needs a number, and most titles have none.
+        guard !signed, hasDigit(lower) else { return signed }
+        let spent = (lower.firstMatch(of: Pattern.spent) != nil
+            || lower.firstMatch(of: Pattern.boughtFor) != nil) && hasAmount(lower)
+        if spent {
             return true
         }
         // Only the set itself is the bar (AI architecture D1 on #643): "Rent 1850 for 5x5" is still money.
         // "dinner at 7.30" and "dentist by 4.15" are clocks, not money (Research #880), unless a money word is there.
         let clockless = words(lower).contains(where: moneyWords.contains)
-            ? lower : lower.replacing(/\b(?:at|by)\s+(?:[01]?\d|2[0-3])\.[0-5]\d\b/, with: " at ")
+            ? lower : lower.replacing(Pattern.dottedClock, with: " at ")
         let words = words(withoutTimes(withoutNotation(clockless)))
         if words.contains(where: isAmount), words.contains(where: moneyWords.contains) {
             return true
         }
-        return words.contains { $0.wholeMatch(of: /\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}|\d+,\d{2}/) != nil }
+        return words.contains { $0.wholeMatch(of: Pattern.twoPlaces) != nil }
     }
 
     // MARK: Body (W2, W3)
@@ -116,7 +119,7 @@ public enum PrivateFacts {
         let lower = phrase.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         // A vital is his body even beside set notation: "Heart rate day 5x5" (Research W13, decisions 7:31 PM PT).
         if lower.contains("heart rate") || lower.contains("blood pressure")
-            || lower.firstMatch(of: /\b(?:hrv|spo2)\b|\bbp\s*\d+\s*\/\s*\d+/) != nil
+            || lower.firstMatch(of: Pattern.vital) != nil
         {
             return true
         }
@@ -146,10 +149,10 @@ public enum PrivateFacts {
         let words = words(lower)
         let hasNumber = words.contains { $0.first?.isNumber == true }
         // "Feeling sick" is a body fact (HW19, health slice 1); slang and "sick of" are not (Research CR1).
-        let sickOf = Self.sickSlang.contains { lower.firstMatch(of: $0) != nil }
-        if words.contains(where: { symptoms.contains($0) && !($0 == "sick" && sickOf) }) || lower
-            .firstMatch(of: /\d\s*(?:mg|mcg)\b/) != nil
-            || lower.firstMatch(of: /\bbody\s?fat\b|\bbf\s*\d/) != nil
+        let sickOf = words.contains("sick") && Self.sickSlang.contains { lower.firstMatch(of: $0) != nil }
+        if words.contains(where: { symptoms.contains($0) && !($0 == "sick" && sickOf) })
+            || isDosed(lower)
+            || lower.firstMatch(of: Pattern.bodyFat) != nil
         {
             return true
         }
@@ -161,12 +164,13 @@ public enum PrivateFacts {
             return true
         }
         if words.contains(where: weighWords.contains) {
-            return !words.contains(where: kitchenUnits.contains) && !words.contains { $0.wholeMatch(of: /\d+g/) != nil }
+            return !words.contains(where: kitchenUnits.contains) && !words
+                .contains { $0.wholeMatch(of: Pattern.grams) != nil }
         }
         // A lone number with a body unit, or a bare decimal, and only day words: "182.4 this morning".
         let rest = words.filter { $0.first?.isNumber != true && !bodyUnits.contains($0) }
         let unitOrDecimal = words.contains(where: bodyUnits.contains) || words.contains { $0.contains(".") }
-            || words.contains { $0.wholeMatch(of: /\d+(?:\.\d+)?(?:lbs?|kgs?)/) != nil }
+            || words.contains { $0.wholeMatch(of: Pattern.joinedUnit) != nil }
         return unitOrDecimal && rest.allSatisfy(dayWords.contains)
     }
 
@@ -194,11 +198,12 @@ public enum PrivateFacts {
     /// without a day word ("is 82.4 good?", "how's 76 looking?"); with none logged, a decimal beside a body word
     /// ("my weight is 82.4"). A number with another unit after it stays plain, read on the raw phrase ("85% done").
     static func isBareWeight(_ lower: String, lastWeightKg: Double?) -> Bool {
+        guard hasDigit(lower) else { return false }
         // A price is never his weight, per pound or not ("chicken $1.29/lb"; Research US3), and nor is a number that
         // names something ("room 82", "bus 76", "#80"; QA low on 0ai).
-        let text = withoutTimes(lower).replacing(/[$£€₹¥]\s?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*[a-z]+)?/, with: " ")
+        let text = withoutTimes(lower).replacing(Pattern.price, with: " ")
             .replacing(namedNumber, with: " ")
-        let numbers = text.matches(of: /(\d+(?:[.,]\d+)?)\s*(%|×|[a-z]+)?/).compactMap { match -> Double? in
+        let numbers = text.matches(of: Pattern.numberAndUnit).compactMap { match -> Double? in
             let unit = match.output.2.map(String.init)
             guard unit.map({ !otherUnits.contains($0) && !isCountNoun($0) }) ?? true,
                   var value = Double(match.output.1.replacingOccurrences(of: ",", with: ".")) else { return nil }
@@ -221,10 +226,49 @@ public enum PrivateFacts {
             return true
         }
         let bodyWord = words(text).contains(where: bodyWords.contains) || text.contains("body fat")
-        return bodyWord && text.firstMatch(of: /\d[.,]\d/) != nil
+        return bodyWord && text.firstMatch(of: Pattern.decimal) != nil
     }
 
     // MARK: Shared
+
+    /// The patterns, built once. Written where they are used, each is built again on every call, and the first read of
+    /// what is private asks about every title and text in the store (4.5 s on a season of training).
+    enum Pattern {
+        nonisolated(unsafe) static let spent = /\b(?:paid|spent|spend)\b/
+        nonisolated(unsafe) static let boughtFor = /\bbought\b.*\bfor\s+\d/
+        nonisolated(unsafe) static let dottedClock = /\b(?:at|by)\s+(?:[01]?\d|2[0-3])\.[0-5]\d\b/
+        nonisolated(unsafe) static let twoPlaces = /\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2}|\d+,\d{2}/
+        nonisolated(unsafe) static let vital = /\b(?:hrv|spo2)\b|\bbp\s*\d+\s*\/\s*\d+/
+        nonisolated(unsafe) static let dose = /\d\s*(?:mg|mcg)\b/
+        nonisolated(unsafe) static let bodyFat = /\bbody\s?fat\b|\bbf\s*\d/
+        nonisolated(unsafe) static let grams = /\d+g/
+        nonisolated(unsafe) static let joinedUnit = /\d+(?:\.\d+)?(?:lbs?|kgs?)/
+        nonisolated(unsafe) static let price = /[$£€₹¥]\s?\d[\d,]*(?:\.\d+)?(?:\s*\/\s*[a-z]+)?/
+        nonisolated(unsafe) static let numberAndUnit = /(\d+(?:[.,]\d+)?)\s*(%|×|[a-z]+)?/
+        nonisolated(unsafe) static let decimal = /\d[.,]\d/
+        nonisolated(unsafe) static let clock = /\b\d{1,2}:\d{2}\s*(?:am|pm)?|\b\d{1,2}\s*(?:am|pm)\b/
+        nonisolated(unsafe) static let hour = /\d{1,2}(?:am|pm)/
+        nonisolated(unsafe) static let forReps =
+            /\b\d{1,3}(?:[.,]\d+)?\s*(?:kg|kgs|lb|lbs)?\s*(?:for|by)\s*\d{1,2}\s*reps?\b/
+        nonisolated(unsafe) static let reps = /\b\d{1,2}\s*reps?\b/
+    }
+
+    /// Whether any character is a number at all: false means no pattern that needs a digit can match.
+    static func hasDigit(_ text: String) -> Bool {
+        var isASCII = true
+        for byte in text.utf8 {
+            if byte >= 0x30, byte <= 0x39 {
+                return true
+            }
+            isASCII = isASCII && byte < 0x80
+        }
+        return !isASCII && text.contains(where: \.isNumber)
+    }
+
+    /// "20 mg", "5mcg".
+    static func isDosed(_ lower: String) -> Bool {
+        hasDigit(lower) && lower.firstMatch(of: Pattern.dose) != nil
+    }
 
     /// The words of a phrase: letters and digits, with "." and "," kept inside numbers.
     static func words(_ lower: String) -> [String] {
@@ -240,12 +284,12 @@ public enum PrivateFacts {
 
     /// The phrase with clock times taken out ("7:30", "3pm", "11 am"), so a time is never an amount.
     static func withoutTimes(_ lower: String) -> String {
-        lower.replacing(/\b\d{1,2}:\d{2}\s*(?:am|pm)?|\b\d{1,2}\s*(?:am|pm)\b/, with: " ")
+        hasDigit(lower) ? lower.replacing(Pattern.clock, with: " ") : lower
     }
 
     /// A number that is an amount, not a clock time ("3pm", "7:30" are times).
     static func isAmount(_ word: String) -> Bool {
-        word.first?.isNumber == true && word.wholeMatch(of: /\d{1,2}(?:am|pm)/) == nil
+        word.first?.isNumber == true && word.wholeMatch(of: Pattern.hour) == nil
     }
 
     /// The phrase with its set notation taken out ("82.5 x 8", "5x5", "80 for 8", "5 reps"), so the rest is still
@@ -267,16 +311,14 @@ public enum PrivateFacts {
     )
 
     static func withoutNotation(_ lower: String) -> String {
+        guard hasDigit(lower) else { return lower }
         let crossed = lower.replacing(setBesideFor, with: " ").replacing(setRegex, with: " ")
         // "for" and "by" are a set only with reps after, or a lift named: "bench 80 for 8", "80 for 8 reps".
         // "weighed 82 kg for 3 days" is not (QA on #644).
         let lifted = words(crossed).contains(where: liftNames.contains)
         let forms = lifted ? crossed.replacing(forSetRegex, with: " ")
-            : crossed.replacing(
-                /\b\d{1,3}(?:[.,]\d+)?\s*(?:kg|kgs|lb|lbs)?\s*(?:for|by)\s*\d{1,2}\s*reps?\b/,
-                with: " "
-            )
-        return forms.replacing(/\b\d{1,2}\s*reps?\b/, with: " ")
+            : crossed.replacing(Pattern.forReps, with: " ")
+        return forms.replacing(Pattern.reps, with: " ")
     }
 
     static func isNumberWord(_ word: String) -> Bool {
