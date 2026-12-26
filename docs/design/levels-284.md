@@ -28,7 +28,7 @@ Builds on `landings-283.md` (places, v5 shell) and `shell-contract-283.md` (diff
 
 - Rows split the 364 pt block by rank weights 1.7, 1.3, 1.08, 1, 0.94, 0.88, 0.84 (normalised), so the block is
   always full, the first row is always the biggest, and no two rows are equal.
-- Title size = 0.36 x row height, clamped 17 to 34 pt; first row bold in the room colour mixed 58% with ink
+- Title size = 0.36 x row height, clamped 17 to 34 pt; first row bold in 58% room colour and 42% ink (the board's `color-mix`)
   (so the three biggest words, Title, Door title, first row, never share a colour); others ink unless a state
   colour applies (done green, late or thirsty wine, best and new gold, planned or automatic slate).
 - Value right-aligned in Outfit Light at 0.82 x the title size, unit at half size. Money always "about".

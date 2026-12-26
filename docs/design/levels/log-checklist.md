@@ -47,7 +47,7 @@ Checked on Oct 28 against master. This is for Builder B. The contract is sheet 2
    - **Private**: "Locked", caption "Private notes never leave the phone". **A count only:** one row, "3 private notes", with the sub "Unlock to read". The shell version today lists a "Private note" row with its time for each private note, which says when he wrote them. Show the count only
    - **Archive**: "24 put away", caption "Archived words leave the wall". The value is the month it was put away
 7. Row colors follow sheet 284:
-   - the first row is bold, in the Log's violet mixed 58% with ink;
+   - the first row is bold, in the Log's violet at 58% with 42% ink;
    - due today or late is wine;
    - from Tess is Tess blue;
    - pinned until a date is gold.

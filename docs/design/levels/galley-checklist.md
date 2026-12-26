@@ -17,7 +17,7 @@ Builder A's `ios/deck-levels` already has the shared pieces: the shell's level 2
 
 ## Each door (level 1)
 
-The first row is bold, in the room color mixed 58% with ink. The others are ink unless a state applies: goes out today or low is wine, new is gold. Values are Outfit Light at 0.82 of the title size, with the unit at half the value's size. A sub line shows only on rows taller than 40 pt.
+The first row is bold, in the room color at 58% with 42% ink. The others are ink unless a state applies: goes out today or low is wine, new is gold. Values are Outfit Light at 0.82 of the title size, with the unit at half the value's size. A sub line shows only on rows taller than 40 pt.
 
 1. **Tonight**
    - Line: "Tacos, 25 min, you have all 8". Caption: "Swipe a ticket up for its next page"
