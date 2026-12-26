@@ -163,12 +163,16 @@ public struct PyramidTerms: Sendable, Equatable {
     @MainActor
     public static func walled(_ text: String, now: Date, calendar: Calendar, store: ObjectStore) -> PyramidTerms? {
         let lastKg = BodyWeight.lastKg(in: store)
-        return walled(text, now: now, calendar: calendar) { piece in
-            looksLikeClaudeKey(piece) || SecretWords.mentions(piece)
-                || PrivateFacts.isMoneyShaped(piece) || PrivateFacts.isBodyShaped(piece, lastWeightKg: lastKg)
-                || PrivateFacts.isCalorieShaped(piece)
-                || ObjectPrivacy.isPrivateTitle(piece, lastWeightKg: lastKg)
-                || ObjectPrivacy.containsPrivateWord(piece, in: store)
-        }
+        return walled(text, now: now, calendar: calendar) { isWalled($0, lastWeightKg: lastKg, store: store) }
+    }
+
+    /// The store's wall on one ask or one word.
+    @MainActor
+    static func isWalled(_ piece: String, lastWeightKg lastKg: Double?, store: ObjectStore) -> Bool {
+        looksLikeClaudeKey(piece) || SecretWords.mentions(piece)
+            || PrivateFacts.isMoneyShaped(piece) || PrivateFacts.isBodyShaped(piece, lastWeightKg: lastKg)
+            || PrivateFacts.isCalorieShaped(piece)
+            || ObjectPrivacy.isPrivateTitle(piece, lastWeightKg: lastKg)
+            || ObjectPrivacy.containsPrivateWord(piece, in: store)
     }
 }

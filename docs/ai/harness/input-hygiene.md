@@ -84,8 +84,12 @@ fetch result in her replies, and on a resume the blocks the earlier rounds were 
 and every notebook command but `view` hear `RunProvenance.refusal`; a write he keeps or not still lands as a ghost row.
 A room asked through `ask_agent` starts from what Tess had read, so after a page its own `remember` and notebook
 writes are refused too, and its report is not kept as an episode. The run's reading is saved on
-`TessRunState.reading`, so its digest (H6) is learned from only when no page was read. Not counted yet: page text that
-arrives through a tool rather than a search or fetch block (QA on #1500).
+`TessRunState.reading`, so its digest (H6) is learned from only when no page was read.
+
+Page text that arrives through a tool counts too: a room's report carries what the room read back to Tess (and a
+report or reflection made after a page is not kept as an episode), a tool result holding a `<page>` block is a page
+read, and a resume keeps what the checkpoint says was read. Not covered: a recipe saved from a link does not record
+that, so its words read back as the store's own; marking it needs a field on the recipe.
 
 Tuning rules, as the shipped tuner already has them: move toward right answers, cost is never an input, and a wall is
 never loosened by a tuner.
