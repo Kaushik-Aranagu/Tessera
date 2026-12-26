@@ -10,7 +10,7 @@ import TesseraCore
 @MainActor
 public enum RoomJob {
     /// The tools the job sends; no screen place offers them (they are not a place's call).
-    public static let toolNames = ["patchRoom", "startTracking", "logThing"]
+    public static let toolNames = ["patchRoom", "startTracking", "logThing", "changeKeeps"]
     /// The most entries one sentence may add ("two coffees, one at eight and one at ten").
     static let maxLogged = 10
 
@@ -20,6 +20,8 @@ public enum RoomJob {
         case tracking(OpRecord, StartTracking.Output)
         /// Entries added to, or things changed in, a kind he already keeps; Undo takes them all back.
         case logged([OpRecord], [LogThing.Output])
+        /// What a kind of his keeps was changed.
+        case keeping(OpRecord, ChangeKeeps.Output)
         /// She answered in words and changed nothing.
         case said(String)
         /// Tess's words, an offer when the rules allow a nearest thing, or a part queued for the next install.
@@ -35,10 +37,12 @@ public enum RoomJob {
     he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
     date field named Last and what was done (Last watered). Put anything he already told you in first.
     - Something that happened to, or belongs in, a kind he already has: call logThing, once for each.
+    - What a kind he already has should keep about each one (note the size too, stop asking for the kind): call \
+    changeKeeps once. A field can't be renamed yet, so say that if he asks.
     - How the room looks or what it shows: call patchRoom once.
     - A question, or something you can't tell: answer in one short sentence and call nothing.
     Never make a kind for money, health, workouts, recipes, groceries, tasks, notes or routines: the app has a room for \
-    each, so say which one.
+    each, so say which one. For money or health, answer with exactly this and nothing else: \(StartTracking.wallLine)
     For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the kit and \
     the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
     call patchRoom with the part he named so it can be queued. Lines have no full stop at the end. Never write money.
@@ -189,6 +193,7 @@ public enum RoomJob {
             let step: Step = switch first.name {
             case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
             case "logThing": log(answer.calls.filter { $0.name == first.name }, engine: engine, pending: pending)
+            case "changeKeeps": keep(first, sentence: sentence, engine: engine, pending: pending)
             default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
             }
             switch step {
@@ -230,6 +235,15 @@ public enum RoomJob {
             try RoomPatcher.settle(engine)
             let made = try engine.perform(action, by: .tess, pending: pending)
             return .tracking(made.record, made.output)
+        }
+    }
+
+    private static func keep(_ call: Call, sentence: String, engine: ActionEngine, pending: Bool) -> Step {
+        attempt {
+            let action = try TessTools.changeKeepsAction(arguments(call), sentence: sentence)
+            try RoomPatcher.settle(engine)
+            let done = try engine.perform(action, by: .tess, pending: pending)
+            return .keeping(done.record, done.output)
         }
     }
 

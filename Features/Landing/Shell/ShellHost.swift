@@ -249,6 +249,8 @@ struct RootShellHost: View {
         let current = navigator.route.room
         if let driver = self.driver(current) {
             flips[current] = driver.flip
+            // A room he made reads only the page that is open.
+            (driver as? ChartRoomDriver)?.navigator = navigator
             rooms[current] = driver.content(model: model, scheme: scheme)
         }
         return RootShellContent(rooms: rooms, flips: flips)
@@ -297,6 +299,8 @@ struct RootShellHost: View {
         } else {
             BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                // She waits behind the keyboard while he types in the room itself (sheet 399).
+                .ignoresSafeArea((driver as? ChartRoomDriver)?.chart.typed == nil ? [] : .keyboard, edges: .bottom)
         }
     }
 

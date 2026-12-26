@@ -13,8 +13,8 @@ extension TessTools {
         ]))
     }
 
-    static var startTracking: Tool {
-        let field = TessSchema.object([
+    private static var fieldSchema: TessSchema {
+        .object([
             ("name", .string("A short name, sentence case, e.g. Cups or Last watered")),
             ("kind", .choice(TrackedKind.fieldKinds.map(\.rawValue), "text, number, bool (yes or no), date or choice")),
             ("unit", .string("For a number: its unit, e.g. min, mi or oz; empty otherwise")),
@@ -23,6 +23,9 @@ extension TessTools {
                               "For a number: total when it adds up (cups, miles), average for a rating; none otherwise")),
             ("word", .string("The one word of his sentence that names it, exactly as he said it; empty when none does")),
         ])
+    }
+
+    static var startTracking: Tool {
         let first = TessSchema.object([
             ("title", .string("Its name, e.g. Fern or Flat white; empty when he gave none")),
             ("values", valuesSchema),
@@ -38,7 +41,7 @@ extension TessTools {
                 ("shape", .choice(TrackedShape.allCases.map(\.rawValue),
                                   "entries for moments that add up (a coffee, a run, a mood); things for what stays and "
                                       + "changes (a plant, a film, a tool)")),
-                ("fields", .array(field)),
+                ("fields", .array(fieldSchema)),
                 ("first", .array(first)),
                 ("glyph", .choice(RoomKit.glyphs, "The symbol nearest to it")),
                 ("color", .choice(RoomKit.madeColors, "The color nearest to it in meaning")),
@@ -64,16 +67,44 @@ extension TessTools {
         }
     }
 
-    static func startTrackingAction(_ args: [String: Any], sentence: String?) throws -> StartTracking {
-        let shape = try TrackedShape(rawValue: args.string("shape"))
-        guard let shape else { throw TessToolError("shape is things or entries") }
-        let fields = try (args["fields"] as? [[String: Any]] ?? []).map { raw -> TrackedField in
-            guard let kind = try FieldKind(rawValue: raw.string("kind")) else { throw TessToolError("a field's kind is wrong") }
+    static var changeKeeps: Tool {
+        Tool(
+            name: "changeKeeps",
+            description: "Change what a kind of thing he made keeps about each one: add a field, take one out, or put "
+                + "one back. What he already said for a field stays with it",
+            input: .object([
+                ("kind", .string("The kind, as listed, e.g. Coffee")),
+                ("add", .array(fieldSchema)),
+                ("out", .array(.string("The name of a field to take out"))),
+                ("back", .array(.string("The name of a field he took out before, to put back"))),
+            ])
+        ) { args, call in
+            let action = try changeKeepsAction(args, sentence: nil)
+            return try tracked { try [call.perform(action)] }
+        }
+    }
+
+    static func changeKeepsAction(_ args: [String: Any], sentence: String?) throws -> ChangeKeeps {
+        try ChangeKeeps(kind: args.string("kind"), add: fields(args["add"]), out: args["out"] as? [String] ?? [],
+                        back: args["back"] as? [String] ?? [], sentence: sentence)
+    }
+
+    private static func fields(_ raw: Any?) throws -> [TrackedField] {
+        try (raw as? [[String: Any]] ?? []).map { raw -> TrackedField in
+            guard let kind = try FieldKind(rawValue: raw.string("kind")) else {
+                throw TessToolError("a field's kind is wrong")
+            }
             return try TrackedField(name: raw.string("name"), kind: kind, unit: raw["unit"] as? String,
                                     options: raw["options"] as? [String] ?? [],
                                     reads: (raw["reads"] as? String).flatMap(TrackedField.Reads.init) ?? .none,
                                     word: raw["word"] as? String)
         }
+    }
+
+    static func startTrackingAction(_ args: [String: Any], sentence: String?) throws -> StartTracking {
+        let shape = try TrackedShape(rawValue: args.string("shape"))
+        guard let shape else { throw TessToolError("shape is things or entries") }
+        let fields = try fields(args["fields"])
         let first = try (args["first"] as? [[String: Any]] ?? []).map { raw in
             try TrackedEntry(title: raw["title"] as? String ?? "", values: values(raw["values"]))
         }

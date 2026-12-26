@@ -143,7 +143,7 @@ public enum DayStory {
         // Dishes: a count in the sink, never a line in the day.
         "addDishes", "washDishes",
         // His own kinds: what he tracks shows in its room, never as a line in the day.
-        "startTracking", "logThing",
+        "startTracking", "logThing", "changeKeeps",
     ]
 
     /// Actions with their own fold rule (the rest are workout, own-line or dropped).

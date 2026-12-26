@@ -111,6 +111,55 @@ struct VoiceSlot: View {
     }
 }
 
+/// The line he types (sheet 399): right above the keyboard, with Go as its return key. The keyboard going down any other
+/// way keeps his words.
+struct TypingLine: View {
+    let model: ChartRoomModel
+    let accent: Color
+
+    static let top: CGFloat = 436
+
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("What to keep track of", text: line, prompt: prompt, axis: .vertical)
+            .font(.custom("Newsreader", size: 20, relativeTo: .body).italic())
+            .foregroundStyle(Theme.Colors.ink)
+            .tint(accent)
+            .lineLimit(1 ... 3)
+            .submitLabel(.go)
+            .focused($focused)
+            .onSubmit { model.go() }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .frame(width: VoiceSlot.frame.width, alignment: .topLeading)
+            .onAppear { focused = true }
+            .onChange(of: focused) { was, now in
+                if was, !now {
+                    model.putDown()
+                }
+            }
+            .accessibilityIdentifier("chart.typing")
+    }
+
+    private var prompt: Text {
+        Text(MadeRoomPages.sentence(model.sayObject)).foregroundStyle(Theme.Colors.inkTertiary)
+    }
+
+    /// A line that wraps takes Return as a new line, so Return's own line break is what sends.
+    private var line: Binding<String> {
+        Binding {
+            model.typed ?? ""
+        } set: { new in
+            guard model.typed != nil else { return }
+            let read = AskDraft.read(old: model.typed ?? "", new: new)
+            model.typed = read.text
+            if read.send {
+                model.go()
+            }
+        }
+    }
+}
+
 /// Where a word of his sits on screen, so it can leave from there.
 struct SaidWordFrames: PreferenceKey {
     static let defaultValue: [String: Anchor<CGRect>] = [:]

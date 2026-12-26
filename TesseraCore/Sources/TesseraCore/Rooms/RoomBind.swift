@@ -11,6 +11,8 @@ public struct RoomBind {
         public let title: String
         /// Field values by field key, as the store holds them.
         public let values: [String: FieldValue]
+        /// It shows by its label only, so nothing else about it is said.
+        public var isPrivate = false
 
         public func number(_ key: String) -> Double? {
             if case let .number(value)? = values[key] {
@@ -53,8 +55,8 @@ public struct RoomBind {
                     values[field.key] = value
                 }
             }
-            let shown = ObjectPrivacy.shownLabel(of: object, in: store, classes: labelClasses) ?? object.title
-            return Row(id: object.id, title: shown, values: values)
+            let label = ObjectPrivacy.shownLabel(of: object, in: store, classes: labelClasses)
+            return Row(id: object.id, title: label ?? object.title, values: values, isPrivate: label != nil)
         }
         if let sort = part.text("sort") {
             rows = ranked(rows, by: sort)
