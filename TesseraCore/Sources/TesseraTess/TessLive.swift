@@ -68,9 +68,19 @@ public final class TessLive {
 
     /// Asks Tess and waits for her whole answer. Writes land as ghost rows (pending) she reports in `records`.
     public func ask(_ phrase: String, about: [ObjectRecord] = [], screen: String? = nil) async -> Answer {
+        await collect(run.ask(phrase, about: about, screen: screen))
+    }
+
+    /// The same from where he is: the frame says what is on screen and what "this" means, so the calls that fit the
+    /// screen are offered and a short command about the thing in focus runs with no model.
+    public func ask(_ phrase: String, frame: TessFrame) async -> Answer {
+        await collect(run.ask(phrase, frame: frame))
+    }
+
+    private func collect(_ events: AsyncStream<TessRunEvent>) async -> Answer {
         var answer = Answer()
         var ghosts: [UUID] = []
-        for await event in run.ask(phrase, about: about, screen: screen) {
+        for await event in events {
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
@@ -106,6 +116,13 @@ public final class TessLive {
     /// As a capture the Ask bar already lands: ghost rows dry, the line is shown, Undo takes them back.
     public func capture(_ phrase: String, about: [ObjectRecord] = [], screen: String? = nil) async -> TessCapture {
         let answer = await ask(phrase, about: about, screen: screen)
+        return TessCapture(records: answer.records, line: answer.line, source: .claude)
+    }
+
+    /// A capture from the frame; with no frame (something covers the shell) it is a plain ask.
+    public func capture(_ phrase: String, frame: TessFrame?) async -> TessCapture {
+        guard let frame else { return await capture(phrase) }
+        let answer = await ask(phrase, frame: frame)
         return TessCapture(records: answer.records, line: answer.line, source: .claude)
     }
 }

@@ -50,7 +50,7 @@ public enum ElementCatalog {
                                                 CallInput("leadMinutes", from: .asked, required: false)],
                                        reaction: .tessLine)
     static let planWalk = ElementCall("createTask", phrases: ["walk", "go out"],
-                                      inputs: [CallInput("title", from: .asked, required: false),
+                                      inputs: [CallInput("title", from: .asked),
                                                CallInput("startsAt", from: .window, required: false)],
                                       reaction: .tessLine)
 
