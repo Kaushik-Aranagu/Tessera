@@ -168,7 +168,7 @@ extension ChartRoomModel {
             let change = ChangeKeeps(kind: kind, out: out ? [key] : [], back: out ? [] : [key])
             let done = try engine.perform(change, by: .user)
             reload()
-            cue.play(.selection)
+            tick()
             // The landing's own receipt is a level up, so Tess's line says it here, with Undo.
             TessVoice.shared.say(done.output.say, takeBack: { [weak self] in
                 engine.undo(done.record)

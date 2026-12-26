@@ -117,6 +117,11 @@ final class ChartRoomModel {
     private(set) var heard = ""
     /// One light tick as a ghost sets.
     private(set) var cue = HapticCue()
+    /// One light tick, for a change made outside a sentence.
+    func tick() {
+        cue.play(.selection)
+    }
+
     /// How many of the canned sentences have set (the next one is `canned[cursor]`).
     private(set) var cursor: Int
     /// The place he pointed at (sheet 360): a tap on a filled place picks it for 30 s. Writes nothing.
