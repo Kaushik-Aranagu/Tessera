@@ -96,6 +96,28 @@ struct TessScreenMapTests {
         #expect(ToolPicker.pick("start this", frame: frame).bound?.object == routine.id)
     }
 
+    @Test func bridgesSixScenePlacesEachSayOnlyTheirOwn() throws {
+        let model = model()
+        let task = try #require(try model.engine.perform(CreateTask(title: "Pack the charger"), by: .user).output)
+        let screen = BridgeRoomContent().screen(for: .landing("bridge"), state: RoomState())
+        let thing = TessShown(id: "thing", object: task.id, name: "Pack the charger")
+        let places: [Place] = [.title, .switcher, .keystone, .widget, .dial, .actionWord]
+        func count(_ hook: TessRoomHook) -> [Place: Int] {
+            let frame = map(model, screen, route: .landing("bridge"), hook: hook).frame
+            return Dictionary(uniqueKeysWithValues: places.map { place in
+                (place, ElementPlace(rawValue: place.rawValue).flatMap { frame.element($0)?.items.count } ?? 0)
+            })
+        }
+        let shown = count(TessRoomHook(scenes: [.widget: [thing]]))
+        #expect(shown[.widget] == 1)
+        #expect(shown.filter { $0.key != .widget }.values.allSatisfy { $0 == 0 })
+        let keystone = count(TessRoomHook(keystone: [thing]))
+        #expect(keystone[.keystone] == 1, "keystone fills the keystone place")
+        #expect(keystone.filter { $0.key != .keystone }.values.allSatisfy { $0 == 0 }, "and no other scene")
+        let both = count(TessRoomHook(keystone: [thing], scenes: [.widget: [thing]]))
+        #expect(both[.keystone] == 1 && both[.widget] == 1 && both.values.reduce(0, +) == 2)
+    }
+
     @Test func aFreshTouchIsWhatThisMeans() throws {
         let model = model()
         let note = try #require(try model.engine.perform(CreateNote(body: "milk run"), by: .user).output)
