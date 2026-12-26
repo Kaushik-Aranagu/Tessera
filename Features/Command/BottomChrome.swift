@@ -518,7 +518,7 @@ struct BottomChrome: View {
             withTesseraAnimation(reduceMotion: reduceMotion) { setAsk = asked }
         } else if let lift {
             withTesseraAnimation(reduceMotion: reduceMotion) { liftAsk = lift }
-        } else {
+        } else if !answer.isEmpty { // Empty: the room he is in took it and answers there.
             say(answer, capture: isQuestion ? nil : model.pendingCapture?.id)
         }
     }

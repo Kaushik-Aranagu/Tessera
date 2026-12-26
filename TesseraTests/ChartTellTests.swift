@@ -1,0 +1,170 @@
+import Foundation
+@testable import Tessera
+import TesseraCore
+import TesseraTess
+import Testing
+
+/// The Chart room on what he really says: a free sentence, her answer as a ghost that dries, and every way it can end.
+/// The listener here plays her part through the same engine actions, so nothing is sent anywhere.
+@MainActor
+struct ChartTellTests {
+    @MainActor
+    private final class Rig {
+        let app = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext, launchDefaults: .testSuite())
+        var lines: [String] = []
+        var undo: (() -> Void)?
+        var sent: [(sentence: String, room: String)] = []
+        lazy var room = ChartRoomModel(defaults: nil, drying: .seconds(30)) { [unowned self] text, undo in
+            lines.append(text)
+            self.undo = undo
+        }
+
+        init(_ answer: @escaping @MainActor (ActionEngine) throws -> TessLive.RoomAnswer) {
+            room.attach(app.engine)
+            room.listener = { [unowned self] sentence, name, _ in
+                sent.append((sentence, name))
+                return (try? answer(app.engine)) ?? .init(result: .noAnswer)
+            }
+        }
+    }
+
+    private static func coffee(_ engine: ActionEngine) throws -> TessLive.RoomAnswer {
+        let done = try engine.perform(StartTracking(
+            kind: "Coffee", title: "Coffee", shape: .entries,
+            fields: [TrackedField(name: "Cups", kind: .number, reads: .total)],
+            first: [TrackedEntry(title: "Flat white", values: ["Cups": "2"])],
+            room: ChartRoomModel.blank.name, sentence: "I want to keep track of my coffee"
+        ), by: .tess, pending: true)
+        return .init(result: .tracking(done.record, done.output))
+    }
+
+    private func kinds(_ rig: Rig) -> [String] {
+        rig.app.engine.store.allClasses().filter { $0.systemKey == nil }.map(\.name)
+    }
+
+    @Test func somethingNewTakesShapeAsAGhostThenSets() async {
+        let rig = Rig(Self.coffee)
+        let room = rig.room
+        #expect(room.sayObject == "what to keep track of")
+        #expect(room.tell("I want to keep track of my coffee"))
+        #expect(room.isThinking && room.heard == "I want to keep track of my coffee")
+        await room.told()
+        #expect(rig.sent.map(\.room) == ["Chart room"])
+        #expect(!room.isThinking && room.pending != nil && !room.ghostPlaces.isEmpty)
+        room.tapGhost()
+        #expect(room.pending == nil && room.phase == .live)
+        #expect(room.nodes[.title] == [.title(id: "title", text: "Coffee")])
+        guard case let .number(_, value, _, _)? = room.nodes[.keystone]?.first else {
+            Issue.record("the room leads with his cups")
+            return
+        }
+        #expect(value == "2")
+        #expect(rig.lines == ["Coffee, made"])
+        #expect(kinds(rig).contains("Coffee"))
+    }
+
+    @Test func undoTakesTheKindTheEntryAndTheRoomBack() async throws {
+        let rig = Rig(Self.coffee)
+        rig.room.reduceMotionForTests = true
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        try #require(rig.undo)()
+        #expect(rig.room.document.parts.isEmpty)
+        #expect(!kinds(rig).contains("Coffee"))
+    }
+
+    @Test func touchingHisWordsWhileItDriesLeavesNothing() async {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.touchWords()
+        #expect(rig.room.pending == nil && rig.room.document.parts.isEmpty)
+        #expect(!kinds(rig).contains("Coffee"))
+        #expect(rig.room.retry == "I want to keep track of my coffee")
+    }
+
+    @Test func stopWhileSheThinksDropsHerAnswer() async {
+        let rig = Rig { _ in .init(result: .said("Too late")) }
+        rig.room.tell("Something long")
+        #expect(rig.room.tell("stop"))
+        await rig.room.told()
+        #expect(!rig.room.isThinking && rig.room.note == nil && rig.room.pending == nil)
+        #expect(rig.room.retry == "Something long")
+        #expect(rig.lines == ["Stopped, nothing changed"])
+    }
+
+    @Test func whenClaudeIsOutOfReachHerLineSaysWhyAndHisWordsStay() async {
+        let rig = Rig { _ in .init(result: .noAnswer, failure: .noKey) }
+        rig.room.tell("Track my coffee")
+        await rig.room.told()
+        #expect(rig.room.note?.line.hasPrefix("No Claude key yet") == true)
+        #expect(rig.room.retry == "Track my coffee" && rig.room.document.parts.isEmpty)
+    }
+
+    @Test func theSayWordOpensHerEarsAndNeverPlaysPlants() {
+        let rig = Rig { _ in .init(result: .noAnswer) }
+        var opened = 0
+        rig.room.openEars = { opened += 1 }
+        rig.room.saySomething()
+        #expect(opened == 1 && rig.room.pending == nil && rig.sent.isEmpty)
+    }
+
+    @Test func withNobodyListeningTheSentenceGoesTheUsualWay() {
+        let room = ChartRoomModel(data: DemoRoomData(), defaults: nil)
+        #expect(!room.tell("Buy milk"))
+    }
+
+    // MARK: Reading his things
+
+    private func doc(_ parts: [ChartPart]) -> ChartDoc {
+        var doc = ChartDoc(name: "Chart room", color: "olive")
+        doc.parts = parts
+        return doc
+    }
+
+    @Test func theLastOneIsTheNewestAndTwoWithOneNameStayTwo() {
+        let items = [(1.0, 1.5), (3.0, 2.0), (2.0, 1.0)].map { when, cups in
+            BoundItem(name: "Coffee", fields: ["cups": cups, "daysSince(when)": 0], object: UUID(),
+                      moments: ["when": when])
+        }
+        let list = ChartPart(id: "recent", kind: .list, place: "widget",
+                             props: ["big": .text("cups"), "sort": .text("-when")], bind: "Coffee")
+        guard case let .list(_, rows)? = PartResolver.node(list, in: doc([list]), data: { _ in items }) else {
+            Issue.record("a list")
+            return
+        }
+        #expect(rows.map(\.big) == ["2", "1", "1.5"])
+        #expect(Set(rows.map(\.id)).count == 3)
+        let line = ChartPart(id: "line", kind: .line, place: "switcher",
+                             props: ["text": .text("Last one, {cups}")], bind: "Coffee")
+        #expect(PartResolver.node(line, in: doc([line, list]), data: { _ in items })
+            == .line(id: "line", text: "Last one, 2"))
+    }
+
+    @Test func anEntryWithNoNumberNeverDragsTheAverageDown() {
+        let part = ChartPart(id: "n", kind: .number, place: "keystone",
+                             props: ["agg": .text("avg"), "field": .text("score")], bind: "Film")
+        let items = [BoundItem(name: "A", fields: ["score": 7]), BoundItem(name: "B", fields: ["score": 8]),
+                     BoundItem(name: "C")]
+        #expect(PartResolver.aggregate(part, bound: items) == "7.5")
+    }
+
+    @Test func aKindOfTwoWordsKeepsBoth() {
+        #expect(RoomWalls.className(of: "Dog walk where days > 3") == "Dog walk")
+        #expect(PartResolver.bind(of: "write Dog walk.lastDone") == "Dog walk")
+        #expect(RoomWalls.refusesWrite("write Spend.amount"))
+        #expect(RoomWriteField.done("lastWatered") == "watered" && RoomWriteField.done("lastWashedDown") == "washed down")
+    }
+
+    @Test func aCountReadsEveryOneOfThem() async throws {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        for _ in 0 ..< 30 {
+            _ = try rig.app.engine.perform(LogThing(kind: "Coffee", values: ["Cups": "1"]), by: .user)
+        }
+        #expect(rig.room.data.items("Coffee").count == 31)
+    }
+}

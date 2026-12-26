@@ -328,6 +328,12 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(3))
             }
         #endif
+        // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
+        if tessScreen.hear?(phrase) == true {
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return ""
+        }
         if let routed = routedWrite(phrase) {
             lastAnswerSource = nil
             return routed
@@ -348,6 +354,20 @@ final class AppModel {
         lastAnswerSource = result.source
         return land(result)
     }
+
+    /// A sentence said in a room he builds: "Asking Claude." shows while it may really be asked, and Cancel stops it.
+    func tellRoom(_ sentence: String, room: String, picked: String?) async -> TessLive.RoomAnswer {
+        guard let live = tessLive else { return .init(result: .noAnswer) }
+        isAskingClaude = asksClaude
+        defer { isAskingClaude = false }
+        let ask = Task { await live.tell(sentence, room: room, picked: picked, now: AppClock.now) }
+        roomAsk = ask
+        defer { roomAsk = nil }
+        return await withTaskCancellationHandler { await ask.value } onCancel: { ask.cancel() }
+    }
+
+    /// The room's sentence in flight, so Cancel reaches it.
+    @ObservationIgnored private var roomAsk: Task<TessLive.RoomAnswer, Never>?
 
     /// Who answered the last Ask: Claude, or the phone's own routes (the grammar, the on-device model; nil for a
     /// routed write). Tess's sheet shows it as one small line under her reply.
@@ -832,6 +852,12 @@ extension AppModel {
 
     /// Cancel under "Asking Claude.": Core stops the call and the capture ends with "Cancelled".
     func cancelAskingClaude() {
+        if let roomAsk {
+            // The room stops itself when it is on screen; if he has left it, the ask still ends here.
+            _ = tessScreen.hear?("stop")
+            roomAsk.cancel()
+            return
+        }
         claudeFlags.cancelAsking()
         tessLive?.cancel()
     }

@@ -73,7 +73,7 @@ public struct RoomDocument: Codable, Equatable, Sendable {
     }
 
     /// "Plant" or "Plant where ..." is the class "Plant".
-    static func className(of bind: String) -> String {
+    public static func className(of bind: String) -> String {
         // A kind he made can be two words ("Board game"), so only " where " ends the name.
         let name = bind.range(of: " where ", options: .caseInsensitive).map { bind[..<$0.lowerBound] } ?? bind[...]
         return name.trimmingCharacters(in: .whitespaces)

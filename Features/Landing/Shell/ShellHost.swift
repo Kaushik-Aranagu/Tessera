@@ -33,9 +33,16 @@ protocol ShellRoomDriver: AnyObject {
     /// What Tess can't read off the room's rows by themselves: a row with a plain id, or a keystone the room draws
     /// itself (docs/ai/harness/tess-screen.md). A row whose id holds its object's id needs nothing here.
     var tessHook: TessRoomHook { get }
+    /// What he said to Tess on this room's landing. True when the room takes it (the Chart room builds itself from
+    /// it); false sends it the usual way.
+    func hear(_ sentence: String) -> Bool
 }
 
 extension ShellRoomDriver {
+    func hear(_: String) -> Bool {
+        false
+    }
+
     func scene(_: String) -> AnyView? {
         nil
     }
@@ -188,6 +195,7 @@ struct RootShellHost: View {
             .onDisappear {
                 model.tessScreen.read = nil
                 model.tessScreen.play = nil
+                model.tessScreen.hear = nil
             }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
@@ -298,6 +306,10 @@ struct RootShellHost: View {
                                  classes: model.classes, hook: hook, touch: model.tessScreen.touch)
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
+        model.tessScreen.hear = { sentence in
+            guard !onBridge, !ShellTess.isCovered(model), let driver = drivers[navigator.route.room] else { return false }
+            return driver.hear(sentence)
+        }
     }
 
     private func handle(_ intent: ShellIntent) {

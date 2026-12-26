@@ -21,6 +21,30 @@ extension ChartRoomModel {
         app.isSample || AppModel.isDemo || LaunchFlags.has("-resetChart")
     }
 
+    /// Free sentences go to Tess wherever she is live. The simulator's scripted room (`-resetChart`) and a demo keep
+    /// the canned ones, so nothing is sent from there.
+    static func listens(in app: AppModel) -> Bool {
+        app.tessLive != nil && !LaunchFlags.has("-resetChart")
+    }
+
+    /// Joins the room to her: the Say word opens the place he speaks and writes everywhere, and what he says there
+    /// comes back through `tell`.
+    func listen(in app: AppModel) {
+        guard listener == nil, Self.listens(in: app) else { return }
+        listener = { [weak app] sentence, room, picked in
+            guard let app else { return .init(result: .noAnswer) }
+            return await app.tellRoom(sentence, room: room, picked: picked)
+        }
+        openEars = { [weak app, weak self] in
+            guard let app else { return }
+            // A sentence that was stopped, or that never reached her, is there to send again.
+            if app.commandDraft.isEmpty, let again = self?.retry {
+                app.commandDraft = again
+            }
+            withTesseraAnimation(Theme.Motion.house) { app.isCommandExpanded = true }
+        }
+    }
+
     /// The one live model: kept on this iPhone (`chartRoom.document`), and `-resetChart` on the simulator starts blank.
     static func live() -> ChartRoomModel {
         let defaults = UserDefaults.standard
@@ -74,6 +98,7 @@ final class ChartRoomDriver: ShellRoomDriver {
 
     func content(model: AppModel, scheme _: ColorScheme) -> any RoomContent {
         chart.attach(model.engine, seedsPlants: ChartRoomModel.seeds(in: model))
+        chart.listen(in: model)
         chart.onSmile = { [weak soul = model.soul] in soul?.smileOnce() }
         chart.onSmileEnd = { [weak soul = model.soul] in soul?.smileEnds() }
         return DocumentRoom(nodes: chart.nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
@@ -91,6 +116,10 @@ final class ChartRoomDriver: ShellRoomDriver {
         default: break
         }
         return true
+    }
+
+    func hear(_ sentence: String) -> Bool {
+        chart.tell(sentence)
     }
 
     func entered(navigator: ShellNavigator) {

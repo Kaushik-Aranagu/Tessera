@@ -180,6 +180,8 @@ public enum RoomJob {
         var last = Result.noAnswer
         for _ in 0 ..< 2 {
             let answer = await ask(brain, request)
+            // He stopped it while she was thinking: nothing is written, whatever came back.
+            guard !Task.isCancelled else { return .noAnswer }
             guard let first = answer.calls.first else {
                 let text = answer.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 return text.isEmpty ? last : .said(text)
@@ -187,7 +189,7 @@ public enum RoomJob {
             let step: Step = switch first.name {
             case "startTracking": start(first, sentence: sentence, room: room, engine: engine, pending: pending)
             case "logThing": log(answer.calls.filter { $0.name == first.name }, engine: engine, pending: pending)
-            default: change(first, sentence: sentence, picked: picked, engine: engine, pending: pending)
+            default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
             }
             switch step {
             case let .done(result): return result
@@ -203,11 +205,13 @@ public enum RoomJob {
         return last
     }
 
-    private static func change(_ call: Call, sentence: String, picked: String?, engine: ActionEngine,
+    private static func change(_ call: Call, sentence: String, room: String, picked: String?, engine: ActionEngine,
                                pending: Bool) -> Step
     {
-        guard let patch = patch(from: call.input),
-              let outcome = try? RoomPatcher.apply(patch, sentence: sentence, picked: picked, engine: engine,
+        guard var patch = patch(from: call.input) else { return .done(.noAnswer) }
+        // The room he is in, whatever she called it: a slip in the name must never start another room.
+        patch.room = room
+        guard let outcome = try? RoomPatcher.apply(patch, sentence: sentence, picked: picked, engine: engine,
                                                    pending: pending) else { return .done(.noAnswer) }
         switch outcome {
         case let .applied(record, output): return .done(.applied(record, output))

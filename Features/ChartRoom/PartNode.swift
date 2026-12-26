@@ -74,6 +74,14 @@ struct BoundItem: Equatable, Sendable {
     var name: String
     var fields: [String: Double] = [:]
     var isPrivate = false
+    /// Which object it is: two coffees share a name, never an id. Nil reads as the name.
+    var object: UUID?
+    /// Its dates as moments, so a sort by a bare date ("-when") is newest first, not by whole days.
+    var moments: [String: Double] = [:]
+
+    var id: String {
+        object?.uuidString ?? name
+    }
 }
 
 /// The text rules every shown line keeps (spec section 4): no full stop at the end, at most 80 characters, cut on a
@@ -113,10 +121,18 @@ enum PartText {
         text = text.replacingOccurrences(of: "{count}", with: String(items.count))
         text = text.replacingOccurrences(of: "{top}", with: top?.name.lowercased() ?? "")
         for key in Set(items.flatMap(\.fields.keys)) {
-            let value = top?.fields[key].map { whole($0) } ?? ""
+            let value = top?.fields[key].map { figure($0) } ?? ""
             text = text.replacingOccurrences(of: "{\(key)}", with: value)
         }
         return text
+    }
+
+    /// A figure as he'd say it: "6", or one decimal when it has one ("1.5").
+    static func figure(_ value: Double) -> String {
+        let tenth = (value * 10).rounded() / 10
+        guard tenth != tenth.rounded() else { return whole(tenth) }
+        return tenth.formatted(.number.precision(.fractionLength(1)).grouping(.never)
+            .locale(Locale(identifier: "en_US")))
     }
 
     /// A whole number with no grouping noise: "6".
@@ -133,9 +149,11 @@ enum RoomWalls {
     ]
     static let body: Set<String> = ["workout", "set", "bodyWeight", "medicine", "dose", "meal", "calories"]
 
-    /// The class a bind names ("Plant", "Plant where days > 3": the first word).
+    /// The class a bind or a write names ("Plant", "Dog walk where days > 3", "Plant.lastWatered"): his own kinds can
+    /// have two words.
     static func className(of bind: String) -> String {
-        String(bind.split(whereSeparator: { $0 == " " || $0 == "." || $0 == "[" }).first ?? "")
+        String(RoomDocument.className(of: bind).split(whereSeparator: { $0 == "." || $0 == "[" }).first ?? "")
+            .trimmingCharacters(in: .whitespaces)
     }
 
     static func isWalled(_ bind: String) -> Bool {
@@ -145,9 +163,8 @@ enum RoomWalls {
 
     /// Money classes can never be written by a room.
     static func refusesWrite(_ reach: String) -> Bool {
-        let words = reach.split(separator: " ")
-        guard words.first == "write", words.count > 1 else { return false }
-        return money.map { $0.lowercased() }.contains(className(of: String(words[1])).lowercased())
+        guard reach.hasPrefix("write ") else { return false }
+        return money.map { $0.lowercased() }.contains(className(of: String(reach.dropFirst(6))).lowercased())
     }
 }
 
@@ -182,14 +199,21 @@ enum PartResolver {
     /// in a row).
     static func items(_ part: ChartPart, data: (String) -> [BoundItem], cap: Int) -> [BoundItem] {
         guard let bind = part.bind, !RoomWalls.isWalled(bind) else { return [] }
-        var items = data(bind)
-        if let sort = part.props.text("sort") {
-            let descending = sort.hasPrefix("-")
-            let key = sortKey(sort.trimmingCharacters(in: CharacterSet(charactersIn: "-+")))
-            items.sort { descending ? value($0, key) > value($1, key) : value($0, key) < value($1, key) }
-        }
+        let items = sorted(data(bind), by: part.props.text("sort"))
         let max = Int(part.props.number("max") ?? Double(cap))
         return Array(items.prefix(Swift.max(1, Swift.min(max, cap))))
+    }
+
+    /// "-daysSince(lastWatered)" is the longest wait first; a bare date ("-when") sorts by its moment, newest first.
+    static func sorted(_ items: [BoundItem], by sort: String?) -> [BoundItem] {
+        guard let sort else { return items }
+        let descending = sort.hasPrefix("-")
+        let raw = sort.trimmingCharacters(in: CharacterSet(charactersIn: "-+"))
+        let key = sortKey(raw)
+        func rank(_ item: BoundItem) -> Double {
+            (key == raw ? item.moments[key] : nil) ?? value(item, key)
+        }
+        return items.sorted { descending ? rank($0) > rank($1) : rank($0) < rank($1) }
     }
 
     private static func sortKey(_ raw: String) -> String {
@@ -198,7 +222,17 @@ enum PartResolver {
     }
 
     static func value(_ item: BoundItem, _ key: String) -> Double {
-        item.fields[key] ?? item.fields["daysSince(\(key))"] ?? 0
+        known(item, key) ?? 0
+    }
+
+    /// The value the item really has, or nil: something never watered has no number, not a 0.
+    private static func known(_ item: BoundItem, _ key: String) -> Double? {
+        item.fields[key] ?? item.fields["daysSince(\(key))"]
+    }
+
+    private static func big(_ item: BoundItem, _ field: String) -> String {
+        guard !field.isEmpty else { return PartText.whole(0) }
+        return known(item, field).map { PartText.figure($0) } ?? ""
     }
 
     /// The item the `top` modifier picks (the highest of its field), if the room has one.
@@ -250,8 +284,8 @@ enum PartResolver {
             let bigField = props.text("big") ?? ""
             let topField = top(in: doc, of: part, data: data)
             let rankedItems = list.map { item in
-                RankedItem(id: item.name, big: PartText.whole(value(item, bigField)), small: item.name,
-                           isTop: item.name == topField?.item.name && !item.isPrivate)
+                RankedItem(id: item.id, big: big(item, bigField), small: item.name,
+                           isTop: item.id == topField?.item.id && !item.isPrivate)
             }
             return part.kind == .row ? .row(id: part.id, items: rankedItems) : .list(id: part.id, items: rankedItems)
         case .stack, .grid:
@@ -292,24 +326,29 @@ enum PartResolver {
         guard part.bind != nil else { return nil }
         let agg = part.props.text("agg") ?? "count"
         let field = part.props.text("field") ?? ""
-        let values = bound.map { value($0, field) }
+        // Only what has a value counts, so one entry with nothing written never drags an average down.
+        let values = bound.compactMap { known($0, field) }
         switch agg {
-        case "sum": return PartText.whole(values.reduce(0, +))
-        case "avg": return values.isEmpty ? "0" : PartText.whole(values.reduce(0, +) / Double(values.count))
-        case "min": return PartText.whole(values.min() ?? 0)
-        case "max": return PartText.whole(values.max() ?? 0)
-        case "latest": return PartText.whole(values.last ?? 0)
+        case "sum": return PartText.figure(values.reduce(0, +))
+        case "avg": return values.isEmpty ? "0" : PartText.figure(values.reduce(0, +) / Double(values.count))
+        case "min": return PartText.figure(values.min() ?? 0)
+        case "max": return PartText.figure(values.max() ?? 0)
+        case "latest": return PartText.figure(values.last ?? 0)
         default: return String(bound.count)
         }
     }
 
     /// The item `{top}` names for a text part: its bind's item with the highest of the `top` modifier's field, else the
-    /// first item.
-    private static func lineTop(_: ChartPart, doc: ChartDoc, bound: [BoundItem],
+    /// first by its own sort or by the sort of the part beside it that shows the same class (Core's `RoomBind.fill`).
+    private static func lineTop(_ part: ChartPart, doc: ChartDoc, bound: [BoundItem],
                                 data _: (String) -> [BoundItem]) -> BoundItem?
     {
         guard let modifier = doc.parts.first(where: { $0.kind == .top }), let field = modifier.props.text("field")
-        else { return bound.first }
+        else {
+            let sort = part.props.text("sort")
+                ?? doc.parts.first { $0.bind == part.bind && $0.props.text("sort") != nil }?.props.text("sort")
+            return sorted(bound, by: sort).first
+        }
         return bound.max { value($0, field) < value($1, field) } ?? bound.first
     }
 }

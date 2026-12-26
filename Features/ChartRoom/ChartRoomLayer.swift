@@ -268,7 +268,7 @@ struct ChartRoomLayer: View {
             .frame(width: rect.width, alignment: .leading)
             .offset(x: rect.minX, y: rect.minY + 128 * scale)
         } else if !model.heard.isEmpty {
-            Button { model.cancelPending() } label: {
+            Button { model.touchWords() } label: {
                 Text("\u{201C}\(PartText.shown(model.heard))\u{201D}")
                     .font(.custom("Newsreader", size: 20, relativeTo: .body).italic())
                     .foregroundStyle(Theme.Colors.inkSecondary)
