@@ -18,7 +18,7 @@ enum PursePages {
         var page: ItemPageData
     }
 
-    static func caption(_ door: String) -> String {
+    nonisolated static func caption(_ door: String) -> String {
         switch door {
         case "this month": "Across for a category, up and down for an index"
         case "kinds": "Each index line is one kind"

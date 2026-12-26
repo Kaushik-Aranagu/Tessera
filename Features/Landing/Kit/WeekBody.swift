@@ -39,7 +39,7 @@ struct WeekBody: ItemBodyKind {
             if !day.word.isEmpty {
                 render.runs.append(ElementRun(text: day.word, rect: CGRect(x: x, y: frame.minY + 18 * scale + 6,
                                                                            width: column, height: 16 * scale),
-                                              size: 12 * scale, ink: day.isToday ? .room : .ink2))
+                                              size: 13 * scale, ink: day.isToday ? .room : .ink2))
             }
         }
         var top = frame.minY + Self.columnHeight * scale + Self.factsGap
@@ -109,7 +109,7 @@ struct WeekBodyView: View {
                 .font(.custom("Figtree", fixedSize: 13 * scale).weight(.semibold))
                 .foregroundStyle(day.isToday ? accent : Theme.Colors.inkSecondary)
             Text(day.word.isEmpty ? " " : day.word)
-                .font(.custom("Figtree", fixedSize: 12 * scale).weight(day.isToday ? .semibold : .regular))
+                .font(.custom("Figtree", fixedSize: 13 * scale).weight(day.isToday ? .semibold : .regular))
                 .foregroundStyle(day.word == "tended" ? Theme.Colors.RankInk.done
                     : day.isToday ? accent : Theme.Colors.inkSecondary)
                 .lineLimit(1)

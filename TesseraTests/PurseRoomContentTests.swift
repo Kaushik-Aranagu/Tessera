@@ -13,7 +13,8 @@ struct PurseRoomContentTests {
         let plan = PlaceMove.plan(from: landing, to: door)
         #expect(plan[.keystone] == .untouched)
         #expect(plan[.title] == .untouched)
-        #expect(plan[.caption] == .untouched)
+        // Each door says its own caption, and its own foot.
+        #expect(plan[.caption] == .move)
         #expect(plan[.actionWord] == .untouched)
         #expect(plan[.navWord] == .move)
         #expect(plan[.doorTitle] == .enter)
