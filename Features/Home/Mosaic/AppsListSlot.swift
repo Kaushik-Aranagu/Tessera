@@ -249,6 +249,8 @@ struct AppsListSlot: View {
         .task(id: "\(model.revision)-\(Calendar.current.startOfDay(for: AppClock.now).timeIntervalSince1970)") {
             // The loaders run on this refresh only (a change in the model or the day), never per frame.
             let now = AppClock.now
+            await PrivateWarmUp.wait(for: model.store)
+            guard !Task.isCancelled else { return }
             rows = AppsListRows.make(AppSummaryLines.lines(
                 engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: now),
                 routines: RoutinesPartCache.part(model: model, now: now), now: now
