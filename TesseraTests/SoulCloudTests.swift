@@ -207,4 +207,40 @@ struct SoulCloudTests {
         #expect(abs(back.red - 0x35 / 255.0) < 0.004 && abs(back.green - 0x61 / 255.0) < 0.004
             && abs(back.blue - 0xC8 / 255.0) < 0.004)
     }
+
+    @Test func atRestSheIsPaintedTwelveTimesASecond() {
+        let keeper = SoulCloudKeeper()
+        for frame in 0 ..< 60 {
+            _ = keeper.image(input(time: 100 + Double(frame) / 30), calm: true)
+        }
+        #expect(keeper.painted >= 18 && keeper.painted <= 26, "two seconds at 30 frames a second")
+        let moving = SoulCloudKeeper()
+        for frame in 0 ..< 60 {
+            _ = moving.image(input(time: 100 + Double(frame) / 30), calm: false)
+        }
+        #expect(moving.painted == 60, "she moves at the full rate")
+    }
+
+    @Test func aStillTessIsPaintedOnceAndANewLookAtOnce() {
+        let keeper = SoulCloudKeeper()
+        for _ in 0 ..< 10 {
+            _ = keeper.image(input(time: 0), calm: false)
+        }
+        #expect(keeper.painted == 1)
+        _ = keeper.image(input(dark: true, time: 0), calm: true)
+        #expect(keeper.painted == 2)
+    }
+
+    @Test func nothingIsDrawnPastHerFarthestEdge() {
+        // The painter skips these points, so they must be empty at every angle and time, a full voice included.
+        for time in stride(from: 0.0, to: 40, by: 1.7) {
+            var value = input(time: time)
+            value.voice = 1
+            let edge = SoulCloud.radius(value) * 2.3 * SoulCloud.reachMax
+            for step in 0 ..< 72 {
+                let angle = Double(step) / 72 * 2 * Double.pi
+                #expect(SoulCloud.alpha(across: edge * cos(angle), down: edge * sin(angle), input: value) == 0)
+            }
+        }
+    }
 }
