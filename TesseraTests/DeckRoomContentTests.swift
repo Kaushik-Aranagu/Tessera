@@ -324,7 +324,7 @@ struct DeckRoomContentTests {
             else { return [] }
             return steps
         }
-        #expect(steps(.door("deck", "today")).map(\.verb) == ["Add", "Ask"])
+        #expect(steps(.door("deck", "today")).map(\.verb) == ["Add", "Ask", "Train"])
         #expect(steps(.door("deck", "today")).first?.object == "to Today")
         #expect(steps(.door("deck", "week")).first?.object == "to This week")
         let lift = steps(Self.benchRoute)
