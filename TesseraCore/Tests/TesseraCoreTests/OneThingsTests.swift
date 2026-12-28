@@ -187,6 +187,58 @@ struct OneThingsTests {
         #expect(line?.text == "Stretch at 8 pm")
     }
 
+    /// The sample's own mismatch: Home said Legs A at 6:15 and Push A at 6:30 while the Watch said Push A at 6:25.
+    @Test func homeNamesOnlyTodaysWorkoutAtItsOneUsualTime() throws {
+        let routines = try ["Push A", "Pull A", "Legs A"].map {
+            try engine.perform(CreateRoutine(title: $0), by: .user).output
+        }
+        // His own plan, the starter one gone, so it is the plan Home trains from.
+        try store.softDelete(#require(store.object(id: StarterContent.planID)))
+        let plan = try engine.perform(CreatePlan(title: "PPL", routines: routines.map(\.id)), by: .user).output
+        func train(_ index: Int, day: Int, minute: Int) throws -> ObjectRecord {
+            let workout = try store.create(#require(engine.classes[.workout]), title: routines[index].title)
+            try store.setLinks("routine", on: workout, to: [routines[index]])
+            try store.set("startedAt", to: .date(at(18, minute, day: day)), on: workout)
+            try store.set("endedAt", to: .date(at(19, minute, day: day)), on: workout)
+            return workout
+        }
+        // Eight rounds of three days, Legs yesterday: Push A is today's, though Legs A usually starts sooner.
+        var push: [ObjectRecord] = []
+        for round in 0 ..< 8 {
+            let legsDay = 21 - round * 3
+            _ = try train(2, day: legsDay, minute: 10)
+            _ = try train(1, day: legsDay - 1, minute: 40)
+            try push.append(train(0, day: legsDay - 2, minute: 29 - round))
+        }
+        let ledger = TrainingLedger(store: store, classes: engine.classes)
+        #expect(ledger.dueToday(in: plan, now: at(12), calendar: calendar)?.id == routines[0].id)
+        #expect(routines.map { ledger.isDueToday($0, plan: plan, now: at(12), calendar: calendar) }
+            == [true, false, false])
+        let part = HomeSentence.RoutinesPart.make(engine: engine, now: at(12), calendar: calendar)
+        #expect(part.nextRoutine == "Push A" && part.nextUsualStart == at(18, 25))
+        let stats = TrainingStats(store: store, classes: engine.classes)
+        #expect(stats.usualStart(of: routines[0], on: at(12), calendar: calendar) == part.nextUsualStart)
+        // Editing old workouts never moves his usual time.
+        for workout in push.suffix(3) {
+            try store.set("startedAt", to: .date(#require(store.value("startedAt", of: workout)?.dateValue)),
+                          on: workout)
+        }
+        #expect(stats.usualStart(of: routines[0], on: at(12), calendar: calendar) == at(18, 25))
+        // A routine outside every plan goes by its own days: 2026-10-22 is a Thursday.
+        let tidy = try engine.perform(CreateRoutine(title: "Tidy"), by: .user).output
+        #expect(ledger.isDueToday(tidy, plan: plan, now: at(12), calendar: calendar))
+        try engine.perform(SetRoutineWeekdays(routine: tidy.id, weekdays: [7]), by: .user)
+        #expect(!ledger.isDueToday(tidy, plan: plan, now: at(12), calendar: calendar))
+        #expect(ledger.isDueToday(tidy, plan: plan, now: at(12, day: 24), calendar: calendar))
+        // Trained today: nothing more is due from the plan.
+        let done = try train(0, day: 22, minute: 0)
+        let entry = try store.create(#require(engine.classes[.exerciseEntry]), parent: done)
+        try store.setClassLink("exercise", on: entry,
+                               to: #require(store.classDef(id: SystemCatalog.stableID("library.dbBenchPress"))))
+        _ = try ledger.logSet(weight: 80, reps: 5, in: entry)
+        #expect(ledger.dueToday(in: plan, now: at(20), calendar: calendar) == nil)
+    }
+
     @Test func birthdayAndWeatherHaveRealTargetsAndBirthdayIdsAreStable() throws {
         let mom = OneThingBirthday(name: "Mom", month: 10, day: 25, year: 1966)
         let first = try #require(things(at(12), birthdays: [mom]).first { $0.kind == .birthday })

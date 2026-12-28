@@ -35,15 +35,22 @@ public enum RoutineUsual {
         let days = Set(finished.map { tesseraDay.day(of: $0.start) }).count
         // The usual start and length are the median of the last 14 runs.
         let lastFourteen = finished.sorted { $0.start > $1.start }.prefix(14)
-        // Wall-clock minutes after 04:00 (a run after midnight sits beside one before it, and a daylight-saving day
-        // moves nothing).
-        let starts = lastFourteen.map { run -> Int in
-            let parts = tesseraDay.calendar.dateComponents([.hour, .minute], from: run.start)
+        guard let usual = startMinutes(of: finished.map(\.start), calendar: calendar) else { return nil }
+        let lengths = lastFourteen.filter { $0.end > $0.start }.map { Int($0.end.timeIntervalSince($0.start) / 60) }
+        return Counts(days: days, startMinutes: usual, lengthMinutes: lengths.isEmpty ? 0 : max(1, median(lengths)))
+    }
+
+    /// The one usual start: the median of the last 14, in wall-clock minutes after 04:00, rounded to five (a run after
+    /// midnight sits beside one before it, and a daylight-saving day moves nothing). Home, the Deck and the Watch all
+    /// read it, so one routine never has two times. Nil with none.
+    static func startMinutes(of starts: [Date], calendar: Calendar) -> Int? {
+        let tesseraDay = TesseraDay(calendar: calendar)
+        let minutes = starts.sorted(by: >).prefix(14).map { start -> Int in
+            let parts = tesseraDay.calendar.dateComponents([.hour, .minute], from: start)
             return ((parts.hour ?? 0) * 60 + (parts.minute ?? 0) - TesseraDay.startHour * 60 + 1440) % 1440
         }
-        let lengths = lastFourteen.filter { $0.end > $0.start }.map { Int($0.end.timeIntervalSince($0.start) / 60) }
-        let usual = (median(starts) / 5) * 5 + (median(starts) % 5 >= 3 ? 5 : 0)
-        return Counts(days: days, startMinutes: usual, lengthMinutes: lengths.isEmpty ? 0 : max(1, median(lengths)))
+        guard !minutes.isEmpty else { return nil }
+        return (median(minutes) / 5) * 5 + (median(minutes) % 5 >= 3 ? 5 : 0)
     }
 
     /// "Morning, 14 days, usually 6:40, 22 min", or nil before seven runs. A routine only ever tended has no length.
