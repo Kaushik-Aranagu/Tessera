@@ -1,6 +1,7 @@
 import XCTest
 
-/// Kitchen build sheet G1, G3, G4, G5 (Oct 22): every Kitchen page's title starts on the 22 pt gutter, and Close ends
+/// Kitchen build sheet G1, G3, G4, G5 (Oct 22): every Kitchen page of its own has its title start on the 22 pt gutter,
+/// and Close ends
 /// 22 pt from the right edge. Sample data on, so every page has something on it.
 @MainActor
 final class KitchenGutterUITests: SimulatorOnlyTestCase {
@@ -22,8 +23,9 @@ final class KitchenGutterUITests: SimulatorOnlyTestCase {
         return (frame, close.frame, app.windows.firstMatch.frame.width)
     }
 
+    /// Recipes is not here: it is the Galley, in the shell, whose places have their own frames.
     func testEveryKitchenTitleSitsOnTheGutter() {
-        let pages = [("pantry", "Pantry"), ("recipes", "Recipes"), ("groceries", "Groceries"), ("lists", "Lists")]
+        let pages = [("pantry", "Pantry"), ("groceries", "Groceries"), ("lists", "Lists")]
         for (link, title) in pages {
             let measured = open(link, title: title)
             print("GUTTER \(link) titleX=\(measured.title.minX) closeRight=\(measured.width - measured.close.maxX)")

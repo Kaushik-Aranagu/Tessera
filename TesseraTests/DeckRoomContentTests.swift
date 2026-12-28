@@ -333,8 +333,8 @@ struct DeckRoomContentTests {
         let row = steps(.item("deck", "today", "page#t1"))
         #expect(row.map(\.verb) == ["Open", "Ask"])
         #expect(row.first?.object == "Row")
-        let a = content.screen(for: .door("deck", "today"), state: RoomState())
-        let b = content.screen(for: .door("deck", "week"), state: RoomState())
-        #expect(PlaceMove.plan(from: a, to: b)[.actionWord] == .untouched, "the verb stays put; the object eases over")
+        let today = content.screen(for: .door("deck", "today"), state: RoomState())
+        let week = content.screen(for: .door("deck", "week"), state: RoomState())
+        #expect(PlaceMove.plan(from: today, to: week)[.actionWord] == .untouched, "the verb stays put; the object eases over")
     }
 }
