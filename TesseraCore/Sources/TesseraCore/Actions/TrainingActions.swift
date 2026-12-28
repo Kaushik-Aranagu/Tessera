@@ -591,7 +591,7 @@ public struct DeleteObject: EngineAction {
 
 // MARK: Helpers
 
-private func validateSet(weight: Double, reps: Double, rpe: Double?, action: String) throws {
+func validateSet(weight: Double, reps: Double, rpe: Double?, action: String) throws {
     guard weight >= 0, weight <= 1000 else {
         throw ActionError.invalidArguments(action: action, reason: "weight must be 0 to 1000 kg")
     }

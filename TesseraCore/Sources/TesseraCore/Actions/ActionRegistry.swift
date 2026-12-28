@@ -47,6 +47,7 @@ public enum ActionRegistry {
         AddLeftover.descriptor, FinishLeftover.descriptor,
         AddDishes.descriptor, WashDishes.descriptor,
         StartTracking.descriptor, LogThing.descriptor, ChangeKeeps.descriptor,
+        ChangeRoutine.descriptor, AddBest.descriptor,
     ]
 
     /// The actions Tess and the model's tool list may call; unoffered ones stay in `descriptors` for decoding.
@@ -258,6 +259,8 @@ public enum ActionRegistry {
         ForgetBelief.descriptor.name: { try decode(ForgetBelief.self, ForgetBelief.descriptor.name, $0) },
         LogNextSet.descriptor.name: { try decode(LogNextSet.self, LogNextSet.descriptor.name, $0) },
         MoveSlot.descriptor.name: { try decode(MoveSlot.self, MoveSlot.descriptor.name, $0) },
+        ChangeRoutine.descriptor.name: { try decode(ChangeRoutine.self, ChangeRoutine.descriptor.name, $0) },
+        AddBest.descriptor.name: { try decode(AddBest.self, AddBest.descriptor.name, $0) },
         EditSlot.descriptor.name: { try decode(EditSlot.self, EditSlot.descriptor.name, $0) },
         RemoveSlot.descriptor.name: { try decode(RemoveSlot.self, RemoveSlot.descriptor.name, $0) },
         SwapSlotExercise.descriptor.name: { try decode(SwapSlotExercise.self, SwapSlotExercise.descriptor.name, $0) },

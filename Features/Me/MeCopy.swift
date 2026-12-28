@@ -84,7 +84,9 @@ enum MeCopy {
     /// VoiceOver for a best row: "Bench Press, best 102.5 kg, 48 sessions".
     static func bestSpoken(_ best: MeFacts.Best, format: (Double) -> String = Format.mass) -> String {
         guard let load = best.bestE1RM, load > 0 else { return "\(best.name), \(sessions(best.sessions))" }
-        return "\(best.name), best \(format(load)), \(sessions(best.sessions))"
+        // A best typed in by hand may have no session behind it.
+        let count = best.sessions > 0 ? ", \(sessions(best.sessions))" : ""
+        return "\(best.name), best \(format(load))\(count)"
     }
 
     /// Whether the weight stays shown: only while the app is in front. Backgrounding or the app switcher hides it.
