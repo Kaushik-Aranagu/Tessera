@@ -6,6 +6,10 @@ struct WallWord: Identifiable, Hashable, Sendable {
     let id: String
     let text: String
     let weight: Double
+    /// Sheet 394: each word once, its title whole. The areas it names and its first line supply the fillers.
+    var once = false
+    var areas: [String] = []
+    var firstLine = ""
 }
 
 /// One placed brick: a word at an exact frame and font size.
@@ -16,6 +20,8 @@ struct WallBrick: Identifiable, Equatable, Sendable {
     let frame: CGRect
     let fontSize: CGFloat
     let colorIndex: Int
+    /// A filler, or a later line of a title: VoiceOver skips it.
+    var isHidden = false
 }
 
 /// The packed word wall (246, landing-living-242 rounds 4-6): capitals, line box = cap height, 3 pt gaps, every row
@@ -47,10 +53,17 @@ enum WordWallLayout {
     static func pack(words: [WallWord], size: CGSize, advance: (String) -> CGFloat) -> [WallBrick] {
         let ordered = words.sorted { $0.weight != $1.weight ? $0.weight > $1.weight : $0.id < $1.id }
         guard !ordered.isEmpty, size.width > 0, size.height > 0 else { return [] }
+        let once = ordered.contains { $0.once }
+        if once, ordered.count <= WordWallFew.most {
+            let few = WordWallFew.pack(words: ordered, size: size, advance: advance)
+            if !few.isEmpty {
+                return few
+            }
+        }
         var best: (rows: [Row], leftover: CGFloat)?
         var target = maximumSize * 0.85
         while target >= minimumSize {
-            let rows = rows(for: ordered, target: target, size: size, advance: advance)
+            let rows = rows(for: ordered, target: target, size: size, once: once, advance: advance)
             let used = rows.reduce(0) { $0 + $1.height } + gap * CGFloat(max(0, rows.count - 1))
             let leftover = size.height - used
             if !rows.isEmpty, leftover >= 0 {
@@ -69,7 +82,7 @@ enum WordWallLayout {
 
     // MARK: Rows
 
-    private static func rows(for ordered: [WallWord], target: CGFloat, size: CGSize,
+    private static func rows(for ordered: [WallWord], target: CGFloat, size: CGSize, once: Bool,
                              advance: (String) -> CGFloat) -> [Row]
     {
         var rows: [Row] = []
@@ -77,7 +90,7 @@ enum WordWallLayout {
         var cursor = 0
         // Repeats refill the wall only when the room has fewer words than the wall holds (246).
         var guardCount = 0
-        let repeats = ordered.count >= 4
+        let repeats = !once && ordered.count >= 4
         while guardCount < 64 {
             if !repeats, cursor >= ordered.count {
                 break

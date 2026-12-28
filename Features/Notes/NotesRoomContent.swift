@@ -235,8 +235,8 @@ extension NotesRoomContent.Facts {
         var facts = Self()
         facts.now = now
         facts.words = open.enumerated().map { index, note in
-            WallWord(id: note.id.uuidString, text: NotesLandingPage.short(note.title),
-                     weight: 1 - Double(index) / Double(max(open.count, 1)))
+            NotesWallWords.word(note, weight: 1 - Double(index) / Double(max(open.count, 1)),
+                                store: store, classes: classes)
         }
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
         let pages = LogPages.load(model: model, now: now)
