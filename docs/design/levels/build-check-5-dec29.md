@@ -31,3 +31,19 @@ The `next-1` to `next-6` recordings, compared with `build-check-3` and `build-ch
 ## Please film next time
 
 Light look for Home, Water and Purse, and Journal's page after watering.
+
+## Second look: e56c5ffe, with light (the `fix-` recordings)
+
+Nothing new holds the phone build. All five fixes work: the launch ground matches in light and dark; Debts' words are gone before the month's come; Journal's "Today" says "done" with the count and Tuesday, and goes back with Undo; Home says "Weekend, 5:58 pm" whole with large text; Log's caption is clear of the wall.
+
+**One thing to confirm, not a new fix**: the foot words also cross in Watch, from Today to Journal ("Water" over "Plant", `fix-light-water` 3.2 s) and going into Debts (`fix-light-purse` 8.4 s). The newer foot fix must cover every room and both directions, not only leaving Debts.
+
+**Light, first look**: Home, Water and Purse read well. Room colors are dark enough on white, the picture edges melt into the page, and nothing is lost that dark shows.
+
+Can wait:
+
+- The Undo line has two colors of its own (blue line, red "Undo"). With plum and green on Journal's page that makes more than four. The line becomes ink 2, "Undo" the room's color, as on sheet 408. Same in dark
+- Debts and Investing keep an empty chart slot that says "Nothing on the chart yet". On Debts the list below is full, so the slot looks broken. It waits for the centerpiece work; until then Debts drops the line
+- Debts, both ways: the chart appears and vanishes in one frame while the words fade. They should go together
+- Large text, Log: "Tap to open it" sits tight under "12 minutes ago". 4 pt more
+- Launch: about 2 s of empty ground before Home's words, here in the simulator. Measure it on the phone before changing anything
