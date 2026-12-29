@@ -72,14 +72,14 @@ extension TessGrammar {
     {
         let kilograms = unit.toKilograms(number)
         let dial = store.linkedClass("exercise", of: entry).map { store.weightDial(for: $0) }
-        guard let on = planned ?? lastSet(in: entry)?.weight ?? store.number("targetWeight", of: entry) else {
+        guard let current = planned ?? lastSet(in: entry)?.weight ?? store.number("targetWeight", of: entry) else {
             return isSaid ? onKit(kilograms, unit: unit, dial: dial) : nil
         }
-        guard isSaid || nearLastWeight(kilograms, last: on, dial: dial) else { return nil }
+        guard isSaid || nearLastWeight(kilograms, last: current, dial: dial) else { return nil }
         return onKit(kilograms, unit: unit, dial: dial)
     }
 
-    private func onKit(_ kilograms: Double, unit: MassUnit, dial: WeightDial?) -> Double? {
+    func onKit(_ kilograms: Double, unit: MassUnit, dial: WeightDial?) -> Double? {
         // Pounds stay as said, as when they are logged.
         guard unit == .kilograms, let dial, let lightest = dial.detents.first, let heaviest = dial.detents.last else {
             return kilograms
@@ -87,7 +87,7 @@ extension TessGrammar {
         return (lightest - 0.001 ... heaviest + 0.001).contains(kilograms) ? dial.snap(kilograms) : nil
     }
 
-    private static func countable(_ number: Double) -> Double? {
+    static func countable(_ number: Double) -> Double? {
         (1 ... 100).contains(number) ? number : nil
     }
 }
