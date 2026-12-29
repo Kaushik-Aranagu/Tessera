@@ -39,11 +39,12 @@ private struct PlaceRenderer: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shellGlyphRoom) private var glyphRoom
+    @Environment(\.roomTalk) private var talk
 
     var body: some View {
         switch content.payload {
         case let .title(text, accent):
-            FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
+            roomTitle(text, accent)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .frame(width: size.width, height: size.height, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -127,6 +128,16 @@ private struct PlaceRenderer: View {
                               arrival: style.context == .route && style.move != .untouched ? ShellTiming
                                   .footArrive : nil)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        }
+    }
+
+    /// The room's name. While the room listens or speaks its letters are its voice (sheet 407), in the same place.
+    @ViewBuilder
+    private func roomTitle(_ text: String, _ accent: Color) -> some View {
+        if let talk, talk.shows(in: text) {
+            RoomVoice(word: text, phase: talk.phase, talk: talk, size: 40, color: accent)
+        } else {
+            FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
         }
     }
 

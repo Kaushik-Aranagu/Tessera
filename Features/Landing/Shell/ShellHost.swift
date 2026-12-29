@@ -81,6 +81,8 @@ extension ShellRoomDriver {
 struct RootShellContent: RoomContent {
     let rooms: [String: any RoomContent]
     var flips: [String: KeystoneFlip] = [:]
+    /// The foot's action while a room's expert thinks or can't answer ("Stop", "Again"); nil keeps the room's own.
+    var foot: SlotContent?
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         guard var screen = rooms[route.room]?.screen(for: route, state: state) else {
@@ -88,6 +90,9 @@ struct RootShellContent: RoomContent {
         }
         if screen.flip == nil {
             screen.flip = flips[route.room]
+        }
+        if let foot {
+            screen.slots[.actionWord] = foot
         }
         return screen
     }
@@ -166,6 +171,7 @@ struct RootShellHost: View {
             .environment(\.openShellDoor) { door in openDoor(door) }
             .environment(\.doorSummaryStyle, driver?.summaryStyle ?? .plain)
             .environment(\.shellGlyphRoom, driver?.glyphRoom)
+            .environment(\.roomTalk, model.roomTalk)
             .modifier(SchemeOverride(scheme: onBridge ? nil : driver?.scheme))
             .overlay {
                 if let driver, !onBridge, navigator.route.level == 0 {
@@ -173,7 +179,9 @@ struct RootShellHost: View {
                 }
             }
             .modifier(BridgeLife(stage: stage, showing: onBridge, tessElsewhere: true))
+            .overlay { RoomMasthead(talk: model.roomTalk) { model.closeRoomTalk() } }
             .overlay { tess(driver) }
+            .overlay { flight }
             .modifier(BridgeDoors(stage: stage))
             .background {
                 ForEach(Array(drivers.keys.sorted()), id: \.self) { id in
@@ -189,6 +197,17 @@ struct RootShellHost: View {
             .onDisappear {
                 model.tessScreen.read = nil
                 model.tessScreen.play = nil
+            }
+            // A room only speaks from its own page: leaving puts its words away.
+            .onChange(of: navigator.route.room, initial: true) { _, room in
+                model.closeRoomTalk()
+                model.roomTalk.room = room
+                model.roomTalk.openSettings = {
+                    model.closeRoomTalk()
+                    model.isCommandExpanded = false
+                    stage.closeTess()
+                    enter("settings")
+                }
             }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
@@ -223,6 +242,7 @@ struct RootShellHost: View {
                 await ShellStills.walkRoot(navigator)
             }
             .task { await ShellTess.walkIfRequested(model, enter: enter) }
+            .task { await RoomTalkWalk.playIfRequested(model, stage: stage, enter: enter) }
         #endif
     }
 
@@ -243,7 +263,7 @@ struct RootShellHost: View {
             let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
             rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
         }
-        return RootShellContent(rooms: rooms, flips: flips)
+        return RootShellContent(rooms: rooms, flips: flips, foot: model.roomTalk.foot)
     }
 
     /// The room being entered or left: its flip order for the mosaic's tiles.
@@ -293,6 +313,22 @@ struct RootShellHost: View {
         }
     }
 
+    /// His question on its way from the room to Tess: to her corner, or to where she stands in her open layer.
+    @ViewBuilder
+    private var flight: some View {
+        if let flight = model.roomTalk.flight {
+            GeometryReader { proxy in
+                let size = proxy.size
+                RoomPassFlight(flight: flight, to: stage.tessOpen
+                    ? CGPoint(x: size.width / 2, y: size.height - TessLayerShape.openRise)
+                    : CGPoint(x: size.width - 48, y: size.height - 50))
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .id(flight.id)
+        }
+    }
+
     // MARK: Intents and opening rooms
 
     /// His own tap: Tess hears which thing it was ("this" means it for a while), then it plays.
@@ -318,6 +354,14 @@ struct RootShellHost: View {
     }
 
     private func handle(_ intent: ShellIntent) {
+        if case let .action(id) = intent, let act = RoomTalk.FootAction(rawValue: id) {
+            switch act {
+            case .stop: model.stopRoomTalk()
+            case .again: model.askRoomAgain()
+            case .key: model.roomTalk.openSettings()
+            }
+            return
+        }
         if let driver = drivers[navigator.route.room], driver.handle(intent, navigator: navigator) {
             // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
             cache.invalidate(driver.room)

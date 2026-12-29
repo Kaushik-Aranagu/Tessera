@@ -1,0 +1,104 @@
+import Foundation
+@testable import Tessera
+import TesseraTess
+import Testing
+
+/// Sheet 407: what the screen shows while he talks to a room, from the engine's events alone.
+@MainActor
+struct RoomTalkTests {
+    let deck = RoomAddress.parse("ask the Deck how is bench", experts: [.training])!
+
+    private func talk(site: RoomTalk.Site = .room) -> RoomTalk {
+        let talk = RoomTalk()
+        talk.isStill = true
+        talk.room = site == .room ? "deck" : "bridge"
+        talk.ask("how is bench", to: deck, site: site)
+        return talk
+    }
+
+    @Test func itThinksThenSpeaksAndTheTitleIsItsVoice() {
+        let talk = talk()
+        #expect(talk.phase == .thinking && talk.shows(in: "Deck") && !talk.shows(in: "Galley"))
+        talk.receive(.speaking(TessSpeaker(agent: "Training", title: "Deck")))
+        #expect(talk.phase == .thinking, "knowing who answers isn't an answer yet")
+        talk.receive(.words("Up ten pou"))
+        #expect(talk.phase == .speaking && talk.shown == "Up ten", "half a word waits")
+        talk.receive(.words("nds "))
+        talk.receive(.finished("Up ten pounds"))
+        #expect(talk.phase == .said && talk.shown == "Up ten pounds" && talk.answered)
+    }
+
+    @Test func aPassKeepsItsWordsAndTessAnswers() {
+        let talk = talk()
+        talk.receive(.words("Something light. "))
+        talk.receive(.speaking(.tess))
+        #expect(talk.phase == .passed && talk.shown == "Something light.")
+        talk.receive(.finished("Rice and an egg"))
+        #expect(talk.shown == "Something light." && talk.tessLine == "Rice and an egg")
+        #expect(!talk.answered, "in its room Tess says her own line beside her")
+        #expect(talk.followWord == nil)
+
+        let away = self.talk(site: .layer)
+        away.receive(.speaking(.tess))
+        away.receive(.finished("Rice and an egg"))
+        #expect(away.answered, "in her layer her line is under the room's")
+    }
+
+    @Test func noAnswerSaysWhyAndWhatStillWorks() {
+        let talk = talk()
+        talk.fail(.network, line: "")
+        #expect(talk.phase == .cannot && talk.remedy == .again)
+        #expect(talk.shown == "I can't reach Claude right now, so I can't answer. The board still works")
+        let noKey = self.talk()
+        noKey.fail(.noKey, line: "")
+        #expect(noKey.remedy == .key && noKey.shown == "I need Claude for that, and there's no key yet")
+    }
+
+    @Test func stoppingDropsWhatComesLater() {
+        let talk = talk()
+        let turn = talk.turn
+        talk.stop()
+        #expect(talk.phase == .stopped && talk.turn != turn && talk.question == "how is bench")
+        talk.receive(.finished("Too late"))
+        #expect(talk.shown == "Stopped")
+    }
+
+    @Test func theNextThingHeSaysStillGoesThereOnlyWhereHeWas() {
+        let talk = talk(site: .layer)
+        talk.receive(.finished("Push A"))
+        #expect(talk.followWord == nil, "its words are still up")
+        talk.close()
+        #expect(talk.followWord == "Deck")
+        talk.room = "galley"
+        #expect(talk.followWord == nil)
+        talk.room = "bridge"
+        talk.unfollow()
+        #expect(talk.followWord == nil)
+    }
+
+    @Test func imHereListensAgainOnlyWhenHeSpoke() throws {
+        let opening = try #require(RoomAddress.parse("talk to the Deck", experts: [.training]))
+        let talk = RoomTalk()
+        talk.isStill = true
+        talk.room = "deck"
+        talk.ask("Talk to the Deck", to: opening, site: .room)
+        talk.receive(.finished("I'm here"))
+        #expect(talk.invites == 0, "he typed it")
+        talk.listen(in: "Deck")
+        talk.ask("Talk to the Deck", to: opening, site: .room)
+        talk.receive(.finished("I'm here"))
+        #expect(talk.invites == 1)
+    }
+
+    @Test func wordsComeUpOneAtATime() async throws {
+        let talk = RoomTalk()
+        talk.room = "deck"
+        talk.ask("how is bench", to: deck, site: .room)
+        talk.receive(.finished("Up ten pounds since May"))
+        #expect(talk.released < 5)
+        for _ in 0 ..< 100 where talk.phase != .said {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(talk.released == 5 && talk.phase == .said)
+    }
+}

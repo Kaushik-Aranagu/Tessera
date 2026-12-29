@@ -264,6 +264,9 @@ struct TessConversationLayer: View {
             if let marker = model.openingMarker {
                 timeMarker(marker)
             }
+            if app.roomTalk.isInLayer {
+                RoomAnswer(talk: app.roomTalk, stop: { app.stopRoomTalk() }, again: { app.askRoomAgain() })
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -280,6 +283,18 @@ struct TessConversationLayer: View {
     @ViewBuilder
     private func lineView(_ line: TessLayerModel.Line, newest: Bool) -> some View {
         switch line.role {
+        case .tess where line.speaker != nil:
+            // A room said this one: its name over its words, upright, in its color.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(line.speaker ?? "")
+                    .font(Theme.voice(size: 17).weight(.bold))
+                Text(ShownLine.unstopped(line.text, between: ", "))
+                    .font(Theme.voice(size: 17))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(RoomTalk.color(line.speaker ?? ""))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("The \(line.speaker ?? ""). \(line.text)")
         case .tess:
             VStack(alignment: .leading, spacing: 4) {
                 TessLineView(line: line, font: newest ? TessFont.newest : TessFont.inLayer,
@@ -367,7 +382,7 @@ struct TessConversationLayer: View {
     private func submit() {
         let text = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        model.hear(text)
+        model.draft = ""
         send(text)
     }
 }

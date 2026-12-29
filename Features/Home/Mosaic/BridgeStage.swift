@@ -1,5 +1,6 @@
 import SwiftUI
 import TesseraCore
+import TesseraTess
 
 /// Bridge's state and behaviour, for the parts the standing shell draws place by place (sheet 283 v5): the departure
 /// board, the mosaic, the one-thing box and the apps dial. One stage, one engine, one set of moods, moments and faces.
@@ -416,7 +417,6 @@ final class BridgeStage {
     }
 
     func tessSpoke(_ text: String) {
-        tessModel.hear(text)
         tessHeard(text)
     }
 
@@ -442,7 +442,9 @@ final class BridgeStage {
         if tessOpen {
             closeTess()
         } else {
-            tessModel.open(engine: model.engine, classes: model.classes, facts: facts)
+            tessModel.open(engine: model.engine, classes: model.classes, facts: facts) { agent in
+                agent == AgentSpec.training.name ? AgentSpec.training.title : agent
+            }
             tessOpen = true
         }
     }
@@ -450,6 +452,9 @@ final class BridgeStage {
     func closeTess() {
         tessModel.close()
         tessOpen = false
+        if model?.roomTalk.isInLayer == true {
+            model?.closeRoomTalk()
+        }
     }
 
     /// What she says to a reply he picked (the phone's own answers; nothing leaves the phone here).
@@ -463,8 +468,24 @@ final class BridgeStage {
     /// Typed words: she answers on the phone, with one plain reply to end it.
     func tessHeard(_ text: String) {
         guard let model else { return }
+        let talk = model.roomTalk
+        let toRoom = model.roomSite(for: text) != nil
+        // The room's last answer joins the lines above, and what he says now goes under it.
+        tessModel.keep(talk)
+        model.closeRoomTalk()
+        tessModel.hear(text, stored: !toRoom)
         Task {
             let line = await model.ask(text)
+            if toRoom {
+                // The room said its own (or he stopped it, or closed the layer): its words are on screen already.
+                guard !talk.isInLayer, !line.isEmpty else {
+                    if tessOpen, talk.isInLayer {
+                        tessModel.offer(["That's all"])
+                    }
+                    return
+                }
+                tessModel.store(text)
+            }
             tessModel.say(line.isEmpty ? "Got it" : line, names: [],
                           answeredBy: TessLayerModel.AnswerSource(model.lastAnswerSource,
                                                                   keyPresent: model.claudeKeyPresent,

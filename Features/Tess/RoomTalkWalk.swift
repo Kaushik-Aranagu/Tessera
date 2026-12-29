@@ -1,0 +1,122 @@
+#if DEBUG
+    import SwiftUI
+    import TesseraTess
+
+    /// `-talkWalk <scene>`: sheet 407's scenes, played with scripted words so they can be recorded with no key, no
+    /// microphone and nothing sent. Simulator only (`LaunchFlags`). The words and the answers are made up; say so when
+    /// a recording is shown.
+    ///
+    /// - ask: he asks in the Deck, it thinks and answers
+    /// - talk: "Talk to the Deck", it says it is here and listens
+    /// - hand: the Deck passes the question to Tess
+    /// - slow: it takes long, and he stops it
+    /// - off: Claude can't be reached
+    /// - nokey: there is no key
+    /// - home: asked from Home, in Tess's layer, then its word rests beside her
+    /// - homehand: the same, passed to Tess
+    @MainActor
+    enum RoomTalkWalk {
+        static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
+            guard let scene = LaunchFlags.value(after: "-talkWalk") else { return }
+            let talk = model.roomTalk
+            talk.isStill = UIAccessibility.isReduceMotionEnabled
+            await wait(3)
+            let home = scene.hasPrefix("home")
+            if home {
+                stage.tessTapped()
+                await wait(2)
+            } else {
+                enter("deck")
+                await wait(3)
+            }
+            let question = switch scene {
+            case "hand", "homehand": "what should I cook tonight"
+            case "talk": "talk to the Deck"
+            default: "how did bench go last week"
+            }
+            if home {
+                stage.tessModel.hear("ask the Deck \(question)", stored: false)
+            } else {
+                await speak(question, talk)
+            }
+            guard let to = address(question) else { return }
+            talk.ask(question, to: to, site: home ? .layer : .room)
+            switch scene {
+            case "slow":
+                await wait(6)
+                talk.stop()
+            case "off":
+                await wait(1.5)
+                talk.fail(.network, line: "")
+            case "nokey":
+                await wait(0.6)
+                talk.fail(.noKey, line: "")
+            case "hand", "homehand":
+                await wait(1.4)
+                await answer("That one is Tess's", talk, ends: false)
+                await wait(0.8)
+                talk.receive(.speaking(.tess))
+                await wait(1.2)
+                let line = "You have salmon and rice, so salmon bowls, about 25 minutes"
+                await answer(line, talk)
+                if !home {
+                    Tessera.TessVoice.shared.say(line)
+                }
+            case "talk":
+                await wait(0.4)
+                await answer("I'm here", talk)
+                await wait(1.4)
+                await speak("what's next", talk)
+                guard let next = address("what's next") else { return }
+                talk.ask("what's next", to: next, site: .room)
+                await wait(1.3)
+                await answer("Squats, 3 sets of 5 at 100 kg, then rows", talk)
+            default:
+                await wait(1.4)
+                await answer(
+                    "Better than the week before. You did 80 kg for 8, and the last set still had two in it",
+                    talk
+                )
+                if home {
+                    await wait(5)
+                    stage.closeTess()
+                }
+            }
+        }
+
+        private static func address(_ words: String) -> RoomAddress? {
+            words.lowercased() == "talk to the deck" ? RoomAddress.parse(words, experts: [.training])
+                : RoomAddress.parse("ask the Deck \(words)", experts: [.training])
+        }
+
+        /// His words come in one at a time and his voice moves the title.
+        private static func speak(_ words: String, _ talk: RoomTalk) async {
+            talk.listen(in: AgentSpec.training.title)
+            var heard = ""
+            for word in words.split(separator: " ") {
+                heard += heard.isEmpty ? "\(word)" : " \(word)"
+                talk.hear(heard)
+                for level in [0.8, 0.45, 0.65] {
+                    talk.hear(level: level)
+                    await wait(0.11)
+                }
+            }
+            talk.hear(level: 0.1)
+            await wait(0.4)
+        }
+
+        private static func answer(_ line: String, _ talk: RoomTalk, ends: Bool = true) async {
+            for word in line.split(separator: " ") {
+                talk.receive(.words("\(word) "))
+                await wait(0.05)
+            }
+            if ends {
+                talk.receive(.finished(line))
+            }
+        }
+
+        private static func wait(_ seconds: Double) async {
+            try? await Task.sleep(for: .seconds(seconds))
+        }
+    }
+#endif

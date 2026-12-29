@@ -57,23 +57,22 @@ not keep "you weighed 82.4 kg" or a sore shoulder. Under lab, while `ClaudeSees.
 they now refuse only a key or a password with its value. Both classes stay out of every backup, copy and export.
 Strict is unchanged.
 
-## 4. What the app does (not built)
+## 4. What the app does
 
-`AppModel.ask` needs one change, after the current phone build. It is Core's and the builders' file.
+Written from sheet 407 (`docs/design/tess-built-rooms/sheets.md`, PR #1503). Not yet compiled or run on the Mac.
 
-1. `let to = live.address(phrase, frame: map?.frame)` first, then give the phone's grammar `to.text`. For Tess, keep
-   giving it the whole phrase.
-2. If the grammar understood nothing, call `live.ask(to, frame:)` in place of `live.capture`.
-3. Show the line as said by `answer.speaker`. The stream says it first (`TessRunEvent.speaking`), so the look can
-   change before the first word. It is sent again, naming Tess, when the expert passes a question on.
-4. When a stored conversation is shown again, `TessConversation.speaker(of:)` names who said each turn.
+- `AppModel.ask` reads `live.address` first. The phone's grammar gets the words without the address; for Tess it gets
+  the whole phrase. If the grammar understood nothing and a room was named, `landRoom` asks that room.
+- `RoomTalk` (`Features/Tess/RoomTalk.swift`) holds what the screen shows: who speaks, the words, the times (0.5 s, 4 s,
+  gives up at 12 s; words stay 9 s; the room keeps the talk for 5 minutes).
+- In the room itself its title word is the voice (`RoomVoice`) and the words show in the masthead (`RoomMasthead`).
+  Holding Tess there listens for the room. Anywhere else the answer shows in Tess's layer (`RoomAnswer`), and the room's
+  name rests beside Tess afterwards (`RoomFollowWord`); a touch goes back to Tess.
+- The engine stores the turns of a talk with a room. `TessLayerModel` stores only lines to and from Tess.
+- `-talkWalk ask|talk|hand|slow|off|nokey|home|homehand` plays each scene on the simulator with made-up words. Nothing
+  is sent and no key is read.
 
-5. When Claude can't be reached, `answer.speaker.stillWorks` is the room's own phrase ("The board still works"). Nil
-   means say nothing more.
-
-How it looks: sheet 407 in `docs/design/tess-built-rooms/sheets.md` (PR #1503).
-
-`TessLayerModel` also stores each line it shows. For an expert's line it must not store it as Tess's.
+Not done: a value the Deck changes is not drawn in the Deck's color while it dries. Tess's own lines stay upright.
 
 ## 5. Not proven
 

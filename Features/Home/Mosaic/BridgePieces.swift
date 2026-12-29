@@ -152,8 +152,19 @@ struct BridgeTess: View {
                     TessConversationLayer(model: stage.tessModel, close: { stage.closeTess() },
                                           answer: { stage.tessAnswer($0) }, send: { stage.tessHeard($0) })
                 }
+                // The room he was talking to rests beside her while the next thing he says still goes to it.
+                if !stage.tessOpen, let word = model.roomTalk.followWord {
+                    RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
+                        .padding(.trailing, 94)
+                        .padding(.bottom, 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                        .ignoresSafeArea()
+                }
                 TessLayer(
-                    thoughts: TessThoughts.lines(facts: stage.facts, asksClaude: model.asksClaude),
+                    thoughts: model.roomTalk.followWord != nil ? [] : TessThoughts.lines(
+                        facts: stage.facts,
+                        asksClaude: model.asksClaude
+                    ),
                     onTap: { stage.tessTapped() },
                     open: stage.tessOpen,
                     holding: stage.tessHolding,
@@ -166,6 +177,7 @@ struct BridgeTess: View {
                     onSwipeUp: { stage.openRoom() }
                 )
             }
+            .tesseraAnimation(value: model.roomTalk.followWord)
             .onChange(of: stage.listener.heard) { _, words in
                 stage.tessModel.liveSpeech = words
                 stage.tessHeardAt = Date()

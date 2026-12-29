@@ -85,10 +85,13 @@ public final class TessLive {
         await collect(run.ask(phrase, frame: frame))
     }
 
-    private func collect(_ events: AsyncStream<TessRunEvent>) async -> Answer {
+    private func collect(_ events: AsyncStream<TessRunEvent>,
+                         onEvent: (TessRunEvent) -> Void = { _ in }) async -> Answer
+    {
         var answer = Answer()
         var ghosts: [UUID] = []
         for await event in events {
+            onEvent(event)
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
@@ -128,10 +131,24 @@ public final class TessLive {
         run.address(sentence, frame: frame)
     }
 
+    /// The expert whose room this is, when it can be talked to ("deck"): there it needs no name.
+    public func expert(inRoom room: String) -> TessSpeaker? {
+        run.experts.first { $0.title.lowercased() == room.lowercased() }.map(TessSpeaker.init)
+    }
+
+    /// He is talking to Tess again ("Back to Tess", or a touch on the word beside her): the next thing said needs no
+    /// name to reach her. The expert's memory of the talk stays.
+    public func backToTess() {
+        run.talkingTo = nil
+    }
+
     /// Says it to whoever `address` named: a room's expert answers as itself, anything else goes to Tess as before.
-    public func ask(_ address: RoomAddress, frame: TessFrame?) async -> Answer {
+    /// `onEvent` sees each event as it comes, so the screen can show who is speaking and the words as they arrive.
+    public func ask(_ address: RoomAddress, frame: TessFrame?,
+                    onEvent: (TessRunEvent) -> Void = { _ in }) async -> Answer
+    {
         if let expert = address.expert {
-            return await collect(run.ask(address.text, to: expert, frame: frame))
+            return await collect(run.ask(address.text, to: expert, frame: frame), onEvent: onEvent)
         }
         guard let frame else { return await ask(address.text) }
         return await ask(address.text, frame: frame)
