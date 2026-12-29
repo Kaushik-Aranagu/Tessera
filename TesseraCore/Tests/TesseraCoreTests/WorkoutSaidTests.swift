@@ -73,7 +73,7 @@ struct WorkoutSaidTests {
             try base.engine.perform(LogSet(entry: overhead.id, weight: 40, reps: 8), by: .user)
         }
         #expect(said("skip press", entry)?.command == .skipLift(entries: [entry.id]))
-        #expect(!workout.orderedChildren.contains(where: \.isDeleted))
+        #expect(!workout.orderedChildren.contains { $0.isDeleted })
     }
 
     @Test func finishingNeedsAYes() {
