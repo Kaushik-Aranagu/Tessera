@@ -13,6 +13,7 @@
     /// - off: Claude can't be reached
     /// - nokey: there is no key
     /// - home: asked from Home, in Tess's layer, then its word rests beside her
+    /// - change: asked on a door page, with the Undo line a change gets; nothing is really changed
     /// - homehand: the same, passed to Tess
     @MainActor
     enum RoomTalkWalk {
@@ -28,10 +29,16 @@
             } else {
                 enter("deck")
                 await wait(3)
+                if scene == "change" {
+                    model.tessScreen.answer([TesseraTess.ShellIntent(call: "openDoor", arguments: ["door": "Bests"])],
+                                            on: model.tessScreen.read?())
+                    await wait(2.5)
+                }
             }
             let question = switch scene {
             case "hand", "homehand": "what should I cook tonight"
             case "talk": "talk to the Deck"
+            case "change": "make bench 82.5 next time"
             default: "how did bench go last week"
             }
             if home {
@@ -62,6 +69,12 @@
                 if !home {
                     Tessera.TessVoice.shared.say(line)
                 }
+            case "change":
+                await wait(1.4)
+                await answer("Done, bench is 82.5 kg next time", talk)
+                Tessera.TessVoice.shared.say("Deck, bench 82.5 kg", takeBack: {
+                    Tessera.TessVoice.shared.say("Deck, taken back")
+                })
             case "talk":
                 await wait(0.4)
                 await answer("I'm here", talk)

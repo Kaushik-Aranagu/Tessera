@@ -69,7 +69,7 @@ Written from sheet 407 (`docs/design/tess-built-rooms/sheets.md`, PR #1503). Not
   Holding Tess there listens for the room. Anywhere else the answer shows in Tess's layer (`RoomAnswer`), and the room's
   name rests beside Tess afterwards (`RoomFollowWord`); a touch goes back to Tess.
 - The engine stores the turns of a talk with a room. `TessLayerModel` stores only lines to and from Tess.
-- `-talkWalk ask|talk|hand|slow|off|nokey|home|homehand` plays each scene on the simulator with made-up words. Nothing
+- `-talkWalk ask|talk|hand|change|slow|off|nokey|home|homehand` plays each scene on the simulator with made-up words. Nothing
   is sent and no key is read.
 
 Not done: a value the Deck changes is not drawn in the Deck's color while it dries. Tess's own lines stay upright.
