@@ -72,10 +72,10 @@ extension TessGrammar {
     {
         let kilograms = unit.toKilograms(number)
         let dial = store.linkedClass("exercise", of: entry).map { store.weightDial(for: $0) }
-        guard let on = planned ?? lastSet(in: entry)?.weight ?? store.number("targetWeight", of: entry) else {
+        guard let current = planned ?? lastSet(in: entry)?.weight ?? store.number("targetWeight", of: entry) else {
             return isSaid ? onKit(kilograms, unit: unit, dial: dial) : nil
         }
-        guard isSaid || nearLastWeight(kilograms, last: on, dial: dial) else { return nil }
+        guard isSaid || nearLastWeight(kilograms, last: current, dial: dial) else { return nil }
         return onKit(kilograms, unit: unit, dial: dial)
     }
 

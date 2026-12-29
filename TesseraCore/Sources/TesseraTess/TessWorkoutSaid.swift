@@ -44,7 +44,12 @@ public struct TessWorkoutSaid: Equatable, Sendable {
     }
 
     static func plain(_ phrase: String) -> String {
-        TessGrammar.normalize(TessSpoken.numbers(phrase.replacingOccurrences(of: "’", with: "'")))
+        // "Next one eighty five" is 85, not 185: its "one" is not a number.
+        let words = phrase.replacingOccurrences(of: "’", with: "'").replacing(
+            /\bnext one\b/.ignoresCase(),
+            with: "next set"
+        )
+        return TessGrammar.normalize(TessSpoken.numbers(words))
     }
 }
 
@@ -97,7 +102,7 @@ extension TessGrammar {
     /// "30 more seconds", "another minute", "add 30 seconds", "30 seconds less". The unit has to be said: "30 more"
     /// could be anything.
     private static func restChange(_ text: String) -> Double? {
-        let words = text.replacing(/^(?: give me | i need | rest | add | wait) /, with: "")
+        let words = text.replacing(/^(?:give me|i need|rest|add|wait)\s/, with: "")
         let isAdded = words != text
         guard let match = words.firstMatch(
             of: /^(another )?(\d+|an?)? ?(more )?(seconds?|secs?|minutes?|mins?)(?: (more|less|longer))?$/
@@ -112,7 +117,7 @@ extension TessGrammar {
 
     /// "Next one 85", "next set 85 for 6", "next one 6 reps".
     private func nextSet(_ text: String, entry: ObjectRecord) -> TessHeardSoFar? {
-        guard let lead = text.firstMatch(of: /^(?:make )?(?:the )?next (?:one|1|set)(?: at| is| to| with)? (.+)$/)
+        guard let lead = text.firstMatch(of: /^(?:make )?(?:the )?next set(?: at| is| to| with)? (.+)$/)
         else {
             return nil
         }
