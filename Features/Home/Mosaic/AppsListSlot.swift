@@ -335,12 +335,12 @@ struct AppsListSlot: View {
                     .lineLimit(1)
                     // Where "Deck" stands, so it can lift out of the dial when it answers (sheet 407).
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                        if row.name == "Deck" {
+                        if row.app == .training, row.extra == nil {
                             model.roomTalk.dialFrame = abs(offset) <= 1 ? frame : nil
                         }
                     }
                     .onDisappear {
-                        if row.name == "Deck" {
+                        if row.app == .training, row.extra == nil {
                             model.roomTalk.dialFrame = nil
                         }
                     }

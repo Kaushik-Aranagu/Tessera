@@ -161,17 +161,45 @@ private struct MastheadLines: View {
 /// What the masthead held steps up and out while the room speaks, and comes back when its words go.
 struct MastheadSteps: ViewModifier {
     let place: Place
+    /// What the place holds now, and whether the shell is on its way to another page.
+    let shown: ContentID?
+    let changing: Bool
     @Environment(\.roomTalk) private var talk
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What stepped out for the talk. If he leaves the room mid-talk it stays out until the next page's words arrive,
+    /// or the old ones would come back over the ones leaving.
+    @State private var steppedOut: ContentID?
+
+    private var talking: Bool {
+        [.switcher, .needs, .doorTitle].contains(place) && talk.map { $0.shows(in: $0.title) } == true
+    }
 
     func body(content: Content) -> some View {
-        let away = [.switcher, .needs, .doorTitle].contains(place) && talk.map { $0.shows(in: $0.title) } == true
+        let leaving = changing && steppedOut != nil && (shown == nil || shown == steppedOut)
+        let away = talking || leaving
         content
             .offset(y: away && !reduceMotion ? -8 : 0)
             .opacity(away ? 0 : 1)
             .allowsHitTesting(!away)
             .accessibilityHidden(away)
             .tesseraAnimation(away ? .easeIn(duration: 0.18) : RoomMotion.settle(0.32), value: away)
+            .onChange(of: talking) { _, now in
+                if now {
+                    steppedOut = shown
+                } else if !changing {
+                    steppedOut = nil
+                }
+            }
+            .onChange(of: shown) { _, now in
+                if talking {
+                    steppedOut = now
+                }
+            }
+            .onChange(of: changing) { _, now in
+                if !now, !talking {
+                    steppedOut = nil
+                }
+            }
     }
 }
 

@@ -52,7 +52,11 @@ struct ShellView<Room: RoomContent>: View {
                     PlaceHost(place: place, content: shown[place], style: styles[place] ?? .rest, size: rect.size,
                               reduceMotion: reduceMotion, navigator: navigator, act: act)
                         .offset(x: rect.minX + dx, y: rect.minY)
-                        .modifier(MastheadSteps(place: place))
+                        .modifier(MastheadSteps(
+                            place: place,
+                            shown: shown[place]?.id,
+                            changing: navigator.change != nil
+                        ))
                         .modifier(BackPull(place: place, amount: pullAmount, reduceMotion: reduceMotion))
                         .allowsHitTesting(shown[place] != nil && !busy.contains(place))
                         // Live only when seen: a place with no content (the dial or glyph merged away) draws nothing.

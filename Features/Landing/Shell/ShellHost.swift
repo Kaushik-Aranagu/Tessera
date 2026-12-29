@@ -81,8 +81,8 @@ extension ShellRoomDriver {
 struct RootShellContent: RoomContent {
     let rooms: [String: any RoomContent]
     var flips: [String: KeystoneFlip] = [:]
-    /// The foot's action while a room's expert thinks or can't answer ("Stop", "Again"); nil keeps the room's own.
-    var foot: SlotContent?
+    /// The foot's action while a room's expert thinks or can't answer ("Stop", "Again"), for that room only.
+    var foot: (room: String, action: SlotContent)?
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         guard var screen = rooms[route.room]?.screen(for: route, state: state) else {
@@ -91,8 +91,8 @@ struct RootShellContent: RoomContent {
         if screen.flip == nil {
             screen.flip = flips[route.room]
         }
-        if let foot {
-            screen.slots[.actionWord] = foot
+        if let foot, foot.room == route.room {
+            screen.slots[.actionWord] = foot.action
         }
         return screen
     }
@@ -263,7 +263,11 @@ struct RootShellHost: View {
             let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
             rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
         }
-        return RootShellContent(rooms: rooms, flips: flips, foot: model.roomTalk.foot)
+        return RootShellContent(
+            rooms: rooms,
+            flips: flips,
+            foot: model.roomTalk.foot.map { (model.roomTalk.title.lowercased(), $0) }
+        )
     }
 
     /// The room being entered or left: its flip order for the mosaic's tiles.
