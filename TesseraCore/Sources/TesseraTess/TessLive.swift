@@ -16,6 +16,8 @@ public final class TessLive {
         public var shell: [ShellIntent] = []
         /// The run could not answer (no key, offline, over the cap): `line` is the phone-made line, never a raw error.
         public var failed = false
+        /// Who said `line`: Tess, or the room expert that was talked to.
+        public var speaker: TessSpeaker = .tess
         /// Why, when it failed because of Claude (the key, the network, the cap); nil for anything else.
         public var failure: ClaudeFailure?
     }
@@ -83,6 +85,21 @@ public final class TessLive {
         await collect(run.ask(phrase, frame: frame))
     }
 
+    /// Who a sentence is said to, and the words left once the address is gone. The host asks before the phone's own
+    /// grammar has its turn, and gives the grammar `text`.
+    public func address(_ sentence: String, frame: TessFrame?) -> RoomAddress {
+        run.address(sentence, frame: frame)
+    }
+
+    /// Says it to whoever `address` named: a room's expert answers as itself, anything else goes to Tess as before.
+    public func ask(_ address: RoomAddress, frame: TessFrame?) async -> Answer {
+        if let expert = address.expert {
+            return await collect(run.ask(address.text, to: expert, frame: frame))
+        }
+        guard let frame else { return await ask(address.text) }
+        return await ask(address.text, frame: frame)
+    }
+
     private func collect(_ events: AsyncStream<TessRunEvent>) async -> Answer {
         var answer = Answer()
         var ghosts: [UUID] = []
@@ -90,6 +107,7 @@ public final class TessLive {
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
+            case let .speaking(speaker): answer.speaker = speaker
             case let .finished(text): answer.line = text
             case let .failed(line):
                 answer.line = line

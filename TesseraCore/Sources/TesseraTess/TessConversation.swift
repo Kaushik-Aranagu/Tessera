@@ -62,6 +62,49 @@ public struct TessConversation {
         store.value("role", of: turn)?.stringValue.flatMap(Role.init(rawValue:)) ?? .tess
     }
 
+    /// How a turn an expert said is marked in its role ("expert:Training"). A build that doesn't know the mark reads
+    /// the turn as hers.
+    static let expertPrefix = "expert:"
+
+    /// The room expert that said this turn ("Training"), or nil when it was him or Tess.
+    public func speaker(of turn: ObjectRecord) -> String? {
+        guard let role = store.value("role", of: turn)?.stringValue, role.hasPrefix(Self.expertPrefix) else {
+            return nil
+        }
+        return String(role.dropFirst(Self.expertPrefix.count))
+    }
+
+    /// What an expert said since `date`, oldest first: who, and when.
+    func expertTurns(since date: Date) -> [(speaker: String, at: Date)] {
+        turns().compactMap { turn in
+            guard turn.createdAt >= date, let speaker = speaker(of: turn) else { return nil }
+            return (speaker, turn.createdAt)
+        }
+    }
+
+    func hasTurn(by speaker: String, at date: Date) -> Bool {
+        turns().contains { self.speaker(of: $0) == speaker && abs($0.createdAt.timeIntervalSince(date)) < 1 }
+    }
+
+    /// The turns that were between him and Tess: an expert's answer and the question it answered are left out, so she
+    /// never takes an expert's words for her own.
+    func tessTurns() -> [ObjectRecord] {
+        let all = turns()
+        return all.indices.filter { index in
+            if speaker(of: all[index]) != nil {
+                return false
+            }
+            let answeredByExpert = index + 1 < all.count && speaker(of: all[index + 1]) != nil
+            return !(role(of: all[index]) == .user && answeredByExpert)
+        }.map { all[$0] }
+    }
+
+    /// The last exchange with Tess after `date`, for an expert who is asked next. Never a held-back turn.
+    func withTess(since date: Date) -> [Turn] {
+        tessTurns().filter { $0.createdAt > date && !isHeldBack($0) }.suffix(2)
+            .map { Turn(role: role(of: $0), text: text(of: $0)) }
+    }
+
     public func isHeldBack(_ turn: ObjectRecord) -> Bool {
         store.value("held", of: turn) == .bool(true)
     }
@@ -84,9 +127,13 @@ public struct TessConversation {
     // MARK: Writing
 
     /// Writes one turn. `about` is what the turn is about (an object he dragged her onto, a thing she named). Returns
-    /// nil when the catalog has no turn class. The stored words are the filtered ones.
+    /// nil when the catalog has no turn class. The stored words are the filtered ones. `speaker` is the room expert
+    /// that
+    /// said it, when it wasn't Tess.
     @discardableResult
-    public func append(role: Role, text: String, about: [ObjectRecord] = [], at date: Date = .now) -> ObjectRecord? {
+    public func append(role: Role, text: String, about: [ObjectRecord] = [], at date: Date = .now,
+                       speaker: String? = nil) -> ObjectRecord?
+    {
         guard let turnClass = classes[.tessTurn] else { return nil }
         expire(now: date)
         let weight = BodyWeight.lastKg(in: store)
@@ -118,7 +165,7 @@ public struct TessConversation {
         }
         guard let row = try? store.create(turnClass, title: "") else { return nil }
         row.createdAt = date
-        try? store.set("role", to: .text(role.rawValue), on: row)
+        try? store.set("role", to: .text(speaker.map { Self.expertPrefix + $0 } ?? role.rawValue), on: row)
         try? store.set("text", to: .text(stored), on: row)
         try? store.set("at", to: .date(date), on: row)
         try? store.set("held", to: .bool(held), on: row)
@@ -131,10 +178,11 @@ public struct TessConversation {
 
     // MARK: Toward Claude
 
-    /// The last few turns Claude may be given: only with `asksClaude`, never a held-back one, nothing after a clear.
+    /// The last few turns between him and Tess Claude may be given: only with `asksClaude`, never a held-back one,
+    /// nothing after a clear.
     public func forClaude(asksClaude: Bool, limit: Int = TessConversation.claudeTurnLimit) -> [Turn] {
         guard asksClaude, limit > 0 else { return [] }
-        return turns().suffix(limit).filter { !isHeldBack($0) }.map { Turn(role: role(of: $0), text: text(of: $0)) }
+        return tessTurns().suffix(limit).filter { !isHeldBack($0) }.map { Turn(role: role(of: $0), text: text(of: $0)) }
     }
 
     // MARK: Keeping and clearing

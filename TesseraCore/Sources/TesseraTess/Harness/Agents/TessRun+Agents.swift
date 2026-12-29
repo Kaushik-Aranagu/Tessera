@@ -28,7 +28,9 @@ extension TessRun {
         ]
         return ToolSpec(name: askAgent, description: "Ask your room agents. Each answers from its own memory and "
             + "may make small changes; you answer him.",
-            schema: (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data("{}".utf8))
+            schema: (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data(
+                "{}".utf8
+            ))
     }
 
     struct AgentAnswer {
@@ -77,7 +79,7 @@ extension TessRun {
         let results = await withTaskCancellationHandler {
             var out: [(report: String, ghosts: [UUID], failed: Bool, read: RunProvenance?)] = []
             for task in tasks {
-                out.append(await task.value)
+                await out.append(task.value)
             }
             return out
         } onCancel: {
@@ -101,8 +103,24 @@ extension TessRun {
                                 lab: policy == .lab, at: now())
             }
         }
-        return AgentAnswer(text: lines.joined(separator: "\n"), isError: results.allSatisfy { $0.failed },
+        return AgentAnswer(text: lines.joined(separator: "\n"), isError: results.allSatisfy(\.failed),
                            ghosts: ghosts)
+    }
+
+    /// A loop that runs as a room's agent: its own scope and tools, the same Door, store and clock, no checkpoint.
+    func roomRun(for spec: AgentSpec, read: RunProvenance?) -> TessRun {
+        let child = TessRun(door: door, engine: engine, conversation: conversation, trace: trace,
+                            runs: TessRunStore(url: nil))
+        child.agent = spec
+        child.now = now
+        child.calendar = calendar
+        child.flagOn = flagOn
+        child.inherited = read
+        child.pyramidSource = pyramidSource
+        child.pyramidRouter = pyramidRouter
+        child.pyramidGists = pyramidGists
+        child.pyramidRuns = pyramidRuns
+        return child
     }
 
     /// One room agent's run: a child loop with the agent's own context, scope and tools, and no history but its own
@@ -111,18 +129,8 @@ extension TessRun {
                   plan chosen: RungPlan? = nil, remembers: Int? = nil, read: RunProvenance? = nil) async
         -> (report: String, ghosts: [UUID], failed: Bool, read: RunProvenance?)
     {
-        let child = TessRun(door: door, engine: engine, conversation: conversation, trace: trace,
-                            runs: TessRunStore(url: nil))
-        child.agent = spec
-        child.now = now
-        child.calendar = calendar
-        child.flagOn = flagOn
+        let child = roomRun(for: spec, read: read)
         child.remembersLeft = remembers
-        child.inherited = read
-        child.pyramidSource = pyramidSource
-        child.pyramidRouter = pyramidRouter
-        child.pyramidGists = pyramidGists
-        child.pyramidRuns = pyramidRuns
         let system = AgentContext.blocks(for: spec, engine: engine, policy: door.policy(), now: now(),
                                          calendar: calendar)
         // The child's own tools only: never ask_agent, never a money write (AgentSpec.problems keeps both out).
