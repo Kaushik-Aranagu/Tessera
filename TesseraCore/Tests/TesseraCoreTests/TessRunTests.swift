@@ -163,7 +163,10 @@ struct TessRunTests {
         let haiku = ScriptedBrain(.haiku, rounds: [[.text("82 kg.")]])
         let r = try rig([.haiku: haiku])
         _ = r.conversation.append(role: .user, text: "I weighed 82 kg this morning")
-        _ = await collect(r.run.ask("how many sets today"))
+        // This suite runs the old walls; his Oct 27 rule is what this test is about.
+        await ClaudeSees.$everything.withValue(true) {
+            _ = await collect(r.run.ask("how many sets today"))
+        }
         let sent = try #require(haiku.requestsSeen.first)
         #expect(sent.messages.first == BrainMessage(.user, text: "I weighed 82 kg this morning"))
     }
