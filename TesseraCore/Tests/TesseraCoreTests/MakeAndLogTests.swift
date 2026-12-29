@@ -170,6 +170,54 @@ struct MakeAndLogTests {
         #expect(ObjectPrivacy.shownLabel(of: made.output.first, in: store, classes: engine.classes) != nil)
     }
 
+    @Test func aRenameKeepsTheKeyAndWhatIsInIt() throws {
+        let made = try engine.perform(MakeAndLog(), by: .user)
+        let kind = made.output.kind, first = made.output.first
+        let field = try #require(kind.ownFields?.first { $0.key == "minutes" })
+        let renamed = try engine.perform(RenameField(kind: kind.id, key: "minutes", name: " Time played "), by: .user)
+        #expect(renamed.record.ops == [.renameField(classID: kind.id, field: field.id, old: "Minutes",
+                                                    new: "Time played")])
+        #expect(field.name == "Time played" && field.key == "minutes")
+        #expect(store.value("minutes", of: first) == .number(20))
+        #expect(ClassResolver.effectiveFields(of: kind).contains { $0.key == "minutes" && $0.name == "Time played" })
+        #expect(engine.undo(renamed.record) == .applied && field.name == "Minutes")
+        #expect(engine.redo(renamed.record) == .applied && field.name == "Time played")
+        // Renamed again since: the older rename no longer fits, and nothing moves.
+        try engine.perform(RenameField(kind: kind.id, key: "minutes", name: "Practice time"), by: .user)
+        #expect(engine.undo(renamed.record) != .applied && field.name == "Practice time")
+        #expect(store.value("minutes", of: first) == .number(20))
+        // The same name again is no change and no op.
+        #expect(try engine.perform(RenameField(kind: kind.id, key: "minutes", name: "Practice time"), by: .user)
+            .record.ops.isEmpty)
+    }
+
+    @Test func aRenameOutlivesUndoAndRedoOfItsClass() throws {
+        let made = try engine.perform(MakeAndLog(), by: .user)
+        let id = made.output.kind.id
+        try engine.perform(RenameField(kind: id, key: "minutes", name: "Time played"), by: .user)
+        #expect(engine.undo(made.record) == .applied && store.classDef(id: id) == nil)
+        #expect(engine.redo(made.record) == .applied)
+        #expect(fields(id).map(\.name) == ["Time played", "Mood", "Played on", "Minutes"])
+    }
+
+    @Test func aRenameIsRefusedWhereItWouldConfuse() throws {
+        let kind = try engine.perform(MakeAndLog(), by: .user).output.kind
+        #expect(throws: ActionError.fieldNameTaken("mood")) {
+            try engine.perform(RenameField(kind: kind.id, key: "minutes", name: "mood"), by: .user)
+        }
+        #expect(throws: ObjectStore.StoreError.self) {
+            try engine.perform(RenameField(kind: kind.id, key: "minutes", name: "  "), by: .user)
+        }
+        let task = try #require(engine.classes[.task])
+        #expect(throws: ActionError.builtInClass(task.name)) {
+            try engine.perform(RenameField(kind: task.id, key: "due", name: "When"), by: .user)
+        }
+        #expect(fields(kind.id).map(\.name).first == "Minutes")
+        // Only the letters' case changing is a rename like any other.
+        try engine.perform(RenameField(kind: kind.id, key: "mood", name: "MOOD"), by: .user)
+        #expect(fields(kind.id)[1].name == "MOOD")
+    }
+
     @Test func aFieldAddedLaterGoesUnlessItHoldsSomething() throws {
         let made = try engine.perform(MakeAndLog(), by: .user)
         let id = made.output.kind.id
@@ -198,5 +246,24 @@ private struct LogThing: EngineAction {
 
     func summary(in _: ObjectStore) -> String {
         "Logged"
+    }
+}
+
+private struct RenameField: EngineAction {
+    static let descriptor = ActionDescriptor(name: "testRenameField", summary: "Test", parameters: [],
+                                             isOfferedToModel: false)
+    var kind: UUID
+    var key: String
+    var name: String
+
+    func apply(_ transaction: inout Transaction) throws {
+        guard let classDef = transaction.store.classDef(id: kind),
+              let field = classDef.ownFields?.first(where: { $0.key == key })
+        else { throw ActionError.objectNotFound(kind) }
+        try transaction.renameField(field, on: classDef, to: name)
+    }
+
+    func summary(in _: ObjectStore) -> String {
+        "Renamed"
     }
 }

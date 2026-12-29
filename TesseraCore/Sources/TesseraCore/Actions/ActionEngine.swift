@@ -293,7 +293,10 @@ public final class ActionEngine {
         case let .createField(classID, shape):
             guard store.context.fields[shape.id] == nil else { return !guarded }
             guard let classDef = store.classDef(id: classID) else { return false }
-            store.addField(shape.makeField(), to: classDef)
+            let field = shape.makeField()
+            // A rename he hasn't taken back outlives an undo and redo of the class.
+            field.name = lastRename(of: shape.id, in: classID) ?? field.name
+            store.addField(field, to: classDef)
             return true
         case let .deleteField(classID, shape):
             guard let field = store.context.fields[shape.id] else { return !guarded }
@@ -303,6 +306,11 @@ public final class ActionEngine {
                 return false
             }
             return store.deleteField(field)
+        case let .renameField(_, fieldID, old, new):
+            guard let field = store.context.fields[fieldID], !guarded || field.name == old else { return false }
+            field.name = new
+            store.invalidateCaches()
+            return true
         default:
             break
         }
@@ -336,7 +344,7 @@ public final class ActionEngine {
                 return false
             }
             store.setLinksRaw(fieldID: field, on: object, to: new)
-        case .createClass, .deleteClass, .createField, .deleteField:
+        case .createClass, .deleteClass, .createField, .deleteField, .renameField:
             return false
         }
         return true
@@ -399,6 +407,18 @@ public final class ActionEngine {
             item.classDef = classDef
         }
         return true
+    }
+
+    private func lastRename(of fieldID: UUID, in classID: UUID) -> String? {
+        store.context.operations.values.filter { $0.state != .undone && $0.objectIDs.contains(classID) }
+            .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+            .flatMap(\.ops).reduce(nil) { name, op in
+                if case let .renameField(_, renamed, _, new) = op, renamed == fieldID {
+                    new
+                } else {
+                    name
+                }
+            }
     }
 
     private func isUndone(classID: UUID) -> Bool {

@@ -18,12 +18,20 @@ struct RoomWriteField: EngineAction {
         try transaction.set(key, to: .date(transaction.now), on: record)
     }
 
+    /// What the write did, from the field's own key: "lastWatered" is "watered", anything else is "done".
+    static func done(_ key: String) -> String {
+        guard key.hasPrefix("last"), key.count > 4 else { return "done" }
+        return key.dropFirst(4).reduce(into: "") { out, letter in
+            out += (letter.isUppercase && !out.isEmpty ? " " : "") + letter.lowercased()
+        }
+    }
+
     @MainActor func summary(in store: ObjectStore) -> String {
         "Wrote \(store.object(id: object)?.title ?? "an object")"
     }
 
     @MainActor func receipt(in store: ObjectStore) -> String? {
-        store.object(id: object).map { "\($0.title), watered" }
+        store.object(id: object).map { "\($0.title), \(Self.done(key))" }
     }
 }
 
@@ -42,30 +50,40 @@ final class EngineRoomData: RoomData {
     }
 
     func items(_ query: String) -> [BoundItem] {
-        let part = RoomPart(id: "bind", kind: "row", place: "", props: ["max": .number(24)], bind: query)
+        let part = RoomPart(id: "bind", kind: "row", place: "", bind: query)
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: AppClock.now)
+        // Every one of them: a count or a sum reads them all, and each part cuts to what it shows.
         return bind.rows(for: part).map { row in
             var fields: [String: Double] = [:]
+            var moments: [String: Double] = [:]
             for (key, value) in row.values {
                 switch value {
                 case let .number(number): fields[key] = number
                 case let .date(date):
                     let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: today).day ?? 0
+                    moments[key] = date.timeIntervalSince1970
                     fields["daysSince(\(key))"] = Double(max(0, days))
                 default: break
                 }
             }
-            return BoundItem(name: row.title, fields: fields, isPrivate: row.title == "Private")
+            return BoundItem(name: row.title, fields: fields, isPrivate: row.title == "Private", object: row.id,
+                             moments: moments)
         }
     }
 
+    func reading(_ doc: ChartDoc) -> TrackedReading? {
+        var bind = bind
+        bind.now = { AppClock.now }
+        return TrackedReading.read(doc.core, bind: bind)
+    }
+
     func write(_ does: String, to item: String) -> (() -> Void)? {
-        let words = does.split(separator: " ")
-        guard words.count == 2, words[0] == "write" else { return nil }
-        let target = words[1].split(separator: ".").map(String.init)
+        guard does.hasPrefix("write ") else { return nil }
+        let target = does.dropFirst(6).split(separator: ".").map(String.init)
         guard target.count == 2, let classDef = bind.classDef(for: target[0]),
-              let object = engine.store.objects(of: classDef).first(where: { $0.title == item }),
+              let object = engine.store.objects(of: classDef)
+              .first(where: { $0.id.uuidString == item || $0.title == item }),
               let record = try? engine.perform(RoomWriteField(object: object.id, key: target[1]), by: .user).record
         else { return nil }
         return { [engine] in engine.undo(record) }

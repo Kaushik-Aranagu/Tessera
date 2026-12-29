@@ -301,6 +301,9 @@ final class BridgeStage {
             model?.path.append(Route.object(id))
         case let .room(app):
             present(Self.link(for: app))
+        case .madeRoom:
+            // The view opens it with `openMadeRoom`; not wired yet.
+            break
         case .today, .weather:
             present(.today)
         }

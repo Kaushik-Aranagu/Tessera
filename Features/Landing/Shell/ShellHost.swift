@@ -35,9 +35,16 @@ protocol ShellRoomDriver: AnyObject {
     /// What Tess can't read off the room's rows by themselves: a row with a plain id, or a keystone the room draws
     /// itself (docs/ai/harness/tess-screen.md). A row whose id holds its object's id needs nothing here.
     var tessHook: TessRoomHook { get }
+    /// What he said to Tess on this room's landing. True when the room takes it (the Chart room builds itself from
+    /// it); false sends it the usual way.
+    func hear(_ sentence: String) -> Bool
 }
 
 extension ShellRoomDriver {
+    func hear(_: String) -> Bool {
+        false
+    }
+
     func scene(_: String) -> AnyView? {
         nil
     }
@@ -146,6 +153,8 @@ struct RootShellHost: View {
     @State private var navigator = ShellNavigator(root: .landing(BridgeRoomContent.room))
     @State private var stage = BridgeStage()
     @State private var drivers: [String: any ShellRoomDriver] = ShellRooms.drivers()
+    /// The rooms of things he made, by route, each made when it is first opened.
+    @State private var made = MadeRoomDrivers()
     /// The mosaic's own pixels behind Bridge: kept while it flips away, gone in a room.
     @State private var field = FieldState()
     @State private var minute = 0
@@ -159,11 +168,12 @@ struct RootShellHost: View {
         let _ = model.revision
         let _ = cache.tick
         let route = navigator.route
-        let driver = drivers[route.room]
+        let driver = self.driver(route.room)
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
             .environment(\.openShellDoor) { door in openDoor(door) }
+            .environment(\.openMadeRoom) { id in openMade(id) }
             .environment(\.doorSummaryStyle, driver?.summaryStyle ?? .plain)
             .environment(\.shellGlyphRoom, driver?.glyphRoom)
             .modifier(SchemeOverride(scheme: onBridge ? nil : driver?.scheme))
@@ -179,6 +189,9 @@ struct RootShellHost: View {
                 ForEach(Array(drivers.keys.sorted()), id: \.self) { id in
                     drivers[id]?.presenter()
                 }
+                if MadeRooms.Room.id(of: route.room) != nil, let driver {
+                    driver.presenter()
+                }
             }
             .onAppear {
                 wire()
@@ -189,14 +202,21 @@ struct RootShellHost: View {
             .onDisappear {
                 model.tessScreen.read = nil
                 model.tessScreen.play = nil
+                model.tessScreen.hear = nil
+                model.tessScreen.openMade = nil
             }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
                 if now {
                     // A room reads settings and files when it opens, so nothing old waits for the next visit.
                     cache.clear()
-                } else if let driver {
-                    driver.entered(navigator: navigator)
+                }
+            }
+            // From Bridge, or from the Chart room into a thing he made and back.
+            .onChange(of: route.room) { left, room in
+                (self.driver(left) as? ChartRoomDriver)?.chart.leave()
+                if room != BridgeRoomContent.room {
+                    self.driver(room)?.entered(navigator: navigator)
                 }
             }
             // Back from another app: settings, files and the calendar may have moved without the model knowing.
@@ -226,6 +246,10 @@ struct RootShellHost: View {
         #endif
     }
 
+    private func driver(_ room: String) -> (any ShellRoomDriver)? {
+        drivers[room] ?? made.driver(room, in: model)
+    }
+
     // MARK: Content
 
     private func content() -> RootShellContent {
@@ -239,9 +263,16 @@ struct RootShellHost: View {
         // Only the room on screen loads its facts: every room's facts on every frame is far too slow (the Settings
         // privacy scan alone), and the shell only ever asks for the current route.
         let current = navigator.route.room
-        if let driver = drivers[current] {
-            let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
-            rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
+        if let driver = self.driver(current) {
+            flips[current] = driver.flip
+            if let chart = driver as? ChartRoomDriver {
+                // A room he made reads only the page that is open, so what it shows follows the route: never kept.
+                chart.navigator = navigator
+                rooms[current] = chart.content(model: model, scheme: scheme)
+            } else {
+                let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
+                rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
+            }
         }
         return RootShellContent(rooms: rooms, flips: flips)
     }
@@ -250,7 +281,7 @@ struct RootShellHost: View {
     private var flipOrder: KeystoneFlip {
         let room = navigator.stack.first { $0.room != BridgeRoomContent.room }?.room
             ?? navigator.change?.from.room ?? NotesRoomContent.room
-        return drivers[room]?.flip ?? .rows
+        return driver(room)?.flip ?? .rows
     }
 
     private func scene(_ key: String) -> AnyView {
@@ -290,6 +321,8 @@ struct RootShellHost: View {
             BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom,
                          opening: driver?.tessLine(on: navigator.route))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                // She waits behind the keyboard while he types in the room itself (sheet 399).
+                .ignoresSafeArea((driver as? ChartRoomDriver)?.chart.typed == nil ? [] : .keyboard, edges: .bottom)
         }
     }
 
@@ -310,15 +343,21 @@ struct RootShellHost: View {
             let route = navigator.route, state = navigator.state
             // The room's facts load with its content, and its hook reads them, so the content comes first.
             let screen = content().screen(for: route, state: state)
-            let hook = onBridge ? stage.tessHook : drivers[route.room]?.tessHook ?? TessRoomHook()
+            let hook = onBridge ? stage.tessHook : driver(route.room)?.tessHook ?? TessRoomHook()
             return TessScreenMap(screen: screen, route: route, state: state, store: model.store,
                                  classes: model.classes, hook: hook, touch: model.tessScreen.touch)
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
+        model.tessScreen.hear = { sentence in
+            guard !onBridge, !ShellTess.isCovered(model), let driver = self.driver(navigator.route.room)
+            else { return false }
+            return driver.hear(sentence)
+        }
+        model.tessScreen.openMade = { id in !ShellTess.isCovered(model) && openMade(id) }
     }
 
     private func handle(_ intent: ShellIntent) {
-        if let driver = drivers[navigator.route.room], driver.handle(intent, navigator: navigator) {
+        if let driver = self.driver(navigator.route.room), driver.handle(intent, navigator: navigator) {
             // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
             cache.invalidate(driver.room)
             return
@@ -370,6 +409,13 @@ struct RootShellHost: View {
 
     private func openDoor(_ door: HomeV2Door) -> Bool {
         guard let room = ShellRoomIDs.room(for: door), drivers[room] != nil else { return false }
+        enter(room)
+        return true
+    }
+
+    private func openMade(_ id: UUID) -> Bool {
+        let room = MadeRooms.Room.route(id)
+        guard driver(room) != nil else { return false }
         enter(room)
         return true
     }

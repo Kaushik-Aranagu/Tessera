@@ -14,7 +14,7 @@ import Testing
 ///
 /// The allowance is the pyramid score's: the smaller of $50 and $100 minus what the phone spent and the simulator's
 /// reserved $20, minus what the runners spent this month in `TessEvalLedger`. The Door's ledger starts with everything
-/// above it already spent, so the Door refuses a call past it before it is sent.
+/// above it already spent, so the Door refuses a call past it before it is sent. One run stops at $1.
 @MainActor
 struct RoomLiveEvalTests {
     struct Row: Codable {
@@ -33,7 +33,7 @@ struct RoomLiveEvalTests {
         var costNano: Int64
     }
 
-    struct Report: Codable {
+    struct Report<R: Codable>: Codable {
         var date: String
         var model: String
         var dry: Bool
@@ -44,7 +44,7 @@ struct RoomLiveEvalTests {
         var applied: Int
         var shapeMatched: Int
         var keyShaped: Int
-        var rows: [Row]
+        var rows: [R]
     }
 
     /// Passes events through and keeps every `patchRoom` input, so the run can read the patch the model sent.
@@ -133,7 +133,27 @@ struct RoomLiveEvalTests {
 
     @Test func liveEval() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard env["TESSERA_ROOM_EVAL"] == "1" else { return }
+        guard env["TESSERA_ROOM_EVAL"] == "1", env["TESSERA_ROOM_SET"] != "track" else { return }
+        try await Self.live(env, set: "room") { model, door, spent, capReached, settle in
+            try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle)
+        } summary: { rows in
+            (rows.count, rows.count(where: { $0.outcome == "applied" }), rows.count(where: \.shapeMatched))
+        }
+    }
+
+    typealias Runner<R> = @MainActor (_ model: BrainID, _ door: @MainActor (any Brain) throws -> Door,
+                                      _ spent: @MainActor () -> Int64, _ capReached: @MainActor () -> Bool,
+                                      _ settle: @MainActor (Int64) throws -> Void) async throws -> [R]
+
+    /// No live run spends more than this, whatever is left of the month. The Door counts what a call could cost at
+    /// most before it sends it, so the call that could pass this is never sent.
+    static let runCapDollars = 1.0
+
+    /// One live (or dry) run through the Door, held to the month's allowance, and its report. `summary` is how many
+    /// were asked, applied and matched.
+    static func live<R: Codable>(_ env: [String: String], set: String, runner: Runner<R>,
+                                 summary: ([R]) -> (asked: Int, applied: Int, matched: Int)) async throws
+    {
         let dry = env["TESSERA_ROOM_DRY"] == "1"
         let model: BrainID = env["TESSERA_ROOM_MODEL"] == "sonnet" ? .sonnet : .haiku
         let phone = env["TESSERA_ROOM_PHONE_SPENT"].flatMap(Double.init)
@@ -144,11 +164,14 @@ struct RoomLiveEvalTests {
 
         let monthKey = TessSpendFile.monthKey(.now, calendar: .current)
         if !dry {
+            // A paid run needs his own yes: the message he said it in, passed by hand each time.
+            try #require(env["TESSERA_ROOM_YES"]?.hasPrefix("cmsg_") == true, "a live run needs --his-yes")
             try #require(phone != nil, "a live run needs --phone-spent (what the phone spent this month)")
         }
         let runnersSpent = dry ? 0 : TessEvalLedger.read()[monthKey] ?? 0
         let ceiling = min(50.0, 100.0 - (phone ?? 0) - PyramidLiveScoreTests.simulatorReserveDollars)
-        let allowance = max(0, Int64(ceiling * 1_000_000_000) - runnersSpent)
+        let left = max(0, Int64(ceiling * 1_000_000_000) - runnersSpent)
+        let allowance = min(left, Int64(runCapDollars * 1_000_000_000))
         if !dry {
             try #require(allowance > 0, "the month's allowance for the runners is used up")
         }
@@ -176,30 +199,30 @@ struct RoomLiveEvalTests {
         }
         var recorded: Int64 = 0
         var stopped = false
-        let rows = try await Self.run(model: model, door: throughDoor, spent: {
+        let rows = try await runner(model, throughDoor, {
             ledger.monthTotal(now: runStart) - before
-        }, capReached: {
+        }, {
             let reached = !dry && ledger.monthTotal(now: runStart) >= TessUsageLedger.capNano - 1_000_000
             stopped = stopped || reached
             return reached
-        }, settle: { spent in
+        }, { spent in
             guard !dry else { return }
             recorded = try TessEvalLedger.add(month: monthKey, spent: spent, recorded: recorded)
         })
 
         // Nothing key-shaped was sent.
         let keyShaped = sentLog.entries().count(where: { looksLikeClaudeKey(sentLog.words(of: $0)) })
-        let report = Report(
+        let counts = summary(rows)
+        let report = Report<R>(
             date: String(ISO8601DateFormatter().string(from: .now).prefix(10)), model: model.rawValue, dry: dry,
             allowanceDollars: Double(allowance) / 1_000_000_000, spentNano: recorded, stoppedForCap: stopped,
-            asked: rows.count, applied: rows.count(where: { $0.outcome == "applied" }),
-            shapeMatched: rows.count(where: \.shapeMatched), keyShaped: keyShaped, rows: rows
+            asked: counts.asked, applied: counts.applied, shapeMatched: counts.matched, keyShaped: keyShaped, rows: rows
         )
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let encoded = try encoder.encode(report)
         try #require(!looksLikeClaudeKey(String(decoding: encoded, as: UTF8.self)), "the report holds a key shape")
-        let name = "\(report.date)-room-\(report.model)\(dry ? "-dry" : "").json"
+        let name = "\(report.date)-\(set)-\(report.model)\(dry ? "-dry" : "").json"
         try encoded.write(to: outDir.appendingPathComponent(name), options: .atomic)
         print("ROOM-EVAL \(name): applied \(report.applied)/\(report.asked), shape \(report.shapeMatched)/"
             + "\(report.asked); spent \(recorded) nano")
@@ -207,8 +230,9 @@ struct RoomLiveEvalTests {
     }
 
     /// Every sentence through the room job on its own store, the model reached only through `door`.
-    static func run(model: BrainID, door: (any Brain) throws -> Door, spent: () -> Int64 = { 0 },
-                    capReached: () -> Bool, settle: (Int64) throws -> Void = { _ in }) async throws -> [Row]
+    static func run(model: BrainID, door: @MainActor (any Brain) throws -> Door,
+                    spent: @MainActor () -> Int64 = { 0 }, capReached: @MainActor () -> Bool,
+                    settle: @MainActor (Int64) throws -> Void = { _ in }) async throws -> [Row]
     {
         var rows: [Row] = []
         for item in RoomEvalCorpus.cases {
@@ -239,7 +263,7 @@ struct RoomLiveEvalTests {
                 row.refusal = refusal.line
                 row.queued = refusal.queue
                 row.offerMatched = refusal.offer.map { RoomEvalCorpus.matches($0, item) } ?? false
-            case .noAnswer:
+            case .noAnswer, .said, .tracking, .logged, .keeping:
                 break
             }
             rows.append(row)

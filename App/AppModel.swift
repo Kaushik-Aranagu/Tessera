@@ -84,7 +84,7 @@ final class AppModel {
 
     /// A demo flag is on: Claude's Home words are never read or written (home-lines-job.md §5).
     static var isDemo: Bool {
-        ["-demo", "-resetDemo", "-theme", "-fakeClaudeKey"].contains(where: { LaunchFlags.has($0) })
+        ["-demo", "-resetDemo", "-theme", "-fakeClaudeKey", Rehearsal.flag].contains(where: { LaunchFlags.has($0) })
     }
 
     @ObservationIgnored private var homeDoneStore: ClaudeHomeDone?
@@ -224,7 +224,11 @@ final class AppModel {
                 self?.asksClaude ?? false
             }
             // Only when a request really leaves the phone: the Ask shows "Asking Claude." with Cancel (batch 3).
-            claudeFlags.willSend = { [weak self] in self?.isAskingClaude = true }
+            claudeFlags.willSend = { [weak self] in
+                // The Chart room says itself that she is reading, with Stop.
+                guard let self, roomAsk == nil else { return }
+                isAskingClaude = true
+            }
             refreshKeyQuestion()
             // What he says to Tess that the phone's grammar missed goes through TessRun and the Door, with the key from
             // the Keychain: her reply, her tools, the ledger and "What was sent". The old Claude capture step now only
@@ -328,6 +332,20 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(3))
             }
         #endif
+        // "Open coffee" goes to the thing he made, from any screen; anything else by that shape goes on as usual.
+        if let name = OpenByName.asked(phrase), let room = MadeRooms(engine: engine).named(name),
+           tessScreen.openMade?(room.id) == true
+        {
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return ""
+        }
+        // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
+        if tessScreen.hear?(phrase) == true {
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return ""
+        }
         if let routed = routedWrite(phrase) {
             lastAnswerSource = nil
             return routed
@@ -348,6 +366,18 @@ final class AppModel {
         lastAnswerSource = result.source
         return land(result)
     }
+
+    /// A sentence said in a room he builds. The room shows that she is reading it, and its own Stop cancels this.
+    func tellRoom(_ sentence: String, room: String, picked: String?) async -> TessLive.RoomAnswer {
+        guard let live = tessLive else { return .init(result: .noAnswer) }
+        let ask = Task { await live.tell(sentence, room: room, picked: picked, now: AppClock.now) }
+        roomAsk = ask
+        defer { roomAsk = nil }
+        return await withTaskCancellationHandler { await ask.value } onCancel: { ask.cancel() }
+    }
+
+    /// The room's sentence in flight, so Cancel reaches it.
+    @ObservationIgnored private var roomAsk: Task<TessLive.RoomAnswer, Never>?
 
     /// Who answered the last Ask: Claude, or the phone's own routes (the grammar, the on-device model; nil for a
     /// routed write). Tess's sheet shows it as one small line under her reply.
@@ -832,6 +862,12 @@ extension AppModel {
 
     /// Cancel under "Asking Claude.": Core stops the call and the capture ends with "Cancelled".
     func cancelAskingClaude() {
+        if let roomAsk {
+            // The room stops itself when it is on screen; if he has left it, the ask still ends here.
+            _ = tessScreen.hear?("stop")
+            roomAsk.cancel()
+            return
+        }
         claudeFlags.cancelAsking()
         tessLive?.cancel()
     }

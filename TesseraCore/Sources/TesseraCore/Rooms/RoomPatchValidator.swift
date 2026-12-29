@@ -353,7 +353,7 @@ public struct RoomPatchValidator {
         while let open = rest.firstIndex(of: "{"), let close = rest[open...].firstIndex(of: "}") {
             let token = String(rest[rest.index(after: open) ..< close])
             // A page's parts read the page's own object, so its tokens (field, recent(...), @link...) need no bind.
-            if !["count", "top"].contains(token), !(page && part.bind == nil) {
+            if !["count", "top", "reading", "figure"].contains(token), !(page && part.bind == nil) {
                 guard let bound else { return "{\(token)} needs the part to bind a class" }
                 if ClassResolver.field(token, of: bound) == nil {
                     return "\(bound.name) has no field called \(token)"
@@ -391,6 +391,20 @@ public struct RoomPatchValidator {
             if part.bind == nil, !page {
                 return "A number needs a class to bind"
             }
+            if let reason = field("pick") {
+                return reason
+            }
+            if let way = part.text("way"), way != "block" {
+                return "A number's way is block"
+            }
+            if let out = part.props["out"] {
+                guard case let .array(keys) = out, keys.allSatisfy({ if case .string = $0 { true } else { false } }) else {
+                    return "A number's out is a list of fields"
+                }
+            }
+            if let span = part.text("span"), span != "today" {
+                return "A number's span is today"
+            }
         case "row", "list":
             // Static cards stand in for his things until a class is bound.
             if part.bind == nil, part.props["cards"] == nil {
@@ -398,6 +412,9 @@ public struct RoomPatchValidator {
             }
             if let reason = field("big") ?? field("small") {
                 return reason
+            }
+            if part.kind == "list", let way = part.text("way"), way != "latest" {
+                return "A list's way is latest"
             }
             if let sort = part.text("sort"), let reason = checkSort(sort, bound: bound) {
                 return reason

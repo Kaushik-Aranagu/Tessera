@@ -63,13 +63,32 @@ final class ChartRoomUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(allow.waitForExistence(timeout: 15), "The reach line shows Allow once the drying line ends")
         XCTAssertTrue(allow.exists, "It waits for Allow")
         allow.tap()
-        XCTAssertFalse(allow.waitForExistence(timeout: 2), "Allow set the patch")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Watered")).firstMatch
-            .waitForExistence(timeout: 5), "The action word became Watered")
+        // Undo is up for 10 s, so it is taken first: on a busy Mac the other checks alone can outlast it. That it does
+        // stay the 10 s is `ChartTellTests.theReceiptKeepsItsUndoForTenSeconds`.
         let undo = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Undo")).firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "The receipt has Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Allow set the patch and the receipt has Undo")
+        let hasWatered = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Watered")).firstMatch.exists
         undo.tap()
+        XCTAssertTrue(hasWatered, "The action word became Watered")
+        XCTAssertFalse(allow.exists, "The change that waited for Allow is gone")
         XCTAssertTrue(app.buttons["Say, what to build"].waitForExistence(timeout: 5), "Undo took the word back")
+    }
+
+    /// A thing made by typing, then its first entry typed in the room that was just made (`-rehearse coffee` types both
+    /// and a script answers). The first recording froze as the second line opened.
+    func testASecondSentenceIsTypedInTheRoomThatWasJustMade() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoTime", "18:10", "-rehearse", "coffee", "-shellWalk", "chart"]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
+        if ask.waitForExistence(timeout: 4) {
+            ask.tap()
+        }
+        let block = app.descendants(matching: .any)["chart.block"]
+        XCTAssertTrue(block.waitForExistence(timeout: 60), "Coffee was made")
+        let hasTwo = NSPredicate(format: "label BEGINSWITH %@", "2")
+        let wait = XCTNSPredicateExpectation(predicate: hasTwo, object: block)
+        XCTAssertEqual(XCTWaiter().wait(for: [wait], timeout: 60), .completed, "The second sentence added two cups")
     }
 
     /// Sheet 375: the dial's focused door opens the plant's plain page, and its back word comes back to the room.

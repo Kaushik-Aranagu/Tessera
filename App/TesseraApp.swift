@@ -23,11 +23,12 @@ struct TesseraApp: App {
         // `-testStore` (simulator only): a fresh stamped store under the temporary folder, so his store is never
         // opened.
         let testContainer = TestStoreGate.flaggedContainer()
-        let container = testContainer ?? TesseraSchema.makeContainer()
+        // `-rehearse` (simulator only) starts from an empty store in memory, so every recording begins the same.
+        let container = testContainer ?? TesseraSchema.makeContainer(inMemory: Rehearsal.isOn)
         self.container = container
         // Data from builds before GRDB (SwiftData) moves across once, then the old store goes to Backups.
         // Only into a store on disk: if opening fell back to memory, leave the old files for next launch.
-        if testContainer == nil, TesseraSchema.lastOpenOutcome != .inMemoryFallback {
+        if testContainer == nil, !Rehearsal.isOn, TesseraSchema.lastOpenOutcome != .inMemoryFallback {
             try? LegacyStore.migrate(into: container.mainContext)
         }
         let model = AppModel(context: container.mainContext, seedsStarterLists: true)

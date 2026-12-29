@@ -11,6 +11,8 @@ public struct RoomBind {
         public let title: String
         /// Field values by field key, as the store holds them.
         public let values: [String: FieldValue]
+        /// It shows by its label only, so nothing else about it is said.
+        public var isPrivate = false
 
         public func number(_ key: String) -> Double? {
             if case let .number(value)? = values[key] {
@@ -48,13 +50,14 @@ public struct RoomBind {
         let labelClasses = PrivateWords.systemClasses(in: store.context)
         var rows = store.objects(of: classDef).map { object -> Row in
             var values: [String: FieldValue] = [:]
-            for field in ClassResolver.effectiveFields(of: classDef) {
+            for field in ClassResolver.effectiveFields(of: classDef) where field.key != PrivateKinds.key {
                 if let value = store.value(field.key, of: object) {
                     values[field.key] = value
                 }
             }
-            let shown = ObjectPrivacy.shownLabel(of: object, in: store, classes: labelClasses) ?? object.title
-            return Row(id: object.id, title: shown, values: values)
+            // A private kind's own room is the one place its things go by name.
+            let label = PrivateKinds.holds(object) ? nil : ObjectPrivacy.shownLabel(of: object, in: store, classes: labelClasses)
+            return Row(id: object.id, title: label ?? object.title, values: values, isPrivate: label != nil)
         }
         if let sort = part.text("sort") {
             rows = ranked(rows, by: sort)
@@ -111,6 +114,12 @@ public struct RoomBind {
         case "avg": return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         case "min": return values.min()
         case "max": return values.max()
+        case "days":
+            // The longest wait.
+            return rows.compactMap { $0.date(field) }.min().map { date in
+                Double(max(0, calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                                      to: calendar.startOfDay(for: now())).day ?? 0))
+            }
         case "latest":
             return rows.compactMap { row in row.date(field).map { ($0, row.number(field)) } }
                 .max { $0.0 < $1.0 }?.1
@@ -130,6 +139,11 @@ public struct RoomBind {
         }
         let rows = rows(for: RoomPart(id: part.id, kind: "row", place: part.place, props: props, bind: part.bind))
         var out = text
+        if let document, text.contains("{reading}") || text.contains("{figure}") {
+            let reading = TrackedReading.read(document, bind: self)
+            out = out.replacingOccurrences(of: "{reading}", with: reading?.line ?? "")
+                .replacingOccurrences(of: "{figure}", with: reading?.caption ?? "")
+        }
         out = out.replacingOccurrences(of: "{count}", with: String(rows.count))
         out = out.replacingOccurrences(of: "{top}", with: rows.first?.title ?? "")
         for (key, value) in rows.first?.values ?? [:] {

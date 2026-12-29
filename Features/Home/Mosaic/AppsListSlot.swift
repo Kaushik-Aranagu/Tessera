@@ -72,7 +72,7 @@ enum AppsListRows {
     /// into the Log (sheet 280), so it has no row of its own; To do stays until Tasks has another door.
     static let order: [AppSummaryApp?] = [.notes, nil, .training, .kitchen, .routines, .money, .tasks]
 
-    static func make(_ lines: [AppSummaryLine], weather: String = "") -> [Row] {
+    static func make(_ lines: [AppSummaryLine], weather: String = "", engine: ActionEngine? = nil) -> [Row] {
         var rows: [Row] = order.map { app in
             guard let app else { return Row(app: .tasks, summary: weather, opens: nil, extra: .lookout) }
             let line = lines.first { $0.app == app }
@@ -80,10 +80,10 @@ enum AppsListRows {
                        opens: line?.opens)
         }
         // The Chart room sits after Purse (experimental, behind its flag; it has no line of its own yet).
-        if ChartRoomFlag.isOn, ChartRoomSummary.isUp(),
+        if ChartRoomFlag.isOn, engine.map({ ChartRoomSummary.isUp(engine: $0) }) ?? ChartRoomSummary.isUp(),
            let purse = rows.firstIndex(where: { $0.app == .money && $0.extra == nil })
         {
-            let chart = ChartRoomSummary.row()
+            let chart = engine.map { ChartRoomSummary.row(engine: $0) } ?? ChartRoomSummary.row()
             rows.insert(Row(app: .tasks, summary: chart.line, opens: nil, extra: .chart, ownName: chart.name,
                             ownColor: chart.color), at: purse + 1)
         }
@@ -266,7 +266,7 @@ struct AppsListSlot: View {
             var made = AppsListRows.make(AppSummaryLines.lines(
                 engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: now),
                 routines: part, now: now
-            ))
+            ), engine: model.engine)
             AppsListRows.nameOnce(&made, part: part, name: RoutinesOnce.trainingName(
                 engine: model.engine, plan: model.plan, now: now
             ))
