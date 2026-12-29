@@ -45,15 +45,23 @@ extension AppModel {
 
     /// Puts the words away. One still thinking is stopped first.
     /// `forNext`: he didn't close it, he is saying something else, so he hears that this one wasn't finished.
-    func closeRoomTalk(forNext: Bool = false) {
+    /// Returns that line. Home's own layer shows it itself, since the line beside Tess is hidden under it.
+    @discardableResult
+    func closeRoomTalk(forNext: Bool = false) -> String? {
+        var line: String?
         if roomTalk.isBusy {
             let whole = tessLive?.cancel()
             if forNext {
                 roomTalk.told = roomTalk.turn
-                Tessera.TessVoice.shared.say(TessRun.replacedLine(roomTalk.question, whole: whole))
+                let unfinished = TessRun.replacedLine(roomTalk.question, whole: whole)
+                if !homeTessLayerActive {
+                    Tessera.TessVoice.shared.say(unfinished)
+                }
+                line = unfinished
             }
         }
         roomTalk.close()
+        return line
     }
 
     func stopRoomTalk() {
@@ -68,7 +76,8 @@ extension AppModel {
         let site = roomTalk.site
         Task {
             roomTalk.ask(question, to: to, site: site)
-            let line = await landRoom(to)
+            let turn = roomTalk.turn
+            let line = await landRoom(to, turn: turn)
             if !roomTalk.answered, !line.isEmpty {
                 Tessera.TessVoice.shared.say(line)
             }
@@ -77,9 +86,14 @@ extension AppModel {
 
     /// Asks the room and lands what it changed. Returns the line someone still has to say: Tess's after a pass, or
     /// nothing when the room said its own.
-    func landRoom(_ to: RoomAddress) async -> String {
-        // He stopped it while the phone's own grammar was still reading.
-        guard roomTalk.phase == .thinking else { return "" }
+    func landRoom(_ to: RoomAddress, turn: Int) async -> String {
+        // He stopped it, or said something else to a room, while the phone's own grammar was still reading.
+        guard roomTalk.turn == turn, roomTalk.phase == .thinking else {
+            if roomTalk.turn != turn, roomTalk.told != turn, roomTalk.phase == .thinking {
+                Tessera.TessVoice.shared.say(TessRun.replacedLine(to.text, whole: nil))
+            }
+            return ""
+        }
         let (result, refused, speaker) = await askRoom(to)
         let line = land(result)
         if roomTalk.answered || line.isEmpty {

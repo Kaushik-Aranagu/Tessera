@@ -375,7 +375,7 @@ final class AppModel {
         {
             if let to, to.expert != nil {
                 lastAnswerSource = .claude
-                return await landRoom(to)
+                return await landRoom(to, turn: talk)
             }
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
@@ -455,7 +455,10 @@ final class AppModel {
         let pending = result.records.filter { $0.state == .pending }
         if let first = pending.first {
             // Two answers can land within the drying time: the first one's changes are kept, never left drying.
-            commitCapture()
+            // The same sentence sent twice brings the same changes, which stay drying and can be swiped away.
+            if let earlier = pendingCapture, !pending.contains(where: { $0.id == earlier.id }) {
+                commitCapture()
+            }
             pendingCaptures = pending
             pendingCapture = first
             let id = first.id
