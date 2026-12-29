@@ -36,7 +36,8 @@ public enum RoomJob {
     what he said, or what the thing is no use without: two to four fields, never more than he would fill in. Something \
     he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
     date field named Last and what was done (Last watered). Put anything he already told you in first.
-    - Something that happened to, or belongs in, a kind he already has: call logThing, once for each.
+    - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
+    One he had is one: "an espresso" is 1 of whatever that kind counts, so give that number too.
     - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
     call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.

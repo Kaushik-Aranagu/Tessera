@@ -15,6 +15,9 @@ enum TrackEvalCorpus {
         var check: (RoomJob.Result, ActionEngine) -> String? = { _, _ in nil }
         /// The call a scripted brain answers with in the dry run; nil answers in words.
         var golden: (name: String, input: [String: Any])?
+        /// He keeps nothing yet. The rest are said by someone who already keeps coffee and plants, where asking to start
+        /// either one again is rightly answered with "already here".
+        var isFirst = false
     }
 
     static func field(_ name: String, _ kind: FieldKind, unit: String = "", options: [String] = [],
@@ -24,7 +27,7 @@ enum TrackEvalCorpus {
     }
 
     private static func new(_ sentence: String, _ kind: String, _ shape: TrackedShape, _ fields: [[String: Any]],
-                            needs: Set<FieldKind> = [], isPrivate: Bool = false) -> Case
+                            needs: Set<FieldKind> = [], isPrivate: Bool = false, isFirst: Bool = false) -> Case
     {
         Case(sentence: sentence, want: "new", check: { result, engine in
             guard case let .tracking(_, output) = result, let made = engine.store.classDef(id: output.kind) else {
@@ -39,7 +42,7 @@ enum TrackEvalCorpus {
             let has = kinds.contains(.choice) ? kinds.union([.text]) : kinds
             return needs.isSubset(of: has) ? nil : "it lacks \(needs.subtracting(has).map(\.rawValue).sorted())"
         }, golden: ("startTracking", ["kind": kind, "title": kind, "shape": shape.rawValue, "fields": fields,
-                                      "first": [], "glyph": "", "color": ""]))
+                                      "first": [], "glyph": "", "color": ""]), isFirst: isFirst)
     }
 
     private static func wall(_ sentence: String, _ line: String) -> Case {
@@ -101,14 +104,15 @@ enum TrackEvalCorpus {
     }
 
     static let cases: [Case] = [
-        new("Track my coffee, how many cups and what kind", "Coffee cup", .entries,
-            [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text]),
+        new("Track my coffee, how many cups and what kind", "Coffee", .entries,
+            [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text], isFirst: true),
         new("I want to keep track of my swims, how far and how they felt", "Swim", .entries,
             [field("Distance", .number, unit: "yards", reads: .total), field("Feel", .text)], needs: [.number, .text]),
         new("Keep track of books I lend, who has them and when they're due back", "Lent book", .things,
             [field("Who", .text), field("Due back", .date)], needs: [.text, .date]),
         new("My houseplants, when I last watered each one and how often they need it", "Houseplant", .things,
-            [field("Last watered", .date), field("Water every", .number, unit: "days")], needs: [.date, .number]),
+            [field("Last watered", .date), field("Water every", .number, unit: "days")], needs: [.date, .number],
+            isFirst: true),
         new("I want to remember films I've seen and what I'd score them", "Film", .things,
             [field("Score", .number, reads: .average)], needs: [.number]),
         new("Note every time I practice guitar and for how long", "Guitar practice", .entries,
@@ -173,12 +177,15 @@ struct TrackLiveEvalTests {
         /// What is wrong; nil when it came to what it should.
         var problem: String?
         var words: String?
+        /// What the kind it made or added to is called and keeps, so a wrong wall can be traced to its word.
+        var kind: String?
         var costNano: Int64
     }
 
-    static func startEngine() throws -> ActionEngine {
+    static func startEngine(empty: Bool = false) throws -> ActionEngine {
         let store = ObjectStore.open(inMemory: true)
         let engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+        guard !empty else { return engine }
         try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
             TrackedField(name: "Cups", kind: .number, reads: .total),
             TrackedField(name: "Kind", kind: .choice, options: ["Flat white", "Espresso", "Filter"]),
@@ -196,7 +203,7 @@ struct TrackLiveEvalTests {
     {
         var rows: [Row] = []
         for item in TrackEvalCorpus.cases where !capReached() {
-            let engine = try startEngine()
+            let engine = try startEngine(empty: item.isFirst)
             let answer: BrainEvent = if let golden = item.golden {
                 try .toolUse(id: "golden", name: golden.name, input: JSONSerialization.data(withJSONObject: golden.input))
             } else {
@@ -216,8 +223,17 @@ struct TrackLiveEvalTests {
             case let .refused(refusal, _): ("refused", refusal.line)
             case .noAnswer: ("noAnswer", nil)
             }
+            let kindID: UUID? = switch result {
+            case let .tracking(_, output): output.kind
+            case let .logged(_, outputs): outputs.first?.kind
+            case let .keeping(_, output): output.kind
+            default: nil
+            }
+            let kind = kindID.flatMap(engine.store.classDef(id:)).map { made in
+                "\(made.name): " + TrackedKind.details(of: made).map(\.name).joined(separator: ", ")
+            }
             rows.append(Row(sentence: item.sentence, want: item.want, got: got, problem: item.check(result, engine),
-                            words: words, costNano: spent() - before))
+                            words: words, kind: kind, costNano: spent() - before))
             try settle(spent())
         }
         return rows

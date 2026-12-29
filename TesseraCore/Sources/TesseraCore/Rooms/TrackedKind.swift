@@ -98,10 +98,16 @@ public enum TrackedKind {
         KindRules.isWalled(name, in: store) || saysMoneyOrBody(name)
     }
 
+    /// What people lend that isn't money: "Book loan" is about books. Any other loan is taken for money.
+    private static let lentThings: Set<String> = Set(["book", "tool", "game", "film", "movie", "record", "library", "toy"]
+        .map(singular))
+
     /// One of the bare words, in a name or in the sentence he said it in.
     static func saysMoneyOrBody(_ text: String) -> Bool {
-        text.unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol }
-            || text.split { !$0.isLetter && !$0.isNumber }.contains { walledWords.contains(singular(String($0))) }
+        let words = text.split { !$0.isLetter && !$0.isNumber }.map { singular(String($0)) }
+        let isLent = words.contains(where: lentThings.contains)
+        return text.unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol }
+            || words.contains { walledWords.contains($0) && !($0 == "loan" && isLent) }
     }
 
     /// Whether a field makes its kind private: its name, its unit or one of its choices.
