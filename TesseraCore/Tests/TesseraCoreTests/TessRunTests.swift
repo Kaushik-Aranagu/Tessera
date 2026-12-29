@@ -122,6 +122,42 @@ struct TessRunTests {
         #expect(haiku.streamCount == 2)
     }
 
+    /// The API ties her thinking to everything before it: what one round sent, the next must send unchanged.
+    @Test func aToolRoundSendsWhatWasSentBeforeUnchanged() async throws {
+        let read = #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+        let haiku = ScriptedBrain(.haiku, rounds: [
+            [use("t1", "query", read)], [use("t2", "query", read)], [.text("None.")],
+        ])
+        let r = try rig([.haiku: haiku])
+        _ = await collect(r.run.ask("how many tasks", screen: "Tasks"))
+        let sent = haiku.requestsSeen
+        #expect(sent.count == 3)
+        let first = Door.requestText(sent[0])
+        #expect(first.contains { $0.contains("On screen: Tasks") })
+        for (earlier, later) in zip(sent, sent.dropFirst()) {
+            #expect(Array(later.messages.prefix(earlier.messages.count)) == earlier.messages)
+            #expect(later.system == earlier.system && later.tools == earlier.tools)
+        }
+    }
+
+    @Test func aResumedRunLeavesOutTheThinkingItsNewPackWouldBreak() async throws {
+        let haiku = ScriptedBrain(.haiku, rounds: [[.text("Three.")]])
+        let r = try rig([.haiku: haiku])
+        let thinking = Data(#"{"type":"thinking","thinking":"","signature":"abc"}"#.utf8)
+        let call = Data(#"{"type":"tool_use","id":"r1","name":"query","input":{}}"#.utf8)
+        var state = TessRunState(startedAt: .now, askText: "how many tasks", aboutIDs: [], messages: [
+            BrainMessage(.user, text: "how many tasks"),
+            BrainMessage(.assistant, [.raw(thinking), .raw(call)]),
+            BrainMessage(.user, [.toolResult(id: "r1", content: "3 tasks.", isError: false)]),
+        ])
+        state.doneToolIDs = ["r1"]
+        TessRunStore(url: r.url).save(state)
+        await r.run.resumeInterrupted()
+        let sent = try #require(haiku.requestsSeen.first)
+        #expect(sent.messages.count == 3 && sent.messages[1].content == [.raw(call)])
+        #expect(sent.messages[2].content == [.toolResult(id: "r1", content: "3 tasks.", isError: false)])
+    }
+
     @Test func twoWritesRunInOrderAndEachLeavesAGhost() async throws {
         let haiku = ScriptedBrain(.haiku, rounds: [
             [use("t1", "createTask", #"{"title":"Call mom","startsAt":null,"about":[]}"#),
