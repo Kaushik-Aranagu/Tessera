@@ -750,7 +750,7 @@ The full-screen workout had no Tess, so he had to leave it to say "80 for 8". No
 - The chalk outline of a bar becomes the Deck's barbell: same steel, same colored plates, same bend and springs, at about 0.7 size. The slate, the chalk type and everything else on sheet 327 stay
 - Starting a workout keeps the bar in the air. It moves from the Deck's slot down to its place on the board while the slate opens behind it (760 ms), and the words come after. That answers the open question in #1506
 - Dumbbells get one dumbbell that grows with the weight, "one in each hand". The cable stack stays as built
-- He lifts in kilograms, so plates are kilogram plates: 25 blue, 20 gold, 15 green, the rest gray
+- Drawn here in kilograms: 25 blue, 20 gold, 15 green, the rest gray. With pounds set, the bar uses #1506's pound plates
 
 **One easy touch**
 - **Everything from the lift's name down to the plates is one touch area** (402 by 380 pt). During a rest it is everything from "Rest" to the strokes (402 by 290). A knuckle is enough. Touching Tess does the same
@@ -794,4 +794,4 @@ The full-screen workout had no Tess, so he had to leave it to say "80 for 8". No
 - **Check on his phone: music.** Today's listener uses `.playAndRecord` with `.duckOthers` and `.defaultToSpeaker` and no Bluetooth option. From reading the code only, music in his headphones could drop, change quality or jump to the phone's speaker while she listens. Wanted: his music keeps playing in his headphones, at most a little quieter, and the phone's own microphone listens
 - Builder A: keep the screen awake while the workout is open and in front. I found that only in the cook page (`isIdleTimerDisabled`). `HeardSetWords` stays as it is for the rooms; here it's a second layout of the same ask. `PlateBar` becomes the #1506 drawing on the slate
 - Not in this sheet: hands-free listening through the whole workout, and the watch
-- Board: "Talking in the workout (413)", nine scenes. The board can't hear, so each scene plays made-up words when he touches it. Probe: `docs/design/boards/r66/pwo.js` (touch listens, a drag doesn't, landing and Undo, both questions, No asks again, an unanswered one isn't lost, noise saves nothing, touch sizes, no overlaps at normal and large text; paper, black, Reduce Motion)
+- Board: "Talking in the workout (413)", nine scenes. The board can't hear, so each scene plays made-up words when he touches it. Not on the board: touching Tess, a spoken yes, no or undo, "Finish now?", and the longer rest and skip asks. Probe: `docs/design/boards/r66/pwo.js` (touch listens, a drag doesn't, landing and Undo, both questions, No asks again, an unanswered one isn't lost, noise saves nothing, touch sizes, no overlaps at normal and large text; paper, black, Reduce Motion)
