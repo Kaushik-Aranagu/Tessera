@@ -29,7 +29,8 @@ struct BottomChrome: View {
     @State private var breathe = false
     @State private var opens = 0
     @State private var reply: String?
-    @State private var replyCount = 0
+    @State private var replyLeaving: Task<Void, Never>?
+    @State private var replyLeavesAt = ContinuousClock.now
     /// The capture the reply on show reported (still wet or dried), the only one its UNDO may take back.
     @State private var replyCapture: UUID?
     /// The writing field's one-line height, and how far it has grown above that: "Asking Claude." rides on top.
@@ -64,7 +65,9 @@ struct BottomChrome: View {
     /// The soul's centre sits this far above the bottom of the chrome; the mode column starts above it.
     static let soulLift: CGFloat = 54
     /// Her touch box beside the line: a short line is centered on it.
-    static let soulHeight: CGFloat = 64
+    nonisolated static let soulHeight: CGFloat = 64
+    /// What a short line keeps free for her, from the chrome's own edge.
+    static let besideHer: CGFloat = soulHeight + Theme.Spacing.m
 
     /// An open ask needs the room under it. The hold hint is short and stays for days, so nothing makes way for it.
     private var isAsking: Bool {
@@ -197,11 +200,12 @@ struct BottomChrome: View {
     // One line per capture: Tess's reply wins; there are no generic fallbacks. UNDO stays while there's a capture.
 
     private var resting: some View {
-        // Her line grows up from beside her; she stays where she is however long it is.
-        HStack(alignment: .bottom, spacing: Theme.Spacing.m) {
+        // She stands on her own in the corner and every line is laid out from her, so no words can ever move her.
+        ZStack(alignment: .bottomTrailing) {
             if !model.isCommandExpanded, !isAsking, let line {
-                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, dismiss: letGo)
-                    .transition(.offset(x: 12).combined(with: .opacity))
+                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, dismiss: letGo,
+                          rolls: lineRolls)
+                    .transition(FootTurn.words(reduceMotion: reduceMotion))
             }
             if !model.isCommandExpanded, isAsking || (line == nil && holdHint == 1) {
                 VStack(alignment: .trailing, spacing: 2) {
@@ -253,7 +257,8 @@ struct BottomChrome: View {
                 }
                 .onDisappear { voice.foot.say(nil, movesActionWord: false, by: askOwner) }
                 .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
-                .transition(.offset(x: 12).combined(with: .opacity))
+                .padding(.trailing, Self.besideHer)
+                .transition(FootTurn.ask(reduceMotion: reduceMotion))
             }
             if !model.isCommandExpanded, line == nil, !canUndo, setAsk == nil, liftAsk == nil, holdHint != 1 {
                 Group {
@@ -269,6 +274,12 @@ struct BottomChrome: View {
                     }
                 }
                 .frame(minHeight: Self.soulHeight)
+                .padding(.trailing, Self.besideHer)
+                // A room's name flies down from her layer at once; anything else waits until her words are gone.
+                .transition(FootTurn.status(
+                    waits: model.roomTalk.followWord == nil || model.roomTalk.layerFrame == nil,
+                    reduceMotion: reduceMotion
+                ))
             }
             soulKey
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { soulFrame = $0 }
@@ -279,18 +290,6 @@ struct BottomChrome: View {
         .tesseraAnimation(value: line)
         .tesseraAnimation(value: canUndo)
         .tesseraAnimation(value: model.roomTalk.followWord)
-    }
-
-    /// He touched a longer answer: it goes, and the room's action word is back.
-    private func letGo() {
-        if model.launchNote != nil {
-            TesseraSchema.clearLaunchNote()
-        }
-        withTesseraAnimation(reduceMotion: reduceMotion) {
-            reply = nil
-            voice.clear()
-            model.launchNote = nil
-        }
     }
 
     /// The soul at 0.72, breathing 1 ↔ 1.08 over 3.2 s; tap opens, hold opens, double tap goes Home.
@@ -919,12 +918,41 @@ extension BottomChrome {
         withTesseraAnimation(reduceMotion: reduceMotion) { reply = text }
         // Her side of the line (back to rest after 4 s) is the router's timer.
         model.soul.handle(.lineShown)
-        replyCount += 1
-        let shown = replyCount
-        Task { @MainActor in
-            try? await Task.sleep(for: TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text, undo: canUndo)))
-            guard replyCount == shown else { return }
+        replyLeaves(at: .now + TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text, undo: canUndo)))
+    }
+
+    private func replyLeaves(at end: ContinuousClock.Instant) {
+        replyLeavesAt = end
+        replyLeaving?.cancel()
+        replyLeaving = Task { @MainActor in
+            try? await Task.sleep(until: end, clock: .continuous)
+            guard !Task.isCancelled else { return }
             withTesseraAnimation(reduceMotion: reduceMotion) { reply = nil }
+        }
+    }
+
+    /// He touched a longer answer: it goes, and the room's action word is back.
+    private func letGo() {
+        if model.launchNote != nil {
+            TesseraSchema.clearLaunchNote()
+        }
+        withTesseraAnimation(reduceMotion: reduceMotion) {
+            reply = nil
+            voice.clear()
+            model.launchNote = nil
+        }
+    }
+
+    /// A long line he is rolling stays, and its time starts again when he stops.
+    private func lineRolls(_ isRolling: Bool) {
+        guard reply != nil else {
+            voice.rolls(isRolling)
+            return
+        }
+        if isRolling {
+            replyLeaving?.cancel()
+        } else {
+            replyLeaves(at: max(replyLeavesAt, .now + TessVoice.stays))
         }
     }
 

@@ -43,7 +43,7 @@ private struct PlaceRenderer: View {
     var body: some View {
         switch content.payload {
         case let .title(text, accent):
-            RoomTitle(text: text, accent: accent)
+            SpokenRoomTitle(text: text, accent: accent)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .frame(width: size.width, height: size.height, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -189,7 +189,7 @@ private struct PlaceRenderer: View {
 
 /// The room's name. While the room listens or speaks its letters are its voice (sheet 407), in the same place and at
 /// the size the name is drawn at rest, which its place holds back at large text sizes.
-private struct RoomTitle: View {
+private struct SpokenRoomTitle: View {
     let text: String
     let accent: Color
 

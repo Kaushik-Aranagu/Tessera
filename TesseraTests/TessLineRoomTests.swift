@@ -109,14 +109,37 @@ struct TessLineRoomTests {
         #expect(TessVoice.reading(Array(repeating: "word", count: 20).joined(separator: " "), undo: true) == nil)
     }
 
-    @Test func aLongAnswerTakesWholeLinesAndStaysUnderThePicture() {
-        for line in [26, 34, 62] as [CGFloat] {
+    @Test func aLongAnswerTakesWholeLinesAndStaysUnderTheCaption() {
+        for (line, step) in [(26, 26), (28, 26), (36, 34)] as [(CGFloat, CGFloat)] {
             for undo in [false, true] {
-                let tall = FootWordsSpot.tallest(line: line, undo: undo)
-                #expect(tall >= line * 5 && tall <= 430)
-                #expect(abs((tall / line).rounded() * line - tall) < 0.01)
+                for above in [false, true] {
+                    let tall = FootWordsSpot.tallest(line: line, step: step, undo: undo, above: above)
+                    let lines = (tall - line) / step
+                    #expect(lines >= 8 && abs(lines.rounded() - lines) < 0.01, "whole lines, and enough of them")
+                    let bottom = above ? foot - BottomChrome.soulHeight : foot - (undo ? 38 : 0)
+                    #expect(bottom - tall - TessLineRoom.gap >= 412, "the picture and its caption stay")
+                }
             }
         }
+    }
+
+    @Test func onlyAReceiptIsInTheAppsOwnType() {
+        #expect(FootWordsSpot.isReceipt("Deck, bench 82.5 kg", undo: true))
+        #expect(FootWordsSpot.isReceipt("Deck, taken back", undo: false))
+        #expect(!FootWordsSpot.isReceipt("You have salmon and rice, so salmon bowls, about 25 minutes", undo: false))
+    }
+
+    @Test func aRolledLineStaysWhileHeRollsIt() async throws {
+        let voice = TessVoice()
+        voice.say("A long line", holds: .milliseconds(40))
+        voice.rolls(true)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(voice.note != nil)
+        voice.rolls(false)
+        try await Task.sleep(for: .milliseconds(150))
+        #expect(voice.note != nil, "it has its nine seconds after he stops")
+        voice.clear()
+        #expect(voice.note == nil)
     }
 
     @Test func theSpeakingTitleKeepsTheSizeItHadAtRest() {

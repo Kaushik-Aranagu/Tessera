@@ -327,6 +327,10 @@ struct DeckRoomContentTests {
         #expect(steps(.door("deck", "today")).map(\.verb) == ["Add", "Ask", "Train"])
         #expect(steps(.door("deck", "today")).first?.object == "to Today")
         #expect(steps(.door("deck", "week")).first?.object == "to This week")
+        #expect(steps(.door("deck", "bests")).map(\.verb) == ["Log", "Ask"], "a best is made by logging a set")
+        #expect(steps(.door("deck", "bests")).first?.object == "a workout")
+        #expect(steps(.door("deck", "library")).first?.verb == "Add")
+        #expect(steps(.door("deck", "plan")).first?.verb == "Add")
         let lift = steps(Self.benchRoute)
         #expect(lift.map(\.verb) == ["Start", "Swap"])
         #expect(lift.first?.hold == true)
@@ -335,6 +339,9 @@ struct DeckRoomContentTests {
         #expect(row.first?.object == "Row")
         let today = content.screen(for: .door("deck", "today"), state: RoomState())
         let week = content.screen(for: .door("deck", "week"), state: RoomState())
-        #expect(PlaceMove.plan(from: today, to: week)[.actionWord] == .untouched, "the verb stays put; the object eases over")
+        #expect(
+            PlaceMove.plan(from: today, to: week)[.actionWord] == .untouched,
+            "the verb stays put; the object eases over"
+        )
     }
 }

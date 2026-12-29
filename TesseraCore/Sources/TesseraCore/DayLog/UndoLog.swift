@@ -65,6 +65,7 @@ public enum UndoLog {
             }
         }
         let outcome = engine.undo(record)
+        guard outcome != .unreadable else { return .blocked(line: blocked) }
         if case .partial = outcome {
             // Some ops no longer fit: take back what was taken back, so nothing is half done.
             engine.redo(record)

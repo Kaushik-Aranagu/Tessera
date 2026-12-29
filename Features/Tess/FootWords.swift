@@ -24,10 +24,21 @@ enum FootWordsSpot: Equatable {
     static let undoWidth: CGFloat = 60
     static let foldedHeight: CGFloat = 40
 
-    /// The most a long answer takes, in whole lines: from her foot up to the room's picture, which stays in sight.
-    static func tallest(line: CGFloat, undo: Bool) -> CGFloat {
-        let room = 430 - (undo ? undoHeight - tuck : 0)
-        return max(1, (room / max(line, 1)).rounded(.down)) * line
+    /// From her foot up to the picture's caption, which stays in sight with the picture: a long answer's room.
+    static let room: CGFloat = 418
+
+    /// The most a long answer takes, in whole lines, so the last one on show is never cut. `line` is one line's height
+    /// and `step` what each line after it adds. At the largest text sizes (`above`) it ends over her touch box and Undo
+    /// stands on her line; at the others Undo is under it.
+    static func tallest(line: CGFloat, step: CGFloat, undo: Bool, above: Bool) -> CGFloat {
+        let free = room - (above ? BottomChrome.soulHeight : undo ? undoHeight - tuck : 0)
+        return line + max(0, ((free - line) / max(step, 1)).rounded(.down)) * step
+    }
+
+    /// A line that says what was done or taken back is a receipt: quiet, in the app's own type. Anything else at the
+    /// foot is Tess talking, in her typeface and in ink, so he can tell her from a room.
+    static func isReceipt(_ text: String, undo: Bool) -> Bool {
+        undo || text.lowercased().hasSuffix("taken back")
     }
 
     /// `widths` are the forms' one-line widths, longest first; `beside` the room next to the action word; `row` the
@@ -133,6 +144,39 @@ final class FootPlaces {
     }
 }
 
+/// How the words at the foot take turns: what stood there leaves first, then the next thing comes. She never moves.
+enum FootTurn {
+    /// How long anything at the foot takes to leave, and so how long the next thing waits.
+    static let leaves = 0.18
+    static let arrives = 0.16
+    /// The same wait as a pause, with a frame or two for the leaving to begin.
+    static let pause = Duration.seconds(leaves + 0.03)
+
+    private static func gone(_ reduceMotion: Bool) -> AnyTransition {
+        let fade = MotionPolicy.resolve(.easeOut(duration: leaves), reduceMotion: reduceMotion)
+        let way = reduceMotion ? AnyTransition.opacity : AnyTransition.offset(x: 12).combined(with: .opacity)
+        return way.animation(fade)
+    }
+
+    private static func comes(_ reduceMotion: Bool) -> AnyTransition {
+        let fade = MotionPolicy.resolve(.easeOut(duration: arrives), reduceMotion: reduceMotion)
+        return AnyTransition.opacity.animation(fade.delay(leaves))
+    }
+
+    /// Her words bring themselves in once the room has made way (`FootWords`).
+    static func words(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: .identity, removal: gone(reduceMotion))
+    }
+
+    static func ask(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: comes(reduceMotion), removal: gone(reduceMotion))
+    }
+
+    static func status(waits: Bool, reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: waits ? comes(reduceMotion) : .opacity, removal: gone(reduceMotion))
+    }
+}
+
 /// Tess's line at the foot with its Undo. It measures itself, so it holds at any text size.
 struct FootWords: View {
     let text: String
@@ -142,14 +186,44 @@ struct FootWords: View {
     let undo: (() -> Void)?
     /// He touched a longer answer with nothing to take back: it goes, and the action word is back.
     let dismiss: () -> Void
+    /// He is rolling a long answer under his finger, or has stopped.
+    let rolls: (Bool) -> Void
+
+    /// What has made way for the words so far. Nothing is written over what is still leaving.
+    private enum Cleared: Int {
+        /// Not even what stood beside her.
+        case nothing
+        /// What stood beside her: enough for one line.
+        case foot
+        /// The rows and the action word too: a longer answer needs them out.
+        case room
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sizes: [String: CGSize] = [:]
-    /// The long answer he touched away: only its Undo stays, for the rest of its time.
+    /// One and two lines of a long answer, for its line's height and step.
+    @State private var one: CGFloat = 0
+    @State private var two: CGFloat = 0
+    @State private var cleared = Cleared.nothing
+    /// The long answer he touched away: its words leave first (`going`), then only its Undo stays (`folded`), for the
+    /// rest of its time.
+    @State private var going: String?
     @State private var folded: String?
     @State private var frame: CGRect?
     @State private var owner = UUID()
+    /// How far a long answer is rolled, and whether his finger is on it.
+    @State private var rolled: CGFloat = 0
+    @State private var isRolling = false
     private let foot = TessVoice.shared.foot
+
+    private var isReceipt: Bool {
+        FootWordsSpot.isReceipt(text, undo: undo != nil)
+    }
+
+    private var tessFont: Font {
+        TessFont.line(21)
+    }
 
     var body: some View {
         let forms = FootWordsSpot.forms(text)
@@ -162,7 +236,7 @@ struct FootWords: View {
         let right = soul.maxX + 13 - FootWordsSpot.edge
         let row = right - Theme.Spacing.gutter
         let beside = foot.verb.map { right - $0.maxX - FootWordsSpot.clear } ?? row
-        let isMeasured = measured.count == forms.count && !soul.isEmpty
+        let isMeasured = measured.count == forms.count && one > 0 && two > one && !soul.isEmpty
         let spot = isMeasured
             ? FootWordsSpot.choose(
                 widths: isFolded ? [FootWordsSpot.undoWidth] : measured.map(\.width),
@@ -172,54 +246,113 @@ struct FootWords: View {
                 height: height
             )
             : .beside(form: 0)
-        VStack(alignment: .trailing, spacing: 0) {
-            if isFolded {
-                // Undo keeps its place under the line that was there.
-                Color.clear.frame(width: 1, height: height)
-            } else {
-                words(forms, spot: spot, height: height, line: line)
+        // At the largest text sizes a long answer has the page's whole width, above her, and Undo stands on her line.
+        let isAbove = typeSize.isAccessibilitySize && (spot == .long || isFolded && spot == .beside(form: 0))
+        let needs = !isMeasured ? Cleared.nothing : spot == .long ? .room : .foot
+        let isShown = isMeasured && cleared.rawValue >= needs.rawValue
+        standing(forms, spot: spot, height: height, isAbove: isAbove, isFolded: isFolded)
+            // Read only in the place it keeps, and only once that place is empty. When a longer line needs more room
+            // it goes from sight at once, so nothing is ever written over what is leaving.
+            .offset(x: isShown || reduceMotion ? 0 : 12)
+            .opacity(isShown ? 1 : 0)
+            .animation(isShown ? MotionPolicy.resolve(.easeOut(duration: FootTurn.arrives), reduceMotion: reduceMotion)
+                : nil, value: isShown)
+            .contentShape(Rectangle())
+            .gesture(TapGesture().onEnded { touched() }, isEnabled: spot == .long)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                frame = $0
+                foot.say($0, movesActionWord: spot == .long, by: owner)
             }
-            if let undo {
-                Button("Undo", action: undo)
-                    .buttonStyle(InkLabelWordStyle(color: foot.color ?? Theme.Colors.liveInk, keepsColor: true,
-                                                   silent: true))
-                    .accessibilityHint(isFolded ? text : "")
-                    .undoDries(id: text)
-                    .padding(.top, -FootWordsSpot.tuck)
-                    // Gone at once, so "taken back" is never drawn over a fading Undo.
-                    .transition(.identity)
+            .onChange(of: spot) { _, now in foot.say(frame, movesActionWord: now == .long, by: owner) }
+            .onChange(of: text) { rolled = 0 }
+            .onDisappear {
+                foot.say(nil, movesActionWord: false, by: owner)
+                if isRolling {
+                    rolls(false)
+                }
             }
-        }
-        // Reads only once it is measured, so it never shows in a place it then leaves.
-        .opacity(isMeasured ? 1 : 0)
-        .contentShape(Rectangle())
-        .gesture(TapGesture().onEnded { touched() }, isEnabled: spot == .long)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-            frame = $0
-            foot.say($0, movesActionWord: spot == .long, by: owner)
-        }
-        .onChange(of: spot) { _, now in foot.say(frame, movesActionWord: now == .long, by: owner) }
-        .onDisappear { foot.say(nil, movesActionWord: false, by: owner) }
-        .background { measure(forms) }
-        // A line with nothing to take back is centered on her; the rest stands on her foot.
-        .frame(minHeight: undo == nil ? BottomChrome.soulHeight : nil)
-        .padding(.bottom, -spot.drop(verb: foot.verb, foot: soul.maxY, height: height, undo: undo != nil))
-        .padding(.trailing, FootWordsSpot.edge - 13 - BottomChrome.soulHeight - Theme.Spacing.m)
-        .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
+            .task(id: needs) {
+                if needs.rawValue > cleared.rawValue {
+                    try? await Task.sleep(for: FootTurn.pause)
+                    guard !Task.isCancelled else { return }
+                }
+                cleared = needs
+            }
+            .background { measure(forms) }
+            // A line with nothing to take back is centered on her; the rest stands on her foot.
+            .frame(minHeight: undo == nil ? BottomChrome.soulHeight : nil)
+            .padding(.bottom, isAbove ? 0
+                : -spot.drop(verb: foot.verb, foot: soul.maxY, height: height, undo: undo != nil))
+            .padding(.leading, isAbove ? Self.margin - Theme.Spacing.gutter : 0)
+            .padding(.trailing, (isAbove ? Self.margin : FootWordsSpot.edge) - 13)
+            .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
+            // Her words, the receipt and Undo stop growing at 28 pt.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
-    /// A stray touch never loses the way back: with an Undo, only the words go.
+    /// The words and their Undo: over each other, or at the largest text sizes the words above her with Undo on her
+    /// line.
+    @ViewBuilder
+    private func standing(_ forms: [String], spot: FootWordsSpot, height: CGFloat, isAbove: Bool,
+                          isFolded: Bool) -> some View
+    {
+        if isAbove {
+            ZStack(alignment: .bottomTrailing) {
+                if !isFolded {
+                    words(forms, spot: spot, height: height, isAbove: true)
+                        .padding(.bottom, BottomChrome.soulHeight)
+                }
+                if let undo {
+                    undoWord(undo, isFolded: isFolded)
+                        .frame(height: BottomChrome.soulHeight)
+                        .padding(.trailing, FootWordsSpot.edge - Self.margin)
+                }
+            }
+        } else {
+            VStack(alignment: .trailing, spacing: 0) {
+                if isFolded {
+                    // Undo keeps its place under the line that was there.
+                    Color.clear.frame(width: 1, height: height)
+                } else {
+                    words(forms, spot: spot, height: height, isAbove: false)
+                }
+                if let undo {
+                    undoWord(undo, isFolded: isFolded)
+                        .padding(.top, -FootWordsSpot.tuck)
+                }
+            }
+        }
+    }
+
+    /// The page's own margin, which a long answer keeps at the largest text sizes.
+    private static let margin: CGFloat = 24
+
+    /// A stray touch never loses the way back: with an Undo, only the words go. They are gone before the room is back.
     private func touched() {
         guard undo != nil else {
             dismiss()
             return
         }
-        withTesseraAnimation(reduceMotion: reduceMotion) { folded = text }
+        guard going != text else { return }
+        let leaving = text
+        withTesseraAnimation(.easeOut(duration: FootTurn.leaves), reduceMotion: reduceMotion) { going = leaving }
+        Task { @MainActor in
+            try? await Task.sleep(for: FootTurn.pause)
+            withTesseraAnimation(reduceMotion: reduceMotion) { folded = leaving }
+            going = nil
+        }
     }
 
-    private func words(_ forms: [String], spot: FootWordsSpot, height: CGFloat,
-                       line: CGFloat) -> some View
-    {
+    private func undoWord(_ undo: @escaping () -> Void, isFolded: Bool) -> some View {
+        Button("Undo", action: undo)
+            .buttonStyle(InkLabelWordStyle(color: foot.color ?? Theme.Colors.liveInk, keepsColor: true, silent: true))
+            .accessibilityHint(isFolded ? text : "")
+            .undoDries(id: text)
+            // Gone at once, so "taken back" is never drawn over a fading Undo.
+            .transition(.identity)
+    }
+
+    private func words(_ forms: [String], spot: FootWordsSpot, height: CGFloat, isAbove: Bool) -> some View {
         Group {
             switch spot {
             case let .beside(form):
@@ -228,20 +361,20 @@ struct FootWords: View {
             case let .above(form):
                 Text(forms[form]).lineLimit(1).fixedSize()
             case .long:
-                // Whole at every size: as many lines as it needs, and past the room under the picture it scrolls.
-                AsTallAs(most: FootWordsSpot.tallest(line: line, undo: undo != nil)) {
+                // Whole at every size: as many lines as it needs, and past its room it rolls a whole line at a time.
+                let tall = FootWordsSpot.tallest(line: one, step: two - one, undo: undo != nil, above: isAbove)
+                AsTallAs(most: tall) {
                     ViewThatFits(in: .vertical) {
                         long
-                        ScrollView { long }
-                            .scrollIndicatorsFlash(onAppear: true)
-                            .scrollBounceBehavior(.basedOnSize)
+                        rolling(tall: tall)
                     }
                 }
             }
         }
-        .font(Theme.voice)
-        // An Undo line is a receipt, so it is quiet and only "Undo" has color. An answer is in Tess's own.
-        .foregroundStyle(undo != nil && spot != .long ? Theme.Colors.inkSecondary : Theme.Colors.tess)
+        // A receipt is quiet and only its "Undo" has color. Tess's own words are in her typeface, in ink.
+        .font(isReceipt && spot != .long ? Theme.voice : tessFont)
+        .foregroundStyle(isReceipt && spot != .long ? Theme.Colors.inkSecondary : Theme.Colors.ink)
+        .opacity(going == text ? 0 : 1)
         // One sentence at a time: a cross-fade printed two over each other.
         .contentTransition(.identity)
         .transition(.identity)
@@ -255,17 +388,52 @@ struct FootWords: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Every form on one line, unseen, for its width at this text size.
+    /// Every line he sees is a whole one, under his finger too, and it comes to rest on one.
+    private func rolling(tall: CGFloat) -> some View {
+        ScrollView {
+            long.textRenderer(WholeLines(from: rolled, limit: rolled + tall))
+        }
+        .scrollTargetBehavior(LineByLine(step: two - one))
+        .scrollIndicatorsFlash(onAppear: true)
+        .scrollBounceBehavior(.basedOnSize)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, now in
+            rolled = now
+        }
+        .onScrollPhaseChange { _, phase in
+            let now = phase != .idle
+            guard now != isRolling else { return }
+            isRolling = now
+            rolls(now)
+        }
+        .id(text)
+    }
+
+    /// Every form on one line, unseen, for its width at this text size, and the height of a long answer's lines.
     private func measure(_ forms: [String]) -> some View {
-        ForEach(forms, id: \.self) { form in
-            Text(form)
-                .font(Theme.voice)
-                .lineLimit(1)
-                .fixedSize()
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { sizes[form] = $0 }
+        ZStack {
+            ForEach(forms, id: \.self) { form in
+                Text(form)
+                    .font(isReceipt ? Theme.voice : tessFont)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .onGeometryChange(for: CGSize.self) { $0.size } action: { sizes[form] = $0 }
+            }
+            Text(verbatim: "A").font(tessFont).fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { one = $0 }
+            Text(verbatim: "A\nA").font(tessFont).fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { two = $0 }
         }
         .hidden()
         .accessibilityHidden(true)
+    }
+}
+
+/// Comes to rest on a whole line.
+private struct LineByLine: ScrollTargetBehavior {
+    let step: CGFloat
+
+    func updateTarget(_ target: inout ScrollTarget, context _: TargetContext) {
+        target.rect.origin.y = (target.rect.origin.y / max(step, 1)).rounded() * step
     }
 }
 

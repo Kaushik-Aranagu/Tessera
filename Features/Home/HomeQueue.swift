@@ -27,6 +27,8 @@ final class TessVoice {
     }
 
     private(set) var note: Note?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    @ObservationIgnored private var leavesAt = ContinuousClock.now
     /// Where her words and the room's action word stand on the screen, so neither ever covers the other.
     let foot = FootPlaces()
 
@@ -35,17 +37,32 @@ final class TessVoice {
     func say(_ text: String, undo: OpRecord? = nil, holds: Duration? = nil, takeBack: (() -> Void)? = nil) {
         let note = Note(text: text, undo: undo, takeBack: takeBack)
         self.note = note
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.hold(undo: undo != nil || takeBack != nil,
-                                                 holds: holds ?? Self.reading(
-                                                     text,
-                                                     undo: undo != nil || takeBack != nil
-                                                 )))
-            if self.note?.id == note.id {
-                self.note = nil
-            }
+        let canUndo = undo != nil || takeBack != nil
+        leave(at: .now + Self.hold(undo: canUndo, holds: holds ?? Self.reading(text, undo: canUndo)))
+    }
+
+    private func leave(at end: ContinuousClock.Instant) {
+        leavesAt = end
+        leaving?.cancel()
+        leaving = Task { @MainActor in
+            try? await Task.sleep(until: end, clock: .continuous)
+            guard !Task.isCancelled else { return }
+            note = nil
         }
     }
+
+    /// He is rolling a long line under his finger: it stays while he does, and at least `stays` after he stops.
+    func rolls(_ isRolling: Bool) {
+        guard note != nil else { return }
+        if isRolling {
+            leaving?.cancel()
+        } else {
+            leave(at: max(leavesAt, .now + Self.stays))
+        }
+    }
+
+    /// How long a line he has rolled stays after his last touch, as in a room's own words.
+    static let stays = Duration.seconds(9)
 
     /// The time a long line needs, at 0.35 s a word and at most a minute; nil when its usual time is enough (4 s, or
     /// the
@@ -67,6 +84,7 @@ final class TessVoice {
     }
 
     func clear() {
+        leaving?.cancel()
         note = nil
     }
 }

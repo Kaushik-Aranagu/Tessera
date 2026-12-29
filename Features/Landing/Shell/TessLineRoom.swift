@@ -63,12 +63,18 @@ private struct LinesEndAboveTess: ViewModifier {
     }
 }
 
-private struct WholeLines: TextRenderer {
+/// Draws only the lines that are whole between the two marks.
+struct WholeLines: TextRenderer {
+    var from: CGFloat = -.infinity
     let limit: CGFloat
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        for line in layout where line.typographicBounds.rect.maxY <= limit {
-            context.draw(line)
+        for line in layout {
+            let rect = line.typographicBounds.rect
+            // Half a point is rounding, not a cut line.
+            if rect.minY >= from - 0.5, rect.maxY <= limit + 0.5 {
+                context.draw(line)
+            }
         }
     }
 }

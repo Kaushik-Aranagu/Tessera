@@ -167,7 +167,10 @@ struct DeckRoomContent: RoomContent {
     /// put and only the object eases over as the door turns.
     /// Today also takes back a workout he only tried, and says where he trains (a tap turns it to the other place).
     private func doorFoot(_ id: String, name: String) -> SlotContent {
-        var steps = [ShellStep(id: "add", verb: "Add", object: "to \(name)"),
+        // A best is made by logging a set, so Bests logs a workout until it has a page to add to (sheet 405).
+        let first = id == "bests" ? ShellStep(id: "log", verb: "Log", object: "a workout")
+            : ShellStep(id: "add", verb: "Add", object: "to \(name)")
+        var steps = [first,
                      ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
         if id == Self.firstDoor {
             steps.append(ShellStep(
