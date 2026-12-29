@@ -242,10 +242,15 @@ private struct ShellKeystone: View {
     let act: (ShellIntent) -> Void
 
     @State private var token = String(UUID().uuidString.prefix(8))
+    @Environment(\.leaningWall) private var leaning
 
     var body: some View {
         LandingKeystone(label: label) {
-            WordWallView(words: words) { act(.openItem($0)) }
+            if let leaning {
+                LeaningWallKeystone(wall: leaning, words: words) { act(.openItem($0)) }
+            } else {
+                WordWallView(words: words) { act(.openItem($0)) }
+            }
         }
         .overlay(alignment: .topLeading) {
             if ShellProbe.enabled {

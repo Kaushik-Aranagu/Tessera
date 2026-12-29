@@ -153,6 +153,8 @@ enum LiveFeatures {
                                            mode: .uiRead, cost: .frames(perSecond: 30))
     static let purseLine = LiveFeature(id: "keystone.purse.line", title: "Purse line", owner: .builderB,
                                        mode: .uiRead, cost: .still)
+    static let leaningWall = LiveFeature(id: "keystone.log.wall", title: "Log wall", owner: .builderB,
+                                         mode: .uiRead, cost: .still)
     static let ticketRail = LiveFeature(id: "keystone.galley.tickets", title: "Galley tickets", owner: .builderB,
                                         mode: .uiRead, cost: .still)
     static let watchMeadow = LiveFeature(id: "keystone.watch.meadow", title: "Watch meadow", owner: .builderB,
@@ -253,6 +255,7 @@ enum LiveFeatures {
 
     static let all: [LiveFeature] = [
         deckChalk, deckBar, workoutBar, galleyRail, purseChart, watchWoodland, watchMeadow, purseLine, ticketRail,
+        leaningWall,
         lookoutSky, mosaicHome, landingGlyph, tessSoul,
         lookoutHandover, wallHandover, watchHandover, thinking,
         tessGlint, tessRoundRobin, processSeam, inkDrops, groundSky, driftWash, soulBreath, doorway, tessConversation,
