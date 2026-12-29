@@ -45,15 +45,29 @@ public struct PlateLoad: LoadProfile, Hashable {
 
     /// Plates for one side, heaviest first, or nil if the weight isn't loadable.
     public func plates(for weight: Double) -> [Double]? {
-        var remaining = (weight - bar) / 2
-        guard remaining >= -0.001 else { return nil }
-        var used: [Double] = []
-        for plate in plates where plate <= remaining + 0.001 {
-            used.append(plate)
-            remaining -= plate
+        let side = (weight - bar) / 2
+        guard side >= -0.001 else { return nil }
+        // Heaviest first, stepping back when a plate leaves a rest nothing makes (65 a side is 35, 25 and 5, not 45).
+        var deadEnds: Set<[Int]> = []
+        func fill(_ remaining: Double, from index: Int) -> [Double]? {
+            if abs(remaining) < 0.001 {
+                return []
+            }
+            let spot = [index, Int((remaining * 1000).rounded())]
+            guard remaining > 0, index < plates.count, !deadEnds.contains(spot) else { return nil }
+            for next in index ..< plates.count where plates[next] <= remaining + 0.001 && plates[next] > 0 {
+                if let rest = fill(remaining - plates[next], from: next + 1) {
+                    return [plates[next]] + rest
+                }
+            }
+            deadEnds.insert(spot)
+            return nil
         }
-        return abs(remaining) < 0.001 ? used : nil
+        return fill(side, from: 0)
     }
+
+    /// A pound gym's plates, enough pairs for every 5 lb up to 580: the kit until he says which plates his gym has.
+    public static let poundPlates: [Double] = [45, 45, 45, 45, 35, 25, 10, 10, 5, 2.5]
 }
 
 /// A fixed list of loads: a dumbbell rack, a machine stack, or a constant step.
@@ -78,6 +92,27 @@ public struct FixedLoads: LoadProfile, Hashable {
 }
 
 public extension ObjectStore {
+    /// The load profile in a unit's own steps. Pound gyms load other plates, not converted ones: a 20 kg bar is the
+    /// 45 lb bar with pound plates, and racks and stacks step in round pounds.
+    func loadProfile(for exercise: ClassDef, unit: MassUnit) -> any LoadProfile {
+        let own = loadProfile(for: exercise)
+        guard unit == .pounds else { return own }
+        let round = { (kilograms: Double, step: Double) in
+            (kilograms * MassUnit.poundsPerKilogram / step).rounded() * step
+        }
+        if let load = own as? PlateLoad {
+            return PlateLoad(bar: round(load.bar, 5), plates: PlateLoad.poundPlates)
+        }
+        let loads = own.loadable(upTo: 300)
+        guard let first = loads.first, let last = loads.last, last > first else {
+            return FixedLoads(loads.map { round($0, 2.5) })
+        }
+        let isRack = [.dumbbell, .kettlebell].contains(equipmentKind(of: exercise))
+        let gap = zip(loads.dropFirst(), loads).map { $0 - $1 }.min() ?? 2.5
+        let step = isRack ? 5 : max(round(gap, 2.5), 2.5)
+        return FixedLoads(step: step, from: round(first, step), to: round(last, step))
+    }
+
     /// The load profile for an exercise: its equipment object's bar, plates or loads, else a sensible default
     /// for the equipment kind, else 2.5 kg steps.
     func loadProfile(for exercise: ClassDef) -> any LoadProfile {

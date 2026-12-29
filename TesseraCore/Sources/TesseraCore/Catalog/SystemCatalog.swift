@@ -154,6 +154,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "targetSets", name: "Target sets", kind: .number),
                       FieldSpec(key: "targetReps", name: "Target reps", kind: .number),
                       FieldSpec(key: "targetWeight", name: "Target weight", kind: .mass, unit: "kg"),
+                      // The weight he picked before starting; it counts while it is still the target.
+                      FieldSpec(key: "pickedWeight", name: "Picked weight", kind: .mass, unit: "kg"),
                       FieldSpec(key: "slot", name: "Slot", kind: .ref, target: .slot),
                       // Left without sets when the workout finished early.
                       FieldSpec(key: "skipped", name: "Skipped", kind: .bool),
