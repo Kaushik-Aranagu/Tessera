@@ -64,8 +64,9 @@ something takes long, her "Asking Claude" line could open it too. It stays off H
 - **Stop one agent**: it stops, and so does everything it started. If Tess asked two experts and he stops one, she
   answers with the other and says who is missing.
 - **Stop everything**: one action, always in reach while anything works.
-- **What a stop does to changes**: those still drying are dropped. Those already kept stay, are named, and have an
-  Undo. Nothing is ever half kept without a word.
+- **What a stop does to changes**: a stopped run's changes are taken back, and the line says "nothing changed". A run
+  that had already answered keeps its changes, named, with an Undo. Nothing is ever half kept without a word. This
+  part is built.
 - **What a stop can't do**: get back money already spent. The run keeps its cost.
 
 ## 4. Which parts exist
@@ -76,19 +77,19 @@ something takes long, her "Asking Claude" line could open it too. It stays off H
 | Runs | `TessRunStore` keeps the last 20 asks to Tess for a day, without words once they end | No agent, parent, end reason or cost. Experts' runs are kept nowhere |
 | Steps | `RunTrace`: each Claude call and tool with time, cost, outcome and run id. The last 2,000, on the phone only | No agent name, and an expert's run doesn't say which ask it belongs to. No plain words for tools |
 | Live state | `TessRunEvent` streams words, changes, refusals and who speaks | It reaches only the screen that asked. While Tess asks experts, their progress is thrown away |
-| Stop | `TessRun.cancel()` stops the whole ask, experts included | Stopping one expert. One rule for changes: a stopped talk with the Deck drops what is drying, a stopped ask to Tess leaves it |
+| Stop | `TessRun.cancel()` stops the whole ask, experts included, and takes back what it had changed | Stopping one expert while the others go on |
 | Undo | `ActionEngine.takeBack(all:)` and `ChangeLine`, new in 81d66945 | A change doesn't say which run made it |
 | Cost | A Claude call ledger with the $100 monthly cap. The trace has a cost per call | The ledger can't say which agent spent it |
 | Knows | `AgentNotebook` and `AgentEpisodes`. "What Tess knows" shows beliefs | No screen for notebooks or past talks |
 | May do | `AgentSpec.tools`, checked in code before a tool runs | Plain sentences for each tool |
 | Other Claude work | Home's lines, day plan wording, recipe links, made rooms. All are in the ledger | They aren't agent runs. Show them as "small jobs" under Tess, so no spending is missing |
 
-Three faults found on the way, to fix with this piece:
-1. **A stopped ask can leave changes drying for good.** If he stops Tess while an expert is writing, the expert's
-   changes never reach the screen that would keep or drop them, and the app never calls `commitExpired`. Read in the code,
-   not tested.
-2. **The experts' own limit of 8 rounds isn't used.** `rounds` checks the general limit of 10.
-3. **Settings can't yet add up spending by agent**, because every call through the Door is filed under one name.
+Two faults found on the way, to fix with this piece:
+1. **The experts' own limit of 8 rounds isn't used.** `rounds` checks the general limit of 10.
+2. **Settings can't yet add up spending by agent**, because every call through the Door is filed under one name.
+
+A third is fixed already: a stopped ask could leave an expert's changes drying for good, and Tess asked Claude once more
+after the stop (`StoppedAskTests.swift`).
 
 ## 5. What to build
 
@@ -112,9 +113,13 @@ Three faults found on the way, to fix with this piece:
 **The rest, in order**
 1. The run record, with agent and parent on every trace step and ledger row, and a run id on every change.
 2. One live list of runs in the engine that any screen can watch, with Stop for one run and its children.
-3. The one rule for changes after a stop, and the three faults above.
-4. The screens, from Design's sheet.
-5. Later, if he wants it: let an expert rest (Tess answers for it) or give it its own spending limit. All stay on by
+3. The two faults above.
+4. **A room he makes gets its expert.** Making a room calls `AgentRegistry.spawn`, launch calls `sync()`, and rooms he
+   made before get theirs once. A new expert starts with plain reading, notes and tasks, its room's own kinds and no
+   helpers. Rooms about money, body or health keep their walls, and a private room's expert is only ever "Private
+   room". Until then his rooms have no expert to show or talk to.
+5. The screens, from Design's sheet.
+6. Later, if he wants it: let an expert rest (Tess answers for it) or give it its own spending limit. All stay on by
    default.
 
 No new Claude calls are needed. The page reads what the phone already has, so opening it is free and works offline.
@@ -125,6 +130,7 @@ No new Claude calls are needed. The page reads what the phone already has, so op
 - Stopping Tess stops both experts, and no Claude call starts after the stop.
 - Stopping one expert leaves the other running, and Tess's answer says who is missing.
 - After any stop, nothing is left drying.
+- Making a room adds exactly one expert to level 1, and removing the room lets it rest without losing its notebook.
 - Closing the app in the middle shows "Cut off" on the next open, never "working".
 - No record, trace step or backup holds his words, a health value, an amount or any part of the key.
 
