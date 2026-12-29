@@ -96,6 +96,20 @@ struct HeardSetAskTests {
         #expect(sets(entry) == ["80 x 8"] && sets(other).isEmpty)
     }
 
+    @Test func aTappedNoIsASpokenNo() async throws {
+        let entry = try entry("Bench Press", last: 80)
+        _ = await tess.capture("848", context: context(entry))
+        let first = try #require(tess.pendingHeardSet)
+        let spoken = await tess.capture("no", context: context(entry))
+        _ = await tess.capture("848", context: context(entry, after: 5))
+        let second = try #require(tess.pendingHeardSet)
+        // A tap on the one already gone leaves the new one up.
+        #expect(tess.decline(first).line.isEmpty && tess.pendingHeardSet == second)
+        #expect(tess.decline(second).line == spoken.line && tess.pendingHeardSet == nil)
+        #expect(await tess.capture("yes", context: context(entry, after: 6)).records.isEmpty)
+        #expect(sets(entry) == ["80 x 8"])
+    }
+
     /// 24 kg is a real dumbbell: both are offered, a bare yes asks again, the weight or a tap settles it.
     @Test func aRealWeightIsOfferedToo() async throws {
         let entry = try entry("Dumbbell Bench Press", last: 22)
