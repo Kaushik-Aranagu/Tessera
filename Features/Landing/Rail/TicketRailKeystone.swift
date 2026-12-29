@@ -28,11 +28,7 @@ struct TicketRailKeystone: View {
                         .accessibilityValue("\(ticket.big) \(ticket.unit), \(ticket.caption)")
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { rail.open?(ticket) }
-                        .accessibilityAction(named: "Done") {
-                            if ticket.tears {
-                                _ = rail.tear?(ticket)
-                            }
-                        }
+                        .accessibilityAction(named: "Done") { rail.done(ticket.id) }
                 }
             }
             .allowsHitTesting(false)

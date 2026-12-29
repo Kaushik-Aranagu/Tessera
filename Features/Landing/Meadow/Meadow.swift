@@ -36,8 +36,8 @@ final class Meadow: KeystonePiece {
     private(set) var selected: UUID?
     private(set) var cue = HapticCue()
 
-    /// Marks a routine done. Set by the room.
-    @ObservationIgnored var done: (@MainActor (MeadowFlower) -> Void)?
+    /// Marks a routine done once the rain has landed; false when it was not saved. Set by the room.
+    @ObservationIgnored var done: (@MainActor (MeadowFlower) -> Bool)?
     /// Opens a routine's page. Set by the room.
     @ObservationIgnored var open: (@MainActor (MeadowFlower) -> Void)?
     /// The flower he has named, for the room's foot. Set by the room.
@@ -59,6 +59,13 @@ final class Meadow: KeystonePiece {
     @ObservationIgnored private var wandered = false
     @ObservationIgnored private var held = false
     @ObservationIgnored private var holding: Task<Void, Never>?
+    /// Held or marked, rained on, and not yet saved.
+    @ObservationIgnored private var unsaved: [MeadowFlower] = []
+    @ObservationIgnored private var rained: Set<UUID> = []
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    /// The routine whose page is open.
+    @ObservationIgnored private var pointed: UUID?
+    @ObservationIgnored private var lowPower = false
 
     /// How long on a flower before its routine is done.
     static let hold = Duration.seconds(0.6)
@@ -78,16 +85,20 @@ final class Meadow: KeystonePiece {
     func show(_ next: MeadowFacts) {
         guard next != facts else { return }
         let before = Dictionary(uniqueKeysWithValues: facts.flowers.map { ($0.id, $0) })
+        readPower()
         for (index, flower) in next.flowers.enumerated() {
-            let open = flower.bloom == .open ? 1.0 : 0
-            let droop = flower.bloom == .thirsty ? 1.0 : 0
+            let waiting = unsaved.contains { $0.id == flower.id }
+            let open = flower.bloom == .open || waiting ? 1.0 : 0
+            let droop = flower.bloom == .thirsty && !waiting ? 1.0 : 0
             if plants[flower.id] == nil {
                 plants[flower.id] = Plant(open: KeystoneSpring(open, stiffness: 26, damping: 6),
                                           droop: KeystoneSpring(droop, stiffness: 18, damping: 8))
             } else {
                 plants[flower.id]?.open.target = open
                 plants[flower.id]?.droop.target = droop
-                if flower.bloom == .open, before[flower.id]?.bloom != .open, before[flower.id] != nil {
+                if flower.bloom == .open, before[flower.id]?.bloom != .open, before[flower.id] != nil,
+                   rained.remove(flower.id) == nil
+                {
                     rain(on: Self.x(index, of: next.flowers.count))
                 }
             }
@@ -95,6 +106,45 @@ final class Meadow: KeystonePiece {
         facts = next
         rest()
         wake?()
+    }
+
+    private func readPower() {
+        lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    }
+
+    /// Holding it, or VoiceOver's Done: rain falls and it opens, and it is saved when the rain has landed.
+    func markDone(_ flower: MeadowFlower) {
+        guard flower.bloom != .open, !unsaved.contains(where: { $0.id == flower.id }),
+              let index = facts.flowers.firstIndex(where: { $0.id == flower.id }) else { return }
+        unsaved.append(flower)
+        rained.insert(flower.id)
+        plants[flower.id]?.open.target = 1
+        plants[flower.id]?.droop.target = 0
+        rain(on: Self.x(index, of: facts.flowers.count))
+        cue.play(.done)
+        wake?()
+    }
+
+    /// Never inside a frame. A pause stands in for the rain where nothing moves.
+    private func saveSoon(after pause: Duration = .zero) {
+        guard !unsaved.isEmpty else { return }
+        saving?.cancel()
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
+    }
+
+    private func save() {
+        let waiting = unsaved
+        unsaved = []
+        for flower in waiting where done?(flower) != true {
+            rained.remove(flower.id)
+            plants[flower.id]?.open.target = 0
+            plants[flower.id]?.droop.target = flower.bloom == .thirsty ? 1 : 0
+            wake?()
+        }
     }
 
     /// The moth's place: over its flower's head.
@@ -124,6 +174,7 @@ final class Meadow: KeystonePiece {
         finger = point
         wandered = false
         held = false
+        readPower()
         arm(at: point)
     }
 
@@ -137,7 +188,7 @@ final class Meadow: KeystonePiece {
         if let index = nearest(point.x), facts.flowers[index].id != selected {
             selected = facts.flowers[index].id
             rest()
-            cue.fire(.selection)
+            cue.play(.selection)
         }
     }
 
@@ -153,7 +204,7 @@ final class Meadow: KeystonePiece {
                 plants[flower.id]?.sway.speed += 5
                 rest()
                 name?(flower.id)
-                cue.fire(.selection)
+                cue.play(.selection)
             }
         } else if wandered, let selected {
             name?(selected)
@@ -171,29 +222,39 @@ final class Meadow: KeystonePiece {
             guard !Task.isCancelled, let self, finger != nil, !wandered else { return }
             held = true
             selected = flower.id
-            cue.fire(.success)
-            done?(flower)
+            markDone(flower)
         }
     }
 
+    /// A routine's page opened or closed. The same one again changes nothing.
     func point(_ id: String?) {
-        guard let flower = facts.flowers.first(where: { $0.id.uuidString == id }) else { return }
-        selected = flower.id
-        plants[flower.id]?.sway.speed += 5
+        let next = id.flatMap(UUID.init(uuidString:))
+        guard next != pointed else { return }
+        pointed = next
+        selected = next
+        if let next {
+            plants[next]?.sway.speed += 5
+        }
         rest()
         wake?()
     }
 
+    /// Leaving: the named flower lets go, and anything still in the rain is saved.
     func flush() {
         holding?.cancel()
+        finger = nil
+        selected = pointed
+        saving?.cancel()
+        save()
     }
 
     // MARK: Motion
 
     func arrive() {
         age = 0
-        selected = nil
+        selected = pointed
         drops = []
+        readPower()
         rest()
         mothX.hold(at: 406)
         mothY.hold(at: 10)
@@ -202,7 +263,7 @@ final class Meadow: KeystonePiece {
     }
 
     func step(_ seconds: Double, calm: Bool) -> KeystoneMotion {
-        still = calm || ProcessInfo.processInfo.isLowPowerModeEnabled
+        still = calm || lowPower
         if calm {
             age = Self.grown
             drops = []
@@ -215,6 +276,7 @@ final class Meadow: KeystonePiece {
                 plants[id]?.sway.hold(at: 0)
             }
             bendGrass(seconds, calm: true)
+            saveSoon(after: .milliseconds(700))
             return .still
         }
         age = min(age + seconds, Self.grown)
@@ -222,7 +284,7 @@ final class Meadow: KeystonePiece {
         push *= pow(0.9, seconds * 60)
         mothX.step(seconds)
         mothY.step(seconds)
-        var settling = finger != nil || age < Self.grown || !mothX.isResting(within: 0.5) || !drops.isEmpty
+        var settling = age < Self.grown || !mothX.isResting(within: 0.5) || !drops.isEmpty
         for id in plants.keys {
             guard var plant = plants[id] else { continue }
             plant.open.step(seconds)
@@ -239,6 +301,9 @@ final class Meadow: KeystonePiece {
             drop.speed += 500 * seconds
             drop.y += drop.speed * seconds
             return drop.y < 154 ? drop : nil
+        }
+        if drops.isEmpty {
+            saveSoon()
         }
         if settling {
             return .moving
@@ -280,9 +345,11 @@ final class Meadow: KeystonePiece {
         }
         return moving
     }
+}
 
-    // MARK: Sowing
+// MARK: - Sowing
 
+extension Meadow {
     static func noise(_ value: Double) -> Double {
         let raw = sin(value * 127.1 + 311.7) * 43758.5453
         return raw - raw.rounded(.down)

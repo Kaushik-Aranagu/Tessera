@@ -193,7 +193,7 @@ extension PurseRoomContent.Facts {
         facts.line = PurseLineFacts(line: MoneyPlan(store: model.store, classes: model.classes, now: now,
                                                     calendar: .current).line(), now: now)
         facts.caption = facts.line.hasLine ? PurseLineFacts.hint : PurseLineFacts.none
-        facts.widget = widget(facts.categories)
+        facts.widget = widget(facts.categories, hasLine: facts.line.hasLine)
         facts.doors = doors(facts.categories)
         facts.pages = PursePages.load(model: model, now: now)
         facts.kinds = PursePages.kindPages(model: model, now: now, accent: LandingAccent.money)
@@ -251,7 +251,7 @@ extension PurseRoomContent.Facts {
     }
 
     /// The widget (283): still yours, spent today, spent this month. Numbers count up; no red or green; no strike.
-    static func widget(_ categories: [PurseCategory]) -> [WidgetItem] {
+    static func widget(_ categories: [PurseCategory], hasLine: Bool = false) -> [WidgetItem] {
         guard let month = categories.first?.indices.first, let spend = categories.first?.indices.dropFirst().first,
               !month.isEmpty
         else {
@@ -270,7 +270,7 @@ extension PurseRoomContent.Facts {
             WidgetItem(id: "month", header: "This month", big: figure(spend.solid.last ?? 0), bigIsNumber: true,
                        middle: "spent so far", small: "Bills are on the line", bigColor: LandingAccent.money,
                        strikeable: false),
-        ].filter { hasIncome || $0.id != "yours" }
+        ].filter { (hasIncome && !hasLine) || $0.id != "yours" }
     }
 
     /// A whole figure with grouping, no symbol and no cents: "2,125".

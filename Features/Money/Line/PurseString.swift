@@ -97,7 +97,7 @@ final class PurseString: KeystonePiece {
             if next != tried {
                 tried = next
                 reading = nil
-                cue.fire(.selection)
+                cue.play(.selection)
             }
             pull.hold(at: next)
         case .across:
@@ -111,7 +111,7 @@ final class PurseString: KeystonePiece {
     private func scrub(to day: Int) {
         guard day != reading else { return }
         reading = day
-        cue.fire(.selection)
+        cue.play(.selection)
     }
 
     func up(tapped: Bool) {
@@ -177,7 +177,7 @@ final class PurseString: KeystonePiece {
         arrival = min(arrival + seconds / Self.arrivalSeconds, 1)
         pull.step(seconds)
         wobble.step(seconds)
-        let moving = start != nil || arrival < 1 || !pull.isResting(within: 0.5) || !wobble.isResting(within: 0.05)
+        let moving = arrival < 1 || !pull.isResting(within: 0.5) || !wobble.isResting(within: 0.05)
         if !moving {
             pull.settle()
             wobble.settle()

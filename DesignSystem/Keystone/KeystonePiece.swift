@@ -80,6 +80,4 @@ struct KeystoneCaption<Fallback: View>: View {
 extension EnvironmentValues {
     /// The line the room's centerpiece says now; nil when the room has none or it is quiet.
     @Entry var keystoneLine: (@MainActor () -> String?)?
-    /// The word wall that leans, when the room has one.
-    @Entry var leaningWall: LeaningWall?
 }

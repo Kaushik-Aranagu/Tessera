@@ -96,7 +96,10 @@ enum PursePages {
         let spent = total(month, currency: currency)
         if let closing = plan.closing() {
             let last = calendar.range(of: .day, in: .month, for: now)?.count ?? 30
-            rows.append(money(id: "yours", "Still yours", closing.stillYours, sub: "Until the \(ordinal(last))"))
+            // The line says this itself on today (ruling A3); without a line the row still does.
+            if plan.line() == nil {
+                rows.append(money(id: "yours", "Still yours", closing.stillYours, sub: "Until the \(ordinal(last))"))
+            }
             rows.append(money(id: "closes", "Closes at", closing.closesAt, sub: "If it keeps this pace"))
             line = "About \(whole(closing.stillYours)) still yours"
         } else {

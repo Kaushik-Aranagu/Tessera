@@ -34,7 +34,7 @@ final class TicketRail: KeystonePiece {
     private(set) var line: String?
     private(set) var cue = HapticCue()
 
-    /// Marks a ticket done; false when it could not, and the ticket opens instead. Set by the room.
+    /// Marks a ticket done once it has fallen; false when it was not saved, and it goes back up. Set by the room.
     @ObservationIgnored var tear: (@MainActor (RailFacts.Ticket) -> Bool)?
     /// Opens what a ticket stands for. Set by the room.
     @ObservationIgnored var open: (@MainActor (RailFacts.Ticket) -> Void)?
@@ -42,6 +42,9 @@ final class TicketRail: KeystonePiece {
 
     @ObservationIgnored private(set) var hung: [Hung] = []
     @ObservationIgnored private(set) var fallen: [Fallen] = []
+    /// Torn off and not yet saved, with where each hung.
+    @ObservationIgnored private var unsaved: [(ticket: RailFacts.Ticket, place: Int)] = []
+    @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var facts = RailFacts()
     @ObservationIgnored private var start: CGPoint?
     @ObservationIgnored private var lastX = 0.0
@@ -84,14 +87,15 @@ final class TicketRail: KeystonePiece {
         let kept = Dictionary(uniqueKeysWithValues: hung.map { ($0.id, $0) })
         let first = hung.isEmpty
         facts = next
-        hung = next.tickets.enumerated().map { index, ticket in
-            var one = kept[ticket.id] ?? Hung(ticket: ticket, share: KeystoneSpring(1, stiffness: 130, damping: 18),
-                                              born: first ? -0.18 * Double(index) : 0)
-            if kept[ticket.id] == nil {
-                one.swing.speed = (index % 2 == 0 ? 1 : -1) * (2.4 + Double(index) * 0.4)
+        hung = next.tickets.filter { ticket in !unsaved.contains { $0.ticket.id == ticket.id } }.enumerated()
+            .map { index, ticket in
+                var one = kept[ticket.id] ?? Hung(ticket: ticket, share: KeystoneSpring(1, stiffness: 130, damping: 18),
+                                                  born: first ? -0.18 * Double(index) : 0)
+                if kept[ticket.id] == nil {
+                    one.swing.speed = (index % 2 == 0 ? 1 : -1) * (2.4 + Double(index) * 0.4)
+                }
+                return Hung(ticket: ticket, share: one.share, swing: one.swing, pull: one.pull, born: one.born)
             }
-            return Hung(ticket: ticket, share: one.share, swing: one.swing, pull: one.pull, born: one.born)
-        }
         fallen.removeAll { drop in next.tickets.contains { $0.id == drop.ticket.id } }
         focus = min(focus, max(hung.count - 1, 0))
         aim()
@@ -116,7 +120,7 @@ final class TicketRail: KeystonePiece {
         focus = index
         aim()
         say()
-        cue.fire(.selection)
+        cue.play(.selection)
     }
 
     // MARK: Touch
@@ -165,29 +169,70 @@ final class TicketRail: KeystonePiece {
         }
     }
 
-    /// The last ticket stays on the rail; one that can't be marked done opens.
+    /// The last ticket stays on the rail; one that can't be marked done opens. It is saved once it has fallen.
     private func pullOff(_ index: Int) {
         let ticket = hung[index].ticket
         guard hung.count > 1 else { return }
-        let place = places()[index]
-        let drop = Fallen(ticket: ticket, x: place.middle, width: place.width, y: hung[index].pull.value,
-                          spin: index % 2 == 0 ? 1.1 : -0.9)
-        guard ticket.tears, tear?(ticket) == true else {
+        guard ticket.tears else {
             release()
             open?(ticket)
             return
         }
-        fallen.append(drop)
+        let place = places()[index]
+        fallen.append(Fallen(ticket: ticket, x: place.middle, width: place.width, y: hung[index].pull.value,
+                             spin: index % 2 == 0 ? 1.1 : -0.9))
+        unsaved.append((ticket, index))
         hung.remove(at: index)
-        // Forgotten, so the room's next facts, or an Undo, are taken as news.
-        facts.tickets.removeAll { $0.id == ticket.id }
         focus = min(index, hung.count - 1)
         for other in hung.indices {
             hung[other].swing.speed += other % 2 == 0 ? 1.2 : -1.4
         }
         aim()
         say()
-        cue.fire(.success)
+        cue.play(.done)
+    }
+
+    /// VoiceOver's Done: the same as pulling the ticket down.
+    func done(_ id: String) {
+        guard let index = hung.firstIndex(where: { $0.id == id }) else { return }
+        pick(index)
+        pullOff(index)
+        wake?()
+    }
+
+    /// Never inside a frame. A pause stands in for the fall where nothing moves.
+    private func saveSoon(after pause: Duration = .zero) {
+        guard !unsaved.isEmpty else { return }
+        saving?.cancel()
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: pause)
+            guard !Task.isCancelled else { return }
+            self?.save()
+        }
+    }
+
+    private func save() {
+        let torn = unsaved
+        unsaved = []
+        for (ticket, place) in torn {
+            if tear?(ticket) == true {
+                // Forgotten, so the room's next facts, or an Undo, are taken as news.
+                facts.tickets.removeAll { $0.id == ticket.id }
+            } else {
+                putBack(ticket, at: place)
+            }
+        }
+    }
+
+    private func putBack(_ ticket: RailFacts.Ticket, at place: Int) {
+        guard !hung.contains(where: { $0.id == ticket.id }) else { return }
+        fallen.removeAll { $0.ticket.id == ticket.id }
+        var back = Hung(ticket: ticket, share: KeystoneSpring(1, stiffness: 130, damping: 18), born: 0)
+        back.swing.speed = 2.4
+        hung.insert(back, at: min(place, hung.count))
+        aim()
+        say()
+        wake?()
     }
 
     private func release() {
@@ -215,6 +260,8 @@ final class TicketRail: KeystonePiece {
     func flush() {
         start = nil
         release()
+        saving?.cancel()
+        save()
     }
 
     // MARK: Motion
@@ -244,9 +291,10 @@ final class TicketRail: KeystonePiece {
                     hung[index].pull.settle()
                 }
             }
+            saveSoon(after: .milliseconds(700))
             return .still
         }
-        var moving = start != nil
+        var moving = false
         for index in hung.indices {
             hung[index].born = min(hung[index].born + seconds / Self.unroll, 1)
             hung[index].share.step(seconds)
@@ -261,6 +309,9 @@ final class TicketRail: KeystonePiece {
             drop.y += drop.speed * seconds
             drop.turn += drop.spin * seconds
             return drop.y < 250 ? drop : nil
+        }
+        if fallen.isEmpty {
+            saveSoon()
         }
         return moving || !fallen.isEmpty ? .moving : .still
     }

@@ -39,11 +39,7 @@ struct MeadowKeystone: View {
                         .accessibilityValue(flower.caption)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { meadow.open?(flower) }
-                        .accessibilityAction(named: "Done") {
-                            if flower.bloom != .open {
-                                meadow.done?(flower)
-                            }
-                        }
+                        .accessibilityAction(named: "Done") { meadow.markDone(flower) }
                 }
             }
             .allowsHitTesting(false)

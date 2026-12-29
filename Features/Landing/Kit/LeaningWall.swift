@@ -2,6 +2,11 @@ import Foundation
 import Observation
 import SwiftUI
 
+extension EnvironmentValues {
+    /// The word wall that leans, when the room has one.
+    @Entry var leaningWall: LeaningWall?
+}
+
 /// The Log's centerpiece (sheet 407): the word wall as it was, leaning into the thumb. The row under it grows tall and
 /// the word wide, the rest squeeze so every edge stays exact, and the caption reads the note's first line. Words are
 /// stretched drawings, never laid out again.
@@ -22,6 +27,11 @@ final class LeaningWall: KeystonePiece {
 
     @ObservationIgnored private(set) var bricks: [WallBrick] = []
     @ObservationIgnored private var words: [WallWord] = []
+    /// The packed rows, top first, sorted once.
+    @ObservationIgnored private var lines: [(top: CGFloat, members: [WallBrick], height: CGFloat)] = []
+    /// Each brick's word as resolved for the scheme it was last drawn in.
+    @ObservationIgnored private var drawn: [String: (text: GraphicsContext.ResolvedText, size: CGSize)] = [:]
+    @ObservationIgnored private var drawnDark = false
     @ObservationIgnored private var size = CGSize.zero
     /// How far each row (by its top) and each brick has grown, 0 to 1.
     @ObservationIgnored private var rows: [CGFloat: KeystoneSpring] = [:]
@@ -30,7 +40,6 @@ final class LeaningWall: KeystonePiece {
     @ObservationIgnored private var old: [String: CGRect] = [:]
     @ObservationIgnored private var room = KeystoneSpring(1, stiffness: 90, damping: 11)
     @ObservationIgnored private var selected: String?
-    @ObservationIgnored private var touching = false
     @ObservationIgnored private var letting: Task<Void, Never>?
 
     static let rowGrowth = 0.95
@@ -46,6 +55,10 @@ final class LeaningWall: KeystonePiece {
         words = next
         self.size = size
         bricks = fresh
+        lines = Dictionary(grouping: fresh) { $0.frame.minY }.sorted { $0.key < $1.key }.map { row in
+            (row.key, row.value.sorted { $0.frame.minX < $1.frame.minX }, row.value.map(\.frame.height).max() ?? 0)
+        }
+        drawn = [:]
         rows = [:]
         grown = [:]
         selected = nil
@@ -60,16 +73,15 @@ final class LeaningWall: KeystonePiece {
 
     /// Every brick where it is now. Row tops, row ends and the wall's edges stay where the packing put them.
     func placed() -> [Placed] {
-        let lines = Dictionary(grouping: bricks) { $0.frame.minY }.sorted { $0.key < $1.key }
-        guard let top = lines.first?.key else { return [] }
-        let heights = lines.map { $0.value.map(\.frame.height).max() ?? 0 }
-        let leaned = zip(lines, heights).map { $1 * (1 + Self.rowGrowth * (rows[$0.key]?.value ?? 0)) }
+        guard let top = lines.first?.top else { return [] }
+        let heights = lines.map(\.height)
+        let leaned = lines.map { $0.height * (1 + Self.rowGrowth * (rows[$0.top]?.value ?? 0)) }
         let squeeze = heights.reduce(0, +) / max(leaned.reduce(0, +), 1)
         let most = min(max(grown.values.map(\.value).max() ?? 0, 0), 1)
         var y = top
         var all: [Placed] = []
         for (index, entry) in lines.enumerated() {
-            let members = entry.value.sorted { $0.frame.minX < $1.frame.minX }
+            let members = entry.members
             let height = leaned[index] * squeeze
             let widths = members.map { $0.frame.width * (1 + Self.wordGrowth * (grown[$0.id]?.value ?? 0)) }
             let fit = members.map(\.frame.width).reduce(0, +) / max(widths.reduce(0, +), 1)
@@ -81,7 +93,7 @@ final class LeaningWall: KeystonePiece {
                 let own = min(max(grown[brick.id]?.value ?? 0, 0), 1)
                 all.append(Placed(brick: brick, frame: frame, opacity: 1 - Self.fade * most * (1 - own)))
             }
-            let gap = index + 1 < lines.count ? lines[index + 1].key - entry.key - heights[index] : 0
+            let gap = index + 1 < lines.count ? lines[index + 1].top - entry.top - heights[index] : 0
             y += height + gap
         }
         return all
@@ -125,7 +137,6 @@ final class LeaningWall: KeystonePiece {
     }
 
     func down(_ point: CGPoint) {
-        touching = true
         letting?.cancel()
         lean(toward: brick(at: point))
     }
@@ -134,11 +145,10 @@ final class LeaningWall: KeystonePiece {
         let next = brick(at: point)
         guard next?.id != selected else { return }
         lean(toward: next)
-        cue.fire(.selection)
+        cue.play(.selection)
     }
 
     func up(tapped: Bool) {
-        touching = false
         if tapped, let word = bricks.first(where: { $0.id == selected })?.wordID {
             open?(word)
         }
@@ -164,7 +174,6 @@ final class LeaningWall: KeystonePiece {
     }
 
     func flush() {
-        touching = false
         letting?.cancel()
         lean(toward: nil)
     }
@@ -206,24 +215,31 @@ final class LeaningWall: KeystonePiece {
         if calm || room.isResting(within: 0.004) {
             old = [:]
         }
-        return moving || touching ? .moving : .still
+        return moving ? .moving : .still
     }
 
     func draw(_ context: inout GraphicsContext, look: KeystoneLook) {
         let scheme: ColorScheme = look.dark ? .dark : .light
+        if look.dark != drawnDark {
+            drawnDark = look.dark
+            drawn = [:]
+        }
         for placed in placed() {
             let brick = placed.brick
-            let text = context.resolve(Text(brick.text.uppercased())
-                .font(.custom("Figtree", fixedSize: brick.fontSize).weight(.black))
-                .tracking(-0.01 * brick.fontSize)
-                .foregroundStyle(WordWallView.color(brick.colorIndex, scheme: scheme)))
-            let natural = text.measure(in: CGSize(width: 2000, height: 200))
+            let word = drawn[brick.id] ?? {
+                let text = context.resolve(Text(brick.text.uppercased())
+                    .font(.custom("Figtree", fixedSize: brick.fontSize).weight(.black))
+                    .tracking(-0.01 * brick.fontSize)
+                    .foregroundStyle(WordWallView.color(brick.colorIndex, scheme: scheme)))
+                return (text, text.measure(in: CGSize(width: 2000, height: 200)))
+            }()
+            drawn[brick.id] = word
             var page = context
             page.opacity = placed.opacity
             page.translateBy(x: placed.frame.midX, y: placed.frame.midY)
-            page.scaleBy(x: placed.frame.width / max(natural.width, 1),
+            page.scaleBy(x: placed.frame.width / max(word.size.width, 1),
                          y: placed.frame.height / max(brick.frame.height, 1))
-            page.draw(text, at: .zero, anchor: .center)
+            page.draw(word.text, at: .zero, anchor: .center)
         }
     }
 }

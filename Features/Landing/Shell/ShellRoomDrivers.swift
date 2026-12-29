@@ -179,13 +179,13 @@ final class WatchRoomDriver: ShellRoomDriver {
 
     func scene(_ key: String) -> AnyView? {
         guard key.hasPrefix("watch."), let facts else { return nil }
-        meadow.done = { [weak self] in self?.water($0.id) }
+        meadow.done = { [weak self] in self?.water($0.id) ?? false }
         meadow.name = { [weak self] in self?.selected = $0 }
         meadow.open = { [weak self] flower in
             guard let self, let navigator else { return }
             openRoutine(flower.id, navigator: navigator)
         }
-        return AnyView(MeadowKeystone(meadow: meadow, facts: MeadowFacts(items: facts.items, now: facts.now),
+        return AnyView(MeadowKeystone(meadow: meadow, facts: facts.meadow,
                                       focus: navigator?.route.item.flatMap(UUID.init(uuidString:)))
                 .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
@@ -310,9 +310,10 @@ final class WatchRoomDriver: ShellRoomDriver {
         TessVoice.shared.say("Back on", undo: result.record, holds: .seconds(10))
     }
 
-    private func water(_ id: UUID) {
-        guard let model else { return }
-        WatchActions.water(id, name: facts?.trees.first { $0.id == id }?.name ?? "It", model: model)
+    @discardableResult
+    private func water(_ id: UUID) -> Bool {
+        guard let model else { return false }
+        return WatchActions.water(id, name: facts?.trees.first { $0.id == id }?.name ?? "It", model: model)
     }
 
     func plant() {

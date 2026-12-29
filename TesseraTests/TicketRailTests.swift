@@ -67,20 +67,21 @@ struct TicketRailTests {
         pullDown(rail, 0)
         pullDown(rail, 0)
         pullDown(rail, 0)
-        #expect(torn == ["dinner", "toget"])
+        #expect(torn.isEmpty, "nothing is saved while they fall")
         #expect(rail.hung.map(\.id) == ["sink"])
+        rail.flush()
+        #expect(torn == ["dinner", "toget"])
         rail.show(facts())
         #expect(rail.hung.map(\.id) == ["dinner", "toget", "sink"])
     }
 
-    @Test func aTicketThatCannotBeMarkedDoneOpensInstead() {
+    @Test func aRefusedSavePutsTheTicketBack() {
         let rail = rail()
-        var opened: [String] = []
         rail.tear = { _ in false }
-        rail.open = { opened.append($0.id) }
-        pullDown(rail, 0)
-        #expect(opened == ["dinner"])
-        #expect(rail.hung.count == 3)
+        rail.done("toget")
+        #expect(rail.hung.map(\.id) == ["dinner", "sink"])
+        rail.flush()
+        #expect(rail.hung.map(\.id) == ["dinner", "toget", "sink"])
     }
 
     @Test func itStopsWhenNothingMoves() {

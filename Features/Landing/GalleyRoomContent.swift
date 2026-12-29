@@ -271,6 +271,7 @@ extension GalleyRoomContent.Facts {
         }
     }
 
+    @MainActor
     static func pass(model: AppModel, front: KitchenFront) -> GalleyPass {
         let ledger = PantryLedger(store: model.store, classes: model.classes)
         let stock = ledger.entries().map { GalleyPass.Stock(name: $0.label, state: $0.state, isPrivate: $0.isPrivate) }
