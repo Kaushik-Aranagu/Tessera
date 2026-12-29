@@ -208,7 +208,7 @@ struct SoulCloudTests {
             && abs(back.blue - 0xC8 / 255.0) < 0.004)
     }
 
-    @Test func atRestSheIsPaintedTwelveTimesASecond() {
+    @MainActor @Test func atRestSheIsPaintedTwelveTimesASecond() {
         let keeper = SoulCloudKeeper()
         for frame in 0 ..< 60 {
             _ = keeper.image(input(time: 100 + Double(frame) / 30), calm: true)
@@ -221,7 +221,7 @@ struct SoulCloudTests {
         #expect(moving.painted == 60, "she moves at the full rate")
     }
 
-    @Test func aStillTessIsPaintedOnceAndANewLookAtOnce() {
+    @MainActor @Test func aStillTessIsPaintedOnceAndANewLookAtOnce() {
         let keeper = SoulCloudKeeper()
         for _ in 0 ..< 10 {
             _ = keeper.image(input(time: 0), calm: false)
