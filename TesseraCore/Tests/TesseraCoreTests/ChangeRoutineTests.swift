@@ -49,6 +49,12 @@ struct ChangeRoutineTests {
     @Test(arguments: [75.0, 80, 90]) func aNextWeightOpensTheNextWorkoutOnce(picked: Double) throws {
         try train(80)
         let plain = try ledger.nextTarget(for: benchClass(), slot: bench)
+        // Undone before the workout, the rule's own weight is back.
+        let first = try engine.perform(EditSlot(slot: bench.id, nextWeight: picked), by: .user)
+        engine.undo(first.record)
+        let back = try ledger.nextTarget(for: benchClass(), slot: bench)
+        #expect(back.weight == plain.weight && back.reps == plain.reps && back.reason == plain.reason)
+
         let edit = try engine.perform(EditSlot(slot: bench.id, nextWeight: picked), by: .user)
         #expect(try ledger.nextTarget(for: benchClass(), slot: bench).weight == picked)
 
@@ -66,7 +72,7 @@ struct ChangeRoutineTests {
         #expect(try ledger.nextTarget(for: benchClass(), slot: bench).reason != "The weight you picked")
 
         engine.undo(edit.record)
-        #expect(store.number("nextWeight", of: bench) == nil && plain.weight == 80)
+        #expect(store.number("nextWeight", of: bench) == nil)
     }
 
     @Test func aNextWeightGoesWithTheLiftItWasFor() throws {
