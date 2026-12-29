@@ -4,8 +4,8 @@ import GRDB
 @testable import TesseraTess
 import Testing
 
-/// Sheet 215 rev 5: her conversation store. Filtered at write time, seven days, no ops, in no backup copy, nothing to
-/// Claude unless asksClaude and never a held-back turn.
+/// Sheet 215 rev 5: her conversation store. Masked on the phone, whole to Claude (only under asksClaude), seven days,
+/// no ops, in no backup copy.
 @MainActor
 struct TessConversationTests {
     let store = ObjectStore.open(inMemory: true)
@@ -49,7 +49,7 @@ struct TessConversationTests {
         #expect(conversation.text(of: turn) == ObjectPrivacy.routineLabel && conversation.isHeldBack(turn))
     }
 
-    @Test func walledWordsAreStoredAsAPlaceholderAndHeldBack() throws {
+    @Test func walledWordsShowAsAPlaceholderAndAKeyIsNeverStored() throws {
         for words in ["I paid 1200 rent", "I weighed 82 kg this morning", "I ate 600 calories", "Lexapro is low"] {
             let turn = try #require(conversation.append(role: .user, text: words))
             #expect(conversation.text(of: turn) == TessConversation.placeholder, "\(words)")
@@ -59,19 +59,21 @@ struct TessConversationTests {
         #expect(conversation.text(of: plain) == "Limes are low" && !conversation.isHeldBack(plain))
         let key = try #require(conversation.append(role: .user, text: "sk-ant-api03-abcdefghijklmnop"))
         #expect(conversation.text(of: key) == TessConversation.placeholder)
+        #expect(conversation.words(of: key) == TessConversation.placeholder)
+        #expect(!conversation.mayGo(key, everything: true))
         let empty = try #require(conversation.append(role: .user, text: "   "))
         #expect(conversation.isHeldBack(empty))
     }
 
     // MARK: Toward Claude
 
-    @Test func claudeGetsNothingUnlessAsksClaudeAndNeverAHeldBackTurn() {
+    @Test func claudeGetsNothingUnlessAsksClaudeAndTheOldWallsHoldATurnBack() {
         _ = conversation.append(role: .user, text: "Limes are low")
         _ = conversation.append(role: .tess, text: "Want them on Groceries?")
         _ = conversation.append(role: .user, text: "I paid 1200 rent")
         _ = conversation.append(role: .user, text: "Yes please")
         #expect(conversation.forClaude(asksClaude: false).isEmpty)
-        let turns = conversation.forClaude(asksClaude: true)
+        let turns = conversation.forClaude(asksClaude: true, everything: false)
         #expect(turns.map(\.text) == ["Limes are low", "Want them on Groceries?", "Yes please"])
         #expect(turns.map(\.role) == [.user, .tess, .user])
         // At most the last few.
@@ -83,6 +85,48 @@ struct TessConversationTests {
         #expect(conversation.forClaude(asksClaude: true, limit: 0).isEmpty)
         #expect(conversation.clear() == "Cleared")
         #expect(conversation.forClaude(asksClaude: true).isEmpty)
+    }
+
+    /// Kaushik's Oct 27 rule: what he told her goes to Claude as he said it, whatever the phone shows of it.
+    @Test func claudeGetsBodyMoneyAndPrivateLinesInTheirOwnWords() throws {
+        let secret = try engine.perform(CreateRoutine(title: "Knee rehab day"), by: .user).output
+        let event = try make(.event, "Dentist")
+        let said = [
+            "I weighed 82 kg this morning",
+            "I paid 1200 rent",
+            "Knee rehab day moved to 7",
+            "The dentist moved",
+        ]
+        _ = conversation.append(role: .user, text: said[0])
+        _ = conversation.append(role: .user, text: said[1])
+        _ = conversation.append(role: .tess, text: said[2], about: [secret])
+        _ = conversation.append(role: .tess, text: said[3], about: [event])
+        #expect(conversation.forClaude(asksClaude: true).map(\.text) == said)
+        #expect(conversation.turns().map { conversation.text(of: $0) } == [
+            TessConversation.placeholder, TessConversation.placeholder, ObjectPrivacy.routineLabel,
+            TessConversation.placeholder,
+        ])
+        #expect(conversation.forClaude(asksClaude: false).isEmpty)
+        #expect(conversation.forClaude(asksClaude: true, everything: false).isEmpty)
+        ClaudeSees.$everything.withValue(false) {
+            #expect(conversation.forClaude(asksClaude: true).isEmpty)
+        }
+        // A key is not kept, so there is nothing to send.
+        _ = conversation.append(role: .user, text: "sk-ant-api03-abcdefghijklmnop")
+        #expect(conversation.forClaude(asksClaude: true).map(\.text) == Array(said.suffix(3)))
+    }
+
+    /// A line about an ingredient's calories is private; the ingredient, used by nothing else, must stay in the copies.
+    @Test func aPrivateLineMakesNothingItNamesPrivate() throws {
+        let rice = try make(.ingredient, "Rice")
+        let task = try engine.perform(CreateTask(title: "Mail forms"), by: .user).output
+        let before = PrivateWords.labels(in: store.context)
+        #expect(before[rice.id] == nil && before[task.id] == nil)
+        _ = conversation.append(role: .user, text: "I ate 600 calories", about: [rice, task])
+        let after = PrivateWords.labels(in: store.context)
+        #expect(after[rice.id] == nil && after[task.id] == nil)
+        let full = PrivateWords.fullState(in: store.context, store: store, lastKg: BodyWeight.lastKg(in: store)).final
+        #expect(full[rice.id] == nil && full[task.id] == nil)
     }
 
     // MARK: Expiry and clear
@@ -139,7 +183,7 @@ struct TessConversationTests {
         let store = try ObjectStore(context: TesseraContext(url: file))
         let classes = try store.prepareCatalog()
         let conversation = TessConversation(store: store, classes: classes)
-        let turn = try #require(conversation.append(role: .user, text: "zebraturnwords"))
+        let turn = try #require(conversation.append(role: .user, text: "zebraturnwords, I weighed 82 kg"))
         store.save()
         #expect(store.object(id: turn.id) != nil) // it is really in the store being copied
         let local = dir.appendingPathComponent("local.sqlite"), cloud = dir.appendingPathComponent("cloud.sqlite")

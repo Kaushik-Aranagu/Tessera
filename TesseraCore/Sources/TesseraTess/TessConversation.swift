@@ -6,15 +6,17 @@ import TesseraCore
 /// sync, logs or analytics), kept seven days, and in no backup copy at all (the local one included, the iCloud copy, an
 /// export): `Tess Turn` is a mirror class (`PrivateWords.mirrorClassKeys`).
 ///
-/// What is stored is filtered at write time, by class and by words:
-/// - an object that is money, health, body or calendar is never named: the turn keeps a placeholder;
-/// - a private thing is named by its shown label only;
-/// - words that are walled (a secret, money, a body fact, calories) or key-shaped are stored as a placeholder and the
-///   turn is held back, so it never goes to Claude;
+/// The words are stored as they were said, so Claude gets them whole (his Oct 27 rule, `ClaudeSees`). What the phone
+/// shows of a stored turn (`text(of:)`) is masked, by class and by words:
+/// - a turn about money, health, body or calendar shows a placeholder;
+/// - a turn about a private thing shows that thing's label only;
+/// - walled words (a secret, money, a body fact, calories) show a placeholder;
+/// - key-shaped words are never stored, so they go nowhere;
 /// - an unsent draft is never stored: only a turn that was sent or said is handed to `append`.
 ///
-/// Toward Claude, only under `asksClaude`, at most the last few turns, never a held-back turn; a cleared conversation
-/// sends nothing. It appears in no widget, Lock Screen, notice, Spotlight, Siri suggestion or Handoff (a test scans).
+/// Toward Claude, only under `asksClaude`, at most the last few turns. A masked turn goes in its own words, unless the
+/// caller asks for the old walls (the strict policy). A cleared conversation sends nothing. It appears in no widget,
+/// Lock Screen, notice, Spotlight, Siri suggestion or Handoff (a test scans).
 @MainActor
 public struct TessConversation {
     public enum Role: String, Sendable {
@@ -28,7 +30,7 @@ public struct TessConversation {
     }
 
     public static let keepDays = 7
-    /// Stored in place of walled words or a thing that is not to be named.
+    /// Shown in place of walled words or a thing that is not to be named, and stored in place of a key.
     public static let placeholder = "Something private"
     /// The receipt for Clear: plain, and there is no Undo.
     public static let clearedLine = "Cleared"
@@ -54,7 +56,19 @@ public struct TessConversation {
         turns().count
     }
 
+    /// What the phone shows of a turn: its words, or the mask of a held-back one.
     public func text(of turn: ObjectRecord) -> String {
+        guard isHeldBack(turn) else { return words(of: turn) }
+        let about = about(turn)
+        guard !about.contains(where: { TessAskRouter.isUnnameable($0, classes: classes) }) else {
+            return Self.placeholder
+        }
+        return about.lazy.compactMap { ObjectPrivacy.shownLabel(of: $0, in: store, classes: classes) }.first
+            ?? Self.placeholder
+    }
+
+    /// The words as they were said, for Claude only: never for a screen, a widget, a log or a copy.
+    func words(of turn: ObjectRecord) -> String {
         store.value("text", of: turn)?.stringValue ?? ""
     }
 
@@ -62,6 +76,7 @@ public struct TessConversation {
         store.value("role", of: turn)?.stringValue.flatMap(Role.init(rawValue:)) ?? .tess
     }
 
+    /// Whether the phone shows a mask in place of this turn's words.
     public func isHeldBack(_ turn: ObjectRecord) -> Bool {
         store.value("held", of: turn) == .bool(true)
     }
@@ -84,37 +99,19 @@ public struct TessConversation {
     // MARK: Writing
 
     /// Writes one turn. `about` is what the turn is about (an object he dragged her onto, a thing she named). Returns
-    /// nil when the catalog has no turn class. The stored words are the filtered ones.
+    /// nil when the catalog has no turn class. The words are stored as said, except a key's; `held` marks a turn the
+    /// phone shows masked.
     @discardableResult
     public func append(role: Role, text: String, about: [ObjectRecord] = [], at date: Date = .now) -> ObjectRecord? {
         guard let turnClass = classes[.tessTurn] else { return nil }
         expire(now: date)
-        let weight = BodyWeight.lastKg(in: store)
-        var held = false
         var stored = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        // A thing that is not to be named, or a private one, holds the turn back from Claude; the words stay only if
-        // they
-        // are themselves plain.
-        let unnameable = about.contains { TessAskRouter.isUnnameable($0, classes: classes) }
-        let hidden = about.contains { ObjectPrivacy.shownLabel(of: $0, in: store, classes: classes) != nil }
-        if unnameable || hidden {
-            held = true
+        if stored.isEmpty || looksLikeClaudeKey(stored) {
+            stored = Self.placeholder
         }
-        let walled = looksLikeClaudeKey(stored) || SecretWords.mentions(stored) || ObjectPrivacy.containsPrivateWord(
-            stored,
-            in: store
-        )
-            || PrivateFacts.isWalled(stored, lastWeightKg: weight) || PrivateFacts.isCalorieShaped(stored)
-        if unnameable || stored.isEmpty {
-            stored = Self.placeholder
-            held = true
-        } else if hidden {
-            // A private thing is named by its shown label only: the words he said about it are not kept.
-            stored = about.compactMap { ObjectPrivacy.shownLabel(of: $0, in: store, classes: classes) }.first
-                ?? Self.placeholder
-        } else if walled {
-            stored = Self.placeholder
-            held = true
+        let held = stored == Self.placeholder || isWalled(stored) || about.contains {
+            TessAskRouter.isUnnameable($0, classes: classes)
+                || ObjectPrivacy.shownLabel(of: $0, in: store, classes: classes) != nil
         }
         guard let row = try? store.create(turnClass, title: "") else { return nil }
         row.createdAt = date
@@ -129,12 +126,29 @@ public struct TessConversation {
         return row
     }
 
+    private func isWalled(_ words: String) -> Bool {
+        SecretWords.mentions(words) || ObjectPrivacy.containsPrivateWord(words, in: store)
+            || PrivateFacts.isWalled(words, lastWeightKg: BodyWeight.lastKg(in: store))
+            || PrivateFacts.isCalorieShaped(words)
+    }
+
     // MARK: Toward Claude
 
-    /// The last few turns Claude may be given: only with `asksClaude`, never a held-back one, nothing after a clear.
-    public func forClaude(asksClaude: Bool, limit: Int = TessConversation.claudeTurnLimit) -> [Turn] {
+    /// The last few turns Claude may be given: only with `asksClaude`, nothing after a clear. Each goes in its own
+    /// words; with `everything` off (the strict policy, or `ClaudeSees.everything` off) a held-back one stays here.
+    public func forClaude(asksClaude: Bool, limit: Int = TessConversation.claudeTurnLimit,
+                          everything: Bool = true) -> [Turn]
+    {
         guard asksClaude, limit > 0 else { return [] }
-        return turns().suffix(limit).filter { !isHeldBack($0) }.map { Turn(role: role(of: $0), text: text(of: $0)) }
+        return turns().suffix(limit).filter { mayGo($0, everything: everything) }
+            .map { Turn(role: role(of: $0), text: words(of: $0)) }
+    }
+
+    /// Whether a turn may go to Claude. One whose words were not kept (a key, or a turn from a build that stored the
+    /// mask) has nothing to send.
+    func mayGo(_ turn: ObjectRecord, everything: Bool) -> Bool {
+        guard isHeldBack(turn) else { return true }
+        return everything && ClaudeSees.everything && words(of: turn) != Self.placeholder
     }
 
     // MARK: Keeping and clearing
