@@ -53,14 +53,16 @@ public final class Door {
     // MARK: Pack
 
     /// The request for a rung: the job's request plus the fragments that rung may carry, as one more text block on
-    /// the last user message.
+    /// the ask: the last thing said, not the tool results after it. In every round of a run it is the same block in the
+    /// same place, so nothing already sent changes. The API ties her thinking to what came before it and can refuse
+    /// (a 400) a request that sends the thinking back after a change.
     func pack(_ job: DoorJob, policy: DoorPolicy, onClaude: Bool) -> BrainRequest {
         var request = job.request
         let text = job.fragments.filter { policy.allows($0, onClaude: onClaude) }.map(\.text)
         guard !text.isEmpty else { return request }
         let block = BrainContent.text(text.joined(separator: "\n"))
-        if let last = request.messages.indices.last, request.messages[last].role == .user {
-            request.messages[last].content.append(block)
+        if let ask = request.messages.lastIndex(where: \.isAsk) {
+            request.messages[ask].content.append(block)
         } else {
             request.messages.append(BrainMessage(.user, [block]))
         }
