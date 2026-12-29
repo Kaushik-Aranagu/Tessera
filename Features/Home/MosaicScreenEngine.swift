@@ -219,18 +219,10 @@ final class MosaicScreenEngine {
         stepTrade(at: time)
     }
 
-    var isBusy: Bool {
-        !pops.isEmpty || flight != nil || touchPoint != nil || leaning || clock - morphStart < morphDuration + 1
-            || signIsMoving
-    }
-
     /// Nothing is travelling: only the slow life is left (the seven second wave, a lone pop, a sign's own breath).
     var isResting: Bool {
         flight == nil && touchPoint == nil && !leaning && pops.count < 2 && signTrade == nil
-            && clock - morphStart >= morphDuration + 1
-            && signLend.map { clock >= $0.landedAt + 0.5 } ?? true
-            && abs(windowColumns - Double(windowTarget.columns)) < 0.5
-            && abs(windowRows - Double(windowTarget.rows)) < 0.5
+            && clock >= max(morphStart + morphDuration + 1, (signLend?.landedAt ?? -1) + 0.5)
     }
 
     private var morphDuration: TimeInterval {
