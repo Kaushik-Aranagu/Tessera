@@ -190,6 +190,10 @@ struct BridgeLife: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    static func isLive(covered: Bool, showing: Bool, inShell: Bool) -> Bool {
+        !covered && (showing || inShell)
+    }
+
     func body(content: Content) -> some View {
         let _ = wire()
         content
@@ -206,8 +210,10 @@ struct BridgeLife: ViewModifier {
             .mosaicTouchFeed(stage.controller, enabled: stage.layerOn && showing)
             // Sheet 215: Home sits under her blur (hers alone) while her layer is open.
             .tessBackdrop(open: stage.tessOpen)
-            // Live only when seen: her layer, a full-screen link or a room in the shell hides Bridge.
-            .liveScope(!stage.tessOpen && stage.link == nil && showing)
+            // Live only when seen: her layer or a full-screen link hides Bridge. In the shell this wraps the rooms too,
+            // so there a room showing stops nothing here: the shell mounts only the places that show.
+            .liveScope(Self.isLive(covered: stage.tessOpen || stage.link != nil, showing: showing,
+                                   inShell: tessElsewhere))
             .onChange(of: stage.layerOn && showing, initial: true) { _, on in
                 model.homeTessLayerActive = tessElsewhere || (on && HomeMosaic.appsListIsOn)
             }

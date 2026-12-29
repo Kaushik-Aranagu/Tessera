@@ -445,4 +445,13 @@ struct RootShellTests {
         #expect(Set(ShellRooms.drivers().keys) == Set(Self.rooms + (ChartRoomFlag.isOn ? [DocumentRoom.room] : [])),
                 "every room has a driver")
     }
+
+    /// Bridge's own live switch wraps the whole shell. It once closed as soon as a room opened, which froze the
+    /// woodland, the Lookout sky and every glyph.
+    @Test func aRoomInTheShellKeepsMoving() {
+        #expect(BridgeLife.isLive(covered: false, showing: false, inShell: true), "a room is showing")
+        #expect(BridgeLife.isLive(covered: false, showing: true, inShell: true))
+        #expect(!BridgeLife.isLive(covered: true, showing: true, inShell: true), "her layer is over it")
+        #expect(!BridgeLife.isLive(covered: false, showing: false, inShell: false), "Home alone, hidden")
+    }
 }
