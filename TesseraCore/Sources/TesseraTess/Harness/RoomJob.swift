@@ -1,27 +1,52 @@
 import Foundation
 import TesseraCore
 
-/// The room job (Chart room R1 spec section 2): turns one free sentence into a `patchRoom` call and runs it. The model
-/// plans in plain words and then calls the strict tool once. What it is sent: the sentence, the room's parts (kind,
+/// The room job (Chart room R1 spec section 2): turns one free sentence into what it asks for and runs it. A sentence
+/// about something new to keep track of makes it (`startTracking`), one about something he already keeps adds to it
+/// (`logThing`), and one about the room itself changes the room (`patchRoom`). What it is sent: the sentence, the room's parts (kind,
 /// place, props, bind; no object values), the kit generated from code, the class catalog (names, fields, kinds), what
 /// he last touched within 30 s, and the look traits. While a place is picked, that place's parts come first. Everything
 /// may go to Claude except the key (his Oct 27 rule). A plain rejection goes back once; a second is shown to him.
 @MainActor
 public enum RoomJob {
-    /// The one tool the job sends; no screen place offers it (it is not a place's call).
-    public static let toolName = "patchRoom"
+    /// The tools the job sends; no screen place offers them (they are not a place's call).
+    public static let toolNames = ["patchRoom", "startTracking", "logThing", "changeKeeps"]
+    /// The most entries one sentence may add ("two coffees, one at eight and one at ten").
+    static let maxLogged = 10
 
-    public enum Result {
+    public enum Result: Sendable {
         case applied(OpRecord, PatchRoom.Output)
+        /// A new kind, its room and its first entries, in one group: one Undo takes all of it back.
+        case tracking(OpRecord, StartTracking.Output)
+        /// Entries added to, or things changed in, a kind he already keeps; Undo takes them all back.
+        case logged([OpRecord], [LogThing.Output])
+        /// What a kind of his keeps was changed.
+        case keeping(OpRecord, ChangeKeeps.Output)
+        /// She answered in words and changed nothing.
+        case said(String)
         /// Tess's words, an offer when the rules allow a nearest thing, or a part queued for the next install.
         case refused(RoomRefusal, queued: OpRecord?)
-        /// The model gave no patch.
+        /// The model gave nothing to do, or could not be reached.
         case noAnswer
     }
 
     static let instructions = """
-    You change a room he is building by talking, one sentence at a time. Think in plain words first about what he \
-    means, which places and parts it touches and what the kit allows, then call patchRoom once. Use only the kit and \
+    He makes what matters to him real by saying it, one sentence at a time. First decide which one thing he means:
+    - Something new to keep track of, that none of his kinds under Classes keeps: call startTracking once. Note only \
+    what he said, or what the thing is no use without: two to four fields, never more than he would fill in. Something \
+    he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
+    date field named Last and what was done (Last watered). Put anything he already told you in first.
+    - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
+    One he had is one: "an espresso" is 1 of whatever that kind counts, so give that number too.
+    - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
+    call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
+    - How the room looks or what it shows: call patchRoom once.
+    - A question, or something you can't tell: answer in one short sentence and call nothing.
+    Never make a kind for workouts, recipes, groceries, tasks, notes or routines: the app has a room for each, so say \
+    which one. Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name \
+    them plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with \
+    exactly this and nothing else: \(StartTracking.secretLine)
+    For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the kit and \
     the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
     call patchRoom with the part he named so it can be queued. Lines have no full stop at the end. Never write money.
     Every add gives the part a short id of your own (title, row, doors); set, remove and move name an id the room \
@@ -31,11 +56,23 @@ public enum RoomJob {
     part to their class.
     """
 
-    /// The class catalog: his own classes by name, their fields and kinds.
+    /// The most names of a kind's things the model is sent.
+    static let maxNames = 40
+
+    /// The class catalog: his own classes by name, their fields and kinds, and the names of what is in them.
     static func classCatalog(_ store: ObjectStore) -> String {
         store.allClasses().filter { $0.systemKey == nil }.sorted { $0.name < $1.name }.map { classDef in
-            let fields = ClassResolver.effectiveFields(of: classDef).map { "\($0.key) (\($0.kind.rawValue))" }
-            return "- \(classDef.name): " + fields.joined(separator: ", ")
+            let fields = TrackedKind.details(of: classDef).map { field in
+                let more = field.kind == .choice ? ": " + field.enumOptions.joined(separator: " or ")
+                    : field.unit.map { ", \($0)" } ?? ""
+                return "\(field.key) (\(field.kind.rawValue)\(more))"
+            }
+            let line = "- \(classDef.name): " + fields.joined(separator: ", ")
+            guard TrackedKind.shape(of: classDef) == .things else { return line + ". Entries" }
+            // The names he can mean by "the fern". A private one reads as its label.
+            let all = RoomPart(id: "names", kind: "list", place: "page", bind: classDef.name)
+            let names = RoomBind(store: store, classes: [:]).rows(for: all).prefix(maxNames).map(\.title)
+            return names.isEmpty ? line : line + ". He has " + names.joined(separator: ", ")
         }.joined(separator: "\n")
     }
 
@@ -61,7 +98,8 @@ public enum RoomJob {
     }
 
     public static func request(sentence: String, room: String, picked: String? = nil, lastTouched: [String] = [],
-                               engine: ActionEngine) -> BrainRequest
+                               engine: ActionEngine, now: Date = .now,
+                               calendar: Calendar = .current) -> BrainRequest
     {
         let book = RoomBook(store: engine.store, classes: engine.classes)
         let document = book.room(named: room).map(book.document(of:)) ?? RoomDocument(name: room)
@@ -77,37 +115,53 @@ public enum RoomJob {
         if !lastTouched.isEmpty {
             context.append("He last touched: " + lastTouched.joined(separator: ", "))
         }
+        let day = now.formatted(Date.ISO8601FormatStyle(timeZone: calendar.timeZone).year().month().day()
+            .time(includingFractionalSeconds: false).timeSeparator(.colon))
+        context.append("It is \(day)")
         context.append("He said: \(sentence)")
-        let tool = TessTools.tool(named: "patchRoom")
-        let spec = tool.flatMap { tool in
+        let specs = toolNames.compactMap(TessTools.tool(named:)).compactMap { tool in
             (try? JSONSerialization.data(withJSONObject: tool.input.json)).map {
                 ToolSpec(name: tool.name, description: tool.description, schema: $0, strict: true)
             }
         }
         return BrainRequest(system: [TextBlock(instructions)],
                             messages: [BrainMessage(.user, text: context.joined(separator: "\n\n"))],
-                            tools: spec.map { [$0] } ?? [], toolChoice: .auto, maxTokens: 4096, effort: .low,
+                            tools: specs, toolChoice: .auto, maxTokens: 4096, effort: .low,
                             thinking: true, deadline: .seconds(45))
     }
 
-    /// One round: the patchRoom call the model made, if any, with the whole assistant message to replay.
-    static func ask(_ brain: any Brain,
-                    _ request: BrainRequest) async -> (call: (id: String, input: Data)?, raw: [Data])
-    {
-        var call: (id: String, input: Data)?
+    struct Call {
+        let id: String
+        let name: String
+        let input: Data
+    }
+
+    struct Answer {
+        var calls: [Call] = []
+        var text = ""
+        /// The whole assistant message, to replay.
         var raw: [Data] = []
+    }
+
+    /// One round: the calls the model made and what it said. A stream that broke gives no calls, so half an answer is
+    /// never run.
+    static func ask(_ brain: any Brain, _ request: BrainRequest) async -> Answer {
+        var answer = Answer()
         do {
             for try await event in brain.stream(request) {
                 switch event {
-                case let .toolUse(id, name, input) where name == "patchRoom" && call == nil: call = (id, input)
-                case let .assistant(blocks): raw = blocks
+                case let .toolUse(id, name, input) where toolNames.contains(name):
+                    answer.calls.append(Call(id: id, name: name, input: input))
+                case let .text(text): answer.text += text
+                case let .assistant(blocks): answer.raw = blocks
+                case .failed: return Answer()
                 default: break
                 }
             }
         } catch {
-            return (nil, raw)
+            return Answer()
         }
-        return (call, raw)
+        return answer
     }
 
     static func patch(from input: Data) -> RoomPatch? {
@@ -117,28 +171,129 @@ public enum RoomJob {
         return RoomPatch(room: room, say: say, ops: steps)
     }
 
-    /// Runs a sentence: asks the model, applies its patch, and on a plain rejection asks once more with the reason.
+    /// What one answer came to: done, or a line for the model to correct itself by.
+    private enum Step {
+        case done(Result)
+        case retry(String, else: Result)
+    }
+
+    /// Runs a sentence: asks the model, does what it called, and on a plain rejection asks once more with the reason.
     public static func run(sentence: String, room: String, picked: String? = nil, lastTouched: [String] = [],
-                           brain: any Brain, engine: ActionEngine, pending: Bool = true) async -> Result
+                           brain: any Brain, engine: ActionEngine, pending: Bool = true, now: Date = .now,
+                           calendar: Calendar = .current) async -> Result
     {
-        var request = request(sentence: sentence, room: room, picked: picked, lastTouched: lastTouched, engine: engine)
-        for attempt in 0 ..< 2 {
+        var request = request(sentence: sentence, room: room, picked: picked, lastTouched: lastTouched, engine: engine,
+                              now: now, calendar: calendar)
+        var last = Result.noAnswer
+        for _ in 0 ..< 2 {
             let answer = await ask(brain, request)
-            guard let call = answer.call, let patch = patch(from: call.input) else { return .noAnswer }
-            guard let outcome = try? RoomPatcher.apply(patch, sentence: sentence, picked: picked, engine: engine,
-                                                       pending: pending) else { return .noAnswer }
-            switch outcome {
-            case let .applied(record, output): return .applied(record, output)
-            case let .refused(refusal, queued):
-                // A rule with an offer, or a queued part, is Tess's answer. A plain rejection goes back once.
-                if attempt == 1 || refusal.offer != nil || refusal.queue != nil {
-                    return .refused(refusal, queued: queued)
-                }
+            // He stopped it while she was thinking: nothing is written, whatever came back.
+            guard !Task.isCancelled else { return .noAnswer }
+            guard let first = answer.calls.first else {
+                let text = answer.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                return text.isEmpty ? last : .said(text)
+            }
+            let step: Step = switch first.name {
+            case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
+            case "logThing": log(answer.calls.filter { $0.name == first.name }, engine: engine, pending: pending)
+            case "changeKeeps": keep(first, sentence: sentence, engine: engine, pending: pending)
+            default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
+            }
+            switch step {
+            case let .done(result): return result
+            case let .retry(line, result):
+                last = result
                 request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
-                request.messages.append(BrainMessage(.user, [.toolResult(id: call.id, content: refusal.line,
-                                                                         isError: true)]))
+                // Every call needs its answer, the ones that were not run too.
+                request.messages.append(BrainMessage(.user, answer.calls.map {
+                    .toolResult(id: $0.id, content: line, isError: true)
+                }))
             }
         }
-        return .noAnswer
+        return last
+    }
+
+    private static func change(_ call: Call, sentence: String, room: String, picked: String?, engine: ActionEngine,
+                               pending: Bool) -> Step
+    {
+        guard var patch = patch(from: call.input) else { return .done(.noAnswer) }
+        // The room he is in, whatever she called it: a slip in the name must never start another room.
+        patch.room = room
+        guard let outcome = try? RoomPatcher.apply(patch, sentence: sentence, picked: picked, engine: engine,
+                                                   pending: pending) else { return .done(.noAnswer) }
+        switch outcome {
+        case let .applied(record, output): return .done(.applied(record, output))
+        case let .refused(refusal, queued):
+            // A rule with an offer, or a queued part, is Tess's answer. A plain rejection goes back once.
+            let result = Result.refused(refusal, queued: queued)
+            return refusal.offer != nil || refusal.queue != nil ? .done(result) : .retry(refusal.line, else: result)
+        }
+    }
+
+    private static func start(_ call: Call, sentence: String, engine: ActionEngine,
+                              pending: Bool) -> Step
+    {
+        attempt {
+            let action = try TessTools.startTrackingAction(arguments(call), sentence: sentence)
+            try RoomPatcher.settle(engine)
+            let made = try engine.perform(action, by: .tess, pending: pending)
+            return .tracking(made.record, made.output)
+        }
+    }
+
+    private static func keep(_ call: Call, sentence: String, engine: ActionEngine, pending: Bool) -> Step {
+        attempt {
+            let action = try TessTools.changeKeepsAction(arguments(call), sentence: sentence)
+            try RoomPatcher.settle(engine)
+            let done = try engine.perform(action, by: .tess, pending: pending)
+            return .keeping(done.record, done.output)
+        }
+    }
+
+    /// All of a sentence's entries or none: one that doesn't fit takes back the ones before it.
+    private static func log(_ calls: [Call], engine: ActionEngine, pending: Bool) -> Step {
+        attempt {
+            guard calls.count <= maxLogged else { throw TessToolError("That's more than \(maxLogged) at once") }
+            let actions = try calls.map { try TessTools.logThingAction(arguments($0)) }
+            try RoomPatcher.settle(engine)
+            var records: [OpRecord] = []
+            var outputs: [LogThing.Output] = []
+            do {
+                for action in actions {
+                    let made = try engine.perform(action, by: .tess, pending: pending)
+                    records.append(made.record)
+                    outputs.append(made.output)
+                }
+            } catch {
+                for record in records.reversed() {
+                    engine.undo(record)
+                }
+                throw error
+            }
+            return .logged(records, outputs)
+        }
+    }
+
+    private static func arguments(_ call: Call) throws -> [String: Any] {
+        guard let object = (try? JSONSerialization.jsonObject(with: call.input)) as? [String: Any] else {
+            throw TessToolError("unreadable arguments")
+        }
+        return object
+    }
+
+    private static func attempt(_ work: () throws -> Result) -> Step {
+        let line: String
+        do {
+            return try .done(work())
+        } catch let error as TessToolError {
+            line = error.description
+        } catch let ActionError.invalidArguments(_, reason) {
+            line = reason
+        } catch {
+            return .done(.noAnswer)
+        }
+        let refused = Result.refused(RoomRefusal(line: line, receipt: "Nothing changed"), queued: nil)
+        // A secret refused is his answer. Sent back, she could leave out the part he asked for and never say so.
+        return line == StartTracking.secretLine ? .done(refused) : .retry(line, else: refused)
     }
 }

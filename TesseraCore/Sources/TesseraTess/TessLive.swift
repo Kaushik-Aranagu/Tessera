@@ -101,6 +101,31 @@ public final class TessLive {
         await collect(run.ask(phrase, frame: frame))
     }
 
+    /// What a sentence said in a room he builds came to, and why Claude gave no answer when it didn't.
+    public struct RoomAnswer: Sendable {
+        public var result: RoomJob.Result
+        public var failure: ClaudeFailure?
+
+        public init(result: RoomJob.Result, failure: ClaudeFailure? = nil) {
+            self.result = result
+            self.failure = failure
+        }
+    }
+
+    /// A sentence said in the room he builds by talking: something new to keep track of, something that happened, or a
+    /// change to the room. It goes through the Door like any other ask (the switch, the key, the cap, the sent log).
+    public func tell(_ sentence: String, room: String, picked: String? = nil, now: Date = .now,
+                     calendar: Calendar = .current) async -> RoomAnswer
+    {
+        let brain = DoorBrain(door: door, name: "room")
+        let result = await RoomJob.run(sentence: sentence, room: room, picked: picked, brain: brain, engine: engine,
+                                       now: now, calendar: calendar)
+        guard case .noAnswer = result, !Task.isCancelled else { return RoomAnswer(result: result) }
+        let failure = await failure()
+        lastFailure = failure
+        return RoomAnswer(result: result, failure: failure)
+    }
+
     private func collect(_ events: AsyncStream<TessRunEvent>,
                          onEvent: (TessRunEvent) -> Void = { _ in }) async -> Answer
     {

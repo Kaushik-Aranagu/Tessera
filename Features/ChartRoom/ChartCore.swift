@@ -56,6 +56,13 @@ extension ChartDoc {
     }
 }
 
+extension ChartDoc {
+    /// The room as Core reads it.
+    var core: RoomDocument {
+        RoomDocument(name: name, color: color, look: look, reach: reach, parts: parts.map(\.core))
+    }
+}
+
 extension ChartPatch {
     init(_ patch: RoomPatch, heard: String = "") {
         let ops = patch.ops.compactMap { step -> PatchOp? in

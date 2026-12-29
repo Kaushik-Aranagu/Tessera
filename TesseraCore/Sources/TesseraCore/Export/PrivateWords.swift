@@ -236,7 +236,7 @@ enum PrivateWords {
         if let label = ObjectPrivacy.label(of: object, in: store, classes: classes) {
             return label
         }
-        if store.value("isPrivate", of: object) == .bool(true)
+        if store.value("isPrivate", of: object) == .bool(true) || PrivateKinds.isSource(object)
             || isPrivateTitle(object.title, lastWeightKg: last)
             || words(of: object, store: store, classes: classes)
             .contains(where: { !isNumberList($0) && isPrivateText($0, lastWeightKg: last) })
@@ -289,7 +289,9 @@ enum PrivateWords {
         for object in records {
             if let label = directLabel(of: object, store: store, classes: classes, lastKg: last) {
                 direct[object.id] = label
-                directTitles[object.id] = object.title.lowercased()
+                if PrivateKinds.passesTitleOn(object, lastWeightKg: last) {
+                    directTitles[object.id] = object.title.lowercased()
+                }
             }
         }
         // What is inside a private object, and what carries its title, is private with it.
@@ -344,7 +346,8 @@ enum PrivateWords {
         for object in affected.values {
             if let label = directLabel(of: object, store: store, classes: classes, lastKg: last) {
                 state.direct[object.id] = label
-                state.directTitles[object.id] = object.title.lowercased()
+                state.directTitles[object.id] = PrivateKinds.passesTitleOn(object, lastWeightKg: last)
+                    ? object.title.lowercased() : nil
             } else {
                 state.direct[object.id] = nil
                 state.directTitles[object.id] = nil
@@ -363,7 +366,8 @@ enum PrivateWords {
             for object in affected.values where state.direct[object.id] == nil {
                 if let label = directLabel(of: object, store: store, classes: classes, lastKg: last) {
                     state.direct[object.id] = label
-                    state.directTitles[object.id] = object.title.lowercased()
+                    state.directTitles[object.id] = PrivateKinds.passesTitleOn(object, lastWeightKg: last)
+                        ? object.title.lowercased() : nil
                 }
             }
             // The new objects can move titles again; settle until they stop.
@@ -407,7 +411,9 @@ enum PrivateWords {
 
     static func forkBase(of store: ObjectStore) -> ForkBase {
         let real = labels(in: store.context)
-        var titles = Set(real.keys.compactMap { store.context.objects[$0]?.title.lowercased() })
+        let last = BodyWeight.lastKg(in: store)
+        var titles = Set(real.keys.compactMap { store.context.objects[$0] }
+            .filter { PrivateKinds.passesTitleOn($0, lastWeightKg: last) }.map { $0.title.lowercased() })
         titles.subtract(Self.labels.map { $0.lowercased() })
         titles.remove("")
         return ForkBase(labels: real, titles: titles)

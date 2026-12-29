@@ -46,6 +46,7 @@ public enum ActionRegistry {
         MarkArrived.descriptor, RepeatWorkout.descriptor, JoinTwins.descriptor, KeepTwinsApart.descriptor,
         AddLeftover.descriptor, FinishLeftover.descriptor,
         AddDishes.descriptor, WashDishes.descriptor,
+        StartTracking.descriptor, LogThing.descriptor, ChangeKeeps.descriptor,
     ]
 
     /// The actions Tess and the model's tool list may call; unoffered ones stay in `descriptors` for decoding.
@@ -219,6 +220,9 @@ public enum ActionRegistry {
         },
         RememberFact.descriptor.name: { try decode(RememberFact.self, RememberFact.descriptor.name, $0) },
         ForgetMemory.descriptor.name: { try decode(ForgetMemory.self, ForgetMemory.descriptor.name, $0) },
+        StartTracking.descriptor.name: { try decode(StartTracking.self, StartTracking.descriptor.name, $0) },
+        LogThing.descriptor.name: { try decode(LogThing.self, LogThing.descriptor.name, $0) },
+        ChangeKeeps.descriptor.name: { try decode(ChangeKeeps.self, ChangeKeeps.descriptor.name, $0) },
         PatchRoom.descriptor.name: { try decode(PatchRoom.self, PatchRoom.descriptor.name, $0) },
         PatchPage.descriptor.name: { try decode(PatchPage.self, PatchPage.descriptor.name, $0) },
         TakeDownRoom.descriptor.name: { try decode(TakeDownRoom.self, TakeDownRoom.descriptor.name, $0) },

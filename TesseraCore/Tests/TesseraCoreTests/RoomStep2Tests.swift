@@ -143,7 +143,7 @@ struct RoomStep2Tests {
         }
         #expect(refusal.line == "That's Tess's color. Slate instead?" && refusal.offer?.ops.first?.value == "slate")
         let free = RoomKit.colorRoles.filter { RoomColor.isFree($0) }
-        #expect(Set(free) == ["slate", "olive"])
+        #expect(Set(free) == Set(["slate", "olive"] + RoomKit.madeColors))
         // The others still colour a part.
         let part = patch(add("g", "glyph", "glyph", ["symbol": .string("leaf"), "color": .string("sage")]))
         guard case .ok = RoomPatchValidator(store: store, classes: classes)

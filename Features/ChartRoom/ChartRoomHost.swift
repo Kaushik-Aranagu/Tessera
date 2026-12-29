@@ -18,7 +18,34 @@ extension ChartRoomModel {
     /// Sample plants go only into the sample's own store, or the simulator's (`-demo`, `-resetChart`: flags the phone
     /// ignores). His own store never gets them.
     static func seeds(in app: AppModel) -> Bool {
-        app.isSample || AppModel.isDemo || LaunchFlags.has("-resetChart")
+        !Rehearsal.isOn && (app.isSample || AppModel.isDemo || LaunchFlags.has("-resetChart"))
+    }
+
+    /// Free sentences go to Tess wherever she is live. The simulator's scripted room (`-resetChart`) and a demo keep
+    /// the canned ones, so nothing is sent from there.
+    static func listens(in app: AppModel) -> Bool {
+        Rehearsal.isOn || (app.tessLive != nil && !LaunchFlags.has("-resetChart"))
+    }
+
+    /// Joins the room to her: the Say word opens the place he speaks and writes everywhere, and what he says there
+    /// comes back through `tell`.
+    func listen(in app: AppModel) {
+        guard listener == nil, Self.listens(in: app) else { return }
+        listener = { [weak app] sentence, room, picked in
+            guard let app else { return .init(result: .noAnswer) }
+            guard !Rehearsal.isOn else {
+                return await Rehearsal.answer(sentence, room: room, picked: picked, engine: app.engine)
+            }
+            return await app.tellRoom(sentence, room: room, picked: picked)
+        }
+        openEars = { [weak app, weak self] in
+            guard let app else { return }
+            // A sentence that was stopped, or that never reached her, is there to send again.
+            if app.commandDraft.isEmpty, let again = self?.retry {
+                app.commandDraft = again
+            }
+            withTesseraAnimation(reduceMotion: self?.reduceMotion ?? false) { app.isCommandExpanded = true }
+        }
     }
 
     /// The one live model: kept on this iPhone (`chartRoom.document`), and `-resetChart` on the simulator starts blank.
@@ -60,42 +87,97 @@ extension ChartRoomModel {
 @MainActor
 @Observable
 final class ChartRoomDriver: ShellRoomDriver {
-    let room = DocumentRoom.room
+    /// "chart" for the empty room, "chart:" and the room's id for a thing he made.
+    let room: String
+    private let home: String
     let tessRoom: AppID? = nil
     let flip = KeystoneFlip.rows
     /// Its glyphs come from the Watch's own drawings (a watering can, a grove): the vetted set for a plant room.
     let glyphRoom: GlyphKind.Room? = .watch
     var accent: Color {
-        ChartRoomSummary.color(chart.document.color)
+        // A new thing wears its own color from the moment it has a name.
+        ChartRoomSummary.color(chart.shown.color)
+    }
+
+    init(route: String = DocumentRoom.room, named home: String = ChartRoomModel.blank.name) {
+        room = route
+        self.home = home
     }
 
     /// Made on first use, so the drivers the shell builds and drops never reset a built room.
-    @ObservationIgnored private(set) lazy var chart = ChartRoomModel.live()
+    @ObservationIgnored private(set) lazy var chart = room == DocumentRoom.room ? ChartRoomModel.live()
+        : ChartRoomModel(named: home)
 
     func content(model: AppModel, scheme _: ColorScheme) -> any RoomContent {
         chart.attach(model.engine, seedsPlants: ChartRoomModel.seeds(in: model))
+        chart.listen(in: model)
         chart.onSmile = { [weak soul = model.soul] in soul?.smileOnce() }
         chart.onSmileEnd = { [weak soul = model.soul] in soul?.smileEnds() }
-        return DocumentRoom(nodes: chart.nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
-                            footSteps: chart.historyFoot ?? chart.replayFoot)
+        // The detail lines give up their place to the line he is typing.
+        let nodes = chart.typed == nil ? chart.nodes : chart.nodes.filter { ![.widget, .glyph].contains($0.key) }
+        let below = navigator.flatMap { $0.stack.dropLast().last { $0.room != room }?.room }
+        return DocumentRoom(nodes: nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
+                            footSteps: chart.historyFoot ?? chart.replayFoot ?? chart.voiceFoot,
+                            made: chart.madeRooms, pages: chart.pages(for: navigator?.route),
+                            back: below == DocumentRoom.room ? ChartRoomModel.blank.name : "Bridge")
     }
+
+    /// Where the shell is, so only the open door's page is read.
+    @ObservationIgnored weak var navigator: ShellNavigator?
 
     /// The object whose page a door opened (a sheet over the shell).
     var opened: ObjectStop?
 
-    func handle(_ intent: ShellIntent, navigator _: ShellNavigator) -> Bool {
+    func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
         case .back: return false
-        case let .openDoor(id): opened = ChartDoors.stop(id, chart)
-        case let .action(id): run(id, chart)
+        case let .openDoor(id) where MadeRooms.Room.id(of: id) != nil: navigator.push(.landing(id))
+        case let .openDoor(id): open(id, navigator)
+        case let .openItem(id) where id.hasPrefix(MadeRoomPages.keepPrefix):
+            navigator.push(.item(room, navigator.route.door ?? TrackedPages.keepsID, id))
+        case let .openItem(id): opened = UUID(uuidString: id).map(ObjectStop.init)
+        case let .action(id) where id.hasPrefix("out:"): chart.setKeep(String(id.dropFirst(4)), out: true)
+        case let .action(id) where id.hasPrefix("back:"): chart.setKeep(String(id.dropFirst(5)), out: false)
+        case let .action(id):
+            // What he says next lands in the room itself, so he goes back up to see it.
+            while navigator.route.level > 0, navigator.canPop {
+                navigator.pop()
+            }
+            // The name is typed on the landing, where the detail is seen taking it.
+            if id.hasPrefix("name:") {
+                chart.typeName(of: String(id.dropFirst(5)))
+            } else {
+                run(id, chart)
+            }
         default: break
         }
         return true
     }
 
+    private func open(_ door: String, _ navigator: ShellNavigator) {
+        guard let pages = chart.pages(for: nil), let found = pages.doors.first(where: { $0.id == door }) else {
+            opened = ChartDoors.stop(door, chart)
+            return
+        }
+        if case let .thing(id) = found.kind {
+            opened = ObjectStop(id: id)
+        } else if chart.pending == nil {
+            navigator.push(.door(room, door))
+        }
+    }
+
+    func hear(_ sentence: String) -> Bool {
+        chart.tell(sentence)
+    }
+
     func entered(navigator: ShellNavigator) {
+        chart.arrive()
+        if let id = MadeRooms.Room.id(of: room) {
+            MadeRoomsOpened.mark(id)
+        }
         // The first open of a restored room replays how it was made (sheet 372).
         chart.openIfOwed()
+        Rehearsal.play(in: chart)
         // A taken-down room goes: the empty room dissolves over Bridge, and the dial has one row less.
         chart.onArchived = { [weak navigator] in
             while navigator?.canPop == true {
@@ -147,6 +229,10 @@ private struct ChartRoomPresenter: View {
 func run(_ step: String, _ chart: ChartRoomModel) {
     if step == "say" {
         chart.saySomething()
+    } else if step == "stop" {
+        chart.touchWords()
+    } else if step == "again" {
+        chart.again()
     } else if step == "skip" {
         chart.skipReplay()
     } else if step == "close" {

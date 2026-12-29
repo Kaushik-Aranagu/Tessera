@@ -52,7 +52,7 @@ struct RoomEvalTests {
         let roomSection = text.components(separatedBy: "Room Chart room").last ?? ""
         let firstPart = roomSection.components(separatedBy: "\n").first { $0.hasPrefix("- ") }
         #expect(firstPart?.contains("in keystone") == true, "the picked place's parts come first")
-        #expect(request.tools.map(\.name) == ["patchRoom"] && request.tools.first?.strict == true)
+        #expect(request.tools.map(\.name) == RoomJob.toolNames && request.tools.allSatisfy(\.strict))
     }
 
     @Test func theJobAppliesTheModelsPatchAndSendsOnePlainRejectionBack() async {

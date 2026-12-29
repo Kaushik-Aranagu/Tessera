@@ -21,11 +21,35 @@ struct RankedItem: Equatable, Sendable, Identifiable {
     var drinks: Bool?
 }
 
+/// The keystone of a thing he made: its number (nil until there is one), unit and pick.
+struct PartBlock: Equatable, Sendable {
+    var value: String?
+    var unit: String
+    var pick: String?
+    var pickName: String?
+
+    init(_ reading: TrackedReading) {
+        value = reading.value.map(TrackedReading.figure)
+        unit = reading.unit
+        pick = reading.pick
+        pickName = reading.pickName
+    }
+
+    /// The block in words: "2 cups, Flat white", or "No cups yet".
+    var words: String {
+        value.map { ["\($0) \(unit)", pick].compactMap(\.self).joined(separator: ", ") } ?? "No \(unit) yet"
+    }
+}
+
 indirect enum PartNode: Equatable, Sendable, Identifiable {
     case title(id: String, text: String)
     case line(id: String, text: String)
     case lines(id: String, texts: [String])
     case number(id: String, value: String, unit: String, label: String)
+    /// A thing he made: the number that matters, filling the keystone (sheet 397).
+    case block(id: String, PartBlock)
+    /// What it keeps, a line each, with the last one's values.
+    case details(id: String, [TrackedReading.Detail], pick: String?)
     case row(id: String, items: [RankedItem])
     case list(id: String, items: [RankedItem])
     case stack(id: String, axis: PartAxis, gap: CGFloat, children: [PartNode])
@@ -38,7 +62,7 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
         switch self {
         case let .title(id, _), let .line(id, _), let .lines(id, _), let .number(id, _, _, _), let .row(id, _),
              let .list(id, _), let .stack(id, _, _, _), let .grid(id, _, _), let .glyph(id, _), let .doors(id, _),
-             let .actionWord(id, _, _, _):
+             let .actionWord(id, _, _, _), let .block(id, _), let .details(id, _, _):
             id
         }
     }
@@ -59,6 +83,8 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
         case let .title(_, text), let .line(_, text): [text]
         case let .lines(_, texts): texts
         case let .number(_, value, unit, label): [value, unit, label].filter { !$0.isEmpty }
+        case let .block(_, block): [block.words]
+        case let .details(_, details, _): details.flatMap { [$0.name, $0.value ?? $0.hint] }
         case let .row(_, items), let .list(_, items): items.flatMap { [$0.big, $0.small] }
         case let .stack(_, _, _, children), let .grid(_, _, children): children.flatMap(\.words)
         case .glyph: []
@@ -74,6 +100,14 @@ struct BoundItem: Equatable, Sendable {
     var name: String
     var fields: [String: Double] = [:]
     var isPrivate = false
+    /// Which object it is: two coffees share a name, never an id. Nil reads as the name.
+    var object: UUID?
+    /// Its dates as moments, so a sort by a bare date ("-when") is newest first, not by whole days.
+    var moments: [String: Double] = [:]
+
+    var id: String {
+        object?.uuidString ?? name
+    }
 }
 
 /// The text rules every shown line keeps (spec section 4): no full stop at the end, at most 80 characters, cut on a
@@ -113,10 +147,18 @@ enum PartText {
         text = text.replacingOccurrences(of: "{count}", with: String(items.count))
         text = text.replacingOccurrences(of: "{top}", with: top?.name.lowercased() ?? "")
         for key in Set(items.flatMap(\.fields.keys)) {
-            let value = top?.fields[key].map { whole($0) } ?? ""
+            let value = top?.fields[key].map { figure($0) } ?? ""
             text = text.replacingOccurrences(of: "{\(key)}", with: value)
         }
         return text
+    }
+
+    /// A figure as he'd say it: "6", or one decimal when it has one ("1.5").
+    static func figure(_ value: Double) -> String {
+        let tenth = (value * 10).rounded() / 10
+        guard tenth != tenth.rounded() else { return whole(tenth) }
+        return tenth.formatted(.number.precision(.fractionLength(1)).grouping(.never)
+            .locale(Locale(identifier: "en_US")))
     }
 
     /// A whole number with no grouping noise: "6".
@@ -133,9 +175,11 @@ enum RoomWalls {
     ]
     static let body: Set<String> = ["workout", "set", "bodyWeight", "medicine", "dose", "meal", "calories"]
 
-    /// The class a bind names ("Plant", "Plant where days > 3": the first word).
+    /// The class a bind or a write names ("Plant", "Dog walk where days > 3", "Plant.lastWatered"): his own kinds can
+    /// have two words.
     static func className(of bind: String) -> String {
-        String(bind.split(whereSeparator: { $0 == " " || $0 == "." || $0 == "[" }).first ?? "")
+        String(RoomDocument.className(of: bind).split(whereSeparator: { $0 == "." || $0 == "[" }).first ?? "")
+            .trimmingCharacters(in: .whitespaces)
     }
 
     static func isWalled(_ bind: String) -> Bool {
@@ -145,9 +189,8 @@ enum RoomWalls {
 
     /// Money classes can never be written by a room.
     static func refusesWrite(_ reach: String) -> Bool {
-        let words = reach.split(separator: " ")
-        guard words.first == "write", words.count > 1 else { return false }
-        return money.map { $0.lowercased() }.contains(className(of: String(words[1])).lowercased())
+        guard reach.hasPrefix("write ") else { return false }
+        return money.map { $0.lowercased() }.contains(className(of: String(reach.dropFirst(6))).lowercased())
     }
 }
 
@@ -167,10 +210,12 @@ enum PartResolver {
         }
     }
 
-    static func resolve(_ doc: ChartDoc, data: (String) -> [BoundItem]) -> [Place: [PartNode]] {
+    static func resolve(_ doc: ChartDoc, reading: TrackedReading? = nil,
+                        data: (String) -> [BoundItem]) -> [Place: [PartNode]]
+    {
         var out: [Place: [PartNode]] = [:]
         for place in Place.allCases {
-            let nodes = doc.parts(in: place).compactMap { node($0, in: doc, data: data) }
+            let nodes = doc.parts(in: place).compactMap { node($0, in: doc, reading: reading, data: data) }
             if !nodes.isEmpty {
                 out[place] = nodes
             }
@@ -182,14 +227,21 @@ enum PartResolver {
     /// in a row).
     static func items(_ part: ChartPart, data: (String) -> [BoundItem], cap: Int) -> [BoundItem] {
         guard let bind = part.bind, !RoomWalls.isWalled(bind) else { return [] }
-        var items = data(bind)
-        if let sort = part.props.text("sort") {
-            let descending = sort.hasPrefix("-")
-            let key = sortKey(sort.trimmingCharacters(in: CharacterSet(charactersIn: "-+")))
-            items.sort { descending ? value($0, key) > value($1, key) : value($0, key) < value($1, key) }
-        }
+        let items = sorted(data(bind), by: part.props.text("sort"))
         let max = Int(part.props.number("max") ?? Double(cap))
         return Array(items.prefix(Swift.max(1, Swift.min(max, cap))))
+    }
+
+    /// "-daysSince(lastWatered)" is the longest wait first; a bare date ("-when") sorts by its moment, newest first.
+    static func sorted(_ items: [BoundItem], by sort: String?) -> [BoundItem] {
+        guard let sort else { return items }
+        let descending = sort.hasPrefix("-")
+        let raw = sort.trimmingCharacters(in: CharacterSet(charactersIn: "-+"))
+        let key = sortKey(raw)
+        func rank(_ item: BoundItem) -> Double {
+            (key == raw ? item.moments[key] : nil) ?? value(item, key)
+        }
+        return items.sorted { descending ? rank($0) > rank($1) : rank($0) < rank($1) }
     }
 
     private static func sortKey(_ raw: String) -> String {
@@ -198,7 +250,17 @@ enum PartResolver {
     }
 
     static func value(_ item: BoundItem, _ key: String) -> Double {
-        item.fields[key] ?? item.fields["daysSince(\(key))"] ?? 0
+        known(item, key) ?? 0
+    }
+
+    /// The value the item really has, or nil: something never watered has no number, not a 0.
+    private static func known(_ item: BoundItem, _ key: String) -> Double? {
+        item.fields[key] ?? item.fields["daysSince(\(key))"]
+    }
+
+    private static func big(_ item: BoundItem, _ field: String) -> String {
+        guard !field.isEmpty else { return PartText.whole(0) }
+        return known(item, field).map { PartText.figure($0) } ?? ""
     }
 
     /// The item the `top` modifier picks (the highest of its field), if the room has one.
@@ -215,7 +277,9 @@ enum PartResolver {
         return (field, best)
     }
 
-    static func node(_ part: ChartPart, in doc: ChartDoc, data: (String) -> [BoundItem]) -> PartNode? {
+    static func node(_ part: ChartPart, in doc: ChartDoc, reading: TrackedReading? = nil,
+                     data: (String) -> [BoundItem]) -> PartNode?
+    {
         let props = part.props
         // A pipe-joined record, each segment kept to the text rules.
         func segments(_ record: String) -> String {
@@ -234,29 +298,35 @@ enum PartResolver {
             return .line(id: part.id, text: props.texts("words").map { shown($0) }.joined(separator: "|"))
         case .line:
             let top = lineTop(part, doc: doc, bound: bound, data: data)
-            return .line(id: part.id, text: shown(PartText.fill(props.text("text") ?? "", items: bound, top: top)))
+            let template = (props.text("text") ?? "").replacingOccurrences(of: "{reading}", with: reading?.line ?? "")
+                .replacingOccurrences(of: "{figure}", with: reading?.caption ?? "")
+            return .line(id: part.id, text: shown(PartText.fill(template, items: bound, top: top)))
         case .lines where !props.texts("windows").isEmpty:
             return .lines(id: part.id, texts: props.texts("windows").map { segments($0) })
         case .lines:
             return .lines(id: part.id, texts: (props.texts("lines") + props.texts("texts")).prefix(2).map { shown($0) })
+        case .number where props.text("way") == "block":
+            return reading.map { .block(id: part.id, PartBlock($0)) }
         case .number:
             let raw = aggregate(part, bound: bound) ?? props.text("value") ?? ""
             return .number(id: part.id, value: raw, unit: shown(props.text("unit")), label: shown(props.text("label")))
         case .list where !props.texts("cards").isEmpty:
             return .lines(id: part.id, texts: props.texts("cards").map { segments($0) })
+        case .list where props.text("way") == "latest":
+            return reading.map { .details(id: part.id, $0.details, pick: $0.pick) }
         case .row, .list:
             let cap = part.kind == .row ? 4 : 8
             let list = items(part, data: data, cap: cap)
             let bigField = props.text("big") ?? ""
             let topField = top(in: doc, of: part, data: data)
             let rankedItems = list.map { item in
-                RankedItem(id: item.name, big: PartText.whole(value(item, bigField)), small: item.name,
-                           isTop: item.name == topField?.item.name && !item.isPrivate)
+                RankedItem(id: item.id, big: big(item, bigField), small: item.name,
+                           isTop: item.id == topField?.item.id && !item.isPrivate)
             }
             return part.kind == .row ? .row(id: part.id, items: rankedItems) : .list(id: part.id, items: rankedItems)
         case .stack, .grid:
             let children = props.texts("children").compactMap { id in
-                doc.part(id).flatMap { node($0, in: doc, data: data) }
+                doc.part(id).flatMap { node($0, in: doc, reading: reading, data: data) }
             }
             if part.kind == .stack {
                 let axis: PartAxis = ["h", "horizontal"].contains(props.text("axis") ?? "") ? .horizontal : .vertical
@@ -292,24 +362,29 @@ enum PartResolver {
         guard part.bind != nil else { return nil }
         let agg = part.props.text("agg") ?? "count"
         let field = part.props.text("field") ?? ""
-        let values = bound.map { value($0, field) }
+        // Only what has a value counts, so one entry with nothing written never drags an average down.
+        let values = bound.compactMap { known($0, field) }
         switch agg {
-        case "sum": return PartText.whole(values.reduce(0, +))
-        case "avg": return values.isEmpty ? "0" : PartText.whole(values.reduce(0, +) / Double(values.count))
-        case "min": return PartText.whole(values.min() ?? 0)
-        case "max": return PartText.whole(values.max() ?? 0)
-        case "latest": return PartText.whole(values.last ?? 0)
+        case "sum": return PartText.figure(values.reduce(0, +))
+        case "avg": return values.isEmpty ? "0" : PartText.figure(values.reduce(0, +) / Double(values.count))
+        case "min": return PartText.figure(values.min() ?? 0)
+        case "max": return PartText.figure(values.max() ?? 0)
+        case "latest": return PartText.figure(values.last ?? 0)
         default: return String(bound.count)
         }
     }
 
     /// The item `{top}` names for a text part: its bind's item with the highest of the `top` modifier's field, else the
-    /// first item.
-    private static func lineTop(_: ChartPart, doc: ChartDoc, bound: [BoundItem],
+    /// first by its own sort or by the sort of the part beside it that shows the same class (Core's `RoomBind.fill`).
+    private static func lineTop(_ part: ChartPart, doc: ChartDoc, bound: [BoundItem],
                                 data _: (String) -> [BoundItem]) -> BoundItem?
     {
         guard let modifier = doc.parts.first(where: { $0.kind == .top }), let field = modifier.props.text("field")
-        else { return bound.first }
+        else {
+            let sort = part.props.text("sort")
+                ?? doc.parts.first { $0.bind == part.bind && $0.props.text("sort") != nil }?.props.text("sort")
+            return sorted(bound, by: sort).first
+        }
         return bound.max { value($0, field) < value($1, field) } ?? bound.first
     }
 }
@@ -354,6 +429,21 @@ enum PartLayout {
                                height: 24
                            ),
                            size: 15, bold: index == 0, ink: index == 0 ? .ink : .ink2)
+            }
+        case let .block(id, block):
+            let layout = BlockLayout(value: block.value, unit: block.unit, pick: block.pick, pickName: block.pickName)
+            let texts = [block.value ?? "0", block.unit, block.pick ?? block.pickName ?? ""]
+            return zip(layout.pieces, texts).enumerated().map { index, piece in
+                let box = piece.0.path.boundingRect
+                return PlacedPart(id: "\(id).\(index)", text: piece.1, rect: box.offsetBy(dx: rect.minX, dy: rect.minY),
+                                  size: box.height, bold: index == 2, ink: index == 0 ? .room : .ink,
+                                   isUnit: index == 1)
+            }
+        case let .details(id, details, _):
+            return details.enumerated().map { index, detail in
+                PlacedPart(id: "\(id).\(index)", text: "\(detail.name) \(detail.value ?? detail.hint)",
+                           rect: CGRect(x: rect.minX, y: rect.minY + 8 + CGFloat(index) * DetailLines.rowHeight,
+                                        width: rect.width, height: DetailLines.rowHeight), size: 17)
             }
         case let .number(id, value, unit, label):
             return numberPieces(id, value, unit, label, in: rect, scale: scale)
@@ -490,6 +580,8 @@ enum PartLayout {
         case .line: 32
         case let .lines(_, texts): CGFloat(texts.count) * 24
         case let .number(_, _, _, label): numeral * scale + (label.isEmpty ? 0 : nameGap + 18 * scale)
+        case .block: BlockLayout.slot.height * scale
+        case let .details(_, details, _): 8 + CGFloat(details.count) * DetailLines.rowHeight
         case .row: numeral * scale + nameGap + nameSize * 1.2 * scale + foot
         case let .list(_, items): CGFloat(items.count) * listRowHeight * scale
         case let .stack(_, axis, gap, children):

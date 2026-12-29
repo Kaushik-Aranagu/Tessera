@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// The Chart room as content for the standing shell (R1 spec section 6): a `RoomContent` that answers
 /// `screen(for:state:)` from a document's parts, so the shell, its moves and back work unchanged. Parts that fit an
@@ -13,6 +14,12 @@ struct DocumentRoom: RoomContent {
         (.dial, "Doors"),
     ]
 
+    /// What goes in each, in his words rather than ours (sheet 395); an example says what it would put there.
+    static let plain: [Place: String] = [
+        .title: "Its name", .switcher: "How it's going", .keystone: "The number that matters",
+        .caption: "What the number means", .widget: "What you said last", .dial: "Its doors",
+    ]
+
     /// What the foot says before the room has a word of its own (on the phone; the board shows the next sentence).
     static let sayObject = "what to build"
 
@@ -24,8 +31,14 @@ struct DocumentRoom: RoomContent {
     var sayObject = DocumentRoom.sayObject
     /// While the history is open the foot reads Close (and Go back while a version is previewed).
     var footSteps: [ShellStep]?
+    /// The empty Chart room's dial: everything he has made, last opened first (sheet 400).
+    var made: [MadeRooms.Room] = []
+    /// The doors of a room he made, and the open one's page.
+    var pages: MadeRoomPages?
+    /// Where back goes from the landing: Bridge, or the Chart room he opened it from.
+    var back = "Bridge"
 
-    func screen(for _: ShellRoute, state: RoomState) -> Screen {
+    func screen(for route: ShellRoute, state: RoomState) -> Screen {
         func slot(_ place: Place, _ kind: SlotKind, _ payload: SlotPayload?, id: String? = nil) -> SlotContent? {
             guard let payload else { return nil }
             let ids = (nodes[place] ?? []).map(\.id).joined(separator: ",")
@@ -52,16 +65,21 @@ struct DocumentRoom: RoomContent {
             }
         }.first
         let caption = captionLines
+        let keystone = slot(.keystone, .parts, tree(.keystone))
+        let captionSlot = caption.isEmpty ? nil : slot(.caption, .text, .lines(caption))
+        if route.level > 0, let page = level(route, title: title, keystone: keystone, caption: captionSlot) {
+            return page
+        }
         return Screen(layout: .landing, slots: [
             .title: title.flatMap { text in
                 slot(.title, .text, .title(text, accent: accent))
             },
-            .navWord: SlotContent(id: "chart.nav.bridge", kind: .text, payload: .navWord("Bridge")),
+            .navWord: SlotContent(id: ContentID("chart.nav.\(back)"), kind: .text, payload: .navWord(back)),
             .switcher: words.isEmpty ? slot(.switcher, .parts, tree(.switcher))
                 : slot(.switcher, .switcher, .switcher(across: words, vertical: []), id: "chart.switcher.words"),
             .needs: needs.isEmpty ? nil : slot(.needs, .text, .lines(needs), id: "chart.needs.\(window)"),
-            .keystone: slot(.keystone, .parts, tree(.keystone)),
-            .caption: caption.isEmpty ? nil : slot(.caption, .text, .lines(caption)),
+            .keystone: keystone,
+            .caption: captionSlot,
             .widget: cards.isEmpty ? slot(.widget, .parts, tree(.widget))
                 : slot(.widget, .widget, .widget(cards), id: "chart.widget.cards"),
             .glyph: card.map { slot(.glyph, .glyph, .glyph($0, color: accent), id: "chart.glyph.\($0.id)") }
@@ -132,6 +150,15 @@ struct DocumentRoom: RoomContent {
     /// The doors (a `doors` part): name, then the summary's label and lines, pipe-joined. A door named `wine`-last
     /// carries the wine.
     private var doors: [DialDoor] {
+        if nodes[.dial] != nil {
+            return pages?.dial(accent: accent) ?? ownDoors
+        }
+        return made.map { room in
+            DialDoor(id: room.route, name: room.title, color: room.accent, lines: room.fact.isEmpty ? [] : [room.fact])
+        }
+    }
+
+    private var ownDoors: [DialDoor] {
         (nodes[.dial] ?? []).flatMap { node -> [DialDoor] in
             guard case let .doors(_, names) = node else { return [] }
             return names.enumerated().map { index, record in

@@ -18,21 +18,42 @@ public enum RoomHistory {
         "Told \(room): \(sentence)"
     }
 
-    private static let actions: Set<String> = [PatchRoom.descriptor.name, GoBackRoom.descriptor.name,
+    /// The words kept with a change. A private room's are never kept: only that something changed.
+    static func note(room: String, sentence: String, in store: ObjectStore) -> String {
+        PrivateKinds.isPrivate(roomNamed: room, in: store) ? PrivateKinds.summary : note(room: room, sentence: sentence)
+    }
+
+    /// What a private room's history says, by what was done.
+    private static let quiet = [
+        StartTracking.descriptor.name: "Made", ChangeKeeps.descriptor.name: "What it keeps, changed",
+        GoBackRoom.descriptor.name: "Put back how it was", QueueRoomPart.descriptor.name: "A part, queued",
+    ]
+
+    private static let actions: Set<String> = [PatchRoom.descriptor.name, StartTracking.descriptor.name,
+                                                ChangeKeeps.descriptor.name,
+                                               GoBackRoom.descriptor.name,
                                                QueueRoomPart.descriptor.name]
 
     /// Every sentence said to a room, newest first: groups that are applied (committed or still drying), not undone.
     public static func entries(of room: String, engine: ActionEngine) -> [Entry] {
         let prefix = "Told \(room): "
         // A room taken down keeps its history with it, out of sight until he brings it back.
-        if RoomBook(store: engine.store, classes: engine.classes).room(named: room) == nil {
-            return []
+        guard let object = RoomBook(store: engine.store, classes: engine.classes).room(named: room) else { return [] }
+        let inside = Set([object.id] + (object.children ?? []).map(\.id))
+        /// The words after "Told Coffee: ", or a plain word for one whose words weren't kept.
+        func words(_ record: OpRecord) -> String? {
+            if record.summary.hasPrefix(prefix) {
+                return String(record.summary.dropFirst(prefix.count))
+            }
+            guard record.summary == PrivateKinds.summary, record.objectIDs.contains(where: inside.contains) else { return nil }
+            return quiet[record.action] ?? "Changed"
         }
         return engine.store.context.all(OpRecord.self)
-            .filter { actions.contains($0.action) && $0.summary.hasPrefix(prefix) && $0.state != .undone }
+            .filter { actions.contains($0.action) && $0.state != .undone }
             .sorted { $0.createdAt > $1.createdAt }
-            .map { Entry(record: $0.id, note: String($0.summary.dropFirst(prefix.count)), at: $0.createdAt,
-                         state: $0.state) }
+            .compactMap { record in
+                words(record).map { Entry(record: record.id, note: $0, at: record.createdAt, state: record.state) }
+            }
     }
 
     /// The room as it stood right after one entry: the later groups undone on a copy, so nothing real is touched.
@@ -87,7 +108,7 @@ public struct GoBackRoom: EngineAction {
     }
 
     public func summary(in store: ObjectStore) -> String {
-        RoomHistory.note(room: store.object(id: room).map(\.title) ?? "room", sentence: label)
+        RoomHistory.note(room: store.object(id: room).map(\.title) ?? "room", sentence: label, in: store)
     }
 
     public func receipt(in _: ObjectStore) -> String? {
@@ -122,8 +143,8 @@ public struct QueueRoomPart: EngineAction {
         try transaction.set("queue", to: .text(RoomDocument.text(current + [name])), on: object)
     }
 
-    public func summary(in _: ObjectStore) -> String {
-        RoomHistory.note(room: room, sentence: "\(part.capitalized), queued")
+    public func summary(in store: ObjectStore) -> String {
+        RoomHistory.note(room: room, sentence: "\(part.capitalized), queued", in: store)
     }
 
     public func receipt(in _: ObjectStore) -> String? {
@@ -148,19 +169,25 @@ public enum RoomPatcher {
         case refused(RoomRefusal, queued: OpRecord?)
     }
 
+    /// Only one change is staged at a time (R1 spec section 9): a new sentence sets the one still drying, so Undo on its
+    /// receipt can never land on the wrong change. One waiting for Allow stays where it is.
+    public static func settle(_ engine: ActionEngine) throws {
+        for record in engine.pendingRecords() where !RoomReach.holds(record, in: engine.store)
+            && [PatchRoom.descriptor.name, QueueRoomPart.descriptor.name, TakeDownRoom.descriptor.name,
+                StartTracking.descriptor.name, LogThing.descriptor.name,
+                ChangeKeeps.descriptor.name]
+            .contains(record.action)
+        {
+            try engine.commit(record)
+        }
+    }
+
     /// Runs a patch the way the room does: house rules first, then one pending op group as Tess. `picked` is the place
     /// he has picked for 30 s, which the patch must stay inside.
     public static func apply(_ patch: RoomPatch, sentence: String, picked: String? = nil, engine: ActionEngine,
                              pending: Bool = true) throws -> Outcome
     {
-        // Only one change is staged at a time (R1 spec section 9): a new sentence sets the one still drying, so Undo on
-        // its receipt can never land on the wrong change. One waiting for Allow stays where it is.
-        for record in engine.pendingRecords() where !RoomReach.holds(record, in: engine.store)
-            && [PatchRoom.descriptor.name, QueueRoomPart.descriptor.name, TakeDownRoom.descriptor.name]
-            .contains(record.action)
-        {
-            try engine.commit(record)
-        }
+        try settle(engine)
         let book = RoomBook(store: engine.store, classes: engine.classes)
         let current = book.room(named: patch.room).map(book.document(of:)) ?? RoomDocument(name: patch.room)
         if let refusal = RoomRefusals.refusal(for: patch, against: current, store: engine.store,

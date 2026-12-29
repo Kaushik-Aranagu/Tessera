@@ -208,8 +208,12 @@ public struct KeepNoteAsObject: EngineAction {
         if let field = KindRules.firstTextField(of: classDef, in: store) {
             try transaction.set(field, to: .text(text), on: object)
         }
-        // The object points at its note; the note is never edited. A kind made before `sourceNote` existed has no
-        // such field, and then nothing is linked at all (the object is still made).
+        // The object points at its note; the note is never edited. A kind of his with no field for that gets one, because
+        // a note kept in a private kind has the same words and stays out of the copies with it (`PrivateKinds`).
+        if ClassResolver.field(KindRules.sourceNoteKey, of: classDef) == nil, TrackedKind.isHis(classDef) {
+            try transaction.createField("Source note", kind: .ref, on: classDef, key: KindRules.sourceNoteKey,
+                                        target: transaction.classDef(.note))
+        }
         if ClassResolver.field(KindRules.sourceNoteKey, of: classDef) != nil {
             try transaction.setLinks(KindRules.sourceNoteKey, on: object, to: [record])
         }

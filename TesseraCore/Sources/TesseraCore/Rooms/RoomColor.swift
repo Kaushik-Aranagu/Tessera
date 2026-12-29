@@ -21,11 +21,15 @@ public enum RoomColor {
         "ochre": Pair(0xA8701F, 0xD49A52), "sage": Pair(0x3F7A62, 0x8DBFA7),
         "violet": Pair(0x5B3FB8, 0xB9A9E0), "olive": Pair(0x5E6B1F, 0xB5BE7A), "dusk": Pair(0x8E4A78, 0xD79AA6),
         "rain": Pair(0x557A93, 0x9DBACE),
+        // For things he makes (sheet 397).
+        "brown": Pair(0x61401A, 0xD6AE94), "indigo": Pair(0x323A7B, 0x8F90E9), "pine": Pair(0x2E593B, 0x74B17B),
+        "brick": Pair(0x7D3120, 0xEE8F7F), "magenta": Pair(0x91195E, 0xF281B7), "leaf": Pair(0x204906, 0x9CCD62),
     ]
 
     /// Roles Design has passed as a room's own color without a table entry: slate is the Chart room's, and the board
-    /// checked it against every room (sheet 365).
-    public nonisolated static let passed: Set<String> = ["slate"]
+    /// checked it against every room (sheet 365). The colors for things he makes were checked against every room, and
+    /// each other, on sheet 397.
+    public nonisolated static let passed: Set<String> = Set(["slate"] + RoomKit.madeColors)
 
     /// Whether a role may be a room's own color: passed by Design, or clear of every other room in both themes.
     @MainActor public static func isFree(_ role: String, besides own: String? = nil) -> Bool {

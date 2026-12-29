@@ -240,7 +240,7 @@ struct ChartPlainPage: View {
 
     /// The back word: the room he came from, by its own name.
     private var back: String {
-        ChartRoomSummary.row().name
+        ChartRoomSummary.row(engine: model.engine).name
     }
 
     var body: some View {
@@ -308,7 +308,7 @@ struct ChartPlainPage: View {
         .navigationDestination(item: $routine) { stop in
             // The routine opens with the plant's name as its back word, in the room's colour (sheet 378).
             ObjectPage(route: .object(stop.id),
-                       from: PageSource(name: object.title, color: ChartRoomSummary.row().color))
+                       from: PageSource(name: object.title, color: ChartRoomSummary.row(engine: model.engine).color))
         }
     }
 

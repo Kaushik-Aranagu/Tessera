@@ -14,6 +14,16 @@ public struct RoomRefusal: Equatable, Sendable {
     public var offerLabel: String?
     /// A part the kit does not have yet, named as he said it.
     public var queue: String?
+
+    public init(line: String, receipt: String, offer: RoomPatch? = nil, offerLabel: String? = nil,
+                queue: String? = nil)
+    {
+        self.line = line
+        self.receipt = receipt
+        self.offer = offer
+        self.offerLabel = offerLabel
+        self.queue = queue
+    }
 }
 
 @MainActor
