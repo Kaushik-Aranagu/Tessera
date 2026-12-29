@@ -165,7 +165,10 @@ struct BottomChrome: View {
                 setAsk = nil
             }
         }
-        .onDisappear(perform: askLeft)
+        .onDisappear {
+            askLeft()
+            carryReply()
+        }
         .onAppear {
             model.soul.handle(.appeared)
             breathe = !reduceMotion
@@ -186,15 +189,7 @@ struct BottomChrome: View {
         .tesseraFeedback(.selection, trigger: opens)
         .tesseraFeedback(trigger: model.soul.isBright) { _, lit in lit ? .made : nil }
         .tesseraFeedback(.undo, trigger: undos)
-        // Core's overnight lines (the 04:00 roll, a workout wrapped up while away) show once, beside the soul
-        // (late-night #13).
-        .onChange(of: model.processNotes, initial: true) { _, notes in
-            guard !notes.isEmpty else { return }
-            // The empty wrap-up's UNDO brings the workout back (QA L2).
-            voice.say(notes.joined(separator: " "), undo: model.processUndo)
-            model.processNotes = []
-            model.processUndo = nil
-        }
+        .onChange(of: model.processNotes, initial: true) { voice.sayOvernight(in: model) }
     }
 
     // MARK: Rest
@@ -754,7 +749,7 @@ extension BottomChrome {
             return (reply, undo.map(SlotUndo.capture))
         }
         if let note = voice.note {
-            return (note.text, note.undo != nil || note.takeBack != nil ? .note(note) : nil)
+            return (note.text, note.canUndo ? .note(note) : nil)
         }
         return model.launchNote.map { ($0, nil) }
     }
@@ -1008,24 +1003,29 @@ extension BottomChrome {
         slot?.undo != nil
     }
 
+    /// He went Home with a capture's Undo still up: its line goes with him, for the rest of its time.
+    private func carryReply() {
+        guard let shown = slot, case let .capture(state)? = shown.undo, replyLeavesAt > .now else { return }
+        let records = switch state {
+        case .discard: model.pendingCaptures + [model.pendingCapture].compactMap(\.self)
+        case .undo: model.lastCaptures + [model.lastCapture].compactMap(\.self)
+        }
+        var seen = Set<UUID>()
+        let changes = records.filter { seen.insert($0.id).inserted }
+        voice.say(shown.text, holds: ContinuousClock.now.duration(to: replyLeavesAt), takeBack: { [model, voice] in
+            // By record, so something said since is never taken back in its place.
+            let left = model.takeBack(all: changes)
+            voice.say(left.isEmpty ? UndoCopy.takenBack(after: shown.text)
+                : ChangeLine.takenBack(who: nil, records: changes, left: left))
+        })
+    }
+
     /// Home's last action (done, moved) first, else the last capture.
     private func undo() {
         guard let shown = slot, let action = shown.undo else { return }
         switch action {
         case let .note(note):
-            if let record = note.undo {
-                _ = model.engine.undo(record)
-            }
-            note.takeBack?()
-            model.touch()
-            // UNDO says what it took back, thing first: "Tacos, taken back." (K36.2, Product 10:55). A take-back
-            // closure speaks its own line.
-            // The new line takes the old one's place; clearing first left both on screen for a moment.
-            if note.undo != nil, note.takeBack == nil {
-                voice.say(UndoCopy.takenBack(after: note.text))
-            } else if voice.note?.id == note.id {
-                withTesseraAnimation(reduceMotion: reduceMotion) { voice.clear() }
-            }
+            voice.undo(note, in: model, reduceMotion: reduceMotion)
         case .capture(.discard):
             // Still wet: the ghost goes and nothing is written.
             model.discardCapture()

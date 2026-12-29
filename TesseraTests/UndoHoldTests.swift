@@ -1,4 +1,5 @@
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// UndoSlot ruling: UNDO is a flat 10 s under VoiceOver; otherwise a line keeps its own time.
@@ -18,5 +19,52 @@ struct UndoHoldTests {
     @Test func aPlainLineIsNeverStretched() {
         #expect(TessVoice.hold(undo: false, voiceOver: true) == .seconds(4))
         #expect(TessVoice.hold(undo: false, holds: .seconds(6), voiceOver: true) == .seconds(6))
+    }
+}
+
+/// The line with Undo is one thing said once: Home and the rooms draw the same note, and either one takes it back.
+@Suite(.serialized) @MainActor
+struct TessLineUndoTests {
+    @Test func undoTakesTheChangeBackAndSaysSo() throws {
+        let model = made()
+        let voice = TessVoice()
+        let record = try model.engine.perform(CreateTask(title: "Stretch"), by: .user).record
+        voice.say("Stretch, added", undo: record)
+        let note = try #require(voice.note)
+        #expect(note.canUndo)
+        voice.undo(note, in: model, reduceMotion: true)
+        #expect(record.state == .undone)
+        #expect(voice.note?.text == "Stretch, taken back")
+        #expect(voice.note?.canUndo == false)
+    }
+
+    @Test func aTakeBackThatSaysNothingLeavesNoLine() throws {
+        let model = made()
+        let voice = TessVoice()
+        var ran = 0
+        voice.say("Milk, later", takeBack: { ran += 1 })
+        try voice.undo(#require(voice.note), in: model, reduceMotion: true)
+        #expect(ran == 1)
+        #expect(voice.note == nil)
+    }
+
+    @Test func overnightLinesAreSaidOnceWithTheirUndo() throws {
+        let model = made()
+        let voice = TessVoice()
+        let record = try model.engine.perform(CreateTask(title: "Stretch"), by: .user).record
+        model.processNotes = ["Push A, no sets, not saved"]
+        model.processUndo = record
+        voice.sayOvernight(in: model)
+        #expect(voice.note?.text == "Push A, no sets, not saved")
+        #expect(voice.note?.undo?.id == record.id)
+        #expect(model.processNotes.isEmpty && model.processUndo == nil)
+        voice.clear()
+        voice.sayOvernight(in: model)
+        #expect(voice.note == nil)
+    }
+
+    private func made() -> AppModel {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        return AppModel(context: container.mainContext, launchDefaults: .testSuite())
     }
 }

@@ -21,6 +21,7 @@
     /// - change: asked on a door page, with the Undo line a change gets; nothing is really changed
     /// - homehand: the same, passed to Tess
     /// - burst, burststop, homeburst, homeagain, homeagainundo: two things said quickly (`AskLineWalk`)
+    /// - homedone, homeundo, backundo: a change's line with Undo beside her on Home (`UndoWalk`)
     @MainActor
     enum RoomTalkWalk {
         static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
@@ -34,7 +35,7 @@
                 for _ in 0 ..< 40 where !stage.layerOn {
                     await wait(0.25)
                 }
-                if !scene.hasPrefix("homeagain") {
+                if !scene.hasPrefix("homeagain"), !UndoWalk.plays(scene) {
                     stage.tessTapped()
                 }
                 await wait(2)
@@ -46,6 +47,9 @@
                                             on: model.tessScreen.read?())
                     await wait(2.5)
                 }
+            }
+            if UndoWalk.plays(scene) {
+                return await UndoWalk.play(scene, model, stage: stage)
             }
             if AskLineWalk.plays(scene) {
                 return await AskLineWalk.play(scene, model, stage: stage)

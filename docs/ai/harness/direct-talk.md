@@ -44,7 +44,8 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   - On screen (`AskMove.swift`): his words go from where he said them to where they wait in 300 ms. In a room their turn
     takes them back up to the title's place; in Tess's layer "Next," goes and the line stays. With Reduce Motion they are
     simply there. After a restart "Go on" is at Home's foot until he touches it, asks something or opens a room;
-    Undo for a change made in the last 10 s comes first; the touch opens Tess's layer, where the answer comes.
+    the touch opens Tess's layer, where the answer comes. A change just made says so beside Tess with its Undo for
+    10 s, on Home as in the rooms, and both stand together.
 - Stopping an ask, or starting another past the line, takes back everything it had changed, also what an expert was
   still writing for Tess, with the expert's memory of it. Nothing is written and Claude isn't asked again after the
   stop. An ask that another one stopped is always named: "Didn't finish “add milk”, say it again if you still want

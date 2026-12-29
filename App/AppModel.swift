@@ -289,7 +289,7 @@ final class AppModel {
     /// The capture just committed, for the Undo in the Ask Tess bar (about 4 s).
     private(set) var lastCapture: OpRecord?
     /// Every record the last capture committed (one phrase can log several sets); Undo reverts them all.
-    @ObservationIgnored private var lastCaptures: [OpRecord] = []
+    @ObservationIgnored private(set) var lastCaptures: [OpRecord] = []
     /// Captured ids, so the delayed timers never touch a record that is gone (a reset context, a discard).
     @ObservationIgnored private var pendingCaptureID: UUID?
     @ObservationIgnored private var lastCaptureID: UUID?

@@ -277,7 +277,7 @@ final class BridgeStage {
         else { return false }
         MomentMemory.handDoneAt = AppClock.now
         withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) { model.touch() }
-        TessVoice.shared.say(thing.undoLine ?? "Done", undo: record, holds: .seconds(5))
+        TessVoice.shared.say(thing.undoLine ?? "Done", undo: record)
         return true
     }
 

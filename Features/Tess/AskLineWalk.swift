@@ -4,15 +4,15 @@
     import TesseraTess
     import UIKit
 
-    /// `-talkWalk burst|burststop|homeburst|homeagain`: two things said quickly, through the app's real line, with a
-    /// made-up brain in Claude's place. No key is read and nothing is sent. Simulator only (`LaunchFlags`), on demo
-    /// data.
+    /// `-talkWalk burst|burststop|homeburst|homeagain|homeagainundo`: two things said quickly, through the app's real
+    /// line, with a made-up brain in Claude's place. No key is read and nothing is sent. Simulator only
+    /// (`LaunchFlags`), on demo data.
     ///
     /// - burst: in the Deck, the second waits at the foot ("Stop, then ...") and is answered after the first
     /// - burststop: the same, he stops the first, "Go on" stands for a while, and he touches it
     /// - homeburst: in Tess's layer on Home, "Next, ..." under the first
     /// - homeagain: Home after the app was closed with one waiting: "Go on" at the foot, and he touches it
-    /// - homeagainundo: the same with a change just made: its Undo is there for 10 s, then "Go on"
+    /// - homeagainundo: the same with a change just made: its line and Undo stand beside Tess, next to "Go on"
     @MainActor
     enum AskLineWalk {
         static func plays(_ scene: String) -> Bool {
@@ -30,8 +30,7 @@
             let asks = ["how did bench go last week", "what should I lift after that"]
             if scene.hasPrefix("homeagain") {
                 if scene == "homeagainundo" {
-                    _ = try? model.engine.perform(CreateTask(title: "Call the dentist"), by: .user)
-                    model.touch()
+                    UndoWalk.add(model)
                 }
                 model.askLine?.reopened(with: ["move the gym to six"])
                 // A change just made (the demo's own seeding too) keeps its Undo there first.
@@ -75,6 +74,41 @@
 
         private static func wait(_ seconds: Double) async {
             try? await Task.sleep(for: .seconds(seconds))
+        }
+    }
+
+    /// `-talkWalk homedone|homeundo|backundo`: a change's line with Undo beside Tess on Home. The changes are real ones
+    /// in the demo store.
+    ///
+    /// - homedone: the task in Home's one-thing place is finished there, and stays finished
+    /// - homeundo: the same, and he touches Undo after 4 s
+    /// - backundo: a task added in the Deck, then back to Home within its 10 s
+    @MainActor
+    enum UndoWalk {
+        static func plays(_ scene: String) -> Bool {
+            ["homedone", "homeundo", "backundo"].contains(scene)
+        }
+
+        static func add(_ model: AppModel) {
+            let done = try? model.engine.perform(CreateTask(title: "Call the dentist"), by: .user)
+            model.touch()
+            Tessera.TessVoice.shared.say("Call the dentist, added", undo: done?.record)
+        }
+
+        static func play(_ scene: String, _ model: AppModel, stage: BridgeStage) async {
+            if scene == "backundo" {
+                add(model)
+                try? await Task.sleep(for: .seconds(2))
+                model.tessScreen.answer([TesseraTess.ShellIntent(call: "goBack")], on: model.tessScreen.read?())
+                return
+            }
+            guard let thing = stage.things.first(where: { $0.taskID != nil }), stage.finishThing(thing),
+                  scene == "homeundo" else { return }
+            try? await Task.sleep(for: .seconds(4))
+            let voice = Tessera.TessVoice.shared
+            if let note = voice.note, note.canUndo {
+                voice.undo(note, in: model, reduceMotion: UIAccessibility.isReduceMotionEnabled)
+            }
         }
     }
 

@@ -139,8 +139,15 @@ struct BridgeTess: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private let voice = Tessera.TessVoice.shared
+
     private var hasFoot: Bool {
         model.askFoot(in: BridgeRoomContent.room) != nil
+    }
+
+    /// Her line about what was just done, with its Undo; it waits under her open layer and her room.
+    private var note: Tessera.TessVoice.Note? {
+        stage.tessOpen || stage.roomOpen ? nil : voice.note
     }
 
     var body: some View {
@@ -187,12 +194,17 @@ struct BridgeTess: View {
                         .padding(.bottom, 24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .ignoresSafeArea()
+                        // It makes way for her line, and is back when that goes.
+                        .opacity(note == nil ? 1 : 0)
+                        .tesseraAnimation(.easeOut(duration: FootTurn.leaves), value: note == nil)
+                        .allowsHitTesting(note == nil)
+                        .accessibilityHidden(note != nil)
                         // It brings itself in from where the name stood.
                         .transition(.asymmetric(insertion: reduceMotion ? .opacity : .identity, removal: .opacity))
                 }
                 TessLayer(
                     // His own waiting words at the foot need the room her thoughts would take.
-                    thoughts: model.roomTalk.followWord != nil || hasFoot ? [] : TessThoughts.lines(
+                    thoughts: model.roomTalk.followWord != nil || hasFoot || note != nil ? [] : TessThoughts.lines(
                         facts: stage.facts,
                         asksClaude: model.asksClaude
                     ),
@@ -208,8 +220,11 @@ struct BridgeTess: View {
                     onDoubleTap: { stage.tessQuiet() },
                     onSwipeUp: { stage.openRoom() }
                 )
+                // Over her layer, so its Undo is never under her touch area.
+                HomeTessLine(note: note)
             }
             .tesseraAnimation(value: model.roomTalk.followWord)
+            .onChange(of: model.processNotes, initial: true) { voice.sayOvernight(in: model) }
             .onChange(of: stage.listener.heard) { _, words in
                 stage.tessModel.liveSpeech = words
                 stage.tessHeardAt = Date()
@@ -218,6 +233,47 @@ struct BridgeTess: View {
                 stage.tessVoice = stage.tessHolding ? level : 0
             }
         }
+    }
+}
+
+/// What was just done, with Undo beside Tess on Home, in the same place and for the same time as in every room (Design,
+/// Dec 29). It also shows what he did in a room just before he came back.
+private struct HomeTessLine: View {
+    let note: Tessera.TessVoice.Note?
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Her touch box as the rooms have it. Home draws her a little larger, and her line stands where it always does.
+    @State private var soul = CGRect.zero
+    @State private var undos = 0
+    private let voice = Tessera.TessVoice.shared
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            if let note {
+                FootWords(text: note.text, soul: soul, undo: note.canUndo ? { undo(note) } : nil, isHers: false,
+                          dismiss: { withTesseraAnimation(reduceMotion: reduceMotion) { voice.clear() } },
+                          rolls: { voice.rolls($0) })
+                    .transition(FootTurn.words(reduceMotion: reduceMotion))
+            }
+            Color.clear
+                .frame(width: BottomChrome.soulHeight, height: BottomChrome.soulHeight)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { soul = $0 }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .bottomTrailing)
+        .padding(.leading, Theme.Spacing.gutter)
+        .padding(.trailing, 13)
+        .padding(.bottom, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .tesseraAnimation(value: note)
+        .tesseraFeedback(.undo, trigger: undos)
+    }
+
+    private func undo(_ note: Tessera.TessVoice.Note) {
+        voice.undo(note, in: model, reduceMotion: reduceMotion)
+        undos += 1
     }
 }
 
