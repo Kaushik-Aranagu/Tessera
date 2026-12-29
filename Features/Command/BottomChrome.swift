@@ -827,6 +827,7 @@ extension BottomChrome {
                 return
             }
         #endif
+        listener.lexicon = model.spokenNames()
         Task { @MainActor in
             if let refused = await listener.start(hold: hold && !byItself) {
                 holdListening = false
