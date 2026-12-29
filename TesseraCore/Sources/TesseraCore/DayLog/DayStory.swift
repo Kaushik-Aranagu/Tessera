@@ -120,7 +120,7 @@ public enum DayStory {
         "goToCookStep",
         "startKitchenTimer", "stopKitchenTimer", "startProcess", "saveContext", "suspendProcess", "resumeProcess",
         "endProcess", "writeSettings", "createClass", "setRoutineKind", "addRoutineStep", "editRoutineStep",
-        "setWarmUp",
+        "setWarmUp", "pickTonightWeight",
         "applyDayName", "syncCalendar", "syncHealth",
         "closeDay", "createPlace", "renamePlace", "setPlaceSections", "movePlace", "removePlace", "setItemPlace",
         "setMeProfile",
