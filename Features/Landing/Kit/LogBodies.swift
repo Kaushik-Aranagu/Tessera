@@ -24,7 +24,9 @@ struct ChecksBody: ItemBodyKind {
     static let rowMax: CGFloat = 52
 
     func rowHeight(in height: CGFloat) -> CGFloat {
-        min(Self.rowMax, max(Self.rowMin, height / CGFloat(max(lines.count, 1))))
+        // Only whole rows show: the ones that fit share the height, and the rest scroll in.
+        let shown = max(1, min(lines.count, Int(height / Self.rowMin)))
+        return min(Self.rowMax, max(Self.rowMin, height / CGFloat(shown)))
     }
 
     func render(in frame: CGRect, scale: CGFloat) -> ElementRender {

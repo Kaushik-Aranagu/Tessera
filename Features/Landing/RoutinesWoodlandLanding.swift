@@ -171,7 +171,7 @@ enum WatchWords {
         }
         var parts: [String] = []
         if !open.isEmpty {
-            parts.append("\(open.count) to tend")
+            parts.append("\(open.count) \(time.phrase)")
         }
         if done > 0 {
             parts.append("\(done) done")

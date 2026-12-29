@@ -82,7 +82,8 @@ final class GalleyRoomDriver: ShellRoomDriver {
     }
 
     /// The landing opens the old pages; a door row opens its item page; "more" opens the door's full page.
-    private func open(_ id: String, navigator: ShellNavigator) {
+    private func open(_ tapped: String, navigator: ShellNavigator) {
+        let id = GalleyPages.target(tapped)
         let route = navigator.route
         let door = route.door ?? "tonight"
         if id.hasPrefix("ticket:") {

@@ -128,6 +128,7 @@ struct SettingsEntry: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens Settings")
             SettingsKnob(open: open)
+                .padding(.leading, Theme.Spacing.xs)
         }
     }
 }

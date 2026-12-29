@@ -54,7 +54,9 @@ struct BridgeSettingsWord: View {
     var body: some View {
         SettingsEntry { stage.openSettings() }
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .frame(height: BridgePlace.settings.height)
+            .fixedSize()
+            // From the left edge of its place, so larger type grows rightwards, never off the screen.
+            .frame(width: BridgePlace.settings.width, height: BridgePlace.settings.height, alignment: .leading)
             .offset(x: -8)
     }
 }

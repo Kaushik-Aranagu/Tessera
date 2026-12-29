@@ -62,8 +62,8 @@ struct LevelRow: Identifiable, Equatable, Sendable {
 struct RankedPageData: Equatable {
     var rows: [LevelRow]
     var accent: Color
-    /// A line to draw when the door holds nothing ("Nothing here yet").
-    var empty = "Nothing here yet"
+    /// A line to draw when the door holds nothing. Empty by default: the line under the title already says it.
+    var empty = ""
     /// The id the last row carries when it stands for the rows past the sixth; nil shows the first seven.
     var moreID: String?
     /// A swipe right on a row opens `"swiped:<id>"` (the Galley's Groceries: it is in the bag).

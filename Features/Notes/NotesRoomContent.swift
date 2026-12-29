@@ -14,6 +14,8 @@ struct NotesRoomContent: RoomContent {
         /// The needs' first line (the subtitle sentence) and the open notes' dates, for the switcher's windows.
         var sentence = "Write the first thing down"
         var openDates: [Date] = []
+        /// When each list last changed, counted beside the notes.
+        var listDates: [Date] = []
         var widget: [WidgetItem] = []
         /// Sheet 284: each door's ranked page and each note's and list's own page.
         var pages = LogPages()
@@ -87,16 +89,23 @@ struct NotesRoomContent: RoomContent {
     private func needs(_ window: Int) -> [String] {
         guard facts.hasNotes else { return [Self.unstopped(facts.sentence)] }
         let calendar = Calendar.current
-        let count = facts.openDates.filter { date in
-            switch window {
-            case 0: calendar.isDate(date, inSameDayAs: facts.now)
-            case 1: calendar.isDate(date, equalTo: facts.now, toGranularity: .weekOfYear)
-            default: !calendar.isDate(date, equalTo: facts.now, toGranularity: .weekOfYear)
+        func count(_ dates: [Date]) -> Int {
+            dates.count { date in
+                switch window {
+                case 0: calendar.isDate(date, inSameDayAs: facts.now)
+                case 1: calendar.isDate(date, equalTo: facts.now, toGranularity: .weekOfYear)
+                default: !calendar.isDate(date, equalTo: facts.now, toGranularity: .weekOfYear)
+                }
             }
-        }.count
+        }
+        let notes = count(facts.openDates), lists = count(facts.listDates)
         let span = ["today", "this week", "before this week"][window]
-        let noun = count == 1 ? "note" : "notes"
-        return [Self.unstopped(facts.sentence), count == 0 ? "No notes \(span)" : "\(count) \(noun) \(span)"]
+        let parts = [(notes, "note"), (lists, "list")].filter { $0.0 > 0 }
+            .map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
+        return [
+            Self.unstopped(facts.sentence),
+            parts.isEmpty ? "No notes \(span)" : "\(parts.joined(separator: ", ")) \(span)",
+        ]
     }
 
     // MARK: Level 1
@@ -268,6 +277,8 @@ extension NotesRoomContent.Facts {
             : top.first.map { "Mostly \($0)" }
             ?? NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
         facts.openDates = open.map(\.updatedAt)
+        facts.listDates = ListContents(store: model.store, classes: model.classes).lists()
+            .filter { !$0.isDeleted && $0.id != Groceries.listID }.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
             WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title).uppercased(),
                        // Short enough to stay whole at large text.
