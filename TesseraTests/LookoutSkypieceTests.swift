@@ -4,9 +4,8 @@ import SwiftUI
 import Testing
 import UIKit
 
-/// Kaushik on the installed Lookout (Oct 26): the skypiece read as a grey card. The keystone is the screen's glass
-/// raised by light and shadow only (sheet 254 v9), its shadows end before the caption, and Now's needs lines are care
-/// nudges that never repeat what the glass already says.
+/// Now's needs lines are care nudges that never repeat what the glass already says, and a keystone may draw past its
+/// slot. (The raised panel of sheet 254 is gone: the whole slot is the glass, sheet 407.)
 @MainActor
 struct LookoutSkypieceTests {
     private static let calendar = Calendar(identifier: .gregorian)
@@ -14,13 +13,6 @@ struct LookoutSkypieceTests {
     private static func snapshot(hour: Int) -> WeatherSnapshot {
         let now = calendar.date(bySettingHour: hour, minute: 10, second: 0, of: Date()) ?? Date()
         return WeatherSample.make(now: now, fahrenheit: true)
-    }
-
-    @Test func theShadowsMeltBeforeTheCaption() {
-        // The caption sits 10 pt under the slot; the glass's shadows are gone before it.
-        #expect(LookoutSkypiece.shadowFoot < 10)
-        // Light and shadow fall off the sides inside the 24 pt gutters.
-        #expect(LookoutSkypiece.shadowReach <= 24)
     }
 
     @Test func nowsNeedsNeverRepeatTheGlass() {

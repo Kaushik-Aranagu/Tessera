@@ -151,8 +151,8 @@ enum LiveFeatures {
                                         mode: .uiRead, cost: .still)
     static let watchWoodland = LiveFeature(id: "keystone.watch.woodland", title: "Watch woodland", owner: .builderB,
                                            mode: .uiRead, cost: .frames(perSecond: 30))
-    static let lookoutSky = LiveFeature(id: "keystone.lookout.sky", title: "Lookout sky and glass", owner: .builderA,
-                                        mode: .uiRead, cost: .frames(perSecond: 60))
+    static let lookoutSky = LiveFeature(id: "keystone.lookout.sky", title: "Lookout glass", owner: .builderA,
+                                        mode: .uiRead, cost: .frames(perSecond: 30))
     static let mosaicHome = LiveFeature(id: "home.mosaic", title: "Bridge mosaic", owner: .builderB,
                                         mode: .uiRead, cost: .frames(perSecond: 30))
     static let landingGlyph = LiveFeature(id: "landing.glyph", title: "Landing glyph", owner: .builderA,
