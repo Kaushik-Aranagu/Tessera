@@ -12,23 +12,32 @@
     /// - burststop: the same, he stops the first, "Go on" stands for a while, and he touches it
     /// - homeburst: in Tess's layer on Home, "Next, ..." under the first
     /// - homeagain: Home after the app was closed with one waiting: "Go on" at the foot, and he touches it
+    /// - homeagainundo: the same with a change just made: its Undo is there for 10 s, then "Go on"
     @MainActor
     enum AskLineWalk {
         static func plays(_ scene: String) -> Bool {
-            ["burst", "burststop", "homeburst", "homeagain"].contains(scene)
+            ["burst", "burststop", "homeburst", "homeagain", "homeagainundo"].contains(scene)
         }
 
         static func play(_ scene: String, _ model: AppModel, stage: BridgeStage) async {
             let stops = scene == "burststop"
-            let brain = MadeUpBrain(scene == "homeagain" ? [(2.5, "The gym is at six now")] : [
+            let brain = MadeUpBrain(scene.hasPrefix("homeagain") ? [(2.5, "The gym is at six now")] : [
                 (stops ? 30 : 6, "Better than the week before, 80 kg for 8"),
                 (2.5, "Squats, 3 sets of 5 at 100 kg, then rows"),
             ])
             model.tessLive = TessLive(engine: model.engine, keys: NoKey(), asksClaude: { true },
                                       router: BrainRouter { _ in brain })
             let asks = ["how did bench go last week", "what should I lift after that"]
-            if scene == "homeagain" {
+            if scene.hasPrefix("homeagain") {
+                if scene == "homeagainundo" {
+                    _ = try? model.engine.perform(CreateTask(title: "Call the dentist"), by: .user)
+                    model.touch()
+                }
                 model.askLine?.reopened(with: ["move the gym to six"])
+                // A change just made (the demo's own seeding too) keeps its Undo there first.
+                for _ in 0 ..< 60 where model.askFoot(in: BridgeRoomContent.room) == nil {
+                    await wait(0.2)
+                }
                 await wait(5)
                 stage.goesOn()
                 return

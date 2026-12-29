@@ -184,13 +184,19 @@ struct RoomTalkTests {
         #expect(words(model.askFoot(in: "deck")) == "Go on move the gym to six, and 1 more")
         model.leaveOffer()
         #expect(model.askFoot(in: "deck") == nil)
-        // After a restart it stands on Home, in place of Home's own Undo, and nowhere else.
+        // After a restart it stands on Home.
         live.run.line.reopened(with: ["move the gym to six"])
         let foot = try #require(model.askFoot(in: BridgeRoomContent.room))
         let shell = RootShellContent(rooms: [BridgeRoomContent.room: BridgeRoomContent()],
                                      foot: (BridgeRoomContent.room, foot))
         let screen = shell.screen(for: .landing(BridgeRoomContent.room), state: RoomState())
         #expect(words(screen.slots[.actionWord]) == "Go on move the gym to six")
+        // Undo for a change just made comes first there; "Go on" is kept and comes after its 10 s.
+        guard Tier1b.undoIsOn else { return }
+        let task = try model.engine.perform(CreateTask(title: "Call the dentist"), by: .user)
+        #expect(model.askFoot(in: BridgeRoomContent.room) == nil && live.run.line.offer != nil)
+        task.record.createdAt = .now.addingTimeInterval(-11)
+        #expect(words(model.askFoot(in: BridgeRoomContent.room)) == "Go on move the gym to six")
     }
 
     @Test func hisWordsGoFromWhereHeSaidThem() async throws {

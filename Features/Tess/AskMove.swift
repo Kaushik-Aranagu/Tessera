@@ -62,6 +62,9 @@ final class AskMove {
 
     @ObservationIgnored private var places: [Source: (frame: CGRect, goneAt: Date?)] = [:]
 
+    /// Goes up when Home's Undo is no longer fresh, so the foot is looked at again.
+    private(set) var footTurns = 0
+
     static let seconds = 0.3
     /// A foot that was another word before it became "Stop" is only there after this long; his words wait for it.
     static let footComes = 0.56
@@ -73,6 +76,10 @@ final class AskMove {
 
     var hidesQuestion: Bool {
         flight?.way == .rises
+    }
+
+    func turnFoot() {
+        footTurns += 1
     }
 
     func stands(_ source: Source, at frame: CGRect) {
@@ -254,10 +261,18 @@ struct AskFlights: View {
 struct AskFlying: ViewModifier {
     let move: AskMove
     let isInLayer: Bool
+    @Environment(AppModel.self) private var model
 
     func body(content: Content) -> some View {
+        let undoEnds = model.freshUndoEnds()
         content
             .overlay { AskFlights(move: move, isInLayer: isInLayer) }
+            .task(id: undoEnds) {
+                guard let undoEnds else { return }
+                try? await Task.sleep(for: .seconds(undoEnds.timeIntervalSinceNow + 0.1))
+                guard !Task.isCancelled else { return }
+                move.turnFoot()
+            }
             .environment(\.askMove, move)
     }
 }

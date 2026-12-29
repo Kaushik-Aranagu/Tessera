@@ -203,6 +203,17 @@ extension AppModel {
         }
     }
 
+    /// Until when Home's Undo for a change just made keeps the foot from an offer; nil when there is nothing to hold
+    /// back. Undo is only fresh for 10 s, and "Go on" can wait. An offer after a stop can't: it goes by itself.
+    func freshUndoEnds() -> Date? {
+        _ = (revision, askMove.footTurns)
+        guard Tier1b.undoIsOn, let offer = askLine?.offer, offer.why != .stopped,
+              let entry = UndoLog.latest(engine: engine, now: AppClock.now) else { return nil }
+        // A change is stamped with the real time, also when a demo shifts the app's clock.
+        let end = entry.at.addingTimeInterval(Self.offerStays)
+        return end > .now ? end : nil
+    }
+
     /// The foot's action word while something waits or is held, in `room`; nil leaves the room's own.
     func askFoot(in room: String) -> SlotContent? {
         guard let line = askLine else { return nil }
@@ -212,6 +223,7 @@ extension AppModel {
                                          accent: RoomTalk.color(room.capitalized)))
         }
         if let offer = line.offer {
+            guard room != BridgeRoomContent.room || freshUndoEnds() == nil else { return nil }
             guard offer.why == .unreachable else {
                 return action(.goOn, "Go on", AskWords.small(offer.asks.map(\.text)))
             }
