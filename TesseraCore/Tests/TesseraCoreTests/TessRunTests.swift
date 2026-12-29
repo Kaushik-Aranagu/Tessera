@@ -506,9 +506,10 @@ struct TessRunTests {
         let second = r.run.ask("something else entirely")
         let events = await collect(second)
         #expect(events.last == .finished("first") || events.last == .finished("second"))
-        // The cancelled run's streams end without a terminal event.
+        // Whoever waits on the old one hears that it wasn't finished.
         let old = await collect(first), alsoOld = await collect(joined)
-        #expect(!old.contains { $0.isTerminal } && !alsoOld.contains { $0.isTerminal })
+        let line = "Didn't finish “how many tasks”, say it again if you still want it"
+        #expect(old.last == .failed(line) && alsoOld.last == .failed(line) && old.contains(.replaced))
     }
 
     // MARK: Gates

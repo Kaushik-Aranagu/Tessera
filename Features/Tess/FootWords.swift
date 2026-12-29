@@ -38,7 +38,23 @@ enum FootWordsSpot: Equatable {
     /// A line that says what was done or taken back is a receipt: quiet, in the app's own type. Anything else at the
     /// foot is Tess talking, in her typeface and in ink, so he can tell her from a room.
     static func isReceipt(_ text: String, undo: Bool) -> Bool {
-        undo || text.lowercased().hasSuffix("taken back")
+        undo || text.lowercased().hasSuffix("taken back") || text.lowercased().hasSuffix("not done")
+    }
+
+    /// The same over more than one line. A room that changed several things still leaves a receipt; what Tess answers
+    /// him at length (`isHers`) is her talking, even when it can be taken back.
+    static func isLongReceipt(_ text: String, undo: Bool, isHers: Bool) -> Bool {
+        isReceipt(text, undo: undo && !isHers)
+    }
+
+    /// Tess's long words are 17 on 23, as in her layer, and stop at 28 on 34.
+    static let longSize: CGFloat = TessFont.layerSize
+    static let longStep: CGFloat = 23
+    static let longestStep: CGFloat = 34
+
+    /// What to add between the lines, whose own step is `natural`, for them to stand `wanted` apart.
+    static func space(natural: CGFloat, wanted: CGFloat) -> CGFloat {
+        max(0, min(wanted, longestStep) - natural)
     }
 
     /// `widths` are the forms' one-line widths, longest first; `beside` the room next to the action word; `row` the
@@ -184,6 +200,8 @@ struct FootWords: View {
     let soul: CGRect
     /// Takes back what the line says; nil when there is nothing to take back.
     let undo: (() -> Void)?
+    /// Her answer to something he said to her, rather than a line about what was done.
+    let isHers: Bool
     /// He touched a longer answer with nothing to take back: it goes, and the action word is back.
     let dismiss: () -> Void
     /// He is rolling a long answer under his finger, or has stopped.
@@ -203,6 +221,7 @@ struct FootWords: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var sizes: [String: CGSize] = [:]
     /// One and two lines of a long answer, for its line's height and step.
+    @ScaledMetric(relativeTo: .body) private var longStep = FootWordsSpot.longStep
     @State private var one: CGFloat = 0
     @State private var two: CGFloat = 0
     @State private var cleared = Cleared.nothing
@@ -221,8 +240,31 @@ struct FootWords: View {
         FootWordsSpot.isReceipt(text, undo: undo != nil)
     }
 
-    private var tessFont: Font {
-        TessFont.line(21)
+    /// One line: a receipt in the app's own type, or Tess in hers.
+    private var lineFont: Font {
+        isReceipt ? Theme.voice : TessFont.line(21)
+    }
+
+    private var isLongReceipt: Bool {
+        FootWordsSpot.isLongReceipt(text, undo: undo != nil, isHers: isHers)
+    }
+
+    private var longFont: Font {
+        isLongReceipt ? Theme.voice : TessFont.line(FootWordsSpot.longSize)
+    }
+
+    /// Everything here stops growing at 28 pt, and her 17 pt reaches it a step later than the 21 pt lines.
+    private var longLimit: DynamicTypeSize {
+        isLongReceipt ? .xxxLarge : .accessibility1
+    }
+
+    /// The space between a long answer's lines, and how far each line is from the one above it.
+    private var space: CGFloat {
+        isLongReceipt ? 0 : FootWordsSpot.space(natural: two - one, wanted: longStep)
+    }
+
+    private var step: CGFloat {
+        two - one + space
     }
 
     var body: some View {
@@ -295,8 +337,8 @@ struct FootWords: View {
         .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
         // Never wider than the foot, whatever it says, so it can't push her.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
-        // Her words, the receipt and Undo stop growing at 28 pt.
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        // The receipt, a short answer and Undo stop growing at 28 pt; a long answer sets its own limit.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// The words and their Undo: over each other, or at the largest text sizes the words above her with Undo on her
@@ -354,6 +396,7 @@ struct FootWords: View {
 
     private func undoWord(_ undo: @escaping () -> Void, isFolded: Bool) -> some View {
         Button("Undo", action: undo)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .buttonStyle(InkLabelWordStyle(color: foot.color ?? Theme.Colors.liveInk, keepsColor: true, silent: true))
             .accessibilityHint(isFolded ? text : "")
             .undoDries(id: text)
@@ -371,7 +414,7 @@ struct FootWords: View {
                 Text(forms[form]).lineLimit(1).fixedSize()
             case .long:
                 // Whole at every size: as many lines as it needs, and past its room it rolls a whole line at a time.
-                let tall = FootWordsSpot.tallest(line: one, step: two - one, undo: undo != nil, above: isAbove)
+                let tall = FootWordsSpot.tallest(line: one, step: step, undo: undo != nil, above: isAbove)
                 AsTallAs(most: tall) {
                     ViewThatFits(in: .vertical) {
                         long
@@ -381,8 +424,9 @@ struct FootWords: View {
             }
         }
         // A receipt is quiet and only its "Undo" has color. Tess's own words are in her typeface, in ink.
-        .font(isReceipt && spot != .long ? Theme.voice : tessFont)
-        .foregroundStyle(isReceipt && spot != .long ? Theme.Colors.inkSecondary : Theme.Colors.ink)
+        .font(spot == .long ? longFont : lineFont)
+        .foregroundStyle((spot == .long ? isLongReceipt : isReceipt) ? Theme.Colors.inkSecondary : Theme.Colors.ink)
+        .dynamicTypeSize(...(spot == .long ? longLimit : .xxxLarge))
         .opacity(going == text ? 0 : 1)
         // One sentence at a time: a cross-fade printed two over each other.
         .contentTransition(.identity)
@@ -392,6 +436,7 @@ struct FootWords: View {
 
     private var long: some View {
         Text(text)
+            .lineSpacing(space)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -400,9 +445,9 @@ struct FootWords: View {
     /// Every line he sees is a whole one, under his finger too, and it comes to rest on one.
     private func rolling(tall: CGFloat) -> some View {
         ScrollView {
-            long.textRenderer(WholeLines(from: rolled, limit: rolled + tall))
+            long.textRenderer(WholeLines(from: rolled, limit: rolled + tall, letters: one))
         }
-        .scrollTargetBehavior(LineByLine(step: two - one))
+        .scrollTargetBehavior(LineByLine(step: step))
         .scrollIndicatorsFlash(onAppear: true)
         .scrollBounceBehavior(.basedOnSize)
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, now in
@@ -422,14 +467,15 @@ struct FootWords: View {
         ZStack {
             ForEach(forms, id: \.self) { form in
                 Text(form)
-                    .font(isReceipt ? Theme.voice : tessFont)
+                    .font(lineFont)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .lineLimit(1)
                     .fixedSize()
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { sizes[form] = $0 }
             }
-            Text(verbatim: "A").font(tessFont).fixedSize()
+            Text(verbatim: "A").font(longFont).dynamicTypeSize(...longLimit).fixedSize()
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { one = $0 }
-            Text(verbatim: "A\nA").font(tessFont).fixedSize()
+            Text(verbatim: "A\nA").font(longFont).dynamicTypeSize(...longLimit).fixedSize()
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { two = $0 }
         }
         .hidden()

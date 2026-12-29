@@ -54,8 +54,10 @@ struct TessFlow: Layout {
         arrange(width: proposal.width ?? .infinity, subviews: subviews).size
     }
 
-    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-        let placed = arrange(width: bounds.width, subviews: subviews)
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        // Wrapped at the width it was sized for, never at its own: the widest line is exactly as wide as `bounds`, and
+        // rounding there sent its last word down a line until the next one came.
+        let placed = arrange(width: proposal.width ?? .infinity, subviews: subviews)
         for (index, origin) in placed.origins.enumerated() {
             subviews[index].place(
                 at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
@@ -65,10 +67,13 @@ struct TessFlow: Layout {
     }
 
     private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, origins: [CGPoint]) {
+        arrange(width: width, sizes: subviews.map { $0.sizeThatFits(.unspecified) })
+    }
+
+    func arrange(width: CGFloat, sizes: [CGSize]) -> (size: CGSize, origins: [CGPoint]) {
         var origins: [CGPoint] = []
         var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0, widest: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        for size in sizes {
             if x > 0, x + size.width > width {
                 x = 0
                 y += lineHeight + lineSpacing
@@ -182,6 +187,14 @@ struct TessLineView: View {
     }
 }
 
+/// Cuts only what runs over the top. A room's name rises into the conversation from Home's dial, under it and to its
+/// right, and is whole all the way.
+private struct OpenBelow: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(CGRect(x: rect.minX - 500, y: rect.minY, width: rect.width + 1000, height: rect.height + 1000))
+    }
+}
+
 struct TessConversationLayer: View {
     @Bindable var model: TessLayerModel
     @Environment(AppModel.self) private var app
@@ -247,7 +260,7 @@ struct TessConversationLayer: View {
                 // The conversation keeps inside its own room: when the keyboard is up it gives way at its top
                 // (older lines go first) instead of running over the state line.
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .clipped()
+                .clipShape(OpenBelow())
                 .layoutPriority(-1)
             if !model.liveSpeech.isEmpty {
                 Text(model.liveSpeech)

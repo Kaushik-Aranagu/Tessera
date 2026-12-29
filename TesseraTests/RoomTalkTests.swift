@@ -62,6 +62,9 @@ struct RoomTalkTests {
         #expect(talk.phase == .stopped && talk.turn != turn && talk.question == "how is bench")
         talk.receive(.finished("Too late"))
         #expect(talk.shown == "Stopped")
+        let changed = self.talk()
+        changed.stop(nothingChanged: true)
+        #expect(changed.shown == "Stopped, nothing changed")
     }
 
     @Test func theNextThingHeSaysStillGoesThereOnlyWhereHeWas() {
@@ -113,5 +116,30 @@ struct RoomTalkTests {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(talk.released == 5 && talk.phase == .said)
+    }
+
+    /// One Undo for everything a talk changed, whether it is still drying (2 s) or already kept.
+    @Test(arguments: [false, true])
+    func undoTakesBackEveryChange(dried: Bool) throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        let calls: [(String, [String: Any])] = [
+            ("logSet", ["exercise": "Bench Press", "weight": 80, "reps": 8, "sets": 1, "unit": "kg"]),
+            ("logSet", ["exercise": "Back Squat", "weight": 100, "reps": 5, "sets": 1, "unit": "kg"]),
+            ("createNote", ["body": "New grip on the bar"]),
+        ]
+        let done = try calls.flatMap { name, arguments in
+            try TessTools.run(name, arguments: JSONSerialization.data(withJSONObject: arguments), engine: model.engine)
+        }
+        try #require(done.count == 3)
+        _ = model.land(TessCapture(records: done, line: "", source: .claude))
+        if dried {
+            model.commitCapture()
+        }
+        #expect(done.allSatisfy { $0.state == (dried ? .committed : .pending) })
+        #expect(model.takeBack(all: done).isEmpty)
+        #expect(done.allSatisfy { $0.state == .undone })
+        #expect(model.pendingCapture == nil && model.pendingCaptures.isEmpty && model.lastCapture == nil)
     }
 }

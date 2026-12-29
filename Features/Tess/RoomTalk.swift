@@ -65,6 +65,8 @@ final class RoomTalk {
     @ObservationIgnored private(set) var answered = false
     /// Goes up whenever the talk moves on: an event from an older turn is dropped.
     @ObservationIgnored private(set) var turn = 0
+    /// The turn he was already told wasn't finished, so its own end doesn't say it a second way.
+    @ObservationIgnored var told: Int?
     @ObservationIgnored private(set) var address: RoomAddress?
     /// Where his question sits (global), for the flight, and where "Deck" sits on Home's dial, for the rise.
     @ObservationIgnored var questionFrame = CGRect.zero
@@ -125,7 +127,12 @@ final class RoomTalk {
     /// The word that rests beside Tess while the next thing he says still goes to that room. In the room itself its
     /// title is that word already.
     var followWord: String? {
-        guard phase == .rest, let followed, followed.room == room, !Self.hearsItself(followed.room ?? ""),
+        phase == .rest ? willFollow : nil
+    }
+
+    /// The same word while its answer is still up: it comes to rest beside Tess once her layer closes.
+    var willFollow: String? {
+        guard let followed, followed.room == room, !Self.hearsItself(followed.room ?? ""),
               followed.title.lowercased() != room else { return nil }
         return followed.title
     }
@@ -197,7 +204,7 @@ final class RoomTalk {
         case .failed where phase == .passed:
             ended = true
             close(after: Self.staysFor)
-        case .waiting, .speaking, .ghost, .shell, .failed:
+        case .waiting, .speaking, .ghost, .refused, .tookBack, .replaced, .shell, .failed:
             break
         }
     }
@@ -232,7 +239,8 @@ final class RoomTalk {
     }
 
     /// He stopped it. His words stay for "Again".
-    func stop() {
+    /// `nothingChanged`: it had started a change, and all of it was taken back.
+    func stop(nothingChanged: Bool = false) {
         guard isBusy else { return }
         turn += 1
         waiting?.cancel()
@@ -243,8 +251,8 @@ final class RoomTalk {
         phase = .stopped
         ended = true
         answered = true
-        words = ["Stopped"]
-        released = 1
+        words = nothingChanged ? ["Stopped,", "nothing", "changed"] : ["Stopped"]
+        released = words.count
         close(after: Self.remedyStaysFor)
     }
 

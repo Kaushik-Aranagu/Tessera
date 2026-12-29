@@ -203,7 +203,8 @@ struct BottomChrome: View {
         // She stands on her own in the corner and every line is laid out from her, so no words can ever move her.
         ZStack(alignment: .bottomTrailing) {
             if !model.isCommandExpanded, !isAsking, let line {
-                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, dismiss: letGo,
+                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, isHers: reply != nil,
+                          dismiss: letGo,
                           rolls: lineRolls)
                     .transition(FootTurn.words(reduceMotion: reduceMotion))
             }
@@ -557,7 +558,7 @@ extension BottomChrome {
         if let site {
             showTalk(site)
         } else {
-            model.closeRoomTalk()
+            model.closeRoomTalk(forNext: true)
         }
         let isQuestion = site == nil && Self.answersOnThePhone(text)
         let answer = isQuestion ? CommandInterpreter(model: model).run(text) : await model.ask(text)
@@ -770,7 +771,7 @@ extension BottomChrome {
         refusal = nil
         voiceGhost = nil
         if hold, let room = model.expertHere() {
-            model.closeRoomTalk()
+            model.closeRoomTalk(forNext: true)
             model.roomTalk.isStill = reduceMotion
             model.roomTalk.listen(in: room.title)
         }
