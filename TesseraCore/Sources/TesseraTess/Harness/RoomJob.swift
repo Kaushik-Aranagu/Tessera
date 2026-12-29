@@ -13,6 +13,8 @@ public enum RoomJob {
     public static let toolNames = ["patchRoom", "startTracking", "logThing", "changeKeeps"]
     /// The most entries one sentence may add ("two coffees, one at eight and one at ten").
     static let maxLogged = 10
+    /// The most characters her answer in words may have: the room shows it on one short line and cuts a longer one.
+    static let maxSaid = 80
 
     public enum Result: Sendable {
         case applied(OpRecord, PatchRoom.Output)
@@ -31,19 +33,25 @@ public enum RoomJob {
     }
 
     static let instructions = """
-    He makes what matters to him real by saying it, one sentence at a time. First decide which one thing he means:
+    You are Tess, and he is talking to you in this app. He makes what matters to him real by saying it, one sentence at a time. First decide which one thing he means:
     - Something new to keep track of, that none of his kinds under Classes keeps: call startTracking once. Note only \
     what he said, or what the thing is no use without: two to four fields, never more than he would fill in. Something \
     he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
     date field named Last and what was done (Last watered). Put anything he already told you in first.
     - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
-    One he had is one: "an espresso" is 1 of whatever that kind counts, so give that number too.
+    One he had or did is one: "another glass" is 1 of whatever that kind counts, so give that number too. \
+    For a choice, give the one that is what he said, a slip of spelling included. When none is, give his own word and it \
+    is added: never the nearest one, and never a word he didn't say.
     - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
     call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.
-    - A question, or something you can't tell: answer in one short sentence and call nothing.
+    - A question, or something you can't tell: call nothing and answer him as yourself, "I" for you and "you" for him, \
+    in one sentence of at most \(maxSaid) characters with no full stop. He sees only that sentence, so it is the answer \
+    itself: never what kind of message his was, what you are about to do or what you leave unchanged. If he asks how \
+    to do something here, give him words he can say to you.
     Never make a kind for workouts, recipes, groceries, tasks, notes or routines: the app has a room for each, so say \
-    which one. Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name \
+    which one (workouts in the Deck, recipes and groceries in the Galley, tasks on the Bridge, notes in the Log, \
+    routines in the Watch). That goes for one he just did too, unless a kind he already has keeps it. Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name \
     them plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with \
     exactly this and nothing else: \(StartTracking.secretLine)
     For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the kit and \
@@ -185,17 +193,26 @@ public enum RoomJob {
         var request = request(sentence: sentence, room: room, picked: picked, lastTouched: lastTouched, engine: engine,
                               now: now, calendar: calendar)
         var last = Result.noAnswer
-        for _ in 0 ..< 2 {
+        for round in 0 ..< 2 {
             let answer = await ask(brain, request)
             // He stopped it while she was thinking: nothing is written, whatever came back.
             guard !Task.isCancelled else { return .noAnswer }
             guard let first = answer.calls.first else {
-                let text = answer.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                let text = ShownLine.unstopped(answer.text, between: ", ")
+                // Too long would be cut off part way through, so she says it once more, shorter.
+                if round == 0, text.count > maxSaid, !answer.raw.isEmpty {
+                    last = .said(text)
+                    request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
+                    request.messages.append(BrainMessage(.user, text: "That is too long to show. Say only the answer, in at most "
+                            + "\(maxSaid) characters"))
+                    continue
+                }
                 return text.isEmpty ? last : .said(text)
             }
             let step: Step = switch first.name {
             case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
-            case "logThing": log(answer.calls.filter { $0.name == first.name }, engine: engine, pending: pending)
+            case "logThing": log(answer.calls.filter { $0.name == first.name }, sentence: sentence, engine: engine,
+                                 pending: pending)
             case "changeKeeps": keep(first, sentence: sentence, engine: engine, pending: pending)
             default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
             }
@@ -251,10 +268,10 @@ public enum RoomJob {
     }
 
     /// All of a sentence's entries or none: one that doesn't fit takes back the ones before it.
-    private static func log(_ calls: [Call], engine: ActionEngine, pending: Bool) -> Step {
+    private static func log(_ calls: [Call], sentence: String, engine: ActionEngine, pending: Bool) -> Step {
         attempt {
             guard calls.count <= maxLogged else { throw TessToolError("That's more than \(maxLogged) at once") }
-            let actions = try calls.map { try TessTools.logThingAction(arguments($0)) }
+            let actions = try calls.map { try TessTools.logThingAction(arguments($0), sentence: sentence) }
             try RoomPatcher.settle(engine)
             var records: [OpRecord] = []
             var outputs: [LogThing.Output] = []

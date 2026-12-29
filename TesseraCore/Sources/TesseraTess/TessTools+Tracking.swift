@@ -9,7 +9,7 @@ extension TessTools {
         .array(.object([
             ("field", .string("The field's name")),
             ("value", .string("Its value in words: a plain number, yes or no, today, yesterday or YYYY-MM-DD, "
-                    + "YYYY-MM-DDTHH:MM:SS for a time, or one of its choices")),
+                    + "YYYY-MM-DDTHH:MM:SS for a time, or one of its choices, or his own word when none is what he said")),
         ]))
     }
 
@@ -122,8 +122,9 @@ extension TessTools {
                                  sentence: sentence)
     }
 
-    static func logThingAction(_ args: [String: Any]) throws -> LogThing {
-        try LogThing(kind: args.string("kind"), thing: args["thing"] as? String ?? "", values: values(args["values"]))
+    static func logThingAction(_ args: [String: Any], sentence: String? = nil) throws -> LogThing {
+        try LogThing(kind: args.string("kind"), thing: args["thing"] as? String ?? "", values: values(args["values"]),
+                     sentence: sentence)
     }
 
     private static func values(_ raw: Any?) throws -> [String: String] {

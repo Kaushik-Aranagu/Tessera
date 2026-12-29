@@ -65,6 +65,8 @@ public enum TrackedKind {
     /// What he may keep about one thing; "when" comes on top.
     nonisolated static let maxFields = 6
     nonisolated static let maxOptions = 12
+    /// How far a choice may grow by what he says.
+    nonisolated static let maxGrownOptions = 40
     nonisolated static let maxNameLength = 40
     nonisolated static let maxTextLength = 500
     /// Keys a room's words already use ("{count}", "{top}"), and the name every object has.
@@ -202,13 +204,75 @@ public enum TrackedKind {
             }
             return .date(date)
         case .choice:
-            guard let option = field.enumOptions.first(where: { $0.caseInsensitiveCompare(text) == .orderedSame })
-            else {
-                throw TrackRefusal(line: "\(field.name) is one of \(field.enumOptions.joined(separator: ", "))")
-            }
+            guard let option = sameChoice(as: text, among: field.enumOptions) else { throw notAChoice(field) }
             return .choice(option)
         default:
             throw TrackRefusal(line: "\(field.name) can't be set by saying it")
+        }
+    }
+
+    private static func notAChoice(_ field: ResolvedField) -> TrackRefusal {
+        TrackRefusal(line: "\(field.name) is one of \(field.enumOptions.joined(separator: ", "))")
+    }
+
+    /// The choice he already has for this word, when it is clearly the same one: only its case, accents, spaces, a
+    /// plural or a doubled letter differ ("flat-white", "Lattes", "capuccino"). Nothing looser, because the nearest
+    /// word is often another word; a real slip that gets by is a new choice, which Undo takes back.
+    nonisolated static func sameChoice(as word: String, among options: [String]) -> String? {
+        func plain(_ text: String) -> [String] {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        }
+        if let exact = options.first(where: { $0.caseInsensitiveCompare(word) == .orderedSame }) {
+            return exact
+        }
+        let said = plain(word)
+        guard !said.isEmpty else { return nil }
+        if let same = options.first(where: { plain($0).joined() == said.joined() }) {
+            return same
+        }
+        let near = options.filter { plain($0).map(rough) == said.map(rough) }
+        return near.count == 1 ? near[0] : nil
+    }
+
+    /// A word with its plural and, when it is long enough that no other word is one letter away, its doubled letters
+    /// evened out.
+    private nonisolated static func rough(_ word: String) -> String {
+        let one = word.count > 4 ? singular(word) : word
+        guard one.count >= 8 else { return one }
+        return one.reduce(into: "") { out, letter in
+            if out.last != letter {
+                out.append(letter)
+            }
+        }
+    }
+
+    /// Whether every word of a choice is in his sentence, so a word of hers never becomes one of his.
+    private nonisolated static func said(_ choice: String, in sentence: String) -> Bool {
+        func words(_ text: String) -> [String] {
+            text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .split { !$0.isLetter && !$0.isNumber }.map { rough(String($0)) }
+        }
+        let has = Set(words(sentence))
+        return words(choice).allSatisfy(has.contains)
+    }
+
+    /// A word a choice doesn't have yet becomes one of them, in the same change. One about money or his body turns the
+    /// kind private, like a detail that is.
+    private static func grow(_ field: ResolvedField, by word: String, on classDef: ClassDef, sentence: String?,
+                             in transaction: inout Transaction) throws
+    {
+        let word = word.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isSecret(word), !holdsSecret(word) else { throw TrackRefusal(line: StartTracking.secretLine) }
+        guard let own = classDef.ownFields?.first(where: { $0.id == field.id }), word.contains(where: \.isLetter),
+              sentence.map({ said(word, in: $0) }) ?? true
+        else { throw notAChoice(field) }
+        guard word.count <= maxNameLength, own.enumOptions.count < maxGrownOptions else {
+            throw TrackRefusal(line: "\(field.name) holds \(maxGrownOptions) short choices")
+        }
+        try transaction.addChoice(KindRules.capitalized(word), to: own, on: classDef)
+        if isWalled(word, in: transaction.store) {
+            try PrivateKinds.mark(classDef, in: &transaction)
         }
     }
 
@@ -244,14 +308,21 @@ public enum TrackedKind {
         return (try? Date(text, strategy: .iso8601)) ?? (try? Date(text, strategy: local))
     }
 
-    /// Writes an entry's values on an object, refusing a field the kind doesn't have.
+    /// Writes an entry's values on an object, refusing a field the kind doesn't have. A choice it doesn't have is added,
+    /// when it is a word of his `sentence`.
     static func write(_ values: [String: String], on object: ObjectRecord, of classDef: ClassDef,
-                      in transaction: inout Transaction) throws
+                      sentence: String? = nil, in transaction: inout Transaction) throws
     {
         for (name, words) in values.sorted(by: { $0.key < $1.key }) {
-            guard let field = field(name, of: classDef) else {
+            guard var field = field(name, of: classDef) else {
                 let names = details(of: classDef).map(\.name).joined(separator: ", ")
                 throw TrackRefusal(line: "\(classDef.name) has no field called \(name), it has \(names)")
+            }
+            if field.kind == .choice, !words.allSatisfy(\.isWhitespace),
+               sameChoice(as: words, among: field.enumOptions) == nil
+            {
+                try grow(field, by: words, on: classDef, sentence: sentence, in: &transaction)
+                field = self.field(name, of: classDef) ?? field
             }
             let value = try value(words, for: field, now: transaction.now, calendar: transaction.calendar)
             try transaction.set(field.key, to: value, on: object)
@@ -259,8 +330,8 @@ public enum TrackedKind {
     }
 
     /// One new object: a thing by its name, or a moment (named after its kind when he gave it none) with when.
-    static func add(_ entry: TrackedEntry, to classDef: ClassDef, in transaction: inout Transaction) throws
-        -> ObjectRecord
+    static func add(_ entry: TrackedEntry, to classDef: ClassDef, sentence: String? = nil,
+                    in transaction: inout Transaction) throws -> ObjectRecord
     {
         let title = entry.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let shape = shape(of: classDef)
@@ -270,7 +341,7 @@ public enum TrackedKind {
         guard title.count <= RoomKit.maxText else { throw TrackRefusal(line: "A name holds \(RoomKit.maxText) characters") }
         guard !holdsSecret(title) else { throw TrackRefusal(line: StartTracking.secretLine) }
         let object = transaction.create(classDef, title: title.isEmpty ? classDef.name : KindRules.capitalized(title))
-        try write(entry.values, on: object, of: classDef, in: &transaction)
+        try write(entry.values, on: object, of: classDef, sentence: sentence, in: &transaction)
         if shape == .entries, transaction.store.value(whenKey, of: object)?.dateValue == nil {
             try transaction.set(whenKey, to: .date(transaction.now), on: object)
         }

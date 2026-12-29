@@ -79,6 +79,9 @@ public enum Op: Codable, Hashable, Sendable {
     case deleteField(classID: UUID, field: FieldShape)
     /// A field's shown name. Its key and what is stored in it stay.
     case renameField(classID: UUID, field: UUID, old: String, new: String)
+    /// One more word a choice field can hold. Undo takes only this word out, and only while nothing he has says it.
+    case addChoice(classID: UUID, field: UUID, choice: String)
+    case removeChoice(classID: UUID, field: UUID, choice: String)
 
     /// The op that undoes this one.
     public var inverse: Op {
@@ -98,6 +101,8 @@ public enum Op: Codable, Hashable, Sendable {
         case let .deleteField(classID, field): .createField(classID: classID, field: field)
         case let .renameField(classID, field, old, new):
             .renameField(classID: classID, field: field, old: new, new: old)
+        case let .addChoice(classID, field, choice): .removeChoice(classID: classID, field: field, choice: choice)
+        case let .removeChoice(classID, field, choice): .addChoice(classID: classID, field: field, choice: choice)
         }
     }
 
@@ -108,7 +113,7 @@ public enum Op: Codable, Hashable, Sendable {
              let .setTitle(object, _, _), let .setSortIndex(object, _, _), let .setValue(object, _, _, _),
              let .setLinks(object, _, _, _), let .createClass(object, _, _, _, _), let .deleteClass(object, _, _, _, _),
              let .createField(object, _), let .deleteField(object, _),
-             let .renameField(object, _, _, _):
+             let .renameField(object, _, _, _), let .addChoice(object, _, _), let .removeChoice(object, _, _):
             object
         }
     }

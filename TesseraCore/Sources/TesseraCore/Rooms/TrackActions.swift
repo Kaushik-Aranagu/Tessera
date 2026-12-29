@@ -111,11 +111,11 @@ public struct StartTracking: EngineAction {
         if isPrivate {
             try PrivateKinds.mark(classDef, in: &transaction)
         }
-        let entries = try first.map { try TrackedKind.add($0, to: classDef, in: &transaction).id }
+        let entries = try first.map { try TrackedKind.add($0, to: classDef, sentence: sentence, in: &transaction).id }
 
         let landed = try starter(classDef, title: roomTitle, fields: made, in: &transaction)
         return Output(kind: classDef.id, room: landed.id, roomName: landed.name, title: roomTitle, entries: entries,
-                      found: found(made), left: left, isPrivate: isPrivate)
+                      found: found(made), left: left, isPrivate: PrivateKinds.holds(classDef))
     }
 
     /// Only words he really said fly, each once, and only as whole words.
@@ -270,7 +270,7 @@ public struct LogThing: EngineAction {
         public let object: UUID
         public let kind: UUID
         public let isNew: Bool
-        /// "Fern, updated", for the room he is in.
+        /// "Fern, updated", for the room he is in; a new choice is named too ("Coffee, added, and Latte is new").
         public let say: String
     }
 
@@ -287,11 +287,14 @@ public struct LogThing: EngineAction {
     public var kind: String
     public var thing: String
     public var values: [String: String]
+    /// What he said. A choice the kind doesn't have is added only when it is a word of his; nil when he typed it.
+    public var sentence: String?
 
-    public init(kind: String, thing: String = "", values: [String: String] = [:]) {
+    public init(kind: String, thing: String = "", values: [String: String] = [:], sentence: String? = nil) {
         self.kind = kind
         self.thing = thing
         self.values = values
+        self.sentence = sentence
     }
 
     public func apply(_ transaction: inout Transaction) throws -> Output {
@@ -308,14 +311,30 @@ public struct LogThing: EngineAction {
         guard let classDef = TrackedKind.named(kind, in: store) else {
             throw TrackRefusal(line: "You don't keep track of \(kind.lowercased()) yet")
         }
+        let wasPrivate = PrivateKinds.holds(classDef)
         // A thing he names is the one he has; a moment is always a new one.
         if TrackedKind.shape(of: classDef) == .things, let object = try existing(of: classDef, in: store) {
             guard !values.isEmpty else { throw TrackRefusal(line: "\(object.title) is already here") }
-            try TrackedKind.write(values, on: object, of: classDef, in: &transaction)
-            return Output(object: object.id, kind: classDef.id, isNew: false, say: "\(shown(object, store)), updated")
+            try TrackedKind.write(values, on: object, of: classDef, sentence: sentence, in: &transaction)
+            return Output(object: object.id, kind: classDef.id, isNew: false,
+                          say: "\(shown(object, store)), updated" + more(classDef, wasPrivate, transaction.ops))
         }
-        let object = try TrackedKind.add(TrackedEntry(title: thing, values: values), to: classDef, in: &transaction)
-        return Output(object: object.id, kind: classDef.id, isNew: true, say: "\(shown(object, store)), added")
+        let object = try TrackedKind.add(TrackedEntry(title: thing, values: values), to: classDef, sentence: sentence,
+                                         in: &transaction)
+        return Output(object: object.id, kind: classDef.id, isNew: true,
+                      say: "\(shown(object, store)), added" + more(classDef, wasPrivate, transaction.ops))
+    }
+
+    /// What else the change did: the kind left Home, or a choice is new.
+    @MainActor
+    private func more(_ classDef: ClassDef, _ wasPrivate: Bool, _ ops: [Op]) -> String {
+        if !wasPrivate, PrivateKinds.holds(classDef) {
+            return ", and \(classDef.name.lowercased()) is off Home now"
+        }
+        let new = ops.compactMap { op in
+            if case let .addChoice(_, _, choice) = op { choice } else { nil }
+        }
+        return new.isEmpty ? "" : ", and \(new.joined(separator: " and ")) \(new.count == 1 ? "is" : "are") new"
     }
 
     /// In its own room a private kind's thing goes by its name; anything else private by its label.
