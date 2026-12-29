@@ -29,9 +29,7 @@ final class MicHandsFreeSource: HandsFreeSource {
         guard let recognizer = SFSpeechRecognizer(locale: .current) ?? SFSpeechRecognizer(),
               recognizer.supportsOnDeviceRecognition, recognizer.isAvailable else { return .noLanguage }
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            let session = try ListeningAudio.begin()
             guard session.isInputAvailable else { return .busy }
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.shouldReportPartialResults = true

@@ -22,6 +22,14 @@ public struct TessContext: Sendable {
     /// The Money pools Review switch (default Off): "got 3200 paycheck" and "moved 1000 to India, got 82650" are
     /// read, and a spend lands in a pool. Off, none of it is read.
     public var moneyPools: Bool
+    /// The full-screen workout (sheet 413): "80 for 8?" stays until it is answered or he speaks in another lift,
+    /// however
+    /// long the rest is, and saying something else about the rest doesn't drop it. Elsewhere it goes after 60 s.
+    public var keepsHeardSet = false
+    /// The set on the full-screen workout, as he has it there: what he leaves out is taken from it ("just six" is six
+    /// at
+    /// that weight, "85 kg" that many reps). Nil anywhere else, where a part left out is asked about.
+    public var planned: TessHeardSoFar?
 
     public init(now: Date = .now, calendar: Calendar = .current, entry: UUID? = nil, commitImmediately: Bool = false,
                 process: UUID? = nil, moneyPools: Bool = false)
