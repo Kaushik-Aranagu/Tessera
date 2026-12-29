@@ -12,6 +12,8 @@
     /// - slow: it takes long, and he stops it
     /// - off: Claude can't be reached
     /// - nokey: there is no key
+    /// - long: a change with a line too long for the foot, and its Undo
+    /// - leave: he goes back to Home in the middle of an answer
     /// - home: asked from Home, in Tess's layer, then its word rests beside her
     /// - change: asked on a door page, with the Undo line a change gets; nothing is really changed
     /// - homehand: the same, passed to Tess
@@ -24,12 +26,16 @@
             await wait(3)
             let home = scene.hasPrefix("home")
             if home {
+                // Her layer opens once Home has its facts, later than 3 s on a busy Mac.
+                for _ in 0 ..< 40 where !stage.layerOn {
+                    await wait(0.25)
+                }
                 stage.tessTapped()
                 await wait(2)
             } else {
                 enter("deck")
                 await wait(3)
-                if scene == "change" {
+                if scene == "change" || scene == "long" {
                     model.tessScreen.answer([TesseraTess.ShellIntent(call: "openDoor", arguments: ["door": "Bests"])],
                                             on: model.tessScreen.read?())
                     await wait(2.5)
@@ -38,7 +44,7 @@
             let question = switch scene {
             case "hand", "homehand": "what should I cook tonight"
             case "talk": "talk to the Deck"
-            case "change": "make bench 82.5 next time"
+            case "change", "long": "make bench 82.5 next time"
             default: "how did bench go last week"
             }
             if home {
@@ -75,6 +81,21 @@
                 Tessera.TessVoice.shared.say("Deck, bench 82.5 kg", takeBack: {
                     Tessera.TessVoice.shared.say("Deck, taken back")
                 })
+            case "long":
+                await wait(1.4)
+                await answer("Done", talk)
+                let line = "Bench is 82.5 kg next time, squat stays at 100 kg and rows go up to 70 kg"
+                Tessera.TessVoice.shared.say(line, takeBack: {
+                    Tessera.TessVoice.shared.say("Deck, taken back")
+                })
+            case "leave":
+                await wait(1.4)
+                Task { await answer(
+                    "Better than the week before. You did 80 kg for 8, and the last set had two in it",
+                    talk
+                ) }
+                await wait(0.5)
+                model.tessScreen.answer([TesseraTess.ShellIntent(call: "goBack")], on: model.tessScreen.read?())
             case "talk":
                 await wait(0.4)
                 await answer("I'm here", talk)
