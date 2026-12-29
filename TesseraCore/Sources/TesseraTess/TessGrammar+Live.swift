@@ -265,7 +265,7 @@ extension TessGrammar {
     }
 
     /// Within two loads of the last weight: "81" after 80 is a weight, not 81 reps.
-    private func nearLastWeight(_ number: Double, last: Double, dial: WeightDial?) -> Bool {
+    func nearLastWeight(_ number: Double, last: Double, dial: WeightDial?) -> Bool {
         guard let dial, !dial.detents.isEmpty else { return abs(number - last) <= 5 }
         guard let lightest = dial.detents.first, let heaviest = dial.detents.last,
               number >= lightest - 0.001, number <= heaviest + 0.001 else { return false }

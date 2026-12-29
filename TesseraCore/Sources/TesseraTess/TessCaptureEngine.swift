@@ -64,6 +64,7 @@ public final class TessCaptureEngine: TessCapturing {
         case let .heardSet(ask)?:
             heardSet = ask
             heardSet?.askedAt = context.now
+            heardSet?.isKept = context.keepsHeardSet
             return result
         default: break
         }
