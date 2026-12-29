@@ -19,6 +19,8 @@ public final class ActionEngine {
         /// Some ops were skipped because the data changed since; the rest were applied.
         case partial(skipped: [Op])
         case nothingToDo
+        /// The change holds a step a newer Tessera wrote. Nothing was changed, and its state is as it was.
+        case unreadable
     }
 
     public let store: ObjectStore
@@ -163,6 +165,7 @@ public final class ActionEngine {
     @discardableResult
     public func undo(_ record: OpRecord) -> ReplayOutcome {
         guard record.state != .undone else { return .nothingToDo }
+        guard record.isReadable else { return .unreadable }
         let outcome = replay(record.ops.reversed().map(\.inverse), guarded: true)
         record.state = .undone
         return outcome
@@ -171,6 +174,7 @@ public final class ActionEngine {
     @discardableResult
     public func redo(_ record: OpRecord) -> ReplayOutcome {
         guard record.state == .undone else { return .nothingToDo }
+        guard record.isReadable else { return .unreadable }
         let outcome = replay(record.ops, guarded: true)
         record.state = .committed
         return outcome
@@ -189,8 +193,8 @@ public final class ActionEngine {
                 && (action == nil || record.action == action)
         }
         guard let record = history(limit: 200).first(where: match) else { return nil }
-        undo(record)
-        return record
+        // Nothing older goes in its place: that would take back something he didn't mean.
+        return undo(record) == .unreadable ? nil : record
     }
 
     /// A set taken back by `takeBackLatestSet()`: the record that undid it and its number in its exercise.
@@ -376,6 +380,7 @@ public final class ActionEngine {
         } else {
             guard returnToClass(object) else { return false }
             store.restore(object)
+            returnChoices(of: object)
         }
         return true
     }
@@ -451,6 +456,21 @@ public final class ActionEngine {
                     nil
                 }
             }
+    }
+
+    /// A word taken out of a kind's choices while only a deleted thing held it comes back with that thing.
+    private func returnChoices(of object: ObjectRecord) {
+        guard !object.isDeleted else { return }
+        for (id, value) in object.values.storage {
+            guard case let .choice(word) = value, !word.isEmpty, let field = store.context.fields[id],
+                  field.kind == .choice, let owner = field.owner, owner.systemKey == nil,
+                  !field.enumOptions.contains(word) else { continue }
+            field.enumOptions.append(word)
+            store.invalidateCaches()
+        }
+        for child in Array(object.children ?? []) {
+            returnChoices(of: child)
+        }
     }
 
     /// Whether a live object holds this choice.
