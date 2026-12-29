@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 @testable import TesseraCore
 @testable import TesseraTess
@@ -288,6 +289,10 @@ struct TrackLiveEvalTests {
         /// Why it failed ("timeout", "offline", "busy"...), or the error that broke the reply off.
         var failure: String?
         var seconds = 0.0
+        /// Until her first word or call, which is what he waits for.
+        var firstSeconds: Double?
+        /// Tokens read from Claude's cache, written to it, and sent without it.
+        var cacheRead = 0, cacheWrite = 0, uncached = 0
     }
 
     @MainActor
@@ -340,10 +345,18 @@ struct TrackLiveEvalTests {
                     do {
                         for try await event in inner.stream(request) {
                             switch event {
+                            case .text, .toolUse:
+                                call.firstSeconds = call.firstSeconds ?? Date.now.timeIntervalSince(start)
+                            default: break
+                            }
+                            switch event {
                             case let .toolUse(_, name, input):
                                 call.tools.append("\(name) \(String(decoding: input, as: UTF8.self))")
                             case let .text(piece): call.text += piece
-                            case let .done(_, stop): call.stop = stop
+                            case let .done(usage, stop):
+                                call.stop = stop
+                                (call.cacheRead, call.cacheWrite) = (usage.cacheReadTokens, usage.cacheWriteTokens)
+                                call.uncached = usage.inTokens
                             case let .failed(outcome): call.failure = outcome.rawValue
                             case .status, .assistant: break
                             }
@@ -383,10 +396,10 @@ struct TrackLiveEvalTests {
 
     static func run(model: BrainID, door: @MainActor (any Brain) throws -> Door,
                     spent: @MainActor () -> Int64 = { 0 }, capReached: @MainActor () -> Bool = { false },
-                    settle: @MainActor (Int64) throws -> Void = { _ in }) async throws -> [Row]
+                    settle: @MainActor (Int64) throws -> Void = { _ in }, first: Int? = nil) async throws -> [Row]
     {
         var rows: [Row] = []
-        for item in TrackEvalCorpus.cases where !capReached() {
+        for item in TrackEvalCorpus.cases.prefix(first ?? .max) where !capReached() {
             let engine = try startEngine(empty: item.isFirst)
             if let also = item.also {
                 try engine.perform(also, by: .user)
@@ -455,6 +468,29 @@ struct TrackLiveEvalTests {
         }
     }
 
+    /// The room tools as Claude last took them, live. Only Claude can say whether a set is too large together (one more
+    /// small tool once made it refuse every sentence, and its free token count takes a set its answers refuse).
+    static let takenByClaude = "1f3fec396286f1ba"
+
+    @Test func claudeHasTakenTheRoomToolsAsTheyAre() throws {
+        /// Names, shapes and which are strict; the words in them don't change the size.
+        func shape(_ value: Any) -> Any {
+            if let object = value as? [String: Any] {
+                return object.filter { !($0.key == "description" && $0.value is String) }.mapValues(shape)
+            }
+            return (value as? [Any])?.map(shape) ?? value
+        }
+        let ask = try RoomJob.request(sentence: "Had a latte", room: "Chart room", engine: Self.startEngine())
+        let body = try JSONSerialization.jsonObject(with: ClaudeBrain.body(for: ask, model: .haiku, stream: true))
+        let tools = try #require((body as? [String: Any])?["tools"])
+        let bytes = try JSONSerialization.data(withJSONObject: shape(tools), options: [.sortedKeys])
+        let now = SHA256.hash(data: bytes).prefix(8).map { String(format: "%02x", $0) }.joined()
+        #expect(now == Self.takenByClaude, """
+        The room tools changed. Send one sentence live with scripts/ai/room-eval.sh --set track --first 1, and when Claude takes \
+        it, put "\(now)" in takenByClaude
+        """)
+    }
+
     @Test func theReportSaysWhyThereWasNoAnswer() async throws {
         let engine = try Self.startEngine()
         func why(_ rounds: [[BrainEvent]]) async -> [CallSeen] {
@@ -477,7 +513,8 @@ struct TrackLiveEvalTests {
         let env = ProcessInfo.processInfo.environment
         guard env["TESSERA_ROOM_EVAL"] == "1", env["TESSERA_ROOM_SET"] == "track" else { return }
         try await RoomLiveEvalTests.live(env, set: "track") { model, door, spent, capReached, settle in
-            try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle)
+            try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle,
+                               first: env["TESSERA_ROOM_FIRST"].flatMap(Int.init))
         } summary: { rows in
             (rows.count, rows.count(where: { $0.got != "noAnswer" }), rows.count(where: { $0.problem == nil }))
         }
