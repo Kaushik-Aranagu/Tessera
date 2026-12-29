@@ -149,9 +149,12 @@ public enum RoomJob {
             .time(includingFractionalSeconds: false).timeSeparator(.colon))
         context.append("It is \(day)")
         context.append("He said: \(sentence)")
+        // None is strict. Claude compiles strict tools into one grammar first, which made his first sentence of the day
+        // take about 11 s, and refused every sentence when they were too large together. So nothing about a call's shape
+        // is promised, and all of it is checked as it is read: `LooseInput`, `TessTools.roomSteps` and `part`.
         let specs = toolNames.compactMap(TessTools.tool(named:)).compactMap { tool in
             (try? JSONSerialization.data(withJSONObject: tool.input.json)).map {
-                ToolSpec(name: tool.name, description: tool.description, schema: $0, strict: !looseNames.contains(tool.name))
+                ToolSpec(name: tool.name, description: tool.description, schema: $0, strict: false)
             }
         }
         return BrainRequest(system: [TextBlock(instructions)],
@@ -381,17 +384,13 @@ public enum RoomJob {
 
     /// The part of a sentence none of the other calls can do. Only this job knows it, so it isn't one of Tess's tools.
     static let cantDo = "cantDo"
-    /// The two sent without strict. Claude compiles the tools into one grammar, and with this many strict it refuses
-    /// every sentence ("The compiled grammar is too large"); leaving only cantDo loose was still too much. So what these
-    /// two hold is checked here: `part`, and `TessTools.roomSteps`.
-    static let looseNames: Set<String> = ["patchRoom", cantDo]
     private static var cantDoSpec: ToolSpec? {
         let input = TessSchema.object([
             ("part", .string("What you can't do, as words after I can't, to him: remind you at four")),
         ])
         return (try? JSONSerialization.data(withJSONObject: input.json)).map {
             ToolSpec(name: cantDo, description: "Tell him one part of his sentence can't be done here, next to the calls "
-                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: !looseNames.contains(cantDo))
+                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: false)
         }
     }
 
