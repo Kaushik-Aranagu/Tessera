@@ -139,6 +139,9 @@ enum LiveReturn: Equatable, Sendable {
 enum LiveFeatures {
     static let deckChalk = LiveFeature(id: "keystone.deck.chalk", title: "Deck blackboard", owner: .builderA,
                                        mode: .uiRead, cost: .frames(perSecond: 15))
+    /// Drawn only while touched or settling, so it costs nothing at rest.
+    static let deckBar = LiveFeature(id: "keystone.deck.bar", title: "Deck's loaded bar", owner: .builderA,
+                                     mode: .uiRead, cost: .still)
     static let galleyRail = LiveFeature(id: "keystone.galley.rail", title: "Galley ticket rail", owner: .builderB,
                                         mode: .uiRead, cost: .periodic(seconds: 30))
     static let purseChart = LiveFeature(id: "keystone.purse.chart", title: "Purse index chart", owner: .builderB,
@@ -240,7 +243,7 @@ enum LiveFeatures {
                                           mode: .uiRead, cost: .frames(perSecond: 1))
 
     static let all: [LiveFeature] = [
-        deckChalk, galleyRail, purseChart, watchWoodland, lookoutSky, mosaicHome, landingGlyph, tessSoul,
+        deckChalk, deckBar, galleyRail, purseChart, watchWoodland, lookoutSky, mosaicHome, landingGlyph, tessSoul,
         lookoutHandover, wallHandover, watchHandover, thinking,
         tessGlint, tessRoundRobin, processSeam, inkDrops, groundSky, driftWash, soulBreath, doorway, tessConversation,
         exerciseStrip, workoutSetMarks, swapPanel, weatherWords, cookClock, nowBreath, planBlock, routineClock,

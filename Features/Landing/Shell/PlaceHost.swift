@@ -152,9 +152,19 @@ private struct PlaceRenderer: View {
                 .padding(.top, 6)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
-        } else if place == .caption, typeSize >= ShellLayout.captionWrapsFrom {
+        } else if place == .caption {
+            // The room's centerpiece may say its own line here while he touches it.
+            KeystoneCaption { spoken in captionView(spoken ?? lines.first ?? "") }
+        } else {
+            lineView(lines.first ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private func captionView(_ line: String) -> some View {
+        if typeSize >= ShellLayout.captionWrapsFrom {
             // Large sizes: the line wraps to two; the slot reserves the second line (`ShellLayout.captionExtra`).
-            Text(lines.first ?? "")
+            Text(line)
                 .font(.custom("Figtree", size: 15, relativeTo: .body))
                 .foregroundStyle(Theme.Colors.inkSecondary)
                 .lineLimit(2)
@@ -162,10 +172,14 @@ private struct PlaceRenderer: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else {
-            FitLine(forms: FitLine.cuts(lines.first ?? ""), size: 15, color: Theme.Colors.inkSecondary)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .frame(width: size.width, height: size.height, alignment: .leading)
+            lineView(line)
         }
+    }
+
+    private func lineView(_ line: String) -> some View {
+        FitLine(forms: FitLine.cuts(line), size: 15, color: Theme.Colors.inkSecondary)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(width: size.width, height: size.height, alignment: .leading)
     }
 
     /// The Door title, made from the Switcher and Needs: the door's name in the switcher's own type (Figtree 300 38)

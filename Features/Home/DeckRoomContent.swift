@@ -5,15 +5,15 @@ import TesseraCore
 /// `TrainingWallLanding` (both read `TrainingWallFacts` and `TrainingDeckFacts`, and the words and foot below);
 /// level 1 is a door page: the Door title and a Page of that door's ranked rows (sheet 284); level 2 is an item page:
 /// the Item title, Facts and a Body drawn by the item's kind (sets for a lift, siblings for the rest). The keystone is
-/// the blackboard, drawn by
-/// the host through `shellScene`; its id is the same at both levels, so opening a door never touches it. Private
-/// routines read "Private workout" and never reach the board, the switcher or a page. Pure: no views, no store reads.
+/// tonight's loaded bar (sheet 407), drawn by the host through `shellScene`; its id is the same at every level, so
+/// opening a door never touches it. Private routines read "Private workout" and never reach the bar, the switcher or a
+/// page. Pure: no views, no store reads.
 struct DeckRoomContent: RoomContent {
     static let room = "deck"
     static let title = "Deck"
     static let boardKey = "deck.board"
-    static let boardLabel = "The board"
-    static let caption = ["Tap a number to open the lift. Swipe left to wipe"]
+    static let boardLabel = "Tonight's bar"
+    static let caption = ["Up and down for weight, across for the next lift"]
     static let firstDoor = "today"
 
     struct Facts: Equatable {
@@ -29,6 +29,8 @@ struct DeckRoomContent: RoomContent {
         var tessLine: String?
         /// Where he trains, the third word at Today's foot.
         var place = TrainingPlace.gym
+        /// What is on the bar.
+        var bar = DeckBarFacts()
     }
 
     let facts: Facts
@@ -151,11 +153,11 @@ struct DeckRoomContent: RoomContent {
 
     /// Each door's own keystone hint (sheet 284): the caption eases to the new door's words when the Door title turns.
     static let doorCaptions = [
-        "today": "The board keeps what you chalk on it",
-        "week": "Swipe fast left on the board to wipe it",
-        "library": "Hold a name on the board to see it",
-        "bests": "Bests are written in gold",
-        "plan": "Drag on the board to write",
+        "today": "Slide across the bar for the next lift",
+        "week": "Up and down on the bar changes tonight's weight",
+        "library": "Tap the bar to open its lift",
+        "bests": "Each best is the most you have lifted",
+        "plan": "A weight picked on the bar is for next time only",
     ]
 
     private func doorCaption(_ door: String) -> SlotContent {
@@ -355,6 +357,20 @@ struct DeckActions {
         }
     }
 
+    /// Tonight's weight for a lift, picked on the bar: for the next workout only, with a 10 s Undo. False when it
+    /// didn't save.
+    func pick(_ lift: DeckBarLift, weight: Double) -> Bool {
+        let action = PickTonightWeight(item: lift.id, weight: lift.unit.toKilograms(weight))
+        guard let result = try? model.engine.perform(action, by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return false
+        }
+        model.touch()
+        TessVoice.shared.say(DeckBarWords.changed(lift.name, to: weight, unit: lift.unit), undo: result.record,
+                             holds: .seconds(10))
+        return true
+    }
+
     /// The same start the Training page does: running picks up, tonight's workout starts, else the routine.
     private func start() {
         model.workoutRisesFromLane = false
@@ -399,7 +415,8 @@ extension DeckRoomContent.Facts {
                     pages: DeckPages.load(model: model, wall: wall),
                     tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) },
                     tessLine: DeckPages.tessLine(model: model, wall: wall, now: AppClock.now),
-                    place: TrainingPlace.current())
+                    place: TrainingPlace.current(),
+                    bar: DeckBarFacts.load(model: model, day: wall.day, now: AppClock.now))
     }
 
     /// Each door's page: Today's lifts, the week's days, the library's lifts, the bests and the plan's routines.
@@ -443,7 +460,7 @@ extension DeckRoomContent.Facts {
 
 /// Deck opened through the standing shell (`-shellRoom deck` on the simulator, and Home through `ShellRooms`). Taps
 /// come back as intents: a door pushes its page, a word, row or item opens its thing, the foot runs Deck's steps, and
-/// back pops (restoring every place). The blackboard is the keystone drawing; the chalk dust hands the widget over.
+/// back pops (restoring every place). The keystone is tonight's bar.
 struct DeckShellHost: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -455,6 +472,7 @@ struct DeckShellHost: View {
     @State private var libraryOpen = false
     @State private var statsOpen = false
     @State private var logOpen = false
+    @State private var bar = DeckBar()
 
     var body: some View {
         let _ = model.revision
@@ -464,11 +482,11 @@ struct DeckShellHost: View {
                   accent: Theme.Colors.Accent.training, act: { handle($0, pages: facts.pages) })
             .environment(\.shellScene) { key in
                 guard key == DeckRoomContent.boardKey else { return AnyView(EmptyView()) }
-                return AnyView(DeckRouting.board(facts, navigator: { navigator }, actions: actions))
+                return AnyView(DeckRouting.bar(facts, bar: bar, navigator: { navigator }, actions: actions))
             }
+            .environment(\.keystoneLine) { bar.line }
             .environment(\.doorSummaryStyle, .chalk)
             .environment(\.shellGlyphRoom, .deck)
-            .overlay { ChalkDustHandOver() }
             .sheet(item: $stop) { stop in
                 NavigationStack {
                     switch stop {
@@ -502,6 +520,8 @@ struct DeckShellHost: View {
     }
 
     private func handle(_ intent: ShellIntent, pages: DeckPages) {
+        bar.flush()
+        bar.quiet()
         switch intent {
         case .done, .notNow:
             break
@@ -518,25 +538,31 @@ struct DeckShellHost: View {
     }
 }
 
-/// What a tap does in the Deck (sheet 284): on the landing and on the board, the Deck's own page where it has one
+/// What a tap does in the Deck (sheet 284): on the landing and on the bar, the Deck's own page where it has one
 /// (`path`), else the old page; on a door page the row's item page; on an item page a sibling replaces it. "More" rows
 /// open the old library, stats or today page, which have no level yet.
 @MainActor
 enum DeckRouting {
-    /// The blackboard as the shell's keystone, at every level: its headline is Today, a best is that lift.
-    static func board(_ facts: DeckRoomContent.Facts, navigator: @escaping () -> ShellNavigator?, actions: DeckActions)
-        -> TrainingBlackboard
+    /// Tonight's bar as the shell's keystone, at every level. A tap opens the lift on it; on a lift's own page the bar
+    /// turns to that lift.
+    static func bar(_ facts: DeckRoomContent.Facts, bar: DeckBar, navigator: @escaping @MainActor () -> ShellNavigator?,
+                    actions: DeckActions) -> DeckBarKeystone
     {
-        TrainingBlackboard(board: facts.deck.board,
-                           openToday: { navigator()?.go([.door(DeckRoomContent.room, "today")]) },
-                           openLift: { lift in
-                               let id = TrainingWallTarget.exercise(lift).id
-                               guard let navigator = navigator(),
-                                     go(to: id, navigator: navigator, pages: facts.pages)
-                               else {
-                                   return actions.item(id)
-                               }
-                           })
+        bar.open = { lift in
+            let id = TrainingWallTarget.exercise(lift.exercise).id
+            guard let navigator = navigator(), go(to: id, navigator: navigator, pages: facts.pages) else {
+                return actions.item(id)
+            }
+        }
+        bar.save = { lift, weight in actions.pick(lift, weight: weight) }
+        return DeckBarKeystone(bar: bar, facts: facts.bar, focus: focus(navigator()?.route))
+    }
+
+    /// The lift whose page is open.
+    static func focus(_ route: ShellRoute?) -> UUID? {
+        guard let item = route?.item, case let .exercise(id)? = TrainingWallTarget(id: DeckPages.itemKey(item))
+        else { return nil }
+        return id
     }
 
     /// The foot's steps at levels 1 and 2 (the landing's keep `DeckActions.step`). Ask has no page of its own yet:

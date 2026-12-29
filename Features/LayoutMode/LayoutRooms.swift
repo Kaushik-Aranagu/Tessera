@@ -92,7 +92,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .deck: [
                 "Switcher": "Today, This week, This month; up and down: Push A, Pull A, Legs",
-                "Keystone": "The blackboard", "Caption": "Drag to write. Swipe fast left to wipe",
+                "Keystone": "Tonight\u{2019}s bar", "Caption": "Up and down for weight, across for the next lift",
                 "Widget": "Tonight, this week, yesterday\u{2019}s walk",
                 "Dial": "Today, This week, Library, Bests, Plan", "Action word": "Start (hold), Log, Rest",
             ]

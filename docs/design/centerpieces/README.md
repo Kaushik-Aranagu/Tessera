@@ -12,10 +12,10 @@ The slot (354 x 182 at 24, 196), the bands, the room names, the doors dial, the 
 
 ## Rules for all eight
 
-1. **Contract.** Each piece takes `down`, `move`, `up` in slot points, `point(i)` when a row below is touched, `act()` from the foot, and `arrive` / `leave` progress. It gives back one caption line. It never reads another section.
+1. **Contract.** In code: `DesignSystem/Keystone/` (`KeystonePiece`, `KeystoneClock`, `KeystoneStage`, `KeystoneSpring`). Each piece is a class its room's driver owns. It takes `down`, `move`, `up` in slot points, `point(id)` when a row below is touched, `act()` from the foot and `arrive()`. The shell plays the leaving. It gives back one caption line (`line`, shown through the driver's `keystoneLine`) and one haptic cue. It never reads another section.
 2. **Say it once.** The keystone, needs, widget and door summary never repeat the same fact. Today's Deck gives the 6:30 workout three times.
 3. **One drawing.** Use one `Canvas` per piece (the Bridge: one small image scaled up without smoothing, or one shader). No blur, no live shadow, no per-element views.
-4. **Clock.** Full rate while touched or settling, 30 a second when only ambient motion is left, paused when off screen, in the background, or when nothing in the piece moves by itself (Deck, Galley). Low Power: no ambient motion.
+4. **Clock.** Full rate while touched or settling, 30 a second when only ambient motion is left, paused when off screen, in the background, or when nothing in the piece moves by itself (Deck, Galley). Low Power: no ambient motion. A piece never saves while it moves: saving loads the room again on the thread that draws. It saves once at rest, and `flush()` saves at once when he taps the foot, opens a page or leaves.
 5. **Reduce Motion.** Values jump to their end, with no ambient motion, no rain and no falling pieces. Every touch still works.
 6. **VoiceOver.** The piece is a container with one element per thing in it (lift, ticket, routine, note, entry). Every drag has an accessibility action, such as "5 pounds more", "Mark done", "Next hour".
 7. **Haptics.** One light tick per step (5 lb, a ticket, a word, an hour, a day, a thread). A medium one for a finish: a torn ticket or a watered flower.
@@ -27,11 +27,14 @@ Springs below are stiffness / damping at mass 1.
 
 - Bar on the bare page, center line y 92 in the slot, sleeves running off both edges with a 24 pt fade. Number: Outfit 200, 74 pt, unit 22. Lift name: Figtree 700, 21. Plates a side: 14, ink 2.
 - Plates, height x width: 45 154x20 room blue, 35 136x17 gold, 25 112x14 green, 10 82x10, 5 60x8, 2.5 46x6 in warm grays. Loaded biggest first on a 45 lb bar.
-- Drag up or down: 5 lb for each 16 pt, 45 to 405. Changed plates slide on or off (150 / 17). Bend rises with the load and wobbles after a change (210 / 7.5).
+- Drag up or down: the next weight he can load for each 16 pt (5 lb in a pound gym), 45 to 405. A fast drag covers more, as in the workout. Changed plates slide on or off (150 / 17). Bend rises with the load and wobbles after a change (210 / 7.5).
 - Drag across past 46 pt: next or previous lift. Short of that it springs back.
 - Caption: "5 more than last time", "Same as last time".
 - A changed weight is a plan edit for tonight, with Undo. The board leaves this out.
-- **Needs from Core:** tonight's lifts in order, planned weight, last weight, his bar weight and his plates. In kilograms, use kilogram plates.
+- **From Core:** `TrainingLedger.tonightLifts(of:unit:)` and `PickTonightWeight`. In kilograms, kilogram plates. A plan the plates can't make exactly keeps its own number, with the nearest plates and "175 on the bar" under the name.
+- **Not a bar.** Dumbbells: two heads that grow with the weight. Machines and cables: a stack on each side, with the pin's weights hanging clear. Pull-ups, dips and bands: a bare bar, the number is the reps, and up and down only bends it.
+- **No lifts tonight.** The bare bar with two lines: "Rest today" and "Push A is next", "Push A done", "No plan yet", or "Private workout". No number.
+- Tap: the lift's page. On a lift's page the bar turns to that lift. Once the workout has started the weight can't be dragged.
 - The blackboard stays as the workout screen. The slot-to-full-screen move (330) now starts from the bar.
 
 ## Watch: the meadow (replaces the woodland)
@@ -87,6 +90,34 @@ Springs below are stiffness / damping at mass 1.
 - Slide: threads part and ripple, and the caption reads that entry.
 - A new entry weaves in from top to bottom in 1.1 s.
 - Up to four entries: keep the big number from sheet 397. From five on: the cloth. Show the newest 30 at most.
+
+## Rulings (December 29)
+
+**Purse**
+- P1. Draw the calendar month with `MoneyPlan`'s forecast. The line starts on the first day with money in, and that date is the left word, not "Payday". The end always equals "Closes at" (Core's `PurseLine.end`). Paydays can come later.
+- P2. No money in logged this month (`PurseLine` is nil): no line, and "Log your pay to see the line".
+- P3. Only the next bill gets a word. A private bill is a drop with no name.
+- A tried spend changes only what is drawn: Core's `end` minus the amount.
+
+**Galley**
+- G1. Tonight's meal, to get, the leftover nearest its day, dishes. Leave out the empty ones.
+- G2. Tearing marks it cooked, bought, eaten or washed, with one Undo that restores everything, stock included. If any part can't be undone, that ticket opens instead of tearing.
+- G3. A tap on the wide ticket opens it, a tap on a narrow one widens it. Swipe up is gone.
+- G4. No tickets: the bare rail and one caption line. The last ticket can't be torn.
+
+**Watch**
+- W1. The flower's kind is fixed by the routine's id. Height is 84 to 134 pt by growth stage.
+- W2. Places stay fixed for the day, ordered by usual time.
+- W3. The first tap shows its caption, the second opens its page. Paused or not due today: a closed bud, upright, never drooping.
+- W4. Nothing left today: the moth rests on the last one done.
+
+**Log**
+- L1. A list's caption: "8 left, socks and t-shirts".
+
+**All rooms**
+- A1. Use the look's own tokens for ink, page and room color. The hex values here are only for things a look has no token for (grass, paper, steel, plates): the light value in light looks, the dark one in dark looks.
+- A2. A row moves the piece only when the piece holds that same thing. Otherwise nothing moves.
+- A3. When the piece and a line below say the same thing, the piece keeps it and the line goes or says something else.
 
 ## The rest of the app
 
