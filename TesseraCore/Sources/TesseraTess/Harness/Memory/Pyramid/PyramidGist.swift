@@ -197,7 +197,9 @@ public struct PyramidDistiller {
                 "items": [
                     "type": "object", "additionalProperties": false, "required": ["text", "cites"],
                     "properties": ["text": ["type": "string", "description": "One plain sentence."],
-                                   "cites": ["type": "array", "items": ["type": "string", "enum": children],
+                                   // About one gist in seven came back as one sentence with no cite, and was dropped.
+                                   "cites": ["type": "array", "minItems": 1,
+                                             "items": ["type": "string", "enum": children],
                                              "description": "The child paths that show it."]],
                 ],
             ]],
