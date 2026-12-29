@@ -157,6 +157,8 @@ public enum RoomJob {
         return BrainRequest(system: [TextBlock(instructions)],
                             messages: [BrainMessage(.user, text: context.joined(separator: "\n\n"))],
                             tools: specs + [cantDoSpec].compactMap(\.self), toolChoice: .auto, maxTokens: 4096, effort: .low,
+                            // The tools come before the instructions, so one mark keeps both.
+                            cacheAfter: [CacheMark(0, .oneHour)],
                             thinking: true, deadline: .seconds(45))
     }
 
@@ -278,7 +280,10 @@ public enum RoomJob {
             switch step {
             case let .done(result): return result
             case let .retry(reason, result):
-                let line = asked.isOneSort || asked.changes.isEmpty ? advice(reason, for: asked.changes, in: engine.store) : reason
+                var line = asked.isOneSort || asked.changes.isEmpty ? advice(reason, for: asked.changes, in: engine.store) : reason
+                if !asked.wrong.isEmpty {
+                    line += ". What couldn't be read: " + asked.wrong.joined(separator: "; ")
+                }
                 last = result
                 if case let .refused(refusal, _) = result {
                     owed = (asked.count, refusal.line)
@@ -402,6 +407,7 @@ public enum RoomJob {
         return words.isEmpty || words.count > maxSaid - 8 ? "do all of that" : words
     }
 
+    static let unreadOne = "I couldn't work out part of that"
     static let unreadRoom = "I couldn't work out that room change"
 
     /// What a call asks for, or the line that says why it can't be read.
@@ -484,6 +490,8 @@ public enum RoomJob {
         var changes: [SaidTogether.Change] = []
         var cant: [String] = []
         var unread: [String] = []
+        /// What is wrong with the shape of those, for her.
+        var wrong: [String] = []
 
         /// How many things he asked for.
         var count: Int {
@@ -525,10 +533,14 @@ public enum RoomJob {
                     change = .log(action)
                 }
                 out.changes.append(change)
+            } catch let error as TessToolError where error.description == unreadRoom {
+                out.unread.append(unreadRoom)
             } catch let error as TessToolError {
-                out.unread.append(error.description)
+                // What is wrong with its shape is for her; he reads that it couldn't be done.
+                out.unread.append(unreadOne)
+                out.wrong.append("\(call.name): \(error.description)")
             } catch {
-                out.unread.append("I couldn't do that one")
+                out.unread.append(unreadOne)
             }
         }
         out.changes = SaidTogether.tidy(out.changes)

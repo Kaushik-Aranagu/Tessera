@@ -411,6 +411,103 @@ extension TrackingJobTests {
         #expect(RoomJob.whatIsWrong(with: "Open Fields to see that", sentence: "what's in my fields") == nil)
     }
 
+    // MARK: Odd shapes: what is clear is taken, and the rest is sent back, never read as blank or empty
+
+    private func input(_ json: String) throws -> [String: Any] {
+        let object = try JSONSerialization.jsonObject(with: Data(json.utf8))
+        return try #require(object as? [String: Any])
+    }
+
+    @Test func aClearEntryIsReadWhateverItsShape() throws {
+        for values in [#"[{"field":"Cups","value":"2"}]"#, #"[{"field":"Cups","value":2}]"#, #"[{"field":"Cups","value":2.0}]"#,
+                       #"{"field":"Cups","value":2}"#, #"{"Cups":2}"#, #""[{\"field\":\"Cups\",\"value\":2}]""#] {
+            let action = try TessTools.logThingAction(input(#"{"kind":"Coffee","thing":null,"values":\#(values)}"#))
+            #expect(action.values == ["Cups": "2"] && action.thing.isEmpty, "\(values)")
+        }
+        let more = try TessTools.logThingAction(input(#"{"kind":"Run","thing":7,"values":{"Miles":3.25,"Hard":true,"Hot":false,"One":1}}"#))
+        #expect(more.values == ["Miles": "3.25", "Hard": "yes", "Hot": "no", "One": "1"] && more.thing == "7")
+        #expect(try TessTools.logThingAction(input(#"{"kind":"Headache"}"#)).values.isEmpty, "a bare one is the engine's to judge")
+        for odd in [#""values":"two cups""#, #""values":[2]"#, #""values":[["Cups",2]]"#, #""values":[{"value":2}]"#, #""values":7"#,
+                    #""values":[{"field":"Cups"}]"#, #""values":[{"field":"Cups","value":[2]}]"#, #""values":{"Cups":{"is":2}}"#,
+                    #""values":{"Cups":1e21}"#, #""values":{"Cups":0.00000001}"#, #""thing":["Fern"]"#, #""Cups":2"#] {
+            #expect(throws: TessToolError.self, "\(odd)") {
+                try TessTools.logThingAction(input(#"{"kind":"Coffee",\#(odd)}"#))
+            }
+        }
+    }
+
+    @Test func aNewKindIsNeverMadeWithoutTheDetailsHeNamed() throws {
+        func start(_ rest: String) throws -> StartTracking {
+            try TessTools.startTrackingAction(input(#"{"kind":"Tea","title":"Tea","shape":"Entries",\#(rest)}"#), sentence: nil)
+        }
+        for fields in [#"[{"name":"Cups","kind":"Number","reads":"Total"}]"#, #"{"name":"Cups","kind":"number","reads":"total"}"#,
+                       #""[{\"name\":\"Cups\",\"kind\":\"number\",\"reads\":\"total\"}]""#] {
+            let action = try start(#""fields":\#(fields),"first":{"title":"","values":{"Cups":1}}"#)
+            #expect(action.fields.map(\.name) == ["Cups"] && action.fields[0].reads == .total, "\(fields)")
+            #expect(action.first.map(\.values) == [["Cups": "1"]])
+        }
+        #expect(try start(#""fields":[]"#).fields.isEmpty, "none is an answer")
+        for odd in [#""first":[]"#, #""fields":null"#, #""fields":"cups and kind""#, #""fields":["Cups"]"#, #""fields":{"Cups":"number"}"#,
+                    #""fields":[{"name":"Cups"}]"#, #""fields":[{"kind":"number"}]"#, #""fields":[{"name":"Cups","kind":"amount"}]"#,
+                    #""fields":[{"name":"Cups","kind":"number","reads":"sum"}]"#, #""fields":[{"name":"Kind","kind":"choice","options":{"a":1}}]"#,
+                    #""fields":[],"details":["Cups"]"#, #""fields":[],"first":"one""#, #""fields":[],"first":[{"Cups":1}]"#] {
+            #expect(throws: TessToolError.self, "\(odd)") { try start(odd) }
+        }
+    }
+
+    @Test func whatToTakeOutIsNeverIgnored() throws {
+        func keep(_ rest: String) throws -> ChangeKeeps {
+            try TessTools.changeKeepsAction(input(#"{"kind":"Coffee",\#(rest)}"#), sentence: nil)
+        }
+        for out in [#"["Kind"]"#, #""Kind""#, #""[\"Kind\"]""#, #"["Kind",""]"#] {
+            #expect(try keep(#""out":\#(out),"back":"","add":null"#).out == ["Kind"], "\(out)")
+        }
+        let one = try keep(#""rename":{"field":"Cups","name":"Mugs"},"back":"Size""#)
+        #expect(one.rename.count == 1 && one.back == ["Size"])
+        for odd in [#""out":{"Kind":true}"#, #""out":[{"name":"Kind"}]"#, #""out":[["Kind"]]"#, #""out":7"#, #""back":{"a":1}"#,
+                    #""rename":{"Cups":"Mugs"}"#, #""rename":["Cups","Mugs"]"#, #""rename":[{"field":"Cups"}]"#, #""add":["Size"]"#,
+                    #""add":[{"name":"Size","kind":"text"}],"remove":["Kind"]"#] {
+            #expect(throws: TessToolError.self, "\(odd)") { try keep(odd) }
+        }
+    }
+
+    @Test func anOddCallGoesBackWithWhatIsWrongAndHeNeverReadsThat() async throws {
+        let coffee = try keepCoffee()
+        let odd = use("1", "changeKeeps", #"{"kind":"Coffee","out":{"Kind":true}}"#)
+        let (fixed, brain) = await run("Stop asking the kind", [[odd], [use("2", "changeKeeps", #"{"kind":"Coffee","out":["Kind"]}"#)]])
+        guard case let .keeping(record, _) = fixed else {
+            Issue.record("\(fixed)")
+            return
+        }
+        let told = String(describing: brain.requestsSeen.last?.messages.last)
+        #expect(told.contains("out is a list of names"), "\(told)")
+        undo([record])
+        let (twice, _) = await run("Stop asking the kind", [[odd], [odd]])
+        guard case let .refused(refusal, _) = twice else {
+            Issue.record("\(twice)")
+            return
+        }
+        #expect(refusal.line == RoomJob.unreadOne && TrackedKind.field("Kind", of: coffee) != nil)
+        // Beside one that is fine, that one is done the second time and he is told of the other.
+        let log = use("3", "logThing", #"{"kind":"Coffee","values":{"Cups":1}}"#)
+        let (both, _) = await run("Stop asking the kind, and I just had one", [[odd, log], [odd, log]])
+        guard case let .together(records, say, _) = both else {
+            Issue.record("\(both)")
+            return
+        }
+        #expect(records.count == 1 && say == "Coffee added, but not the rest: \(RoomJob.unreadOne)", "\(say)")
+        #expect(store.objects(of: coffee).count == 1)
+    }
+
+    @Test func theFixedInstructionsAreKeptForTheNextSentence() throws {
+        let ask = RoomJob.request(sentence: "Had a latte", room: "Chart room", engine: engine)
+        #expect(ask.cacheAfter == [CacheMark(0, .oneHour)] && ask.system.count == 1)
+        let other = RoomJob.request(sentence: "Track my swims", room: "Coffee", engine: engine, now: .distantPast)
+        #expect(ask.system.map(\.text) == other.system.map(\.text), "nothing of his is in the part that is kept")
+        let body = try String(decoding: ClaudeBrain.body(for: ask, model: .haiku, stream: true), as: UTF8.self)
+        #expect(body.components(separatedBy: "cache_control").count == 2)
+    }
+
     @Test func aClaimNeedsNoAlready() {
         for text in ["The app keeps books you lend", "Your books are kept here", "I keep your books", "Tessera tracks loans"] {
             #expect(RoomJob.claimsWhatIsNotKept(text, in: store), "\(text)")
