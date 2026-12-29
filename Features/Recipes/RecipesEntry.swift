@@ -7,6 +7,7 @@ import TesseraCore
 struct RecipeView: View {
     let recipeID: UUID?
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     /// The recipe this visit opened, kept: if it's deleted while showing, its page says "Recipe gone." rather than
     /// jumping to another recipe (Kitchen on G3/G51).
     @State private var opened: UUID?
@@ -43,6 +44,10 @@ struct RecipeView: View {
                 }
             }
             .toolbarTitleDisplayMode(.inline)
+        }
+        // Tess stays with him on a recipe; two taps leave it.
+        .overlay(alignment: .bottomTrailing) {
+            BottomChrome(onSoulDoubleTap: { dismiss() }, room: .kitchen)
         }
         .environment(\.animateEntrance, true)
         #if DEBUG

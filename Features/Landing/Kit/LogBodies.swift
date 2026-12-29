@@ -86,7 +86,7 @@ private struct CheckRow: View {
         Button(action: toggle) {
             HStack(spacing: ChecksBody.tickGap) {
                 ZStack {
-                    CheckTick().stroke(Theme.Colors.ink.opacity(0.18), style: style)
+                    CheckTick().stroke(Theme.Colors.inkTertiary, style: style)
                     CheckTick().trim(from: 0, to: line.done ? 1 : 0).stroke(Theme.Colors.RankInk.done, style: style)
                         .animation(pen(line.done ? 0.16 : 0.2), value: line.done)
                 }

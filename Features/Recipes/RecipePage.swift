@@ -41,6 +41,8 @@ struct RecipePage: View {
         if typeSize.isAccessibilitySize {
             ScrollView { page }
                 .scrollIndicators(.hidden)
+                // Room to scroll the last line out from under Tess.
+                .contentMargins(.bottom, 96, for: .scrollContent)
                 .background { ThemedBackground() }
                 .task(id: recipeID) { markOpened() }
         } else {
@@ -86,9 +88,10 @@ struct RecipePage: View {
                 .accessibilityAddTraits(.isHeader)
                 .entrance(1, hero: true)
 
-                Text(RecipeCopy.context(recipe, serves: size, model: model, now: AppClock.now).keepingUnits)
-                    .font(Theme.voice)
-                    .foregroundStyle(Theme.Colors.context)
+                Text(GalleyPages.capitalized(RecipeCopy.context(recipe, serves: size, model: model, now: AppClock.now))
+                    .keepingUnits)
+                    .textRole(.body)
+                    .foregroundStyle(Theme.Colors.inkSecondary)
                     .padding(.top, Theme.Spacing.s)
                     .entrance(2)
                 // "Last time: less salt." from the newest cook note, behind the Cook notes switch.
@@ -169,23 +172,15 @@ struct RecipePage: View {
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .padding(.top, Theme.Spacing.m)
                 let cooking = RecipeCopy.cookStep(of: recipe, model: model)
-                HStack(spacing: Theme.Spacing.l) {
-                    // No Cook key until cook mode lands: a cook nobody can see is worse than none (G55, Product).
-                    if Self.cookModeReady {
-                        PaintKey(finish: .ink, paint: Theme.Colors.now, isTap: true,
-                                 action: { cook(recipe.id, size) })
-                        { _ in
-                            Text(cooking == nil ? "Cook" : "Cooking")
-                        }
-                        .frame(maxWidth: 220)
-                        .accessibilityHint(cooking == nil ? "Starts cooking at this size" : "It's cooking now")
-                    }
-                    if let cooking {
-                        Text(cooking)
-                            .font(Theme.voice)
-                            .foregroundStyle(Theme.Colors.ink)
-                            .transition(.opacity)
-                    }
+                // The room's own foot verb, as on the Galley. It leaves the corner to Tess.
+                Group {
+                    LandingActionWord(action: LandingFootAction(word: cooking == nil ? "Cook" : "Cooking",
+                                                                object: cooking ?? "at this size",
+                                                                hint: cooking == nil ? "Starts cooking at this size"
+                                                                    : "It's cooking now")
+                        {
+                            cook(recipe.id, size)
+                        }, accent: LandingAccent.kitchen)
                 }
                 .padding(.top, Theme.Spacing.s)
                 .tesseraAnimation(Theme.Motion.house, value: cooking)
@@ -193,7 +188,7 @@ struct RecipePage: View {
             }
             .padding(.horizontal, Theme.Spacing.gutter)
             .padding(.top, Theme.Spacing.s)
-            .padding(.bottom, Theme.Spacing.l)
+            .padding(.bottom, Theme.Spacing.s)
             .background { ThemedBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
