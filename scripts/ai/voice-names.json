@@ -1,0 +1,319 @@
+[
+ {
+  "say": "log Romanian deadlift eighty for eight",
+  "names": [
+   "Romanian Deadlift"
+  ],
+  "numbers": [
+   "80",
+   "8"
+  ]
+ },
+ {
+  "say": "goblet squat three sets of ten",
+  "names": [
+   "Goblet Squat"
+  ],
+  "numbers": [
+   "3",
+   "10"
+  ]
+ },
+ {
+  "say": "lat pulldown sixty for twelve",
+  "names": [
+   "Lat Pulldown"
+  ],
+  "numbers": [
+   "60",
+   "12"
+  ]
+ },
+ {
+  "say": "hip thrust one hundred for eight",
+  "names": [
+   "Hip Thrust"
+  ],
+  "numbers": [
+   "100",
+   "8"
+  ]
+ },
+ {
+  "say": "add incline dumbbell press to today",
+  "names": [
+   "Incline Dumbbell Press"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "hack squat one twenty for ten",
+  "names": [
+   "Hack Squat"
+  ],
+  "numbers": [
+   "120",
+   "10"
+  ]
+ },
+ {
+  "say": "face pull twenty five for fifteen",
+  "names": [
+   "Face Pull"
+  ],
+  "numbers": [
+   "25",
+   "15"
+  ]
+ },
+ {
+  "say": "skip the leg extension",
+  "names": [
+   "Leg Extension"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "log seated calf raise forty for fifteen",
+  "names": [
+   "Seated Calf Raise"
+  ],
+  "numbers": [
+   "40",
+   "15"
+  ]
+ },
+ {
+  "say": "lateral raise ten for twelve",
+  "names": [
+   "Lateral Raise"
+  ],
+  "numbers": [
+   "10",
+   "12"
+  ]
+ },
+ {
+  "say": "swap front squat for leg press",
+  "names": [
+   "Front Squat",
+   "Leg Press"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "barbell row seventy for eight",
+  "names": [
+   "Barbell Row"
+  ],
+  "numbers": [
+   "70",
+   "8"
+  ]
+ },
+ {
+  "say": "skull crusher thirty for ten",
+  "names": [
+   "Skull Crusher"
+  ],
+  "numbers": [
+   "30",
+   "10"
+  ]
+ },
+ {
+  "say": "preacher curl twenty for twelve",
+  "names": [
+   "Preacher Curl"
+  ],
+  "numbers": [
+   "20",
+   "12"
+  ]
+ },
+ {
+  "say": "hammer curl fourteen for ten",
+  "names": [
+   "Hammer Curl"
+  ],
+  "numbers": [
+   "14",
+   "10"
+  ]
+ },
+ {
+  "say": "how did my overhead press go last week",
+  "names": [
+   "Overhead Press"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "Bulgarian split squat sixteen for ten",
+  "names": [
+   "Bulgarian Split Squat"
+  ],
+  "numbers": [
+   "16",
+   "10"
+  ]
+ },
+ {
+  "say": "RDL ninety for six",
+  "names": [
+   "RDL"
+  ],
+  "numbers": [
+   "90",
+   "6"
+  ]
+ },
+ {
+  "say": "add oat milk and chickpeas to groceries",
+  "names": [
+   "Oat milk",
+   "Chickpeas"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "buy paneer and coriander",
+  "names": [
+   "Paneer",
+   "Coriander"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "I need garam masala and cumin",
+  "names": [
+   "Garam masala",
+   "Cumin"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "add Greek yogurt and corn flakes",
+  "names": [
+   "Greek yogurt",
+   "Corn flakes"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "we are out of basmati rice",
+  "names": [
+   "Basmati rice"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "put quinoa and tahini on the list",
+  "names": [
+   "Quinoa",
+   "Tahini"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "buy two cans of coconut milk",
+  "names": [
+   "Coconut milk"
+  ],
+  "numbers": [
+   "2"
+  ]
+ },
+ {
+  "say": "add ghee and curry leaves",
+  "names": [
+   "Ghee",
+   "Curry leaves"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "get buttermilk and green beans",
+  "names": [
+   "Buttermilk",
+   "Green beans"
+  ],
+  "numbers": []
+ },
+ {
+  "say": "eighty for seven",
+  "names": [],
+  "numbers": [
+   "80",
+   "7"
+  ]
+ },
+ {
+  "say": "eighty two and a half for six",
+  "names": [],
+  "numbers": [
+   "82.5",
+   "6"
+  ]
+ },
+ {
+  "say": "drop to seventy for ten",
+  "names": [],
+  "numbers": [
+   "70",
+   "10"
+  ]
+ },
+ {
+  "say": "same again",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "note bar felt heavy",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "remind me to call the plumber tomorrow",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "move the dentist to Sunday",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "how was my week",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "set a timer for ten minutes",
+  "names": [],
+  "numbers": [
+   "10"
+  ]
+ },
+ {
+  "say": "press the shirt before dinner",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "I pulled up the plan and it looks fine",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "start tracking my coffee every day",
+  "names": [],
+  "numbers": []
+ },
+ {
+  "say": "leg day moves to Friday",
+  "names": [],
+  "numbers": []
+ }
+]
