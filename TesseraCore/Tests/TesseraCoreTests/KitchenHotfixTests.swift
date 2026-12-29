@@ -200,7 +200,7 @@ struct GrammarTraceTests {
             case .shop: "shop"
             case .reschedule: "reschedule"
             case .cookStep: "cook"
-            case .ignoredInWorkout, .ask, .askSetCount, .askDatedLift, .setRestWeekday: "nothing"
+            case .ignoredInWorkout, .ask, .askSetCount, .askDatedLift, .askHeardSet, .setRestWeekday: "nothing"
             case .spend, .shopTotal, .skipShopTotal, .inflow, .poolMove: "money"
             case .recipe: "recipe"
             case nil: "nothing"
