@@ -4082,5 +4082,55 @@ SCREENS.dk={title:'Training',accent:'training',tess:'',render(el,p){const S=DKS[
   v.set('rest');tessLook(null);st0.phase='done';await wait(S.change?11000:9000,r);close()};
  T.push(setTimeout(()=>play(),1100));return ()=>{gone=true;T.forEach(clearTimeout);$('#tessline').innerHTML='';tessLook(null);c&&c()}}};
 MAP.push({app:'Talking to the Deck (407)',state:'the room speaks for itself',screens:[['dk','Asked in its room',{k:'ask'}],['dk','Talk to the Deck',{k:'talk'}],['dk','It passes one to Tess',{k:'hand'}],['dk','A door page, with a change',{k:'door'}],['dk','Slow',{k:'slow'}],['dk','Claude can’t be reached',{k:'off'}],['dk','Asked from Home',{k:'home'}],['dk','Passed to Tess, on Home',{k:'homehand'}],['dk','Back to Tess',{k:'back'}],['dk','No key yet',{k:'homeoff'}],['dk','Reading it back',{k:'read'}]],note:'Each plays by itself: he speaks, the word Deck listens, then answers. Watch the weight of the letters in the word Deck. Touch its words to put them away.'});drawMap()}
+
+/* ================= 408: a recipe's page. One page, in the level 2 frame: what it needs, and how it goes.
+   The two numbers in the room's color can be touched: turn "serves" and every amount follows; tap "steps" and each
+   amount flies from its row into the sentence that uses it (docs/design/levels/galley-checklist.md). */
+{const st=h('style');st.textContent=`
+.un2{position:absolute;right:96px;bottom:22px;z-index:7;text-align:right;font:400 17px/24px var(--sans);color:var(--ink2);white-space:nowrap;padding-top:6px}.un2 span{display:block}.un2 button{all:unset;cursor:pointer;font-weight:600;color:var(--room);line-height:24px;padding:10px 0 10px 24px;margin:-10px 0}
+.rpn{position:absolute;left:0;right:0;display:flex;align-items:center;gap:12px;font-family:var(--sans);color:var(--ink);background:none;border:0;padding:0;text-align:left;cursor:pointer}
+.rpn .t{flex:1;min-width:0;white-space:nowrap;letter-spacing:-.01em}.rpn .t small{display:block;font:400 13px/16px var(--sans);letter-spacing:0;color:var(--ink2);margin-top:1px}
+.rpn.sh .t{color:var(--room);font-weight:700}
+.am{display:inline-block;white-space:nowrap;font-family:var(--num);font-weight:300}.am .nv{font-style:normal}.am .u{font-size:max(10px,.55em);margin-left:3px;font-weight:400}
+.rps{position:absolute;left:0;right:0;display:flex;gap:14px;font:400 var(--fs)/var(--lh) var(--sans);color:var(--ink2);cursor:pointer;text-align:left;background:none;border:0;padding:0}
+.rps>b{flex:none;width:22px;font:300 24px/var(--lh) var(--num);color:var(--ink2)}.rps.on{color:var(--ink);font-weight:500}.rps.on>b{color:var(--room);font-weight:400}
+.rps .am{font-family:inherit;font-weight:600;color:var(--ink)}.rps .am .u{font-size:1em;font-weight:inherit;margin-left:.25em}
+.lfx .tc{cursor:ns-resize;touch-action:none}.lfx .tp{cursor:pointer}.lfx .tc b,.lfx .tp b{color:var(--room)!important;font-weight:400}
+`;document.head.appendChild(st);
+const FR={0.25:'¼',0.33:'⅓',0.5:'½',0.67:'⅔',0.75:'¾'},num=x=>{const w=Math.floor(x+.001),f=+(x-w).toFixed(2);const k=Object.keys(FR).find(k=>Math.abs(k-f)<.05);return (w||!k?w:'')+(k?FR[k]:'')};
+const unit=(u,x)=>!u?'':x>1?({can:'cans',cup:'cups',handful:'handfuls',slice:'slices'})[u]||u:u;
+const amt=(g,k,sv,own)=>{const x=g.q*sv/own;return '<span class="am" data-g="'+k+'"><i class="nv">'+num(x)+'</i>'+(g.u?'<span class="u">'+unit(g.u,x)+'</span>':'')+'</span>'};
+/* the one-line Undo (Dec 29 ruling): beside Tess, what changed level with the action word, Undo under it. The word stays */
+const undo2=(el,msg,undo)=>{let u=el.querySelector('.un2');if(u)u.remove();u=h('div','un2','<span>'+msg+'</span><button>Undo</button>');el.appendChild(u);const go1=()=>{clearTimeout(u._t);u.remove()};u.querySelector('button').onclick=()=>{go1();undo()};u._t=setTimeout(go1,10000);if(!RM)u.animate([{opacity:0,transform:'translateX(10px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})};
+LVB.recipe=(box,b,color,c)=>{const p=c.params,own=b.serves,F=c.fx.children;let sv=p.sv||own,face=p.face||0,cur=0;box.style.overflow='visible';
+ const short=()=>b.l.filter(g=>g.no&&!g.list),names=l=>l.map(g=>g.t.toLowerCase()).join(' and ');
+ const cap=t=>{const e=c.el.querySelector('.lcap');if(e&&e.textContent!==t){const w=e.textContent;e.textContent=t;w&&numRoll(e,w)}};
+ const foot=()=>{const s=short(),A=[{v:'Cook',o:'for '+sv+', 20 min'}];if(s.length)A[face?'push':'unshift']({v:'Get',o:names(s),f:()=>{s.forEach(g=>g.list=1);draw();foot();undo2(c.el,s.length+' added',()=>{s.forEach(g=>g.list=0);draw();foot()})}});
+  if(!c.el._act)return void(c.it.acts=A);c.el._acts=A;lvRefoot(c.el,color,A,1)};
+ const draw=()=>{box.innerHTML='';if(face){/* how it goes: sized so all the steps fit the block */
+   const fs=b.steps.length>4?15:b.steps.length>3?17:19;box.style.setProperty('--fs',fs+'px');box.style.setProperty('--lh',Math.round(fs*1.4)+'px');
+   b.steps.forEach((s,i)=>{const e=h('button','rps'+(i===cur?' on':''),'<b>'+(i+1)+'</b><span>'+s.replace(/\{(\d)\}/g,(m,k)=>amt(b.l[k],k,sv,own))+'</span>');box.appendChild(e);e.onclick=()=>{cur=i;[...box.children].forEach((z,j)=>z.classList.toggle('on',j===i))}});
+   const H=[...box.children].map(e=>e.offsetHeight),gap=Math.min(34,(292-H.reduce((a,x)=>a+x,0))/(H.length));let y=8;[...box.children].forEach((e,i)=>{e.style.top=y+'px';y+=H[i]+gap})}
+  else{/* what it needs: what he hasn't got first and biggest, the rest in the recipe's order. The block is always full */
+   const L=[...b.l.map((g,k)=>({g,k}))].sort((a,z)=>(z.g.no?1:0)-(a.g.no?1:0)),W=L.map(x=>x.g.no?1.45:1),S=W.reduce((a,x)=>a+x,0);let y=0;
+   L.forEach(({g,k},i)=>{const hh=292*W[i]/S,f=Math.round(Math.min(g.no?24:20,Math.max(15,hh*.42)));const e=h('button','rpn'+(g.no&&!g.list?' sh':''),'<span class="t" style="font-size:'+f+'px;font-weight:'+(g.no?700:500)+'">'+g.t+(g.no?'<small>'+(g.list?'On Groceries':'Not here'):g.s?'<small>'+g.s:'')+'</small></span>'+amt(g,k,sv,own));
+    e.querySelector('.am').style.fontSize=f+'px';e.style.top=y+'px';e.style.height=hh+'px';y+=hh;box.appendChild(e)})}};
+ const turn=n=>{n=Math.max(1,Math.min(12,n));if(n===sv)return;const was=sv;sv=p.sv=n;const nv=F[0].querySelector('.nv');nv.textContent=n;numRoll(nv,String(was));
+  box.querySelectorAll('.am').forEach((e,i)=>{const g=b.l[e.dataset.g],x=g.q*n/own,o=e.querySelector('.nv'),w=o.textContent,u=e.querySelector('.u');o.textContent=num(x);if(u)u.textContent=unit(g.u,x);if(o.textContent!==w&&!RM){o.style.display='inline-block';o.animate([{transform:'translateY('+(n>was?9:-9)+'px)',opacity:0},{transform:'none',opacity:1}],{duration:260,delay:i*28,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'})}});
+  cap(face?'Tap a step to keep your place':'Turn the '+n+' to cook for more or fewer');foot();if(navigator.vibrate)try{navigator.vibrate(3)}catch(_){}};
+ const flip=()=>{const at={};box.querySelectorAll('.am').forEach(e=>at[e.dataset.g]=e.getBoundingClientRect());const from=face;face=p.face=face?0:1;draw();
+  F[2].querySelector(':scope > span').textContent=face?'needs':'steps';const nv=F[2].querySelector('.nv'),w=nv.textContent;nv.textContent=face?b.l.length:b.steps.length;numRoll(nv,w);cap(face?'Tap a step to keep your place':'Turn the '+sv+' to cook for more or fewer');foot();if(RM)return;
+  /* the words settle in; each amount is carried from where it was to where it is used */
+  [...box.children].forEach((r,j)=>{[...r.children].forEach(ch=>{if(!ch.classList.contains('am'))ch.animate([{opacity:0},{opacity:1}],{duration:260,delay:160+j*40,fill:'backwards'})})});
+  box.querySelectorAll('.am').forEach((e,i)=>{const a=at[e.dataset.g];if(!a)return;const z=e.getBoundingClientRect(),g=h('span','am');g.innerHTML=e.innerHTML;const cs=getComputedStyle(e),br=box.getBoundingClientRect(),k=a.height/z.height;g.style.cssText='position:absolute;left:'+(z.left-br.left)/K+'px;top:'+(z.top-br.top)/K+'px;font:'+cs.font+';color:'+color+';transform-origin:0 0;z-index:3;pointer-events:none';box.appendChild(g);e.style.visibility='hidden';
+   g.animate([{transform:'translate('+(a.left-z.left)/K+'px,'+(a.top-z.top)/K+'px)'},{transform:'none'}],{duration:440,delay:i*34,easing:'cubic-bezier(.3,.8,.25,1)',fill:'both'}).onfinish=()=>{g.remove();e.style.visibility=''}})};
+ F[0].querySelector('.nv').textContent=sv;F[0].classList.add('tc');F[2].classList.add('tp');F[2].onclick=flip;let y0=null,mv=0;
+ F[0].onpointerdown=e=>{y0=e.clientY;mv=0;F[0].setPointerCapture(e.pointerId);e.stopPropagation()};F[0].onpointermove=e=>{if(y0==null)return;const d=(e.clientY-y0)/K;if(Math.abs(d)>22){turn(sv+(d<0?1:-1));y0=e.clientY;mv=1}};F[0].onpointerup=()=>{if(y0!=null&&!mv)turn(sv+1);y0=null};
+ if(face){face=0;draw();foot();setTimeout(flip,700)}else{draw();foot()}cap('Turn the '+sv+' to cook for more or fewer');window.__rp={turn,flip,box,get sv(){return sv},get face(){return face},b}};
+const mk=()=>({name:'Black bean tacos',line:'Need avocado and lime, cooked on Friday',facts:[['2','','serves'],['20','min','time'],['3','','steps']],acts:[{v:'Cook',o:'for 2, 20 min'}],body:{kind:'recipe',serves:2,l:[{t:'Black beans',q:1,u:'can',s:'Drained'},{t:'Corn tortillas',q:6},{t:'Avocado',q:1,no:1},{t:'Lime',q:1,no:1},{t:'Salsa',q:.5,u:'cup'},{t:'Cilantro',q:1,u:'handful'}],steps:['Warm {0} of beans with {4} of salsa, 8 minutes.','Char {1} tortillas on the flame, then wrap them.','Slice {2} avocado, fill, and finish with {3} lime and {5} of cilantro.']}});
+const long=()=>({name:'Sheet-pan chicken',line:'All here, never cooked',facts:[['4','','serves'],['40','min','time'],['5','','steps']],acts:[{v:'Cook',o:'for 4, 40 min'}],body:{kind:'recipe',serves:4,l:[{t:'Chicken thighs',q:8},{t:'Potatoes',q:1.5,u:'lb'},{t:'Carrots',q:4},{t:'Red onion',q:1},{t:'Lemon',q:1},{t:'Garlic cloves',q:6},{t:'Olive oil',q:3,u:'tbsp'},{t:'Salt, pepper and thyme',q:2,u:'tsp'}],steps:['Heat the oven to 425.','Cut {1} of potatoes, {2} carrots and {3} onion.','Toss with {6} of oil, {5} garlic cloves and {7} of seasoning.','Lay {0} thighs on top, skin up. Roast 35 minutes.','Squeeze {4} lemon over it all.']}});
+Object.defineProperty(LV.kitchen.items,'bbt',{get:mk,enumerable:true});Object.defineProperty(LV.kitchen.items,'spc',{get:long,enumerable:true});
+const RS={nav:'Recipes',k:'Recipes',cap:'',rows:[{t:'Black bean tacos',s:'Need avocado and lime',v:'20',it:'bbt'},{t:'Sheet-pan chicken',s:'All here',v:'40',it:'spc'}]};
+MAP.push({app:'Galley, a recipe’s page (408)',state:'one page, two faces',screens:[['l2_kitchen','What it needs',{door:2,set:RS,row:'Black bean tacos'}],['l2_kitchen','How it goes',{door:2,set:RS,row:'Black bean tacos',face:1}],['l2_kitchen','For four',{door:2,set:RS,row:'Black bean tacos',sv:4}],['l2_kitchen','A longer one',{door:2,set:RS,row:'Sheet-pan chicken'}],['l2_kitchen','Its steps',{door:2,set:RS,row:'Sheet-pan chicken',face:1}]],note:'Drag the number over “serves” up or down, or tap it. Tap the number over “steps” and watch the amounts. Swipe the title for the next recipe.'});drawMap()}
 })();
 </script>

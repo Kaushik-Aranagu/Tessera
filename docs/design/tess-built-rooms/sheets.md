@@ -637,3 +637,30 @@ He can talk to the Deck and the Deck answers as the Deck (`docs/ai/harness/direc
 - Tess's words are upright Newsreader, as `TessFont` has them everywhere. Fine for the first version: serif against Figtree still tells the two voices apart. The Oct 15 "no italics" was replaced by the Oct 25 design (`docs/handoff/TESSERA-DESIGN.md`, `landing-contract.md`), which sets Tess in Newsreader italic. That is one change in `TessFont` for the whole app, not something to do only here
 - A changed value isn't in the Deck's color while it dries. Fine for now, since the Undo line says "Deck". Next build
 - Tess doesn't look at the title while the Deck speaks. Fine for now. She must still look at him when a question is passed to her. Next build
+
+## Sheet 408: a recipe's page
+
+The full recipe page was a page of its own from before the levels: no "Galley", the way back at top left, a list on one side, a gap in the middle, and "3 steps" as a count he couldn't open. Galley's level 2 page said how it goes but not what it needs. This is one page that does both, and it replaces both.
+
+- The frame is the level 2 frame: "Galley", "Recipes" top right, the recipe's name (30 pt) and one line, the centerpiece live in its slot, caption, facts at 412, body at 484 (354x292), foot. It opens like every other row, not as a sheet from below. Nothing here depends on which centerpiece wins
+- **Facts: serves, time, steps.** The two numbers he can touch are in the room's color; time is ink. That is the only sign that they answer, with the caption saying which: "Turn the 2 to cook for more or fewer"
+- **Serves turns.** Drag it up for more, down for fewer (22 pt a step, 1 to 12, a light tick each); a tap adds one. Every amount on the page follows, top to bottom, 28 ms apart, rising for more and falling for fewer. The words "cans" and "cups" follow too, and the foot says "for 4". Time does not change. It starts at what the recipe serves, and what he last cooked it for is kept
+- **What it needs (first).** One row each: name left, amount right in Outfit Light, unit at half size (10 pt least). What he hasn't got comes first, larger and in the room's color, with "Not here" under it. Once it's on the list it says "On Groceries" and goes back to ink. The rows share out all 292 pt, so six are roomy and eight are tight. Over nine rows it becomes the turning list of sheet 404, with the missing ones still first
+- **How it goes.** Tap the number over "steps": the names give way to the numbered steps, and **each amount flies from its row into the sentence that uses it** (0.44 s, 34 ms apart). The third number becomes "6 needs", which takes him back the same way. The amounts inside the steps are semibold and always right for the number he turned to. The step he's on is ink with its number in the room's color; tap a step to keep his place. Text is 19 pt for up to three steps, 17 for four, 15 for five or more; past what fits, the block scrolls by whole steps
+- **Foot.** With something missing, "Get / avocado and lime" comes first on what it needs, and "Cook / for 2, 20 min" is one swipe away. With nothing missing, or on the steps, Cook comes first. Get puts the missing ones on Groceries in one go, with one Undo ("2 added / Undo") beside Tess, and the foot turns to Cook at once
+- Kept from the page in the app: tap the recipe's line for the original text and when he cooked it; swipe a row left to put just that one on Groceries; a private recipe says "Private recipe" and nothing of itself; his own note about a cooking is the line under the name when there is one; VoiceOver reads each row as "Avocado, 1, not here", and serves is adjustable
+- An amount the recipe doesn't use in any step stays off the steps. If the app can't tell which words in a step are an amount, the step is shown as written and that amount simply fades with its row. It never guesses. If a recipe has no steps, the third fact is "needs" alone and can't be touched
+- Large text: at accessibility sizes the page scrolls as one, needs first, then steps, with no flight. Reduce Motion: numbers change in place and the two faces swap at once
+- Recipe text keeps its full stops in the app, as documents do; the board strips them
+- Core: `RecipePage` needs, per step, the ranges that are amounts and which ingredient each belongs to. If that isn't stored, find them on the phone by ingredient name plus number, and keep only exact matches. Builder B: `matchedGeometryEffect` per ingredient id for the flight, `PortionDrum`'s scaling for the numbers, one `UndoLine`
+- Board: "Galley, a recipe's page (408)", five scenes. Probe: `docs/design/boards/r66/prp.js` (missing ones first, for four and for three, amounts inside the steps, Get and its Undo, six and eight ingredients, three and five steps, nothing cut or overlapping; paper, black, Reduce Motion)
+
+### Ruling: a one-line Undo leaves the action word alone (Dec 29)
+
+Replaces the part of sheets 307 and 382 where the action word stepped aside for an Undo line. How the line thins and goes (382) stays.
+
+- **Where**: in the foot beside Tess, right-aligned, its right edge 96 pt from the screen's right edge. What changed is level with the action word, "Undo" under it with a 44 pt touch area. Nothing above y 780
+- **What moves**: only the action word's small second line, and only if it would come within 12 pt. The word itself never moves, dims or stops working. If the line is too long, the thing's name is shortened, never "Undo"
+- **When it comes back**: when the Undo line goes, at 10 s or on Undo. Tapping the action word meanwhile does its job. A new change replaces the line
+- **Longer answers** (over one line) move the whole action word aside until the words go or he touches them
+- Lists end on a whole row above the words. No fade
