@@ -254,7 +254,6 @@ enum LiveFeatures {
     static let all: [LiveFeature] = [
         deckChalk, deckBar, workoutBar, galleyRail, purseChart, watchWoodland, watchMeadow, purseLine, ticketRail,
         lookoutSky, mosaicHome, landingGlyph, tessSoul,
-        lookoutSky, mosaicHome, landingGlyph, tessSoul,
         lookoutHandover, wallHandover, watchHandover, thinking,
         tessGlint, tessRoundRobin, processSeam, inkDrops, groundSky, driftWash, soulBreath, doorway, tessConversation,
         exerciseStrip, workoutSetMarks, swapPanel, weatherWords, cookClock, nowBreath, planBlock, routineClock,
