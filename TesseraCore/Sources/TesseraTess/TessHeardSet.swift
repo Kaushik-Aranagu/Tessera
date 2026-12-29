@@ -241,6 +241,19 @@ public extension TessCaptureEngine {
         }
     }
 
+    /// A tap on "No": the ask goes, nothing is saved, and the line is the one a spoken no gets. An ask that has gone or
+    /// been replaced does nothing.
+    @discardableResult
+    func decline(_ ask: TessHeardSetAsk) -> TessCapture {
+        guard heardSet == ask else { return TessCapture(records: [], line: "", source: .none) }
+        heardSet = nil
+        return Self.heardSetDeclined
+    }
+
+    private static var heardSetDeclined: TessCapture {
+        TessCapture(records: [], line: "Say the set, like 80 × 8", source: .grammar, asking: .line)
+    }
+
     /// What he said while the ask was up. Nil when it is no answer: it is then read as usual, and the ask is gone.
     internal func answerHeardSet(_ phrase: String, context: TessContext) async -> TessCapture? {
         guard let ask = heardSet else { return nil }
@@ -256,7 +269,7 @@ public extension TessCaptureEngine {
             heardSet = ask
             return TessCapture(records: [], line: ask.line, source: .grammar, asking: .heardSet(ask))
         case .no?:
-            return TessCapture(records: [], line: "Say the set, like 80 × 8", source: .grammar, asking: .line)
+            return Self.heardSetDeclined
         case let .instead(rest)?:
             // "Yes, 848" heard the same way again is still a yes.
             if case let .askHeardSet(again)? = grammar.parse(rest, context: context), again.options == ask.options,
