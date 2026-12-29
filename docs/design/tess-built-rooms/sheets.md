@@ -739,3 +739,59 @@ Step 2 of the agent plan (`docs/ai/harness/control-center.md`): what Tess and he
 - Core: the run record and the live list of runs in the spec; a plain sentence for every tool, in both "reading" and "read" forms; stopping one expert while the others go on
 - Builder: `RoomVoice` (407) draws every name. One `matchedGeometryEffect` namespace for list and stage. `Everyone`, `OneExpert`, `OneRun`
 - Board: "Tess and her experts at work (409 to 412)", 16 scenes. Probe: `docs/design/boards/r66/ptm.js`
+
+## Sheet 413: talking in the workout
+
+The full-screen workout had no Tess, so he had to leave it to say "80 for 8". Now he touches the number and says it. The phone may be on the floor, his hands wet, the gym loud, so nothing here needs aim or a second look.
+
+**The idea: the board is what she hears.** There's no listening screen and no bubble. The number he says is written where the number already is, at 176 pt, and the plates on the bar follow it. If it's right on the board, it was heard right.
+
+**The bar (goes with #1506)**
+- The chalk outline of a bar becomes the Deck's barbell: same steel, same colored plates, same bend and springs, at about 0.7 size. The slate, the chalk type and everything else on sheet 327 stay
+- Starting a workout keeps the bar in the air. It moves from the Deck's slot down to its place on the board while the slate opens behind it (760 ms), and the words come after. That answers the open question in #1506
+- Dumbbells get one dumbbell that grows with the weight, "one in each hand". The cable stack stays as built
+- He lifts in kilograms, so plates are kilogram plates: 25 blue, 20 gold, 15 green, the rest gray
+
+**One easy touch**
+- **Everything from the lift's name down to the plates is one touch area** (402 by 380 pt). During a rest it is everything from "Rest" to the strokes (402 by 290). A knuckle is enough. Touching Tess does the same
+- Dragging the weight up or down still changes it. A finger that slides less than 14 pt counts as a touch, so a slippery one still talks. Touching the time no longer starts the next set; "Start now" and the swipe up do
+- "Touch the number and say it" stands under the number until he has done it three times
+- One light tap and "Listening" (blue). The number goes to a ghost, because it's about to be replaced. The action word is "Stop / listening". Tess looks at the number, and the bar bends a little with his voice
+- It listens until he has been quiet for 0.7 s, 8 s at most, and closes after 4 s of nothing. Never on by itself
+
+**What's heard**
+- His words come up in one line under the number (28 pt). As soon as a weight is understood it is written in the number's place and the plates slide; then the reps
+- Any part he leaves out is taken from the plan: "80 for 8", "just six", "same again", "80 for 8, that was hard"
+- In a loud gym, only a set, a yes or no, or one of the asks below does anything. Anything else: "Didn't catch that, touch again", and the planned set is back. Nothing is saved from noise
+
+**The set lands**
+- "Logged", one firm tap, the tick is drawn on that set, the bar takes the weight. After 0.5 s the board turns to the rest, as built
+- **The rest starts when he stopped talking**, not when the animation ends
+- **Undo** beside Tess, where the Undo ruling has it: "80 × 8", then "Undo" at 32 pt, touch area 110 by 76, 10 s. Undo puts him back on that set with his numbers still there. "Undo" said aloud works too
+
+**"80 for 8?"**
+- It is asked **on the rest board**. He has finished a set either way, so the rest starts at once. The time and strokes don't move, shrink or dim. The question takes the lower part, where "Then" and "How did it feel" are
+- "I heard 848, was it", then "80 for 8?" at 104 pt, then **Yes** bottom left (where Done is) and **No** beside Tess, both 66 pt, touch areas at least 130 by 112. Touching the set itself is also yes, and so is the swipe up
+- Two it could be: "I heard 2412, which was it", "20 for 12" and "24 for 12", 122 pt apart, and No ("neither"). The swipe up does nothing here, so he can't save the wrong one by habit
+- **No** listens again at once: "Say it again". No second touch. If he says "no, 85 for 8" that is saved
+- She keeps listening for 5 s after asking, so "yes" from the floor works
+- **Nothing is saved until he answers.** If he doesn't, the question stays through the rest, longer than the 60 s in the rooms. When the rest ends the board is back on that set with the heard numbers filled in and "Heard 80 for 8, not saved yet". Done saves it
+
+**Talking in the rest**
+- "Next one 85", "30 more seconds", "that was hard", "skip press", "start". His words come up under "Then", where "How did it feel" was. What changes is struck through and written beside it (345), with Undo
+- "What did I do last time": the answer stands in that same place for 9 s, one line, under 40 characters. A longer answer waits in Tess's layer
+- Finishing the workout by voice is always asked: "Finish now?", Yes and No
+
+**What's calm**
+- The time never moves, whatever is being said. No waveform, no pulsing, no spoken answers, no sounds. Tess only looks
+- Colors: white, gray, the board's blue, and the plates
+
+**For the rest**
+- Reduce Motion: the bar doesn't bend with his voice and plates are simply there; the tick, "Logged" and the turn to the rest are plain changes
+- Large text: the lines grow, the lifts list goes (as built), the numbers and answers stay as they are. The longest line still fits
+- VoiceOver: the area is one button, "Bench press, 80 kilograms for 8, set 2 of 3. Say your set", adjustable for weight. The question is read once, then Yes, No
+- Core: the workout screen needs the live words as they come and, as soon as each is known, the weight and the reps. `TessHeardSetAsk` as built, with its lifetime set by the screen (until the lift changes) and `focus` kept. A set said here is worked out on the phone and never waits for Claude
+- **Check on his phone: music.** Today's listener uses `.playAndRecord` with `.duckOthers` and `.defaultToSpeaker` and no Bluetooth option. From reading the code only, music in his headphones could drop, change quality or jump to the phone's speaker while she listens. Wanted: his music keeps playing in his headphones, at most a little quieter, and the phone's own microphone listens
+- Builder A: keep the screen awake while the workout is open and in front. I found that only in the cook page (`isIdleTimerDisabled`). `HeardSetWords` stays as it is for the rooms; here it's a second layout of the same ask. `PlateBar` becomes the #1506 drawing on the slate
+- Not in this sheet: hands-free listening through the whole workout, and the watch
+- Board: "Talking in the workout (413)", nine scenes. The board can't hear, so each scene plays made-up words when he touches it. Probe: `docs/design/boards/r66/pwo.js` (touch listens, a drag doesn't, landing and Undo, both questions, No asks again, an unanswered one isn't lost, noise saves nothing, touch sizes, no overlaps at normal and large text; paper, black, Reduce Motion)

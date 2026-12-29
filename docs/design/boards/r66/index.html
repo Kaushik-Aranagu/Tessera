@@ -4260,5 +4260,122 @@ SCREENS.tm_run={title:'',accent:'ink',tess:'',render(el,p){const R=RUNS[p.r||0],
  foot();window.__run={box,q,F,get und(){return und}}}};
 const LONG='I slept badly, my shoulder is a bit sore and there is a call at seven, so how did bench go last time, and what should I eat after if I only do half of it';
 MAP.push({app:'Tess and her experts at work (409 to 412)',state:'who is doing what, and Stop',screens:[['tm','Everyone, at rest',{}],['tm','Two at work',{live:1}],['tm','Stop one',{live:1,stop:'Galley'}],['tm','Stop everything',{live:1,stop:'all'}],['tm','The first day',{first:1}],['tm','Three helped, yesterday',{i:3}],['tm','A private room',{i:4}],['tm_one','The Deck: its work',{who:'Deck'}],['tm_one','What it knows',{who:'Deck',f:1}],['tm_one','What it may do',{who:'Deck',f:2}],['tm_one','The Deck, at work',{who:'Deck',live:1}],['tm_one','Tess herself',{who:'Tess'}],['tm_run','One piece of work',{r:0}],['tm_run','Part of it not done',{r:7,who:'Deck'}],['tm_run','A long question',{r:0,long:LONG}],['tm_run','The largest text',{r:0,long:LONG,big:1}]],note:'On “Two at work”, watch the names walk up to Tess, then swipe one away, or tap Stop. At rest, drag across the names beside her to go back through the day. Tap any name to open it.'});drawMap()}
+/* ================= 413: talking inside the full-screen workout.
+   Touch the big number (or anywhere above the plates) and say the set. The board is the form: the number he says is
+   written where the number is, the plates follow, and the set lands. During a rest the time stays put and everything
+   said happens under it. The bar is the Deck's barbell (#1506), here in kilograms, and it bends with his voice. */
+{const st=h('style');st.textContent=`
+.wt{background:#1c2123!important;color:rgb(238,239,234);--ck:rgb(238,239,234);--cq:rgba(214,217,210,.72);--ca:rgb(150,190,235);font-family:"Barlow Condensed",var(--sans);font-weight:600;overflow:hidden}
+.wt .sbar{color:var(--ck)}
+.wt canvas{position:absolute;left:0;top:0;pointer-events:none}
+.wt .x{position:absolute;white-space:nowrap;text-shadow:.6px .8px 0 rgba(238,239,234,.18);transition:opacity .2s;z-index:3}
+.wt .r{right:24px;text-align:right}.wt .l{left:24px}
+:where(.wt button.x){all:unset}
+.wt button.x{font-family:inherit;font-weight:600;border:0;background:none;padding:0;text-align:left;cursor:pointer;z-index:6;transition:none;text-shadow:.6px .8px 0 rgba(238,239,234,.18);-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+.wt .q{color:var(--cq)}.wt .b{color:var(--ca)!important}
+.wt .num{left:20px;top:166px;height:164px;font-size:176px;line-height:164px;display:flex;align-items:baseline;letter-spacing:-.01em;transition:color .22s}.wt .num i{font-style:normal;font-size:36px;color:var(--cq);margin:0 18px 0 6px}.wt .num b{font-weight:600;font-size:98px;color:var(--ca);transition:color .22s}
+.wt .gh{color:rgba(238,239,234,.2)!important}
+.wt .hd{left:24px;top:334px;font-size:28px;line-height:32px}
+.wt .ear{position:absolute;left:0;right:0;top:122px;height:380px;z-index:4;touch-action:none;cursor:pointer}
+.wt .vb{left:24px;top:744px;font-size:46px;line-height:56px;color:var(--ca);min-width:150px;height:96px}.wt .vb small{display:block;font-size:17px;line-height:20px;color:var(--cq)}
+.wt button.un{text-align:right;color:var(--cq)}.wt .un{right:96px;top:768px;text-align:right;height:76px;min-width:110px;font-size:22px;line-height:28px;color:var(--cq)}.wt .un b{display:block;font-size:32px;line-height:38px;font-weight:600;color:var(--ca)}
+.wt .op{left:24px;width:354px;color:var(--ck);font-size:104px;line-height:112px;height:120px;letter-spacing:-.01em}
+.wt .yn{font-size:66px;line-height:74px;height:112px;min-width:130px;top:732px}.wt .yn small{display:block;font-size:17px;line-height:20px;color:var(--cq)}
+.wt button.lf{text-align:right}.wt .lf{right:24px;font-size:20px;line-height:30px;height:30px;min-width:120px;color:var(--cq)}.wt .lf.on{color:var(--ca);font-size:24px}
+.wt .fe{font-size:44px;line-height:60px;height:64px;min-width:80px;top:624px;color:rgba(238,239,234,.72)}.wt .fe.on{color:var(--ca)}
+.wt .st{position:absolute;width:3.4px;height:44px;border-radius:2px;background:var(--ck);transform:rotate(5deg);transition:opacity .5s;z-index:3}
+.wt .band{position:absolute;top:120px;bottom:0;width:80px;left:-90px;background:linear-gradient(90deg,transparent,rgba(238,239,234,.09),transparent);z-index:5;pointer-events:none}
+.wt .ch{position:absolute;left:24px;top:556px;display:flex;gap:26px;font-size:28px;line-height:34px;z-index:3;white-space:nowrap}.wt .ch span{color:rgba(214,217,210,.5)}.wt .ch .on{color:var(--ca)}.wt .ch .dn{color:var(--ck)}.wt .ch svg{width:17px;height:20px;margin-left:5px;vertical-align:-1px;fill:none;stroke:var(--ck);stroke-width:2.6;stroke-linecap:round}
+.wt.big .hd{font-size:31px}.wt.big .q{font-size:24px!important}.wt.big .un{font-size:27px!important}.wt.big .vb{font-size:44px}.wt.big .vb small{font-size:24px;line-height:26px}.wt.big .un{font-size:27px}.wt.big .un b{font-size:38px}.wt.big .fe{font-size:50px}
+`;document.head.appendChild(st);
+const PK=[25,20,15,10,5,2.5,1.25],SZ={25:[112,16],20:[106,14],15:[92,12],10:[74,10],5:[56,8],2.5:[42,6],1.25:[34,5]},PC={25:'#6C9BE0',20:'#D3A54A',15:'#6FA07A',10:'#A8A297',5:'#C9C2B5',2.5:'#E0D9CC',1.25:'#EDE8DE'};
+const side=(w)=>{let r=(w-20)/2,o=[];for(const p of PK)while(r>=p-.01){o.push(p);r-=p}return o};
+const sideT=w=>{const s=side(w);return s.length?'each side '+s.join(' + '):'just the bar'};
+let SLATE=null;const slate=()=>{if(SLATE)return SLATE;const c=SLATE=document.createElement('canvas');c.width=402;c.height=874;const b=c.getContext('2d'),im=b.createImageData(402,874),d=im.data;for(let y=0;y<874;y++)for(let x=0;x<402;x++){const n=vnoise(x*.025,y*.025)*.5+vnoise(x*.09,y*.09)*.3+vnoise(x*.4,y*.4)*.2,lt=Math.max(0,1-Math.hypot(x-120,y-260)/620)*.14,k=(y*402+x)*4,A=[30,35,37],B=[19,22,24];for(let j=0;j<3;j++)d[k+j]=Math.round(B[j]+(A[j]-B[j])*n+lt*90+noise(x,y)*7);d[k+3]=255}b.putImageData(im,0,0);return c};
+const TK='<svg viewBox="0 0 17 20"><path d="M1 11l6 7L16 2"/></svg>';
+/* what he says in each scene: words as they come, what each one fills in, and what it means */
+const SAY={set:{w:['eighty','for','eight'],f:{0:{w:80},2:{r:8}},a:'log'},
+ run:{w:['848'],f:{},a:'ask',o:[[80,8]]},two:{w:['2412'],f:{},a:'ask',o:[[20,12],[24,12]]},
+ six:{w:['just','six,','that','was','hard'],f:{1:{r:6}},a:'log',felt:'Hard'},
+ none:{w:[],f:{},a:'none'},next:{w:['next','one','eighty','five'],f:{},a:'next',to:85},
+ last:{w:['what','did','I','do','last','time'],f:{},a:'tell',t:'80 for 8, 8 and 7, last Tuesday'}};
+SCREENS.wt={title:'Push A',accent:'ink',tess:'',render(el,p){el.classList.add('wt');if(p.big)el.classList.add('big');const T=[];let gone=false;const later=(f,ms)=>{const t=setTimeout(()=>{if(!gone)f()},ms);T.push(t);return t};
+ const L=[{k:'Bench',n:'Bench press',kind:'bar',w:80,sets:3,r:8,rest:150},{k:'Press',n:'Overhead press',kind:'bar',w:45,sets:3,r:6,rest:120},{k:'Dumbbells',n:'Dumbbell press',kind:'db',w:24,sets:3,r:12,rest:90},{k:'Row',n:'Barbell row',kind:'bar',w:70,sets:3,r:10,rest:90}];
+ L.forEach(l=>{l.plan=Array.from({length:l.sets},()=>({w:l.w,r:l.r}));l.done=[]});if(p.li!==2)L[0].done.push({w:80,r:8});
+ const S={li:p.li||0,ph:'lift',ear:'off',rest:0,of:0,ask:null,cur:null,used:0,feel:null,last:null};let und=null,say=p.say||'set',iv=0,ut=0;
+ const bg=h('canvas');bg.width=402;bg.height=874;bg.getContext('2d').drawImage(slate(),0,0);el.insertBefore(bg,el.firstChild);
+ const cv=h('canvas');cv.width=804;cv.height=440;cv.style.cssText='width:402px;height:220px;top:320px;z-index:2';el.appendChild(cv);const g=cv.getContext('2d');g.scale(2,2);
+ const X=(c,t,s,tag)=>{const e=h(tag||'div','x '+c,t);if(s)e.style.cssText=s;el.appendChild(e);return e};
+ const ttl=X('l b','Push A','top:68px;font-size:36px;line-height:42px','button');ttl.onclick=()=>back();ttl.style.minHeight='44px';
+ X('r','12:40','top:52px;font-size:24px;line-height:28px');X('r q','done about 7:22','top:78px;font-size:17px;line-height:20px');X('r q','hold to finish','top:98px;font-size:17px;line-height:20px');
+ const nm=X('l','','top:126px;font-size:31px;line-height:38px'),sn=X('r q','','top:130px;font-size:22px;line-height:32px'),num=X('num',''),hd=X('hd',''),pl=X('l q','','top:504px;font-size:24px;line-height:30px'),ch=h('div','ch'),i1=X('l q','','top:612px;font-size:22px;line-height:28px'),i2=X('l q','','top:640px;font-size:22px;line-height:28px');el.appendChild(ch);
+ const box=h('div');el.appendChild(box);const ear=h('div','ear');ear.setAttribute('role','button');ear.setAttribute('aria-label','Say your set');el.appendChild(ear);
+ const l=()=>L[S.li],nx=()=>{const q=l();if(q.done.length<q.sets)return [q,q.plan[q.done.length]];const m=L.find(z=>z.done.length<z.sets);return m?[m,m.plan[m.done.length]]:null};
+ const mm=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+ /* the bar */
+ const B={ps:[],bend:0,v:0,to:0,lv:0,dy:0,key:''};
+ const load=w=>{const s=l().kind==='bar'?side(w):[],key=s.join();if(key===B.key)return;B.key=key;const live=B.ps.filter(q=>!q.g);let k=0;while(k<s.length&&k<live.length&&live[k].p===s[k])k++;live.slice(k).forEach(q=>{q.g=1;q.to=130;q.v=240});s.slice(k).forEach((q,j)=>B.ps.push({p:q,x:RM?0:120+j*40,v:0,to:0,g:0}));B.v+=60};
+ let raf=0,lt=performance.now(),idle=0;const draw=()=>{const n=performance.now(),dt=Math.min(.033,(n-lt)/1000);lt=n;let mv=0;
+  B.v+=(-210*(B.bend-B.to)-7.5*B.v)*dt;B.bend+=B.v*dt;if(RM){B.bend=B.to;B.v=0}if(Math.abs(B.v)>.4||Math.abs(B.bend-B.to)>.1)mv=1;
+  B.ps.forEach(q=>{const k=150,d=17;q.v+=(-k*(q.x-q.to)-d*q.v)*dt;q.x+=q.v*dt;if(Math.abs(q.v)>1||Math.abs(q.x-q.to)>.4)mv=1;if(RM)q.x=q.to});B.ps=B.ps.filter(q=>!(q.g&&(q.x>108||RM)));
+  g.clearRect(0,0,402,220);if(S.ph==='lift'){const w=(S.cur&&S.cur.w)||0,s0=l().kind==='bar'?Math.pow((w-20)/160,1)*9:0,sag=s0+B.bend,cy=108+B.dy;
+   if(l().kind==='bar'){const y=x=>cy+sag*Math.pow(Math.abs(x-201)/177,2.1)-sag*.22,ln=(wd,c,o)=>{g.strokeStyle=c;g.lineWidth=wd;g.beginPath();for(let x=-14;x<=416;x+=10)g.lineTo(x,y(x)+o);g.stroke()};ln(7,'#7B8085',0);ln(2,'#D2D5D8',-1.6);ln(1.2,'#4A4D52',3);
+    g.strokeStyle='#4A4D52';g.lineWidth=.7;g.beginPath();for(const s of [-1,1])for(let q=0;q<13;q++){const x=201+s*(30+q*3.4);g.moveTo(x-1.4,y(x)-3);g.lineTo(x+1.4,y(x)+3)}g.stroke();
+    for(const s of [-1,1]){let at=0;const cx=201+s*96;g.save();g.translate(cx,y(cx));g.rotate(s*sag*.0052);g.fillStyle='#7B8085';g.fillRect(s>0?-5:-3,-11,8,22);g.fillRect(s>0?0:-120,-5.5,120,11);g.fillStyle='#D2D5D8';g.fillRect(s>0?0:-120,-3.6,120,2);
+     B.ps.forEach(q=>{const [hh,ww]=SZ[q.p],px=(at+Math.max(-1.5,q.x))*s,a=q.g?1-q.x/110:1.6-q.x/110;if(!q.g)at+=ww+1.8;if(a<=0)return;const x0=s>0?px+5:px-5-ww;g.globalAlpha=Math.min(1,a);g.fillStyle=PC[q.p];g.beginPath();g.roundRect(x0,-hh/2,ww,hh,Math.min(5,ww*.32));g.fill();g.fillStyle='rgba(255,255,255,.28)';g.fillRect(x0+ww*.2,-hh/2+4,Math.max(1,ww*.13),hh-8);g.fillStyle='rgba(0,0,0,.26)';g.fillRect(x0+ww*.72,-hh/2+4,ww*.16,hh-8);g.globalAlpha=1});g.restore()}}
+   else{const hh=58+w*.9,ww=34+w*.5,yy=cy+sag*.4;g.fillStyle='#7B8085';g.fillRect(150,yy-7,102,14);g.fillStyle='#D2D5D8';g.fillRect(150,yy-5,102,2.4);for(const s of [-1,1]){const x0=s>0?246:156-ww;g.fillStyle='#A8A297';g.beginPath();g.roundRect(x0,yy-hh/2,ww,hh,10);g.fill();g.fillStyle='rgba(255,255,255,.22)';g.fillRect(x0+6,yy-hh/2+8,3,hh-16);g.fillStyle='rgba(0,0,0,.24)';g.fillRect(x0+ww-10,yy-hh/2+8,5,hh-16)}}}
+  if(S.ear==='hear'&&!RM){B.to=B.lv*9;mv=1}else B.to=0;idle=mv?0:idle+1;raf=gone||idle>4?0:requestAnimationFrame(draw)};const wake=()=>{idle=0;if(!raf){lt=performance.now();raf=requestAnimationFrame(draw)}};
+ const setNum=(w,r,gw,gr)=>{num.innerHTML='<span'+(gw?' class="gh"':'')+'>'+w+'</span><i>kg</i><b'+(gr?' class="gh"':'')+'>× '+r+'</b>';const f=String(w).length>4?126:String(w).length>3?146:176;num.style.fontSize=f+'px'};
+ const show=(a,on)=>a.forEach(e=>e.style.display=on?'':'none');
+ const btn=(c,t,s,f)=>{const b=h('button','x '+c,t);if(s)b.style.cssText=s;b.onclick=e=>{e.stopPropagation();f()};box.appendChild(b);return b};
+ const txt=(c,t,s)=>{const e=h('div','x '+c,t);if(s)e.style.cssText=s;box.appendChild(e);return e};
+ const undoB=()=>{if(!und)return;btn('un',und.t+'<b>Undo</b>','',()=>{const f=und.f;und=null;clearTimeout(ut);f();paint()}).setAttribute('aria-label',und.t+', undo')};
+ const undo=(t,f)=>{und={t,f};clearTimeout(ut);ut=later(()=>{und=null;paint()},10000)};
+ const paint=()=>{box.innerHTML='';const q=l(),d=q.done.length,lift=S.ph==='lift',c=S.cur||(S.cur={...(q.plan[d]||q.plan[q.sets-1])});
+  show([num,pl,ch,i1,i2,sn,cv],lift);nm.textContent=lift?q.n:'Rest';nm.style.color=lift?'':'var(--cq)';ear.style.height=lift?'380px':'290px';
+  if(lift){sn.textContent='set '+(d+1)+' of '+q.sets;const hearing=S.ear==='hear';setNum(c.w,c.r,hearing&&!c.sw,hearing&&!c.sr);load(c.w);pl.textContent=q.kind==='bar'?sideT(c.w):'one in each hand';
+   hd.textContent=S.words!=null?(S.words||'Listening'):S.miss?S.miss:S.used<3?'Touch the number and say it':'';hd.style.color=S.words?'var(--ck)':S.words===''?'var(--ca)':'var(--cq)';
+   ch.innerHTML=q.plan.map((z,j)=>j<d?'<span class="dn">'+q.done[j].w+' × '+q.done[j].r+TK+'</span>':'<span class="'+(j===d?'on':'')+'">'+z.w+' × '+z.r+'</span>').join('');
+   i1.textContent=S.tell||'Last time '+q.w+' × '+q.r;i1.style.color=S.tell?'var(--ck)':'';i2.textContent=S.tell?'':'Estimated max '+Math.round(c.w*(1+c.r/30));
+   if(!p.big)L.forEach((z,j)=>{const b=btn('lf'+(j===S.li?' on':''),z.k,'top:'+(612+j*30)+'px',()=>{if(S.ear==='hear')stop();S.li=j;S.cur=null;S.miss=S.tell=null;paint()})});
+   if(S.ear==='hear')btn('vb','Stop<small>listening</small>','',stop);else btn('vb','Done<small>set '+(d+1)+', swipe up</small>','',()=>log(c.w,c.r));undoB();wake();return}
+  hd.textContent='';/* the rest: the time never moves, whatever is being said */
+  txt('l','<span class="rt">'+mm(S.rest)+'</span>','left:20px;top:160px;font-size:184px;line-height:176px;letter-spacing:-.01em');const n=Math.ceil(S.rest/10),N=Math.ceil(S.of/10);for(let k=0;k<N;k++){const s=h('div','st');s.style.cssText='left:'+(28+k*20+Math.floor(k/5)*10)+'px;top:356px;opacity:'+(k<n?.9:.1);box.appendChild(s)}
+  if(S.ask){const A=S.ask,two=A.o.length>1;txt('l q','I heard '+A.h+(two?', which was it':', was it'),'top:444px;font-size:26px;line-height:32px');
+   A.o.forEach((o,j)=>{const b=btn('op',o[0]+' for '+o[1]+(two?'':'?'),'top:'+(two?484+j*122:510)+'px',()=>yes(o));const L1=(o[0]+' for '+o[1]).length;if(L1>8)b.style.fontSize=(104*8/L1)+'px'});
+   if(!two)btn('yn l b','Yes<small>or say it</small>','',()=>yes(A.o[0]));const no=btn('yn','No<small>'+(two?'neither':'say it again')+'</small>','right:96px;text-align:right;color:var(--ck)',()=>{S.ask=null;S.again=1;say='set';hear()});if(two)txt('l q','touch the one<br>you did','top:762px;font-size:24px;line-height:28px');return}
+  if(S.again){txt('l q',S.words?'':'Say it again','top:444px;font-size:26px;line-height:32px');txt('l',S.words||'','top:510px;font-size:76px;line-height:96px');btn('vb','Stop<small>listening</small>','',stop);return}
+  const v=nx();if(v){txt('l','Then '+v[0].n.toLowerCase(),'top:432px;font-size:30px;line-height:36px');txt('l',(S.fix?'<s style="opacity:.5;text-decoration-thickness:2.4px">'+S.fix+'</s> <span class="b">'+v[1].w+' kg × '+v[1].r+'</span>':v[1].w+' kg × '+v[1].r),'top:468px;font-size:30px;line-height:36px');txt('l q',v[0].kind==='bar'?sideT(v[1].w):'one in each hand','top:504px;font-size:24px;line-height:30px')}
+  if(S.ear==='hear'||S.words)txt('l'+(S.words?'':' b'),S.words||'Listening','top:626px;font-size:40px;line-height:56px');
+  else if(S.miss||S.tell)txt('l',S.miss||S.tell,'top:626px;font-size:30px;line-height:56px');
+  else{txt('l q','How did it feel','top:590px;font-size:24px;line-height:30px');let x=24;['Easy','Right','Hard'].forEach(f=>{const b=btn('fe'+(S.feel===f?' on':''),f,'left:'+x+'px',()=>{feel(f);paint()});x+=b.offsetWidth+26})}
+  if(S.ear==='hear')btn('vb','Stop<small>listening</small>','',stop);else btn('vb','Start now<small>swipe up</small>','',endRest);undoB()};
+ const wipe=()=>{if(RM)return;const b=h('div','band');el.appendChild(b);b.animate([{transform:'none'},{transform:'translateX(560px)'}],{duration:460,easing:'ease-in-out'}).onfinish=()=>b.remove();[nm,num,ch].concat([...box.children]).forEach(e=>e.animate&&e.animate([{opacity:0},{opacity:1}],{duration:260,delay:80,fill:'backwards'}))};
+ const rest=(s,of)=>{S.ph='rest';S.of=of;S.rest=s;clearInterval(iv);iv=setInterval(()=>{if(gone)return clearInterval(iv);S.rest--;if(S.rest<=0)return endRest();const t=box.querySelector('.rt');if(t)t.textContent=mm(S.rest);const n=Math.ceil(S.rest/10);box.querySelectorAll('.st').forEach((e,k)=>e.style.opacity=k<n?.9:.1)},1000)};
+ const endRest=()=>{clearInterval(iv);const A=S.ask;S.ask=null;S.again=0;S.ph='lift';S.fix=S.f0=null;S.feel=null;S.miss=S.tell=null;S.cur=null;if(A){S.cur={w:A.o[0][0],r:A.o[0][1]};S.miss='Heard '+A.o[0].join(' for ')+', not saved yet'}else if(l().done.length>=l().sets){const j=L.findIndex(z=>z.done.length<z.sets);if(j>=0)S.li=j}B.key='';B.ps=[];paint();wipe()};
+ const save=(w,r)=>{const q=l();q.done.push({w,r});if(q.plan[q.done.length-1])q.plan[q.done.length-1]={w,r};const li=S.li;undo(w+' × '+r,()=>{L[li].done.pop();if(S.f0){for(let j=S.f0.k;j<S.f0.l.sets;j++)S.f0.l.plan[j]={...S.f0.l.plan[j],w:S.f0.w};S.f0=null}S.fix=null;S.li=li;S.ph='lift';S.cur={w,r};S.feel=null;S.miss='Taken back';clearInterval(iv);B.key='';B.ps=[]});try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}};
+ /* logged: the set is ticked where it stands, the bar takes the weight, then the board turns to the rest */
+ const log=(w,r,felt)=>{if(S.ear==='land')return;S.used++;S.ear='land';S.words=null;S.miss=S.tell=null;S.cur={w,r};save(w,r);const q=l(),vb=box.querySelector('.vb');if(vb)vb.innerHTML='Done<small>resting next</small>';setNum(w,r);load(w);hd.innerHTML='Logged';hd.style.color='var(--ck)';ch.innerHTML=q.plan.map((z,j)=>j<q.done.length?'<span class="dn">'+q.done[j].w+' × '+q.done[j].r+TK+'</span>':'<span>'+z.w+' × '+z.r+'</span>').join('');const t=ch.querySelectorAll('.dn');const pa=t[t.length-1].querySelector('path');if(!RM)pa.animate([{strokeDasharray:40,strokeDashoffset:40},{strokeDasharray:40,strokeDashoffset:0}],{duration:260,fill:'backwards'});B.v+=150;wake();tessLook(num,900);
+  later(()=>{S.ear='off';S.feel=null;rest(q.rest-1,q.rest);if(felt)feel(felt);paint();wipe()},RM?500:900)};
+ const feel=f=>{const v=nx();if(S.f0){const z=S.f0;for(let j=z.k;j<z.l.sets;j++)z.l.plan[j]={...z.l.plan[j],w:z.w};S.fix=null;S.f0=null}S.feel=f;const z=l(),k=z.done.length;if(f!=='Right'&&k<z.sets&&v&&v[0]===z){const w=v[1].w,d=(z.kind==='bar'?2.5:2)*(f==='Easy'?1:-1);S.f0={l:z,k,w};for(let j=k;j<z.sets;j++)z.plan[j]={...z.plan[j],w:w+d};S.fix=w}};
+ const yes=o=>{S.ask=null;S.used++;save(o[0],o[1]);paint();tessLook('you',900)};
+ let ht=[];const stop=()=>{ht.forEach(clearTimeout);ht=[];S.ear='off';S.words=null;S.again=0;S.cur=null;paint()};
+ const hear=()=>{if(S.ear==='hear')return stop();if(S.ear==='land')return;if(S.ask){S.ask=null;S.again=1;say='set'}const Y=SAY[say]||SAY.set,q=l();S.ear='hear';S.words='';S.miss=S.tell=null;S.cur=S.ph==='lift'?{w:q.plan[Math.min(q.done.length,q.sets-1)].w,r:q.plan[Math.min(q.done.length,q.sets-1)].r}:S.cur;paint();tessLook(S.ph==='lift'?num:'you',6000);try{navigator.vibrate&&navigator.vibrate(5)}catch(_){}
+  const H=(f,ms)=>ht.push(later(f,ms));let t=900;if(Y.w.length)Y.w.forEach((w,i)=>{H(()=>{S.words=(S.words?S.words+' ':'')+w;B.lv=1;H(()=>B.lv=.25,180);const F=Y.f[i];if(F){if(F.w){S.cur.w=F.w;S.cur.sw=1}if(F.r){S.cur.r=F.r;S.cur.sr=1;S.cur.sw=1}}paint()},t);t+=360});else t=p.fast?1200:4200;
+  H(()=>{ht=[];S.ear='off';const again=S.again;S.again=0;const heard=S.words;S.words=null;
+   if(Y.a==='log'){const c=S.cur;if(again){const o=[80,8];yes(o);return}if(S.ph==='rest'){paint();return}return log(c.w,c.r,Y.felt)}
+   if(Y.a==='ask'){S.ask={h:heard,o:Y.o};S.cur=null;if(S.ph==='lift')rest(q.rest-1,q.rest);paint();wipe();tessLook('you',2600);return}
+   if(Y.a==='next'){const v=nx(),was=v[1].w,z=v[0],k=z.done.length;for(let j=k;j<z.sets;j++)z.plan[j]={...z.plan[j],w:Y.to};S.fix=was;undo('Next '+Y.to,()=>{for(let j=k;j<z.sets;j++)z.plan[j]={...z.plan[j],w:was};S.fix=null});paint();return}
+   if(Y.a==='tell'){S.tell=Y.t;S.cur=null;paint();later(()=>{S.tell=null;paint()},9000);return}
+   S.miss=S.ph==='lift'?'Didn’t catch that, touch again':'Didn’t catch that';S.cur=null;paint();later(()=>{if(S.miss){S.miss=null;paint()}},6000)},t+700)};
+ /* touches: a touch talks, a drag up or down changes the weight, a swipe up below does the action */
+ {let a=null;ear.onpointerdown=e=>{a={x:e.clientX,y:e.clientY,n:0,m:0};ear.setPointerCapture(e.pointerId)};ear.onpointermove=e=>{if(!a||S.ph!=='lift'||S.ear!=='off')return;const dy=(e.clientY-a.y)/K;if(!a.m&&Math.abs(dy)>14)a.m=1;if(a.m){const n=Math.round(-dy/16);if(n!==a.n){const s=l().kind==='bar'?2.5:2;S.cur.w=Math.max(l().kind==='bar'?20:2,S.cur.w+(n-a.n)*s);a.n=n;paint()}}};ear.onpointerup=()=>{const m=a&&a.m;a=null;if(!m)hear()}}
+ el.addEventListener('pointerdown',e=>{el._y=e.clientY;el._t=e.target});el.addEventListener('pointerup',e=>{if(el._t!==ear&&el._y!=null&&(el._y-e.clientY)/K>60){const b=box.querySelector('.vb,.yn.b');b&&b.click()}el._y=null});
+ if(p.rest){L[0].done.push({w:80,r:8});rest(112,150);S.used=1}
+ paint();if(p.grow&&!RM){later(()=>{el.style.transition='none';[...stage.children].forEach(c=>{if(c!==el)c.style.visibility='hidden'})},0);el.style.setProperty('background','var(--p-bg)','important');bg.animate([{clipPath:'inset(196px 24px 496px 24px)',opacity:0},{clipPath:'inset(196px 24px 496px 24px)',opacity:0,offset:.18},{clipPath:'inset(0)',opacity:1}],{duration:760,easing:'cubic-bezier(.22,.9,.24,1)',fill:'backwards'});cv.animate([{transform:'translateY(-120px) scale(1.18)'},{transform:'none'}],{duration:760,easing:'cubic-bezier(.22,.9,.24,1)',fill:'backwards'});[...el.querySelectorAll('.x,.ch')].forEach(e=>e.animate([{opacity:0},{opacity:1}],{duration:240,delay:460,fill:'backwards'}))}
+ if(p.auto)later(hear,p.auto);window.__wt={S,L,hear,stop,endRest,get und(){return und}};
+ return ()=>{gone=true;cancelAnimationFrame(raf);clearInterval(iv);T.forEach(clearTimeout);tessLook(null)}}};
+MAP.push({app:'Talking in the workout (413)',state:'touch the number and say it',screens:[['wt','Say a set, touch the number',{say:'set'}],['wt','“848” was heard',{say:'run',auto:900}],['wt','It could be two sets',{say:'two',li:2,auto:900}],['wt','Fewer, and it was hard',{say:'six',auto:900}],['wt','Talk in the rest',{say:'next',rest:1,auto:900}],['wt','Ask in the rest',{say:'last',rest:1,auto:900}],['wt','Too noisy',{say:'none',auto:900}],['wt','The bar becomes the board',{say:'set',grow:1}],['wt','Large text',{say:'run',big:1,auto:900}]]});
+}
 })();
 </script>
