@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import TesseraCore
 import TesseraTess
 
 /// One room speaking for itself (sheet 407; docs/ai/harness/direct-talk.md): what the screen shows while he talks to
@@ -124,7 +125,7 @@ final class RoomTalk {
     /// The word that rests beside Tess while the next thing he says still goes to that room. In the room itself its
     /// title is that word already.
     var followWord: String? {
-        guard phase == .rest, let followed, followed.room == room, !Self.hearsItself(room),
+        guard phase == .rest, let followed, followed.room == room, !Self.hearsItself(followed.room ?? ""),
               followed.title.lowercased() != room else { return nil }
         return followed.title
     }
