@@ -154,7 +154,7 @@ public enum TrackedKind {
 
     /// A rough singular, only ever used to compare two names: both sides go through it, so "watch" and "watches" meet
     /// at "watch", and "headache" and "headaches" at "headach".
-    nonisolated static func singular(_ name: String) -> String {
+    public nonisolated static func singular(_ name: String) -> String {
         var word = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if word.hasSuffix("ies"), word.count > 4 {
             return word.dropLast(3) + "y"

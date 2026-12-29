@@ -35,8 +35,7 @@ extension TessTools {
         return Tool(
             name: "startTracking",
             description: "Start keeping track of a new kind of thing he names. It makes the kind, its room and anything "
-                + "he already told you, in one go. Only for something none of his kinds and none of the app's rooms "
-                + "already keeps",
+                + "he already told you, in one go. For anything none of his kinds keeps yet",
             input: .object([
                 ("kind", .string("One of them, singular, e.g. Coffee, Plant or Film")),
                 ("title", .string("The room's title, e.g. Coffee, Plants or Films")),

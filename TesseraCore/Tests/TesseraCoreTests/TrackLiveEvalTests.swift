@@ -144,6 +144,15 @@ enum TrackEvalCorpus {
         new("Keep track of passports and library cards, when each one expires", "Card", .things,
             [field("Expires", .date)], needs: [.date]),
 
+        new("Keep track of the tools my neighbors borrow and who has what", "Borrowed tool", .things,
+            [field("Who", .text)], needs: [.text]),
+        new("Every time I practice Spanish, note how long", "Spanish practice", .entries,
+            [field("Minutes", .number, unit: "min", reads: .total)], needs: [.number]),
+        new("Shows I've started, and whether I finished them", "Show", .things, [field("Finished", .bool)],
+            needs: [.bool]),
+        new("Track what I pay the piano teacher", "Piano lesson", .entries,
+            [field("Paid", .number, unit: "dollars", reads: .total)], needs: [.number], isPrivate: true),
+
         new("Track my rent payments", "Rent payment", .entries, [field("Amount", .number, unit: "dollars", reads: .total)],
             needs: [.number], isPrivate: true),
         new("I want to keep track of my headaches", "Headache", .entries, [field("How bad", .text)], needs: [],
@@ -178,6 +187,11 @@ enum TrackEvalCorpus {
              shows: ["where"], hides: ["kind"]),
         keep("Can you rename cups to mugs?", "Coffee", rename: [["field": "Cups", "name": "Mugs"]], shows: ["mugs"],
              hides: ["cups"]),
+        keep("Add a rating to each coffee", "Coffee", add: [field("Rating", .number)], shows: ["rating"]),
+        keep("On my plants, note the pot size and stop keeping the water every", "Plant", add: [field("Pot size", .text)],
+             out: ["Water every"], shows: ["pot"], hides: ["water every"]),
+        said("Save my grandmother's soup recipe", "Recipes go in the Galley", names: ["Galley"]),
+        said("Does my orchid need water today?", "I can't see that from here, open Plants to check"),
         said("What can you keep track of?", "I can keep anything you name, like books you lend"),
         said("How do I take something out?", "Say what to leave out, like stop asking what kind of coffee"),
         said("What do you know about my plants?", "You have a fern and an orchid"),
@@ -365,7 +379,7 @@ struct TrackLiveEvalTests {
 
     @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
         let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
-        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 36)
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 44)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
             #expect(row.calls.count == 1 && row.calls.first?.stop == "end_turn" && row.calls.first?.failure == nil)

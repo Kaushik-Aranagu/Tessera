@@ -439,6 +439,62 @@ struct TrackingJobTests {
         }
     }
 
+    @Test func sheNeverSaysSomethingIsKeptThatIsNot() async {
+        #expect(RoomJob.claimsWhatIsNotKept("The app already keeps books you lend", in: store))
+        #expect(RoomJob.claimsWhatIsNotKept("You already have that", in: store))
+        #expect(!RoomJob.claimsWhatIsNotKept("Recipes are already kept in the Galley", in: store))
+        #expect(!RoomJob.claimsWhatIsNotKept("I can keep anything you name", in: store))
+        let raw = BrainEvent.assistant([Data(#"{"type":"text","text":"no"}"#.utf8)])
+        let claim = BrainEvent.text("The app already keeps your coffee")
+        // Told it isn't so, she makes it.
+        let (made, brain) = await run("Track my coffee", [[claim, raw], [use("1", "startTracking", Self.coffee)]])
+        guard case .tracking = made else {
+            Issue.record("\(made)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 2)
+        // Now it is so, and the same words are true.
+        let (now, _) = await run("Track my coffee", [[claim, raw]])
+        guard case .said = now else {
+            Issue.record("\(now)")
+            return
+        }
+        // Said twice when it isn't so, it is still never shown.
+        let tea = BrainEvent.text("The app already keeps your tea")
+        let (twice, _) = await run("Track my tea", [[tea, raw], [tea, raw]])
+        guard case .noAnswer = twice else {
+            Issue.record("\(twice)")
+            return
+        }
+    }
+
+    @Test func aChangeInTwoCallsIsOneChange() async throws {
+        try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
+            TrackedField(name: "Cups", kind: .number, reads: .total), TrackedField(name: "Kind", kind: .text),
+        ]), by: .tess)
+        let add = #"""
+        {"kind":"Coffee","add":[{"name":"Where","kind":"text","unit":"","options":[],"reads":"none","word":""}],
+         "out":[],"back":[],"rename":[]}
+        """#
+        let out = #"{"kind":"Coffee","add":[],"out":["Kind"],"back":[],"rename":[]}"#
+        let (result, _) = await run("Keep where, and drop the kind",
+                                    [[use("1", "changeKeeps", add), use("2", "changeKeeps", out)]])
+        guard case let .keeping(record, _) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        let book = RoomBook(store: store, classes: engine.classes)
+        let bind = RoomBind(store: store, classes: engine.classes)
+        func names() throws -> Set<String> {
+            let room = try #require(book.room(named: "Coffee"))
+            let pages = try #require(TrackedPages(book.document(of: room), bind: bind))
+            return Set(pages.keeps.filter { !$0.isOut }.map(\.name))
+        }
+        #expect(try names() == ["Cups", "When", "Where"])
+        engine.undo(record)
+        #expect(try names() == ["Cups", "Kind", "When"])
+    }
+
     @Test func onlyClearlyTheSameWordIsTheChoiceHeHas() {
         let has = ["Flat white", "Latte", "Cappuccino", "Café crème", "Espresso", "Matcha", "Angel", "Dessert"]
         for (said, choice) in [("flat-white", "Flat white"), ("flatwhite", "Flat white"), ("LATTES", "Latte"),

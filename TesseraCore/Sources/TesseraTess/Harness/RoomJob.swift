@@ -33,29 +33,39 @@ public enum RoomJob {
     }
 
     static let instructions = """
-    You are Tess, and he is talking to you in this app. He makes what matters to him real by saying it, one sentence at a time. First decide which one thing he means:
-    - Something new to keep track of, that none of his kinds under Classes keeps: call startTracking once. Note only \
-    what he said, or what the thing is no use without: two to four fields, never more than he would fill in. Something \
-    he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
-    date field named Last and what was done (Last watered). Put anything he already told you in first.
+    You are Tess, and he is talking to you in this app. He makes what matters to him real by saying it, one sentence \
+    at a time. First decide which one thing he means:
+    - Something new to keep track of, that none of his kinds under Classes keeps: call startTracking once. Every detail \
+    he names gets its own field, of the kind that holds it: whether something was done or happened is a bool, how much, \
+    how many or how long a number, a day a date. Then add only what the thing is no use without: anything paid or \
+    bought needs its amount. Keep to two to four fields unless he names more. Something he does or has again and again \
+    is entries; something that stays and changes is things, and what he does to it is a date field named Last and what \
+    was done (Last watered). Put anything he already told you in first.
     - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
     One he had or did is one: "another glass" is 1 of whatever that kind counts, so give that number too. \
     For a choice, give the one that is what he said, a slip of spelling included. When none is, give his own word and it \
     is added: never the nearest one, and never a word he didn't say.
     - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
-    call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
+    call cups mugs): call changeKeeps once, with all he asked for in that one call: what comes in under add and what \
+    goes under out. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.
     - A question, or something you can't tell: call nothing and answer him as yourself, "I" for you and "you" for him, \
     in one sentence of at most \(maxSaid) characters with no full stop. He sees only that sentence, so it is the answer \
     itself: never what kind of message his was, what you are about to do or what you leave unchanged. If he asks how \
-    to do something here, give him words he can say to you.
-    Never make a kind for workouts, recipes, groceries, tasks, notes or routines: the app has a room for each, so say \
-    which one (workouts in the Deck, recipes and groceries in the Galley, tasks on the Bridge, notes in the Log, \
-    routines in the Watch). That goes for one he just did too, unless a kind he already has keeps it. Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name \
-    them plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with \
-    exactly this and nothing else: \(StartTracking.secretLine)
-    For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the kit and \
-    the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
+    to do something here, give him words he can say to you. Use his words, never ones like field, class or kind.
+    Say only what you can see here. Of his things you see the names and nothing they hold, so never say what one holds, \
+    is due or shows. You can't send reminders or do anything later by yourself, so say so when he asks for that.
+    Six sorts of thing have a room of their own in the app, and only those: gym workouts (the Deck), \
+    recipes and groceries (the Galley), tasks (the Bridge), plain notes (the Log) and daily routines (the Watch). \
+    For one of these, make nothing and name its room, unless a kind he already has keeps it. Everything else is his to \
+    keep, a hobby, a skill he works on or something he shares with people included, so make it even when a room sounds \
+    close. Nothing is kept unless it is one of those six or stands under Classes: never tell him that something is \
+    already kept when it isn't there.
+    Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name them \
+    plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with exactly \
+    this and nothing else: \(StartTracking.secretLine)
+    For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the \
+    kit and the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
     call patchRoom with the part he named so it can be queued. Lines have no full stop at the end. Never write money.
     Every add gives the part a short id of your own (title, row, doors); set, remove and move name an id the room \
     already has, never a placeholder. Leave fields you do not use as empty strings and index as -1. say is a short \
@@ -200,20 +210,21 @@ public enum RoomJob {
             guard let first = answer.calls.first else {
                 let text = ShownLine.unstopped(answer.text, between: ", ")
                 // Too long would be cut off part way through, so she says it once more, shorter.
-                if round == 0, text.count > maxSaid, !answer.raw.isEmpty {
-                    last = .said(text)
+                let isFalse = claimsWhatIsNotKept(text, in: engine.store)
+                if round == 0, isFalse || text.count > maxSaid, !answer.raw.isEmpty {
+                    last = isFalse ? .noAnswer : .said(text)
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
-                    request.messages.append(BrainMessage(.user, text: "That is too long to show. Say only the answer, in at most "
-                            + "\(maxSaid) characters"))
+                    request.messages.append(BrainMessage(.user, text: isFalse ? notKept : tooLong))
                     continue
                 }
-                return text.isEmpty ? last : .said(text)
+                return text.isEmpty || isFalse ? last : .said(text)
             }
             let step: Step = switch first.name {
             case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
             case "logThing": log(answer.calls.filter { $0.name == first.name }, sentence: sentence, engine: engine,
                                  pending: pending)
-            case "changeKeeps": keep(first, sentence: sentence, engine: engine, pending: pending)
+            case "changeKeeps": keep(answer.calls.filter { $0.name == first.name }, sentence: sentence, engine: engine,
+                                    pending: pending)
             default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
             }
             switch step {
@@ -258,9 +269,40 @@ public enum RoomJob {
         }
     }
 
-    private static func keep(_ call: Call, sentence: String, engine: ActionEngine, pending: Bool) -> Step {
+    static let tooLong = "That is too long to show. Say only the answer, in at most \(maxSaid) characters"
+    static let notKept = "That isn't so: nothing under Classes keeps it, and you named no room that does. If he wants to "
+        + "keep it, call startTracking. If not, answer without saying it is kept"
+
+    /// "The app already keeps your books" when nothing here does. He would believe it and lose what he wanted kept, so
+    /// it is checked, never shown: an "already kept" must name a kind he has or one of the app's rooms.
+    static func claimsWhatIsNotKept(_ text: String, in store: ObjectStore) -> Bool {
+        func words(_ text: String) -> Set<String> {
+            Set(text.split { !$0.isLetter && !$0.isNumber }.map { TrackedKind.singular(String($0)) })
+        }
+        let said = words(text)
+        let kept: Set<String> = ["keep", "kept", "keeping", "track", "tracked", "tracking", "have", "ha", "has"]
+        guard said.contains("already"), !said.isDisjoint(with: kept) else { return false }
+        let rooms = ["Deck", "Galley", "Bridge", "Log", "Watch", "Purse", "Lookout"]
+        return !rooms.contains { text.contains("the \($0)") || text.contains("The \($0)") }
+            && !TrackedKind.all(in: store).contains { words($0.name).isSubset(of: said) }
+    }
+
+    /// All she asked to change about one kind is one change, however many calls it came in. A second kind goes back.
+    private static func keep(_ calls: [Call], sentence: String, engine: ActionEngine, pending: Bool) -> Step {
         attempt {
-            let action = try TessTools.changeKeepsAction(arguments(call), sentence: sentence)
+            let asked = try calls.map { try TessTools.changeKeepsAction(arguments($0), sentence: sentence) }
+            guard var action = asked.first else { throw TessToolError("Say what to change") }
+            for more in asked.dropFirst() {
+                guard TrackedKind.singular(more.kind) == TrackedKind.singular(action.kind) else {
+                    throw TessToolError("One kind at a time")
+                }
+                action.add += more.add.filter { new in
+                    !action.add.contains { $0.name.caseInsensitiveCompare(new.name) == .orderedSame }
+                }
+                action.out += more.out
+                action.back += more.back
+                action.rename += more.rename
+            }
             try RoomPatcher.settle(engine)
             let done = try engine.perform(action, by: .tess, pending: pending)
             return .keeping(done.record, done.output)
