@@ -92,6 +92,7 @@ private struct MastheadLines: View {
     private static let place = RoomMasthead.place
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.askMove) private var askMove
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .body) private var hisLine: CGFloat = 20
     @ScaledMetric(relativeTo: .body) private var itsLine: CGFloat = 26
@@ -163,6 +164,7 @@ private struct MastheadLines: View {
                 let words = talk.heard.split(separator: " ").map(String.init)
                 RoomWords(words: words, released: words.count, font: Theme.voice(size: 21).weight(.light),
                           color: Theme.Colors.ink, lineHeight: itsLine)
+                    .saysAsk(.masthead)
                     .transition(.identity)
             } else {
                 Text(talk.question)
@@ -177,6 +179,8 @@ private struct MastheadLines: View {
                             : .offset(y: 24).combined(with: .scale(scale: 1.4, anchor: .topLeading)),
                         removal: .identity
                     ))
+                    // On its way up from the foot, where it waited.
+                    .opacity(askMove?.hidesQuestion == true ? 0 : 1)
                 RoomWords(words: talk.words, released: talk.released, font: Theme.voice(size: 21).weight(.medium),
                           color: talk.phase == .passed ? Theme.Colors.inkSecondary : RoomTalk.color(talk.title),
                           lineHeight: itsLine)

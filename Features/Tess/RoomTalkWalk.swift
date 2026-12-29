@@ -1,5 +1,6 @@
 #if DEBUG
     import SwiftUI
+    import TesseraCore
     import TesseraTess
 
     /// `-talkWalk <scene>`: sheet 407's scenes, played with scripted words so they can be recorded with no key, no
@@ -13,10 +14,14 @@
     /// - off: Claude can't be reached
     /// - nokey: there is no key
     /// - long: a change with a line too long for the foot, and its Undo
+    /// - several: two sets and a note are really logged into the demo store, a third can't be; Undo takes all back
+    /// - many: the same with six exercises, so the line names the first ones and counts the rest
     /// - leave: he goes back to Home in the middle of an answer
     /// - home: asked from Home, in Tess's layer, then its word rests beside her
     /// - change: asked on a door page, with the Undo line a change gets; nothing is really changed
     /// - homehand: the same, passed to Tess
+    /// - burst, burststop, homeburst, homeagain, homeagainundo: two things said quickly (`AskLineWalk`)
+    /// - homedone, homeundo, backundo: a change's line with Undo beside her on Home (`UndoWalk`)
     @MainActor
     enum RoomTalkWalk {
         static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
@@ -30,7 +35,9 @@
                 for _ in 0 ..< 40 where !stage.layerOn {
                     await wait(0.25)
                 }
-                stage.tessTapped()
+                if !scene.hasPrefix("homeagain"), !UndoWalk.plays(scene) {
+                    stage.tessTapped()
+                }
                 await wait(2)
             } else {
                 enter("deck")
@@ -40,6 +47,12 @@
                                             on: model.tessScreen.read?())
                     await wait(2.5)
                 }
+            }
+            if UndoWalk.plays(scene) {
+                return await UndoWalk.play(scene, model, stage: stage)
+            }
+            if AskLineWalk.plays(scene) {
+                return await AskLineWalk.play(scene, model, stage: stage)
             }
             let question = switch scene {
             case "hand", "homehand": "what should I cook tonight"
@@ -91,6 +104,14 @@
                 Tessera.TessVoice.shared.say(line, takeBack: {
                     Tessera.TessVoice.shared.say("Deck, taken back")
                 })
+            case "several", "many":
+                await wait(1.4)
+                await answer(scene == "many" ? "All six are in" : "Bench, squat and your note are in", talk)
+                let done = change(scene == "many" ? ["Bench Press", "Back Squat", "Barbell Row", "Deadlift",
+                                                     "Overhead Press", "Lat Pulldown"] : ["Bench Press", "Back Squat"],
+                                  note: scene == "several", model)
+                _ = model.land(TessCapture(records: done, line: "", source: .claude))
+                model.sayChange(done, refused: scene == "several" ? ["zercher squat"] : [], by: TessSpeaker(.training))
             case "leave":
                 await wait(1.4)
                 Task { await answer(
@@ -118,6 +139,20 @@
                     await wait(5)
                     stage.closeTess()
                 }
+            }
+        }
+
+        /// Real changes, made with the Deck's own tools in the demo store, as ghosts that dry like any other.
+        private static func change(_ exercises: [String], note: Bool, _ model: AppModel) -> [OpRecord] {
+            var calls: [(String, [String: Any])] = exercises.map {
+                ("logSet", ["exercise": $0, "weight": 80, "reps": 8, "sets": 1, "unit": "kg"])
+            }
+            if note {
+                calls.append(("createNote", ["body": "New grip on the bar"]))
+            }
+            return calls.flatMap { name, arguments in
+                guard let data = try? JSONSerialization.data(withJSONObject: arguments) else { return [OpRecord]() }
+                return (try? TessTools.run(name, arguments: data, engine: model.engine, now: AppClock.now)) ?? []
             }
         }
 

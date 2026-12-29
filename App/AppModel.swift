@@ -289,7 +289,7 @@ final class AppModel {
     /// The capture just committed, for the Undo in the Ask Tess bar (about 4 s).
     private(set) var lastCapture: OpRecord?
     /// Every record the last capture committed (one phrase can log several sets); Undo reverts them all.
-    @ObservationIgnored private var lastCaptures: [OpRecord] = []
+    @ObservationIgnored private(set) var lastCaptures: [OpRecord] = []
     /// Captured ids, so the delayed timers never touch a record that is gone (a reset context, a discard).
     @ObservationIgnored private var pendingCaptureID: UUID?
     @ObservationIgnored private var lastCaptureID: UUID?
@@ -322,21 +322,36 @@ final class AppModel {
 
     /// Ask Tess: the grammar or on-device model turns the phrase into pending actions (ghost rows), which dry after
     /// `captureDryTime` unless tapped or dropped. Returns Tess's one line.
+    /// Said while an earlier one is still going, it waits its turn (`asked`).
     func ask(_ said: String) async -> String {
+        await asked(said).line
+    }
+
+    /// Each ask that landed, for the Undo that comes back.
+    @ObservationIgnored var landedAsks: [LandedAsk] = []
+
+    /// `to` is who it is said to, from where he was when he said it, and `map` the screen as it was then.
+    func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?,
+             into facts: AskFacts) async -> String
+    {
         commitCapture()
-        tessSaved = TessLive.Saved()
-        let to = addressee(said)
+        let rises = askMove.risesNext
+        askMove.risesNext = nil
         let phrase = to?.expert == nil ? said : to?.text ?? said
         if let to, to.expert == nil, to.text.isEmpty, !said.isEmpty {
             backToTess()
-            roomTalk.close()
+            restRoomTalk()
             lastAnswerSource = nil
             return "I'm here"
         }
         if let to {
             beginRoomTalk(said, to: to)
+            if let rises, to.expert != nil, roomTalk.site == .room {
+                askMove.rises(said, inset: rises, smallLine: Tessera.TessVoice.shared.foot.smallLine)
+            }
         }
-        let talk = roomTalk.turn
+        // Set only when this ask is the room's own; nil leaves a room that is still at an earlier one alone.
+        let talk = to?.expert == nil ? nil : roomTalk.turn
         #if DEBUG
             // `-askingClaudeDemo` (simulator only, for recordings): the line shows for 3 s as if a request had left,
             // through the same flag Core's willSend sets. Nothing is sent; no key is involved.
@@ -349,7 +364,7 @@ final class AppModel {
         if let name = OpenByName.asked(phrase), let room = MadeRooms(engine: engine).named(name),
            tessScreen.openMade?(room.id) == true
         {
-            roomTalk.close()
+            putAway(talk)
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""
@@ -357,13 +372,13 @@ final class AppModel {
         // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
         // Said to another room by name ("ask the Deck ..."), it goes there.
         if to?.expert == nil, tessScreen.hear?(phrase) == true {
-            roomTalk.close()
+            putAway(talk)
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""
         }
         if !phrase.isEmpty, let routed = routedWrite(phrase) {
-            roomTalk.close()
+            putAway(talk)
             lastAnswerSource = nil
             return routed
         } // Write anywhere (135 part 5)
@@ -375,23 +390,30 @@ final class AppModel {
         {
             if let to, to.expert != nil {
                 lastAnswerSource = .claude
-                return await landRoom(to, turn: talk)
+                facts.source = .claude
+                return await landRoom(to, turn: talk ?? roomTalk.turn, map: map, into: facts)
             }
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
+            if let place, await !live.run.line.turn(place) {
+                return ""
+            }
+            commitCapture()
             isAskingClaude = asksClaude
-            let map = tessScreen.read?()
-            result = await live.capture(phrase, frame: map?.frame)
-            tessSaved = live.lastSaved
-            tessScreen.answer(live.lastShell, on: map)
+            let answer = await live.ask(RoomAddress(expert: nil, text: phrase), frame: map?.frame)
+            result = TessCapture(records: answer.records, line: answer.line, source: .claude)
+            facts.take(answer)
+            tessScreen.answer(answer.shell, on: map)
         }
-        isAskingClaude = false
-        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer. A room he has
-        // spoken to since keeps its talk.
-        if roomTalk.turn == talk {
-            roomTalk.close()
+        // While an earlier ask is still with Claude, its line stays.
+        if place?.isRunning ?? true || tessLive?.run.line.places.contains(where: \.isRunning) != true {
+            isAskingClaude = false
         }
+        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer. A room still at an
+        // earlier ask keeps its words.
+        putAway(talk)
         lastAnswerSource = result.source
+        facts.source = result.source
         return land(result)
     }
 
@@ -422,10 +444,10 @@ final class AppModel {
     @ObservationIgnored var tessLive: TessLive?
     /// What Tess knows about the screen he is on, and how her view changes play on it (`TessScreenMap`).
     @ObservationIgnored let tessScreen = TessScreen()
-    /// Which lines of the last ask the engine already saved in the conversation; her layer saves the rest.
-    @ObservationIgnored var tessSaved = TessLive.Saved()
     /// The room he is talking to, and what it is saying (sheet 407).
     let roomTalk = RoomTalk()
+    /// His own words going to where they wait, and up again.
+    let askMove = AskMove()
 
     /// The open set-count ask ("2 × 10: 2 sets, or 2 kg?"), if the last phrase raised one.
     var pendingSetAsk: TessSetCountAsk? {
@@ -459,6 +481,7 @@ final class AppModel {
             if let earlier = pendingCapture, !pending.contains(where: { $0.id == earlier.id }) {
                 commitCapture()
             }
+            landed(pending)
             pendingCaptures = pending
             pendingCapture = first
             let id = first.id
@@ -526,6 +549,23 @@ final class AppModel {
         lastCaptureID = nil
         session?.refreshAfterExternalWrite()
         touch()
+    }
+
+    /// Undo for everything a talk changed, whether it is still drying or already kept. Returns what couldn't be taken
+    /// back whole.
+    func takeBack(all records: [OpRecord]) -> [OpRecord] {
+        let ids = Set(records.map(\.id))
+        let left = engine.takeBack(all: records)
+        // The ghosts and the bar's own Undo let go of them; both skip what is already undone.
+        if let pendingCapture, ids.contains(pendingCapture.id) {
+            discardCapture()
+        }
+        if let lastCapture, ids.contains(lastCapture.id) {
+            undoLastCapture()
+        }
+        session?.refreshAfterExternalWrite()
+        touch()
+        return left
     }
 
     /// Tess's one-liners from the last tidy (e.g. a workout wrapped up overnight).
@@ -906,7 +946,7 @@ extension AppModel {
             return
         }
         claudeFlags.cancelAsking()
-        tessLive?.cancel()
+        stopAsk()
     }
 }
 

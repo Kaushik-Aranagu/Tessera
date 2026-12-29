@@ -38,7 +38,10 @@ struct UndoFootLine: View {
             // The 10 minutes pass with the clock, so the line is looked at again every half minute.
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 let _ = model.revision
-                if let entry = UndoLog.latest(engine: model.engine, now: AppClock.now) {
+                // While Tess's own line has the Undo, one is enough.
+                if TessVoice.shared.note?.canUndo != true,
+                   let entry = UndoLog.latest(engine: model.engine, now: AppClock.now)
+                {
                     foot(entry)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }

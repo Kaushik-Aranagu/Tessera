@@ -11,6 +11,8 @@ public enum TessRunEvent: Sendable, Equatable {
     case words(String)
     /// A pending row a tool made (an op id).
     case ghost(UUID)
+    /// The changes asked for that couldn't be made, in a few words each: the whole list so far, so the last one wins.
+    case refused([String])
     /// The run was stopped after it had changed something, and what it changed was taken back: `whole` when all of it
     /// was. A terminal event follows.
     case tookBack(whole: Bool)

@@ -63,6 +63,8 @@ public final class TessRun {
     /// that failed saves the question and not the phone's line; a key-shaped ask saves neither.
     final class SavedTurns: @unchecked Sendable {
         var kept = Set<TessConversation.Role>()
+        /// He stopped it, or what he said next did: Claude had no part in its ending.
+        var wasStopped = false
     }
 
     /// What an ask and every expert it asked have changed so far, in order, noted the moment each change is made: a
@@ -112,6 +114,16 @@ public final class TessRun {
     /// The last reply's message exactly as the API sent it, for a sitting to go on from.
     private(set) var lastWords: [BrainContent] = []
     private var current: Active?
+    /// Everything he said that isn't finished, in order.
+    public let line: AskLine
+    /// The work of an ask that was stopped: the next one starts once it has really ended, so no two share what a run
+    /// keeps.
+    private var stopping: Task<Void, Never>?
+    /// An ask is with the phone's model or Claude right now.
+    public var isAsking: Bool {
+        current.map { !$0.done } ?? false
+    }
+
     /// The changes of the ask in flight; an expert's run shares those of the ask it works for.
     var changes: RunChanges?
     /// The memory slice for the run in flight, built on its first recall or path read.
@@ -155,13 +167,14 @@ public final class TessRun {
     private var lastWarm: [BrainID: Date] = [:]
 
     public init(door: Door, engine: ActionEngine, conversation: TessConversation, trace: RunTrace? = nil,
-                runs: TessRunStore = TessRunStore())
+                runs: TessRunStore = TessRunStore(), line: AskLine = AskLine())
     {
         self.door = door
         self.engine = engine
         self.conversation = conversation
         self.trace = trace ?? door.trace
         self.runs = runs
+        self.line = line
     }
 
     /// What the ask just started writes to the conversation; it fills as the run goes.
@@ -222,19 +235,16 @@ public final class TessRun {
             return subscribe(active)
         }
         if let old = current, !old.done {
-            old.task?.cancel()
-            // Never without a word: whoever shows the old ask says that it wasn't finished, and by its own words.
-            let whole = takeBack(old)
-            if let whole {
-                emit(.tookBack(whole: whole), old)
-            }
-            emit(.replaced, old)
-            emit(.failed(Self.replacedLine(old.text, whole: whole)), old)
+            // The app lines its asks up (`AskLine`), so this is for whoever doesn't.
+            replace { Self.replacedLine(old.text, whole: $0) }
         }
         let active = Active(text: text, to: to, startedAt: now())
         current = active
         let stream = subscribe(active)
+        let before = stopping
+        stopping = nil
         active.task = Task { [weak self] in
+            await before?.value
             await self?.execute(active, about: about, context: context)
         }
         return stream
@@ -246,7 +256,9 @@ public final class TessRun {
     @discardableResult
     public func cancel() -> Bool? {
         guard let active = current, !active.done else { return nil }
+        active.saved.wasStopped = true
         active.task?.cancel()
+        stopping = active.task
         let whole = takeBack(active)
         if let whole {
             emit(.tookBack(whole: whole), active)
@@ -255,11 +267,31 @@ public final class TessRun {
         return whole
     }
 
+    /// Stops the ask in flight because of what he said next. Never without a word: whoever shows it says that it wasn't
+    /// finished, and by its own words. False when there is none.
+    @discardableResult
+    func replace(line: (_ whole: Bool?) -> String) -> Bool {
+        guard let old = current, !old.done else { return false }
+        old.saved.wasStopped = true
+        old.task?.cancel()
+        stopping = old.task
+        let whole = takeBack(old)
+        if let whole {
+            emit(.tookBack(whole: whole), old)
+        }
+        emit(.replaced, old)
+        emit(.failed(line(whole)), old)
+        return true
+    }
+
+    static func short(_ text: String) -> String {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.count > 40 ? words.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : words
+    }
+
     /// What he hears of an ask that another one stopped.
     public static func replacedLine(_ text: String, whole: Bool?) -> String {
-        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let short = words.count > 40 ? words.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : words
-        return "Didn't finish “\(short)”" + (whole == false ? ", and not all of it could be taken back"
+        "Didn't finish “\(short(text))”" + (whole == false ? ", and not all of it could be taken back"
             : ", say it again if you still want it")
     }
 
@@ -655,6 +687,7 @@ public final class TessRun {
     {
         var budget = TessTools.maxRecordsPerPhrase
         var pauses = 0
+        var refused = RefusedCalls()
         // The pack, and on a resume every block the earlier rounds were sent: a page read before the phone was
         // interrupted still counts.
         var read = RunProvenance(fragments: pack.fragments)
@@ -723,6 +756,9 @@ public final class TessRun {
                                                    onDevice: plan.ladder == [.appleOnDevice], budget: &budget,
                                                    runID: runID, sink: sink)
                         results[id] = result
+                        if refused.note(tool: name, input: input, round: state.round, failed: result.isError) {
+                            sink(.refused(refused.names))
+                        }
                         keepReading(&state)
                         state.doneToolIDs.append(id)
                         state.toolResults[id] = result.text
@@ -759,6 +795,9 @@ public final class TessRun {
                                            sink: sink)
                 }
                 results[use.id] = result
+                if refused.note(tool: use.name, input: use.input, round: state.round, failed: result.isError) {
+                    sink(.refused(refused.names))
+                }
                 keepReading(&state)
                 state.doneToolIDs.append(use.id)
                 state.toolResults[use.id] = result.text

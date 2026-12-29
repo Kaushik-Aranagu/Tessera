@@ -12,6 +12,8 @@ public final class TessLive {
     /// What an ask turned into: the ghost rows she made (pending, with Undo), her words, a view change the host plays.
     public struct Answer {
         public var records: [OpRecord] = []
+        /// The changes asked for that couldn't be made, in a few words each ("zercher squat").
+        public var refused: [String] = []
         /// It was stopped after it had changed something: whether all of that was taken back. Nil when it changed
         /// nothing.
         public var tookBack: Bool?
@@ -25,6 +27,8 @@ public final class TessLive {
         public var speaker: TessSpeaker = .tess
         /// Why, when it failed because of Claude (the key, the network, the cap); nil for anything else.
         public var failure: ClaudeFailure?
+        /// He stopped it, or what he said next did, so there is no failure of Claude's to look for.
+        public var wasStopped = false
         /// Which of its two lines the run saved in the conversation (`TessRun` is the one that saves an ask).
         public var saved = Saved()
     }
@@ -83,7 +87,9 @@ public final class TessLive {
                     asksClaude: asksClaude)
         let runs = TessRunStore(url: folder.map { $0.appendingPathComponent("tess-runs.json") })
         run = TessRun(door: door, engine: engine, conversation: TessConversation(store: store, classes: engine.classes),
-                      trace: trace, runs: runs)
+                      trace: trace, runs: runs,
+                      line: AskLine(url: store.context.url == nil ? nil
+                          : folder?.appendingPathComponent("tess-waiting.json")))
         // A store held only in memory (Sample data, a store that couldn't open) is not his: nothing learned from it is
         // written beside his.
         upkeep = TessUpkeep(engine: engine, trace: trace, folder: store.context.url == nil ? nil : folder)
@@ -147,7 +153,13 @@ public final class TessLive {
             case let .shell(intent): answer.shell.append(intent)
             case let .tookBack(whole): answer.tookBack = whole
             case .replaced: answer.replaced = true
-            case let .speaking(speaker): answer.speaker = speaker
+            case let .refused(names): answer.refused = names
+            case let .speaking(speaker):
+                if speaker.isTess, !answer.speaker.isTess {
+                    // The room passed it on: what it couldn't do is Tess's to do now.
+                    answer.refused = []
+                }
+                answer.speaker = speaker
             case let .finished(text): answer.line = text
             case let .failed(line):
                 answer.line = line
@@ -155,17 +167,22 @@ public final class TessLive {
             case .waiting, .words: break
             }
         }
-        if answer.failed {
+        answer.wasStopped = turns.wasStopped
+        if answer.failed, !answer.wasStopped {
+            // The trace's last call is this ask's only when the ask ran to its end.
             answer.failure = await failure()
         }
         answer.saved = Saved(question: turns.kept.contains(.user), reply: turns.kept.contains(.tess))
         lastSaved = answer.saved
         lastFailure = answer.failure
         lastShell = answer.shell
-        let wanted = Set(ghosts)
-        answer.records = engine.store.context.all(OpRecord.self)
-            .filter { wanted.contains($0.id) && $0.state != .undone }
-            .sorted { $0.createdAt < $1.createdAt }
+        // In the order they were made: the line names the first ones, and Undo goes from the last.
+        let order = Dictionary(
+            ghosts.enumerated().map { ($0.element, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        answer.records = engine.store.context.all(OpRecord.self).filter { order[$0.id] != nil && $0.state != .undone }
+            .sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
         return answer
     }
 

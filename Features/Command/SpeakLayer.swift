@@ -18,6 +18,7 @@ struct SpeakLayer: View {
                     .font(Theme.voice)
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .saysAsk(.ghost)
                 Rectangle()
                     .fill(Theme.Colors.tess)
                     .frame(height: 2.5)
@@ -47,6 +48,7 @@ struct SpeakLayer: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.2), value: listener.heard)
+                    .saysAsk(.heard)
                 // The listening bloom: the soul's pigments breathing with the mic. A tap on it ends the listen.
                 TessSoul(mode: .listening)
                     .scaleEffect(1.4 + listener.level * 0.15)

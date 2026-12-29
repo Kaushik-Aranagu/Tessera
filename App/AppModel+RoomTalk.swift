@@ -39,7 +39,7 @@ extension AppModel {
     /// He said something to a room: its title starts to think. Said to Tess instead, a room that was listening stops.
     func beginRoomTalk(_ said: String, to: RoomAddress) {
         guard let expert = to.expert else {
-            roomTalk.close()
+            restRoomTalk()
             return
         }
         roomTalk.isStill = UIAccessibility.isReduceMotionEnabled
@@ -53,88 +53,79 @@ extension AppModel {
     }
 
     /// Puts the words away. One still thinking is stopped first.
-    /// `forNext`: he didn't close it, he is saying something else, so he hears that this one wasn't finished.
-    /// Returns that line. Home's own layer shows it itself, since the line beside Tess is hidden under it.
-    @discardableResult
-    func closeRoomTalk(forNext: Bool = false) -> String? {
-        var line: String?
+    func closeRoomTalk() {
         if roomTalk.isBusy {
-            let whole = tessLive?.cancel()
-            if forNext {
-                roomTalk.told = roomTalk.turn
-                let unfinished = TessRun.replacedLine(roomTalk.question, whole: whole)
-                if !homeTessLayerActive {
-                    Tessera.TessVoice.shared.say(unfinished)
-                }
-                line = unfinished
-            }
+            tessLive?.cancel()
         }
         roomTalk.close()
-        return line
     }
 
-    func stopRoomTalk() {
-        let whole = tessLive?.cancel()
-        roomTalk.stop(nothingChanged: whole == true)
+    /// Something else is being said or answered: the words go, but a room still at it keeps its place.
+    func restRoomTalk() {
+        guard !roomTalk.isBusy else { return }
+        roomTalk.close()
     }
 
     /// "Again", with the same words.
     func askRoomAgain() {
         guard let to = roomTalk.address else { return }
         let question = roomTalk.question
-        let site = roomTalk.site
         Task {
-            roomTalk.ask(question, to: to, site: site)
-            let turn = roomTalk.turn
-            let line = await landRoom(to, turn: turn)
-            if !roomTalk.answered, !line.isEmpty {
-                Tessera.TessVoice.shared.say(line)
+            // The question holds its address already, or the room it was said in.
+            let answer = await asked(question, to: to)
+            if !answer.isQuiet, !answer.line.isEmpty, !roomTalk.answered {
+                Tessera.TessVoice.shared.say(answer.line)
             }
         }
     }
 
     /// Asks the room and lands what it changed. Returns the line someone still has to say: Tess's after a pass, or
     /// nothing when the room said its own.
-    func landRoom(_ to: RoomAddress, turn: Int) async -> String {
-        // He stopped it, or said something else to a room, while the phone's own grammar was still reading.
-        guard roomTalk.turn == turn, roomTalk.phase == .thinking else {
-            if roomTalk.turn != turn, roomTalk.told != turn, roomTalk.phase == .thinking {
-                Tessera.TessVoice.shared.say(TessRun.replacedLine(to.text, whole: nil))
-            }
-            return ""
-        }
-        let (result, speaker) = await askRoom(to)
+    func landRoom(_ to: RoomAddress, turn: Int, map: TessScreenMap?, into facts: AskFacts) async -> String {
+        // He stopped it while the phone's own grammar was still reading.
+        guard roomTalk.turn == turn, roomTalk.phase == .thinking else { return "" }
+        let (result, refused, speaker) = await askRoom(to, map: map, into: facts)
         let line = land(result)
         if roomTalk.answered || line.isEmpty {
-            sayChange(result.records, by: speaker)
+            sayChange(result.records, refused: refused, by: speaker)
         }
         return line
     }
 
-    func askRoom(_ to: RoomAddress) async -> (TessCapture, TessSpeaker) {
-        let nothing = (TessCapture(records: [], line: "", source: .claude), TessSpeaker.tess)
+    func askRoom(_ to: RoomAddress, map: TessScreenMap?,
+                 into facts: AskFacts) async -> (TessCapture, refused: [String], TessSpeaker)
+    {
+        let nothing = (TessCapture(records: [], line: "", source: .claude), refused: [String](), TessSpeaker.tess)
         guard let live = tessLive else { return nothing }
         let talk = roomTalk
         let turn = talk.turn
-        let map = tessScreen.read?()
-        talk.giveUp = { [weak live] in live?.cancel() }
+        var gaveUp = false
+        talk.giveUp = { [weak live] in
+            gaveUp = true
+            live?.cancel()
+        }
         let answer = await live.ask(to, frame: map?.frame) { event in
             if talk.turn == turn {
                 talk.receive(event)
             }
         }
-        tessSaved = answer.saved
+        facts.take(answer)
+        if gaveUp {
+            // After 12 s with no word Claude can't be reached, so what waits isn't tried either.
+            facts.failure = .timeout
+            facts.wasStopped = false
+        }
         guard talk.turn == turn else {
             // He put the words away before they ended: the answer stands, and nobody says it again.
             guard answer.failed else {
-                return (TessCapture(records: answer.records, line: "", source: .claude), answer.speaker)
+                return (TessCapture(records: answer.records, line: "", source: .claude), answer.refused, answer.speaker)
             }
             // He stopped it, or it gave up: a change it had started is not kept.
             let tookBack = answer.records.isEmpty ? answer.tookBack : engine.takeBack(all: answer.records).isEmpty
             // "Stopped, nothing changed" is already in its title's place.
             if answer.replaced {
                 Tessera.TessVoice.shared.say(answer.line)
-            } else if talk.told != turn, let tookBack, talk.phase == .stopped ? !tookBack : talk.phase == .rest {
+            } else if let tookBack, talk.phase == .stopped ? !tookBack : talk.phase == .rest {
                 sayStopped(whole: tookBack, by: to)
             }
             touch()
@@ -148,7 +139,9 @@ extension AppModel {
             sayStopped(whole: tookBack, by: to)
         }
         tessScreen.answer(answer.shell, on: map)
-        return (TessCapture(records: answer.records, line: answer.line, source: .claude), answer.speaker)
+        // With no answer and nothing changed, its own line already says that nothing was done.
+        let refused = answer.failed && answer.records.isEmpty ? [] : answer.refused
+        return (TessCapture(records: answer.records, line: answer.line, source: .claude), refused, answer.speaker)
     }
 
     /// It stopped after it had started a change.
@@ -157,25 +150,20 @@ extension AppModel {
         Tessera.TessVoice.shared.say(who + (whole ? " and taken back" : ", but not fully taken back"))
     }
 
-    /// A change made in a talk is the usual pending change; the one Undo line says who, then what. Tess needs no name.
-    private func sayChange(_ records: [OpRecord], by speaker: TessSpeaker) {
-        guard let first = records.first(where: { $0.state == .pending }) else { return }
-        let who = speaker.isTess ? "" : "\(speaker.title), "
-        let what = first.receipt ?? "changed"
-        let id = first.id
-        Tessera.TessVoice.shared.say(who + what, takeBack: { [weak self] in
+    /// The one line for what a talk changed: who, everything done (or the first ones and how many more), and what was
+    /// asked for and couldn't be done. Its Undo takes back all of it. Tess needs no name.
+    func sayChange(_ records: [OpRecord], refused: [String], by speaker: TessSpeaker) {
+        let done = records.filter { $0.state != .undone }
+        let who = speaker.isTess ? nil : speaker.title
+        guard let line = ChangeLine.line(who: who, records: done, refused: refused) else { return }
+        guard !done.isEmpty else {
+            Tessera.TessVoice.shared.say(line)
+            return
+        }
+        Tessera.TessVoice.shared.say(line, takeBack: { [weak self] in
             guard let self else { return }
-            if pendingCapture?.id == id {
-                discardCapture()
-            } else if lastCapture?.id == id {
-                undoLastCapture()
-            } else {
-                for record in records.reversed() {
-                    engine.undo(record)
-                }
-                touch()
-            }
-            Tessera.TessVoice.shared.say(speaker.isTess ? "Taken back" : who + "taken back")
+            let left = takeBack(all: done)
+            Tessera.TessVoice.shared.say(ChangeLine.takenBack(who: who, records: done, left: left))
         })
     }
 }

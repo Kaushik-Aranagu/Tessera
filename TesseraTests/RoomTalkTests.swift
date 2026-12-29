@@ -3,6 +3,7 @@ import Foundation
 import TesseraCore
 import TesseraTess
 import Testing
+import UIKit
 
 /// Sheet 407: what the screen shows while he talks to a room, from the engine's events alone.
 @MainActor
@@ -118,6 +119,31 @@ struct RoomTalkTests {
         #expect(talk.released == 5 && talk.phase == .said)
     }
 
+    /// One Undo for everything a talk changed, whether it is still drying (2 s) or already kept.
+    @Test(arguments: [false, true])
+    func undoTakesBackEveryChange(dried: Bool) throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        let calls: [(String, [String: Any])] = [
+            ("logSet", ["exercise": "Bench Press", "weight": 80, "reps": 8, "sets": 1, "unit": "kg"]),
+            ("logSet", ["exercise": "Back Squat", "weight": 100, "reps": 5, "sets": 1, "unit": "kg"]),
+            ("createNote", ["body": "New grip on the bar"]),
+        ]
+        let done = try calls.flatMap { name, arguments in
+            try TessTools.run(name, arguments: JSONSerialization.data(withJSONObject: arguments), engine: model.engine)
+        }
+        try #require(done.count == 3)
+        _ = model.land(TessCapture(records: done, line: "", source: .claude))
+        if dried {
+            model.commitCapture()
+        }
+        #expect(done.allSatisfy { $0.state == (dried ? .committed : .pending) })
+        #expect(model.takeBack(all: done).isEmpty)
+        #expect(done.allSatisfy { $0.state == .undone })
+        #expect(model.pendingCapture == nil && model.pendingCaptures.isEmpty && model.lastCapture == nil)
+    }
+
     /// Two answers land within the drying time. The same sentence sent twice brings the same change: it goes on drying
     /// and a swipe still drops it. Another sentence's change settles the first.
     @Test(arguments: [true, false])
@@ -136,4 +162,69 @@ struct RoomTalkTests {
         model.discardCapture()
         #expect(made[same ? 0 : 1].state == .undone && model.pendingCapture == nil)
     }
+
+    /// What waits or was held is the foot's action word, before the room's own.
+    @Test func aWaitingAskIsTheFootsSmallLine() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let live = TessLive(engine: model.engine, keys: EmptyKeychain(), asksClaude: { false })
+        model.tessLive = live
+        func words(_ content: SlotContent?) -> String? {
+            guard case let .action(steps, _) = content?.payload, let step = steps.first else { return nil }
+            return "\(step.verb) \(step.object)"
+        }
+        #expect(model.askFoot(in: "deck") == nil)
+        let first = try #require(live.run.lineUp("note the size too"))
+        try #require(await live.run.line.turn(first))
+        _ = live.run.lineUp("Then move the gym to six")
+        #expect(words(model.askFoot(in: "deck")) == "Stop then move the gym to six")
+        _ = live.run.lineUp("add milk")
+        #expect(words(model.askFoot(in: "deck")) == "Stop then move the gym to six, and 1 more")
+        model.stopAsk()
+        #expect(words(model.askFoot(in: "deck")) == "Go on move the gym to six, and 1 more")
+        model.leaveOffer()
+        #expect(model.askFoot(in: "deck") == nil)
+        // After a restart it stands on Home.
+        live.run.line.reopened(with: ["move the gym to six"])
+        let foot = try #require(model.askFoot(in: BridgeRoomContent.room))
+        let shell = RootShellContent(rooms: [BridgeRoomContent.room: BridgeRoomContent()],
+                                     foot: (BridgeRoomContent.room, foot))
+        let screen = shell.screen(for: .landing(BridgeRoomContent.room), state: RoomState())
+        #expect(words(screen.slots[.actionWord]) == "Go on move the gym to six")
+        // Undo for a change just made comes first there; "Go on" is kept and comes after its 10 s.
+        guard Tier1b.undoIsOn else { return }
+        let task = try model.engine.perform(CreateTask(title: "Call the dentist"), by: .user)
+        #expect(model.askFoot(in: BridgeRoomContent.room) == nil && live.run.line.offer != nil)
+        task.record.createdAt = .now.addingTimeInterval(-11)
+        #expect(words(model.askFoot(in: BridgeRoomContent.room)) == "Go on move the gym to six")
+    }
+
+    @Test func hisWordsGoFromWhereHeSaidThem() async throws {
+        let move = AskMove()
+        let line = CGRect(x: 24, y: 800, width: 220, height: 18)
+        move.waits("add milk", id: UUID(), smallLine: line, joins: false, isReady: true)
+        #expect(move.flight == nil, "nothing on screen to come from")
+        move.stands(.field, at: CGRect(x: 28, y: 640, width: 300, height: 24))
+        move.stands(.live, at: CGRect(x: 28, y: 500, width: 300, height: 36))
+        move.left(.live)
+        let id = UUID()
+        move.waits("Then move the gym to six.", id: id, smallLine: line, joins: false, isReady: true)
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        #expect(move.flight?.text == "move the gym to six" && move.flight?.from.frame.minY == 500)
+        #expect(move.landing?.id == id && move.hidesSmallLine && !move.hidesQuestion)
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(move.flight == nil && move.landing == nil && !move.hidesSmallLine)
+    }
+}
+
+private struct EmptyKeychain: TessKeychain {
+    func read() -> String? {
+        nil
+    }
+
+    func save(_: String) -> Bool {
+        false
+    }
+
+    func delete() {}
 }

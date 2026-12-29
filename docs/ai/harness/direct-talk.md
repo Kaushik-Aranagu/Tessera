@@ -26,7 +26,27 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
 - As itself: its personality, a role for talking to him directly, its expertise pack (Training's was written in October
   and never sent until now), its notebook, its beliefs and its last episodes.
 - With its own tools and memory scope. Changes land as pending rows with Undo, like hers.
-- Stopping an ask, or starting another before it ends, takes back everything it had changed, also what an expert was
+- One line says everything it changed, from what really ran and not from its words (`ChangeLine`): "Deck, logged bench
+  press 1×8 at 80 kg, back squat 1×5 at 100 kg and noted, but moon hop not done". Over 120 characters it names the
+  first ones and counts the rest; what wasn't done always gets its words. A call that worked when made again isn't said
+  to have failed, and what it keeps for itself (`remember`, its notebook) isn't said when it fails. One Undo takes back
+  all of it, and says so if something couldn't be.
+- Several at once: what he says while an earlier ask is going waits in `AskLine` (one on `TessRun`), in order, and starts
+  once the one before has landed and been up for 2.5 s. What the phone does by itself never waits. Who it is for and the
+  screen it means are taken when he says it. The same words within 10 s are done once.
+  - Stop ends the one being done, takes its changes back, and holds the rest: "Go on" for 10 s.
+  - "No, make it eggs" or "no, seven" stands in for the one just before; "never mind the gym" takes out the one it
+    names. Only clear words count (`AskWords`): anything else waits, and Tess, who sees both, puts it right.
+  - A question of hers holds the line up to 20 s, so what he says next answers her.
+  - If Claude can't be reached the rest isn't tried: "Again, both, with the same words".
+  - What waits is kept in `tess-waiting.json` (this phone only, no key or secret word, never in a backup). After a
+    restart it is offered, never run, and it is gone the next day. Tests: `AskLineTests.swift`.
+  - On screen (`AskMove.swift`): his words go from where he said them to where they wait in 300 ms. In a room their turn
+    takes them back up to the title's place; in Tess's layer "Next," goes and the line stays. With Reduce Motion they are
+    simply there. After a restart "Go on" is at Home's foot until he touches it, asks something or opens a room;
+    the touch opens Tess's layer, where the answer comes. A change just made says so beside Tess with its Undo for
+    10 s, on Home as in the rooms, and both stand together.
+- Stopping an ask, or starting another past the line, takes back everything it had changed, also what an expert was
   still writing for Tess, with the expert's memory of it. Nothing is written and Claude isn't asked again after the
   stop. An ask that another one stopped is always named: "Didn't finish “add milk”, say it again if you still want
   it". After a stop the line is "Cancelled, nothing was changed" for Tess and "Stopped, nothing changed" in a room. A page an

@@ -90,6 +90,29 @@ struct TessLiveTests {
         #expect(await asking.value == "Cancelled")
     }
 
+    /// An older call timed out. The one he stops, or that a correction replaces, is not named after it.
+    @Test(arguments: [false, true])
+    func whatHeStopsIsNotBlamedOnAnOlderFailure(replaced: Bool) async throws {
+        let haiku = ScriptedBrain(.haiku, rounds: [[.text("slow")]])
+        haiku.delay = .seconds(30)
+        let tess = live(haiku)
+        await tess.door.trace.record(TraceSpan(kind: .brain, name: "tess", at: .now, totalMs: 9000,
+                                               outcome: "timeout", runID: UUID()))
+        let asking = Task { @MainActor () -> Bool in
+            let answer = await tess.ask("how many sets today")
+            return answer.failed && answer.wasStopped && answer.failure == nil
+        }
+        while haiku.streamCount == 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        if replaced {
+            #expect(tess.run.replace { _ in "Didn't finish" })
+        } else {
+            tess.cancel()
+        }
+        #expect(await asking.value && tess.lastFailure == nil)
+    }
+
     @Test func theViewChangesAnAnswerCalledForAreKeptForTheHost() async {
         let haiku = ScriptedBrain(.haiku, rounds: [[.text("Here.")]])
         let tess = live(haiku)

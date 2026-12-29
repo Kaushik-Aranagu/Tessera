@@ -34,7 +34,8 @@ public struct SetTarget: Hashable, Sendable {
 @MainActor
 public extension TrainingLedger {
     /// Next session's target for an exercise: from the rule when one applies, else last time's weight and reps,
-    /// else the bottom of the rep range with no weight. The increment snaps to what the gym can load.
+    /// else the bottom of the rep range with no weight. The increment snaps to what the gym can load. A weight he
+    /// picked on the slot wins over all of it, until the slot is lifted again.
     func nextTarget(for exercise: ClassDef, slot: ObjectRecord? = nil,
                     excludingWorkout excludedID: UUID? = nil, unit: MassUnit = .kilograms) -> SetTarget
     {
@@ -51,9 +52,22 @@ public extension TrainingLedger {
         let low = slot.flatMap { store.number("repMin", of: $0) }.map(Int.init) ?? rule.map(\.repMin) ?? classLow
         let high = slot.flatMap { store.number("repMax", of: $0) }.map(Int.init) ?? rule.map(\.repMax) ?? classHigh
 
-        guard let last = sessions(of: exercise, excludingWorkout: excludedID).first,
-              let top = last.sets.max(by: { $0.weight < $1.weight })
-        else { return SetTarget(weight: nil, reps: low, reason: "First time: start light, \(low) reps") }
+        let last = sessions(of: exercise, excludingWorkout: excludedID).first
+        let top = last?.sets.max { $0.weight < $1.weight }
+        if let slot, let picked = nextWeight(of: slot, excludingWorkout: excludedID) {
+            // More than last time starts at the bottom of the range; the same or less aims for one more rep.
+            var reps = low
+            if let last, let top, picked <= top.weight + 0.001 {
+                let fewest = last.sets.filter { $0.weight >= top.weight - 0.001 }.map { Int($0.reps.rounded()) }.min()
+                reps = max(min((fewest ?? low) + 1, high), low)
+            }
+            return SetTarget(weight: picked, reps: reps, reason: "The weight you picked")
+        }
+        guard let last, let top else { return SetTarget(
+            weight: nil,
+            reps: low,
+            reason: "First time: start light, \(low) reps"
+        ) }
 
         let working = last.sets.filter { $0.weight >= top.weight - 0.001 }
         let reps = working.map { Int($0.reps.rounded()) }
@@ -70,6 +84,18 @@ public extension TrainingLedger {
         let target = min((reps.min() ?? low) + 1, high)
         return SetTarget(weight: top.weight, reps: max(target, low),
                          reason: "Same weight; aim for \(max(target, low)) reps on every set")
+    }
+
+    /// The weight he picked for a slot's next workout, or nil: none picked, or the slot has been lifted since.
+    func nextWeight(of slot: ObjectRecord, excludingWorkout excludedID: UUID? = nil) -> Double? {
+        guard let weight = store.number("nextWeight", of: slot),
+              let pickedAt = store.value("nextWeightAt", of: slot)?.dateValue else { return nil }
+        let isLifted = store.backlinks(to: slot).contains { entry in
+            entry.parent?.id != excludedID && entry.orderedChildren.contains {
+                (store.value("loggedAt", of: $0)?.dateValue ?? $0.createdAt) >= pickedAt
+            }
+        }
+        return isLifted ? nil : weight
     }
 }
 

@@ -60,6 +60,7 @@ struct LandingActionWord: View {
     @State private var verbFrame: CGRect?
     @State private var owner = UUID()
     private let foot = TessVoice.shared.foot
+    @Environment(\.askMove) private var askMove
 
     private var objectGivesWay: Bool {
         Self.givesWay(objectFrame, to: foot.line)
@@ -166,11 +167,13 @@ struct LandingActionWord: View {
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                 verbFrame = $0
                 foot.act($0, color: accent, by: owner)
+                foot.smallLine = hasSmallLine
+                    ? CGRect(x: $0.minX, y: $0.maxY, width: Self.smallLineWidth, height: objectHeight) : nil
             }
             .onChange(of: accent) { _, now in foot.act(verbFrame, color: now, by: owner) }
             // The object stays through the first large sizes (the pair stacks up from the slot's foot). Past those the
             // verb stands alone (VoiceOver still reads both), so the foot never rises into the doors above it.
-            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot + Self.spare {
+            if !step.object.isEmpty, hasSmallLine {
                 Text(step.object)
                     .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
                     .foregroundStyle(Theme.Colors.inkSecondary)
@@ -182,9 +185,18 @@ struct LandingActionWord: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { objectFrame = $0 }
                     .opacity(objectGivesWay ? 0 : 1)
                     .tesseraAnimation(.easeOut(duration: 0.18), value: objectGivesWay)
+                    // His own words are on their way here: they are drawn once, by the move, until they land.
+                    .opacity(askMove?.hidesSmallLine == true ? 0 : 1)
             }
         }
     }
+
+    private var hasSmallLine: Bool {
+        verbHeight * 1.3 + objectHeight <= Self.slot + Self.spare
+    }
+
+    /// Clear of Tess and of what stands beside her.
+    private static let smallLineWidth: CGFloat = 220
 
     private func verb(_ text: String, color: Color) -> some View {
         Text(text)

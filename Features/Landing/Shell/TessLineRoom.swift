@@ -67,12 +67,14 @@ private struct LinesEndAboveTess: ViewModifier {
 struct WholeLines: TextRenderer {
     var from: CGFloat = -.infinity
     let limit: CGFloat
+    /// The letters' own height, so the space under a line never counts as part of it.
+    var letters: CGFloat = .infinity
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         for line in layout {
             let rect = line.typographicBounds.rect
             // Half a point is rounding, not a cut line.
-            if rect.minY >= from - 0.5, rect.maxY <= limit + 0.5 {
+            if rect.minY >= from - 0.5, rect.minY + min(rect.height, letters) <= limit + 0.5 {
                 context.draw(line)
             }
         }

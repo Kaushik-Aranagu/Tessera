@@ -87,6 +87,38 @@ final class TessVoice {
         leaving?.cancel()
         note = nil
     }
+
+    /// Undo under `note`, wherever it is drawn: takes back what the line says and says so.
+    func undo(_ note: Note, in model: AppModel, reduceMotion: Bool) {
+        if let record = note.undo {
+            _ = model.engine.undo(record)
+        }
+        note.takeBack?()
+        model.touch()
+        // UNDO says what it took back, thing first: "Tacos, taken back." (K36.2, Product 10:55). A take-back closure
+        // speaks its own line. The new line takes the old one's place; clearing first left both on screen for a
+        // moment.
+        if note.undo != nil, note.takeBack == nil {
+            say(UndoCopy.takenBack(after: note.text))
+        } else if self.note?.id == note.id {
+            withTesseraAnimation(reduceMotion: reduceMotion) { clear() }
+        }
+    }
+
+    /// Core's overnight lines (the 04:00 roll, a workout wrapped up while away) show once, beside her (late-night
+    /// #13). The empty wrap-up's UNDO brings the workout back (QA L2).
+    func sayOvernight(in model: AppModel) {
+        guard !model.processNotes.isEmpty else { return }
+        say(model.processNotes.joined(separator: " "), undo: model.processUndo)
+        model.processNotes = []
+        model.processUndo = nil
+    }
+}
+
+extension TessVoice.Note {
+    var canUndo: Bool {
+        undo != nil || takeBack != nil
+    }
 }
 
 // MARK: - Queue data
@@ -548,7 +580,7 @@ struct QueueRow: View {
             {
                 model.touch()
             }
-            voice.say("\(entry.title), done", undo: record, holds: hand == nil ? nil : .seconds(5))
+            voice.say("\(entry.title), done", undo: record)
             finished?()
         }
     }
@@ -575,7 +607,7 @@ struct QueueRow: View {
             let moved = model.store.object(id: entry.id).flatMap { model.store.value("startsAt", of: $0)?.dateValue }
             let when = entry.time == nil ? "next week"
                 : moved.map { TessCaptureEngine.when($0, context: TessContext(now: AppClock.now)) } ?? "tomorrow"
-            voice.say("\(entry.title), \(when)", undo: record, holds: hand == nil ? nil : .seconds(5))
+            voice.say("\(entry.title), \(when)", undo: record)
         }
     }
 }

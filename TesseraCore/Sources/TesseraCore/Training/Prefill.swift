@@ -39,6 +39,13 @@ public extension TrainingLedger {
             let reps = previousTime.map { Int($0.reps.rounded()) } ?? Int(previous.reps.rounded())
             return SetPrefill(weight: previous.weight, reps: reps, source: .thisSession)
         }
+        // A weight he picked for this lift opens set 1 whether it is more or less than last time.
+        if let targetWeight, let slot = store.linkedObjects("slot", of: entry).first,
+           let picked = nextWeight(of: slot, excludingWorkout: workoutID), abs(picked - targetWeight) < 0.001
+        {
+            return SetPrefill(weight: targetWeight, reps: targetReps ?? Int(previousTime?.reps.rounded() ?? 8),
+                              source: .target)
+        }
         // Set 1 with history: the plan's target wins when progression raised the weight, so the dial opens at the new
         // weight rather than last time's.
         if index == 0, let targetWeight, let top = lastTime.map(\.weight).max(), targetWeight > top + 0.001 {

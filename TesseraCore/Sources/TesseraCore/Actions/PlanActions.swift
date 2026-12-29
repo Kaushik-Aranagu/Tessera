@@ -87,6 +87,7 @@ public struct AddSlot: EngineAction {
             .init("targetRPE", .number, "Target RPE", required: false),
             .init("restSeconds", .integer, "Rest between sets", required: false),
             .init("progression", .string, "Rule such as dp(+2.5, 8, 12)", required: false),
+            .init("nextWeight", .number, "Weight in kilograms for the next workout only", required: false),
         ]
     )
 
@@ -98,9 +99,12 @@ public struct AddSlot: EngineAction {
     public var targetRPE: Double?
     public var restSeconds: Double?
     public var progression: String?
+    /// Kilograms, as `EditSlot.nextWeight`.
+    public var nextWeight: Double?
 
     public init(routine: UUID, exercise: UUID, sets: Double? = nil, repMin: Double? = nil, repMax: Double? = nil,
-                targetRPE: Double? = nil, restSeconds: Double? = nil, progression: String? = nil)
+                targetRPE: Double? = nil, restSeconds: Double? = nil, progression: String? = nil,
+                nextWeight: Double? = nil)
     {
         self.routine = routine
         self.exercise = exercise
@@ -110,6 +114,7 @@ public struct AddSlot: EngineAction {
         self.targetRPE = targetRPE
         self.restSeconds = restSeconds
         self.progression = progression
+        self.nextWeight = nextWeight
     }
 
     public func apply(_ transaction: inout Transaction) throws -> ObjectRecord {
@@ -123,6 +128,9 @@ public struct AddSlot: EngineAction {
         if let sets, !(1 ... 20).contains(sets) {
             throw ActionError.invalidArguments(action: name, reason: "sets must be 1 to 20")
         }
+        if let nextWeight, !(0 ... 1000).contains(nextWeight) {
+            throw ActionError.invalidArguments(action: name, reason: "nextWeight must be 0 to 1000 kg")
+        }
         let routine = try transaction.object(routine, is: .routine)
         let exerciseClass = try transaction.exerciseClass(exercise)
         let slot = try transaction.create(transaction.classDef(.slot), parent: routine)
@@ -133,6 +141,10 @@ public struct AddSlot: EngineAction {
         try transaction.set("targetRPE", to: targetRPE.map(FieldValue.number), on: slot)
         try transaction.set("restSeconds", to: restSeconds.map(FieldValue.duration), on: slot)
         try transaction.set("progression", to: progression.map(FieldValue.text), on: slot)
+        if let nextWeight {
+            try transaction.set("nextWeight", to: .mass(nextWeight), on: slot)
+            try transaction.set("nextWeightAt", to: .date(transaction.now), on: slot)
+        }
         return slot
     }
 

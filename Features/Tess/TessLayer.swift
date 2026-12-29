@@ -134,6 +134,18 @@ struct TessLayer: View {
                 shown = nil
             }
         }
+        // Something else takes the room beside her: a thought still up leaves first.
+        .onChange(of: thoughts.isEmpty) { _, isEmpty in
+            guard isEmpty, message == nil, shown != nil else { return }
+            lineTask?.cancel()
+            withTesseraAnimation(.easeOut(duration: FootTurn.leaves), reduceMotion: reduceMotion) { reveal = 0 }
+            lineTask = Task {
+                try? await Task.sleep(for: FootTurn.pause)
+                if !Task.isCancelled {
+                    shown = nil
+                }
+            }
+        }
         .onChange(of: message) { _, text in
             if let text, !text.isEmpty {
                 say(text)

@@ -126,6 +126,12 @@ private struct PlaceRenderer: View {
             LandingActionWord(action: footAction(steps), accent: accent,
                               arrival: ShellTiming.footArrival(style))
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .background {
+                    // On Home the mosaic keeps clear of it ("Go on").
+                    if navigator.route.room == BridgeRoomContent.room {
+                        Color.clear.mosaicShield()
+                    }
+                }
         }
     }
 

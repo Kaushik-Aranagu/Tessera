@@ -39,9 +39,11 @@ struct MeFacts: Equatable {
             let sessions = ledger.sessions(of: exercise).filter { session in
                 model.store.linkedClass("exercise", of: session.entry)?.id == exercise.id
             }
-            guard !sessions.isEmpty else { continue }
+            // A best he typed in has no session; it counts as a best all the same.
+            var best = ledger.typedBests(of: exercise, includingVariants: false)
+                .filter(\.set.isE1RMEligible).map(\.set.e1RM).max()
+            guard !sessions.isEmpty || best != nil else { continue }
             var plain = 0
-            var best: Double?
             for session in sessions {
                 workouts[session.workoutID] = min(workouts[session.workoutID] ?? session.date, session.date)
                 facts.workingSets += session.sets.count
@@ -57,7 +59,7 @@ struct MeFacts: Equatable {
                     best = max(best ?? 0, set.e1RM)
                 }
             }
-            if plain > 0 {
+            if plain > 0 || best != nil {
                 bests.append(Best(id: exercise.id, name: exercise.name, bestE1RM: best, sessions: plain))
             }
         }

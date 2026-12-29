@@ -134,6 +134,17 @@ struct MePageTests {
         #expect(best > 90)
     }
 
+    @Test func aBestTypedInByHandIsAmongTheBestsAndNotTheTotals() throws {
+        let bench = try #require(model.store.classDef(id: SystemCatalog.stableID("library.dbBenchPress")))
+        try model.engine.perform(AddBest(exercise: bench.id, weight: 40, reps: 5, day: .now), by: .user)
+        let facts = MeFacts.read(model)
+        let best = try #require(facts.bests.first)
+        #expect(facts.bests.count == 1 && best.id == bench.id && best.sessions == 0)
+        #expect(best.bestE1RM == model.ledger.bestSet(of: bench)?.e1RM)
+        #expect(facts.workouts == 0 && facts.workingSets == 0)
+        #expect(!MeCopy.bestSpoken(best, format: kg).contains("session"))
+    }
+
     @Test func aFreshInstallHasNoTotalsAndNoBests() {
         let facts = MeFacts.read(model)
         #expect(facts.workouts == 0)
