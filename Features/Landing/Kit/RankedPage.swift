@@ -222,6 +222,7 @@ struct RankedPage: View {
                             open("swiped:\(row.id)")
                         })
                         .frame(height: layouts[index].rect.height)
+                        .endsAboveTess()
                         .offset(y: settled || !settle ? 0 : -8)
                         .blur(radius: settled || !settle ? 0 : 2)
                         .opacity(settled || !settle ? 1 : 0)

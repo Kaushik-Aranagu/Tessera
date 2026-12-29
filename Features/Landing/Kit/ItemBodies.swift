@@ -289,6 +289,7 @@ private struct SetsBodyView: View {
                     ForEach(data.shown) { line in
                         SetLineView(line: line, accent: accent, scale: scale)
                             .frame(height: height)
+                            .endsAboveTess()
                     }
                     if !data.lastTime.isEmpty {
                         Text(SetsBody.notePrefix + data.lastTime)
@@ -297,6 +298,7 @@ private struct SetsBodyView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                             .padding(.top, SetsBody.noteGap)
+                            .endsAboveTess()
                     }
                 }
             }
@@ -395,6 +397,7 @@ private struct HoursBodyView: View {
                 }
                 .lineLimit(1)
                 .frame(height: HoursBody.rowHeight)
+                .endsAboveTess()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     "\(line.time), \(line.word), \(line.temp) \(line.unit)\(line.isOpen ? ", opened" : "")"
@@ -406,6 +409,7 @@ private struct HoursBodyView: View {
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .lineLimit(2)
                     .padding(.top, HoursBody.adviceGap)
+                    .endsAboveTess()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -449,6 +453,7 @@ private struct SiblingsBodyView: View {
                     }
                     .buttonStyle(.plain)
                     .frame(height: height)
+                    .endsAboveTess()
                     .accessibilityIdentifier("shell.sibling.\(row.id)")
                     .accessibilityAddTraits(isCurrent ? .isSelected : [])
                 }

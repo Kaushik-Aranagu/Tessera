@@ -289,6 +289,7 @@ private struct ShellPage: View {
                         .accessibilityLabel(row.detail.isEmpty ? row.title : "\(row.title), \(row.detail)")
                         // Sheets 294, 295: a row crossing the top or bottom edge rolls over it.
                         .modifier(PageRowRoll(active: scrolls))
+                        .endsAboveTess()
                 }
             }
         }

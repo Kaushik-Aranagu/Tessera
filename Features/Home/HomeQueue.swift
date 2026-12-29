@@ -27,9 +27,8 @@ final class TessVoice {
     }
 
     private(set) var note: Note?
-    /// Where the words beside her stand now (global), nil when there are none: the room under them makes way
-    /// (`TessLineRoom`), so no two words ever overlap.
-    var lineFrame: CGRect?
+    /// Where her words and the room's action word stand on the screen, so neither ever covers the other.
+    let foot = FootPlaces()
 
     /// Shows `text` for 4 s, longer when it takes longer to read (with UNDO when there's an op to undo). `holds`
     /// overrides how long it stays.

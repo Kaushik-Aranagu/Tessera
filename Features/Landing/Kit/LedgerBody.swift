@@ -77,13 +77,14 @@ struct LedgerBodyView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(data.rows, id: \.id) { row in
-                    line(row, scale: scale)
+                    line(row, scale: scale).endsAboveTess()
                 }
                 if !data.line.isEmpty {
                     Text(data.line)
                         .font(.custom("Figtree", fixedSize: 15 * scale))
                         .foregroundStyle(Theme.Colors.inkSecondary)
                         .padding(.top, 6)
+                        .endsAboveTess()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -152,6 +152,7 @@ struct ItemPage: View {
             ZStack(alignment: .topLeading) {
                 FactsRow(facts: data.facts, accent: data.accent)
                     .frame(width: facts.width, height: facts.height, alignment: .topLeading)
+                    .endsAboveTess()
                     .offset(y: settled || !settle ? 0 : -8)
                     .blur(radius: settled || !settle ? 0 : 2)
                     .opacity(settled || !settle ? 1 : 0)

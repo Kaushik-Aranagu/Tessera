@@ -3,40 +3,80 @@ import SwiftUI
 @testable import Tessera
 import Testing
 
-/// Nothing in a room stays under Tess's words, however long they are and at any text size.
+/// Nothing in a room stays under Tess's words, and the action word works through a one-line Undo (Design, Dec 29).
 @MainActor
 struct TessLineRoomTests {
     private static let sizes: [DynamicTypeSize] = [.xSmall, .large, .xxxLarge, .accessibility2, .accessibility5]
+    /// "Start" on the design frame, and the foot of Tess's touch box.
+    private let verb = CGRect(x: 24, y: 786, width: 60, height: 32)
+    private let foot: CGFloat = 838
 
-    /// Words of `height` standing at the foot beside her.
-    private func words(_ height: CGFloat) -> CGRect {
-        CGRect(x: 24, y: 838 - height, width: 290, height: height)
-    }
-
-    @Test(arguments: [64, 88, 120, 200, 420] as [CGFloat]) func nothingStaysUnderHerWords(height: CGFloat) {
-        let line = words(height)
+    @Test(arguments: [64, 88, 120, 200, 420] as [CGFloat]) func nothingStaysUnderALongAnswer(height: CGFloat) {
+        let line = CGRect(x: 24, y: foot - height, width: 282, height: height)
         for layout in [LayoutKind.landing, .door] {
             for size in Self.sizes {
-                for place in Place.allCases where place != .tess {
+                for place in Place.allCases where place != .tess && place != .page {
                     let rect = ShellLayout.screenRect(place, in: layout, scale: 1, typeSize: size)
-                    switch TessLineRoom.way(place, rect: rect, line: line) {
-                    case .stay: #expect(!rect.intersects(line), "\(place) stays under her words at \(size)")
-                    case let .cut(end): #expect(place == .page && end < line.minY)
-                    case .aside: #expect(place != .page)
-                    }
+                    let aside = TessLineRoom.stepsAside(place, rect: rect, line: line, movesActionWord: true)
+                    #expect(aside || !rect.intersects(line), "\(place) stays under her words at \(size)")
                 }
             }
         }
     }
 
-    @Test func theActionWordStepsAsideAndNothingMovesWithoutWords() {
-        let word = ShellLayout.screenRect(.actionWord, in: .door, scale: 1, typeSize: .large)
-        #expect(TessLineRoom.way(.actionWord, rect: word, line: words(64)) == .aside)
-        #expect(TessLineRoom.way(.tess, rect: word, line: words(64)) == .stay)
-        for place in Place.allCases {
+    @Test func aOneLineUndoLeavesTheRoomAlone() {
+        let spot = FootWordsSpot.choose(widths: [160], undo: true, beside: 210, row: 284, height: 32)
+        #expect(spot == .beside(form: 0))
+        let bottom = foot + spot.drop(verb: verb, foot: foot, height: 32, undo: true)
+        let height = 32 + FootWordsSpot.undoHeight - FootWordsSpot.tuck
+        let line = CGRect(x: 146, y: bottom - height, width: 160, height: height)
+        #expect(line.minY == verb.minY, "level with the action word")
+        #expect(line.minY >= 780)
+        #expect(line.minX - verb.maxX >= FootWordsSpot.clear)
+        for place in Place.allCases where ShellLayout.exists(place, in: .door) {
             let rect = ShellLayout.screenRect(place, in: .door, scale: 1, typeSize: .large)
-            #expect(TessLineRoom.way(place, rect: rect, line: nil) == .stay)
+            #expect(!TessLineRoom.stepsAside(place, rect: rect, line: line, movesActionWord: false), "\(place) stays")
         }
+        let page = ShellLayout.screenRect(.page, in: .door, scale: 1, typeSize: .large)
+        #expect(page.maxY <= line.minY - TessLineRoom.gap + 0.5, "every row stays")
+    }
+
+    @Test func theSmallLineLeavesOnlyWhenTheTwoComeClose() {
+        let line = CGRect(x: 146, y: 786, width: 160, height: 70)
+        #expect(!LandingActionWord.givesWay(CGRect(x: 24, y: 818, width: 109, height: 18), to: line))
+        #expect(LandingActionWord.givesWay(CGRect(x: 24, y: 818, width: 118, height: 18), to: line))
+        #expect(!LandingActionWord.givesWay(CGRect(x: 24, y: 818, width: 118, height: 18), to: nil))
+    }
+
+    @Test func aLongNameIsShortenedNeverWhatHappened() {
+        let forms = FootWordsSpot.forms("Protein bar and oat milk, done")
+        #expect(forms.count > 1)
+        #expect(forms.allSatisfy { $0.hasSuffix(", done") })
+        #expect(FootWordsSpot.forms("Deck, bench 82.5 kg") == ["Deck, bench 82.5 kg"])
+        #expect(FootWordsSpot.choose(widths: [260, 150], undo: true, beside: 200, row: 284, height: 32)
+            == .beside(form: 1))
+        #expect(FootWordsSpot.choose(widths: [260, 150], undo: false, beside: 200, row: 284, height: 32) == .long,
+                "an answer is never shortened")
+    }
+
+    @Test func anUndoThatCannotStandBesideStandsAboveTheActionWord() {
+        let spot = FootWordsSpot.choose(widths: [240], undo: true, beside: 120, row: 284, height: 48)
+        #expect(spot == .above(form: 0))
+        #expect(foot + spot.drop(verb: verb, foot: foot, height: 48, undo: true) < verb.minY)
+        #expect(FootWordsSpot.choose(widths: [500], undo: true, beside: 120, row: 284, height: 32) == .long)
+        #expect(FootWordsSpot.choose(widths: [100], undo: false, beside: 120, row: 284, height: 60)
+            == .beside(form: 0))
+    }
+
+    @Test func anOldViewLeavingKeepsWhatTheNewOneSaid() {
+        let places = FootPlaces()
+        let old = UUID(), new = UUID()
+        places.say(CGRect(x: 0, y: 700, width: 10, height: 10), movesActionWord: true, by: old)
+        places.say(CGRect(x: 0, y: 790, width: 10, height: 10), movesActionWord: false, by: new)
+        places.say(nil, movesActionWord: false, by: old)
+        #expect(places.line?.minY == 790 && !places.movesActionWord)
+        places.say(nil, movesActionWord: false, by: new)
+        #expect(places.line == nil)
     }
 
     @Test func aLongLineStaysLongEnoughToRead() {

@@ -65,6 +65,7 @@ struct ChecksBodyView: View {
                     ForEach(data.lines) { line in
                         CheckRow(line: line) { open("check:\(line.id.uuidString)") }
                             .frame(minHeight: height)
+                            .endsAboveTess()
                     }
                 }
             }
@@ -173,6 +174,7 @@ struct TextBodyView: View {
                 .font(.custom("Figtree", fixedSize: TextBody.textSize * scale))
                 .lineSpacing(6)
                 .foregroundStyle(Theme.Colors.ink)
+                .linesEndAboveTess()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)

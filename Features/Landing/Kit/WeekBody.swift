@@ -82,9 +82,10 @@ struct WeekBodyView: View {
                     }
                 }
                 .frame(minHeight: WeekBody.columnHeight * scale, alignment: .top)
+                .endsAboveTess()
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(data.facts, id: \.label) { fact in
-                        row(fact, scale: scale)
+                        row(fact, scale: scale).endsAboveTess()
                     }
                 }
                 .padding(.top, WeekBody.factsGap)
@@ -95,6 +96,7 @@ struct WeekBodyView: View {
                         .foregroundStyle(Theme.Colors.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, WeekBody.lineGap)
+                        .endsAboveTess()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

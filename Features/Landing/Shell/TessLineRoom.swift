@@ -1,53 +1,86 @@
 import SwiftUI
 
-/// What the shell does under Tess's words (a line, an answer, an Undo): they stand at the foot, on the page itself with
-/// nothing behind them, so whatever they reach makes way and comes back when they go. This holds for a line of any
-/// length and at any text size, because it follows the words' own frame.
+/// What the shell does under Tess's words: they stand at the foot on the page itself, with nothing behind them, so
+/// whatever they reach makes way and comes back when they go. It follows the words' own frame, so it holds for a line
+/// of any length and at any text size.
 struct TessLineRoom: ViewModifier {
-    enum Way: Equatable {
-        case stay
-        /// The place steps out whole (the action word, the dial, the door's facts).
-        case aside
-        /// A list ends above her words, at this height on the screen, with a short fade.
-        case cut(CGFloat)
-    }
-
-    /// Clear of her words, and how much of a list fades out above that.
+    /// Clear of her words.
     static let gap: CGFloat = 8
-    static let fade: CGFloat = 20
 
-    static func way(_ place: Place, rect: CGRect, line: CGRect?) -> Way {
-        guard let line, place != .tess, !rect.isEmpty,
-              rect.intersects(line.insetBy(dx: 0, dy: -gap)) else { return .stay }
-        // Rows run the whole width, so a short line at the right still ends the list above it.
-        return place == .page ? .cut(line.minY - gap) : .aside
+    /// A place steps out whole when her words reach it. The action word leaves only for a longer answer, and a page
+    /// stays: its rows end above the words one by one (`endsAboveTess`).
+    static func stepsAside(_ place: Place, rect: CGRect, line: CGRect?, movesActionWord: Bool) -> Bool {
+        guard let line, place != .tess, place != .page, !rect.isEmpty else { return false }
+        if place == .actionWord {
+            return movesActionWord
+        }
+        return rect.intersects(line.insetBy(dx: 0, dy: -gap))
     }
 
     let place: Place
     /// The place on the screen.
     let rect: CGRect
-    let screen: CGSize
 
     func body(content: Content) -> some View {
-        let way = Self.way(place, rect: rect, line: TessVoice.shared.lineFrame)
-        if place == .page {
-            let end: CGFloat = if case let .cut(top) = way { top } else { screen.height + Self.fade }
-            content
-                .mask(alignment: .topLeading) {
-                    VStack(spacing: 0) {
-                        Color.black
-                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                            .frame(height: Self.fade)
-                    }
-                    .frame(width: screen.width, height: max(end, Self.fade))
-                }
-                .tesseraAnimation(.easeOut(duration: 0.18), value: way)
-        } else {
-            content
-                .opacity(way == .aside ? 0 : 1)
-                .allowsHitTesting(way != .aside)
-                .accessibilityHidden(way == .aside)
-                .tesseraAnimation(.easeOut(duration: 0.18), value: way)
+        let foot = TessVoice.shared.foot
+        let aside = Self.stepsAside(place, rect: rect, line: foot.line, movesActionWord: foot.movesActionWord)
+        content
+            .opacity(aside ? 0 : 1)
+            .allowsHitTesting(!aside)
+            .accessibilityHidden(aside)
+            .tesseraAnimation(.easeOut(duration: 0.18), value: aside)
+    }
+}
+
+/// One row of a page: it is there whole or not at all, so a list always ends on a whole row above Tess's words.
+private struct EndsAboveTess: ViewModifier {
+    @State private var isUnder = false
+
+    func body(content: Content) -> some View {
+        let limit = TessVoice.shared.foot.line.map { $0.minY - TessLineRoom.gap }
+        content
+            .opacity(isUnder ? 0 : 1)
+            .allowsHitTesting(!isUnder)
+            .accessibilityHidden(isUnder)
+            .onGeometryChange(for: Bool.self) { proxy in
+                limit.map { proxy.frame(in: .global).maxY > $0 + 0.5 } ?? false
+            } action: { isUnder = $0 }
+            .tesseraAnimation(.easeOut(duration: 0.18), value: isUnder)
+    }
+}
+
+/// A note's words end on a whole line above Tess's.
+private struct LinesEndAboveTess: ViewModifier {
+    @State private var top: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let limit = TessVoice.shared.foot.line.map { $0.minY - TessLineRoom.gap }
+        content
+            .textRenderer(WholeLines(limit: limit.map { $0 - top } ?? .infinity))
+            .onGeometryChange(for: CGFloat.self) { proxy in
+                limit == nil ? 0 : proxy.frame(in: .global).minY
+            } action: { top = $0 }
+    }
+}
+
+private struct WholeLines: TextRenderer {
+    let limit: CGFloat
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout where line.typographicBounds.rect.maxY <= limit {
+            context.draw(line)
         }
+    }
+}
+
+extension View {
+    /// For each row of a page in the shell.
+    func endsAboveTess() -> some View {
+        modifier(EndsAboveTess())
+    }
+
+    /// For running text on a page in the shell.
+    func linesEndAboveTess() -> some View {
+        modifier(LinesEndAboveTess())
     }
 }

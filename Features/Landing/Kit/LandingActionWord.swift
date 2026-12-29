@@ -56,6 +56,19 @@ struct LandingActionWord: View {
     @State private var fill: CGFloat = 0
     @State private var holdHint = false
     @State private var cue = HapticCue()
+    @State private var objectFrame = CGRect.zero
+    @State private var owner = UUID()
+    private let foot = TessVoice.shared.foot
+
+    private var objectGivesWay: Bool {
+        Self.givesWay(objectFrame, to: foot.line)
+    }
+
+    /// Within 12 pt of Tess's one line, the small line under the verb leaves.
+    static func givesWay(_ object: CGRect, to line: CGRect?) -> Bool {
+        guard let line, !object.isEmpty else { return false }
+        return object.insetBy(dx: -FootWordsSpot.clear, dy: 0).intersects(line)
+    }
 
     private var step: LandingFootAction.Step {
         let steps = action.steps
@@ -96,6 +109,7 @@ struct LandingActionWord: View {
         .simultaneousGesture(swipe)
         .tesseraFeedback(cue)
         .onAppear { arrived = true }
+        .onDisappear { foot.act(nil, by: owner) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(step.object.isEmpty ? step.verb : "\(step.verb), \(step.object)")
         .accessibilityHint(action.hint)
@@ -141,6 +155,7 @@ struct LandingActionWord: View {
                 }
             }
             .frame(height: verbHeight, alignment: .leading)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { foot.act($0, by: owner) }
             // At sizes where verb and object outgrow the slot, the verb stands alone (VoiceOver still reads both), so
             // the foot never rises into the doors above it.
             if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot {
@@ -149,6 +164,11 @@ struct LandingActionWord: View {
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .lineLimit(1)
                     .frame(height: objectHeight, alignment: .leading)
+                    // Only this small line leaves for a one-line Undo, and only when the two would come close. It keeps
+                    // its place, so the verb never moves.
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { objectFrame = $0 }
+                    .opacity(objectGivesWay ? 0 : 1)
+                    .tesseraAnimation(.easeOut(duration: 0.18), value: objectGivesWay)
             }
         }
     }

@@ -23,6 +23,9 @@ struct BottomChrome: View {
     /// The open set-count ask, drawn beside the soul until he taps an answer or says something new.
     @State private var setAsk: TessSetCountAsk?
     private let voice = Tessera.TessVoice.shared
+    /// Her touch box on the screen, which her words stand beside.
+    @State private var soulFrame = CGRect.zero
+    @State private var askOwner = UUID()
     @State private var breathe = false
     @State private var opens = 0
     @State private var reply: String?
@@ -63,9 +66,9 @@ struct BottomChrome: View {
     /// Her touch box beside the line: a short line is centered on it.
     static let soulHeight: CGFloat = 64
 
-    /// Her words need the room under them. The hold hint is short and stays for days, so nothing makes way for it.
-    private var makesRoom: Bool {
-        line != nil || canUndo || setAsk != nil || liftAsk != nil
+    /// An open ask needs the room under it. The hold hint is short and stays for days, so nothing makes way for it.
+    private var isAsking: Bool {
+        setAsk != nil || liftAsk != nil
     }
 
     private var holdHintWords: String {
@@ -196,7 +199,11 @@ struct BottomChrome: View {
     private var resting: some View {
         // Her line grows up from beside her; she stays where she is however long it is.
         HStack(alignment: .bottom, spacing: Theme.Spacing.m) {
-            if !model.isCommandExpanded, line != nil || canUndo || setAsk != nil || liftAsk != nil || holdHint == 1 {
+            if !model.isCommandExpanded, !isAsking, let line {
+                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, dismiss: letGo)
+                    .transition(.offset(x: 12).combined(with: .opacity))
+            }
+            if !model.isCommandExpanded, isAsking || (line == nil && holdHint == 1) {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let liftAsk {
                         // "Bench 80 × 8 for Monday?" with LOG · NOT NOW as label words.
@@ -210,7 +217,7 @@ struct BottomChrome: View {
                             Button("Not now") { answerLift(.notNow) }
                         }
                         .buttonStyle(.labelWord)
-                    } else if setAsk == nil, line == nil, !canUndo, holdHint == 1, !typeSize.isAccessibilitySize {
+                    } else if setAsk == nil, !typeSize.isAccessibilitySize {
                         // At accessibility sizes the hint would sit over the page; it stays the soul's spoken hint.
                         Text(holdHintWords)
                             .font(Theme.voice)
@@ -235,35 +242,16 @@ struct BottomChrome: View {
                         .font(Theme.voice)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    } else if let line {
-                        // One line sits right by the soul; a line that wraps sets left-aligned from the gutter
-                        // (Design S2 on #273).
-                        ViewThatFits(in: .horizontal) {
-                            Text(line).lineLimit(1)
-                            Text(line)
-                                .multilineTextAlignment(.leading)
-                                .lineLimit(typeSize.isAccessibilitySize ? 5 : 8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .font(Theme.voice)
-                        .foregroundStyle(Theme.Colors.tess)
-                        .contentTransition(.opacity)
-                    }
-                    if canUndo {
-                        Button("Undo") { undo() }
-                            .buttonStyle(InkLabelWordStyle.undo)
-                            .undoDries(id: slot?.text ?? "")
                     }
                 }
                 .padding(.vertical, Theme.Spacing.xs)
                 .frame(minHeight: Self.soulHeight)
-                // A touch on her words never reaches what stood under them.
-                .contentShape(Rectangle())
-                .gesture(TapGesture(), isEnabled: makesRoom)
-                .onGeometryChange(for: CGRect?.self) { [makesRoom] in
-                    makesRoom ? $0.frame(in: .global) : nil
-                } action: { voice.lineFrame = $0 }
-                .onDisappear { voice.lineFrame = nil }
+                .onGeometryChange(for: CGRect?.self) { [isAsking] in
+                    isAsking ? $0.frame(in: .global) : nil
+                } action: {
+                    voice.foot.say($0, movesActionWord: true, by: askOwner)
+                }
+                .onDisappear { voice.foot.say(nil, movesActionWord: false, by: askOwner) }
                 .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
                 .transition(.offset(x: 12).combined(with: .opacity))
             }
@@ -283,6 +271,7 @@ struct BottomChrome: View {
                 .frame(minHeight: Self.soulHeight)
             }
             soulKey
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { soulFrame = $0 }
         }
         .padding(.leading, Theme.Spacing.gutter)
         .padding(.trailing, 13)
@@ -290,6 +279,18 @@ struct BottomChrome: View {
         .tesseraAnimation(value: line)
         .tesseraAnimation(value: canUndo)
         .tesseraAnimation(value: model.roomTalk.followWord)
+    }
+
+    /// He touched a longer answer: it goes, and the room's action word is back.
+    private func letGo() {
+        if model.launchNote != nil {
+            TesseraSchema.clearLaunchNote()
+        }
+        withTesseraAnimation(reduceMotion: reduceMotion) {
+            reply = nil
+            voice.clear()
+            model.launchNote = nil
+        }
     }
 
     /// The soul at 0.72, breathing 1 ↔ 1.08 over 3.2 s; tap opens, hold opens, double tap goes Home.
