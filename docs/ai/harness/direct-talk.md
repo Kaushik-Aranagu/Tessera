@@ -27,6 +27,8 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   and never sent until now), its notebook, its beliefs and its last episodes.
 - With its own tools and memory scope. Changes land as pending rows with Undo, like hers.
 - Its words stream straight to him. Tess does not repeat them, so it is one call, not three.
+- In its own room each message asks for an answer under 100 characters, because its words show in the title's place
+  (sheet 407). It is a request to Claude, not a limit: the screen must still handle a longer one.
 - Something outside its room goes to Tess through `hand_to_tess`, in the same answer and with no extra call.
 
 A **sitting** is one unbroken talk. Its messages stay in memory exactly as sent and only ever grow, because the newest
@@ -45,9 +47,9 @@ starts from the store.
 No class or field was added. A build that doesn't know the mark reads such a turn as Tess's.
 
 **Tess is told.** Her pack carries the last three direct exchanges from the past day. They are never in her own history,
-so she doesn't take the Deck's words for hers. **The expert is told** the last exchange with Tess when it is recent.
+so she doesn't take the Deck's words for hers.
 
-**The Deck is told too.** After an exchange with Tess, its next message carries that exchange in the words he used, by
+**The Deck is told too.** After a recent exchange with Tess, its next message carries that exchange in the words he used, by
 the same rule as her own history: under lab everything but a key goes, under strict a masked turn stays on the phone.
 
 **A wall that was in the way.** Episodes and notebooks refused weights, body facts and private words, so the Deck could
@@ -65,6 +67,11 @@ Strict is unchanged.
 3. Show the line as said by `answer.speaker`. The stream says it first (`TessRunEvent.speaking`), so the look can
    change before the first word. It is sent again, naming Tess, when the expert passes a question on.
 4. When a stored conversation is shown again, `TessConversation.speaker(of:)` names who said each turn.
+
+5. When Claude can't be reached, `answer.speaker.stillWorks` is the room's own phrase ("The board still works"). Nil
+   means say nothing more.
+
+How it looks: sheet 407 in `docs/design/tess-built-rooms/sheets.md` (PR #1503).
 
 `TessLayerModel` also stores each line it shows. For an expert's line it must not store it as Tess's.
 

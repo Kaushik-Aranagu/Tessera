@@ -34,6 +34,10 @@ extension TessRun {
     static let toldWindow: TimeInterval = 86400
     static let toldLimit = 3
     static let coachWords: Set<String> = ["form", "shape"]
+    /// In its own room an expert's words sit in the title's place, where about three lines fit (sheet 407). Sent with
+    /// the message, not in the system block: the same talk can go on somewhere with more space.
+    static let shortHere = "Your words show in the small space under your room's name: keep the whole answer under "
+        + "100 characters unless they ask for more"
     /// Sent when the person only asked to talk ("talk to the Deck").
     static let openingAsk = "I'm here to talk with you. What matters most in your room right now, in a line?"
 
@@ -195,6 +199,9 @@ extension TessRun {
         let format = Date.FormatStyle(date: .complete, time: .shortened, locale: Locale(identifier: "en_US"),
                                       calendar: calendar, timeZone: calendar.timeZone)
         var out = [PackFragment("Now: \(now().formatted(format))")] + plain
+        if context.frame?.room.lowercased() == sitting.spec.title.lowercased() {
+            out.append(PackFragment(Self.shortHere))
+        }
         for (object, line) in zip(
             about,
             pack(about: about, screen: nil, withTools: false).fragments.suffix(about.count)

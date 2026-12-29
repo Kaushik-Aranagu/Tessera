@@ -106,6 +106,19 @@ struct DirectTalkTests {
         #expect(!tools.contains(TessRun.askAgent))
     }
 
+    @Test func inItsOwnRoomItIsAskedForAShortAnswer() async throws {
+        let (desk, brain, clock) = try rig([[.text("Up")], [.text("Rest")]])
+        _ = await helper.collect(desk.run.ask("how was bench", to: .training, frame: TessFrame(room: "deck")))
+        clock.pass(60)
+        _ = await helper.collect(desk.run.ask("and squats", to: .training, frame: TessFrame(room: "bridge")))
+        let sent = brain.requestsSeen
+        try #require(sent.count == 2)
+        #expect(lastMessage(sent[0]).contains(TessRun.shortHere))
+        #expect(!lastMessage(sent[1]).contains(TessRun.shortHere), "Tess's layer has the space")
+        #expect(sent[0].system == sent[1].system, "the same talk goes on")
+        #expect(TessSpeaker(.training).stillWorks != nil && TessSpeaker.tess.stillWorks == nil)
+    }
+
     @Test func aWriteByTheDeckIsAPendingRow() async throws {
         let (desk, _, _) = try rig([
             [helper.use("n1", "createNote", #"{"body":"Left shoulder sore after bench"}"#)],

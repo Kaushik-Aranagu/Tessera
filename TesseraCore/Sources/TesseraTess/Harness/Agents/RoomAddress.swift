@@ -21,6 +21,12 @@ public struct TessSpeaker: Sendable, Equatable {
     public var isTess: Bool {
         agent == AgentSpec.tess.name
     }
+
+    /// What still works in its room when Claude can't be reached, said after "I can't answer" (sheet 407). A room gets
+    /// one when it can be talked to; nil says nothing.
+    public var stillWorks: String? {
+        agent == AgentSpec.training.name ? "The board still works" : nil
+    }
 }
 
 /// Who a sentence is said to, read from its words alone: "ask the Deck how bench went", "hey Deck, what's next",
