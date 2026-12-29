@@ -12,6 +12,7 @@ struct HomeLastThing: Codable, Equatable {
     var mid: String
     var keyword: String?
     var small: String
+    /// The app of an app's color, or the color of a thing he made.
     var app: String?
     var accent: String
     var at: Date
@@ -36,6 +37,9 @@ struct HomeLastThing: Codable, Equatable {
             app = named.rawValue
         case .birthday: accent = "birthday"
         case .sky: accent = "sky"
+        case let .made(role):
+            accent = "made"
+            app = role
         }
     }
 
@@ -45,6 +49,7 @@ struct HomeLastThing: Codable, Equatable {
         case "app": app.flatMap(HomeApp.init(rawValue:)).map(HomeThing.Accent.app) ?? .ink
         case "birthday": .birthday
         case "sky": .sky
+        case "made": app.map(HomeThing.Accent.made) ?? .ink
         default: .ink
         }
         return HomeThing(last: self, kind: kind, accent: color)
