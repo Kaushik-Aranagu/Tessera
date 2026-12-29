@@ -124,6 +124,23 @@ struct ClaudeBrainTests {
 
     // MARK: Body
 
+    @Test func theSameRequestIsAlwaysTheSameBytes() throws {
+        /// Every tool Tess has, encoded afresh each time as the room job does: Claude compiles the tools again and
+        /// drops the cached start when a key moves.
+        func sent() throws -> Data {
+            let specs = try TessTools.all.map {
+                try ToolSpec(name: $0.name, description: $0.description,
+                             schema: JSONSerialization.data(withJSONObject: $0.input.json))
+            }
+            return try ClaudeBrain.body(for: BrainRequest(system: request.system, messages: request.messages,
+                                                          tools: specs, cacheAfter: [1]), model: .haiku, stream: true)
+        }
+        let first = try sent()
+        for _ in 0 ..< 8 {
+            #expect(try sent() == first)
+        }
+    }
+
     @Test func theBodyHasNoSamplingParametersAndTheRightShape() throws {
         let data = try ClaudeBrain.body(for: request, model: .haiku, stream: true)
         let text = String(decoding: data, as: UTF8.self)
