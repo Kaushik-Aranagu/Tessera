@@ -16,6 +16,8 @@ public enum TessRunEvent: Sendable, Equatable {
     /// The run was stopped after it had changed something, and what it changed was taken back: `whole` when all of it
     /// was. A terminal event follows.
     case tookBack(whole: Bool)
+    /// Another ask stopped this one before it ended; the `failed` line that follows names it.
+    case replaced
     /// A call that only changes what is shown (open this, go back): the host plays it, nothing is written.
     case shell(ShellIntent)
     /// Her whole reply.

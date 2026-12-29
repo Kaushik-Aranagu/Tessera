@@ -33,7 +33,8 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   all of it, and says so if something couldn't be.
 - Stopping an ask, or starting another before it ends, takes back everything it had changed, also what an expert was
   still writing for Tess, with the expert's memory of it. Nothing is written and Claude isn't asked again after the
-  stop. The line is "Cancelled, nothing was changed" for Tess and "Stopped, nothing changed" in a room. A page an
+  stop. An ask that another one stopped is always named: "Didn't finish “add milk”, say it again if you still want
+  it". After a stop the line is "Cancelled, nothing was changed" for Tess and "Stopped, nothing changed" in a room. A page an
   expert wrote in its own notebook stays. Tests: `StoppedAskTests.swift`.
 - Its words stream straight to him. Tess does not repeat them, so it is one call, not three.
 - In its own room each message asks for an answer under 100 characters, because its words show in the title's place

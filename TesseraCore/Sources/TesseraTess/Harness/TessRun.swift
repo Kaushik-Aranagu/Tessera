@@ -223,16 +223,13 @@ public final class TessRun {
         }
         if let old = current, !old.done {
             old.task?.cancel()
-            if let whole = takeBack(old) {
-                // Whoever is waiting on it hears what became of its changes.
+            // Never without a word: whoever shows the old ask says that it wasn't finished, and by its own words.
+            let whole = takeBack(old)
+            if let whole {
                 emit(.tookBack(whole: whole), old)
-                emit(.failed(Self.stoppedLine(whole)), old)
             }
-            old.done = true
-            for continuation in old.subscribers.values {
-                continuation.finish()
-            }
-            old.subscribers = [:]
+            emit(.replaced, old)
+            emit(.failed(Self.replacedLine(old.text, whole: whole)), old)
         }
         let active = Active(text: text, to: to, startedAt: now())
         current = active
@@ -256,6 +253,14 @@ public final class TessRun {
         }
         emit(.failed(Self.stoppedLine(whole)), active)
         return whole
+    }
+
+    /// What he hears of an ask that another one stopped.
+    public static func replacedLine(_ text: String, whole: Bool?) -> String {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let short = words.count > 40 ? words.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : words
+        return "Didn't finish “\(short)”" + (whole == false ? ", and not all of it could be taken back"
+            : ", say it again if you still want it")
     }
 
     static func stoppedLine(_ whole: Bool?) -> String {

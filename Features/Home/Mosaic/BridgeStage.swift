@@ -498,7 +498,7 @@ final class BridgeStage {
         let toRoom = model.roomSite(for: text) != nil
         // The room's last answer joins the lines above, and what he says now goes under it.
         tessModel.keep(talk)
-        model.closeRoomTalk()
+        model.closeRoomTalk(forNext: true)
         let asked = Date()
         tessModel.hear(text, at: asked, stored: false)
         Task {

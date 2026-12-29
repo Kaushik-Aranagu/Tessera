@@ -85,7 +85,8 @@ struct StoppedAskTests {
         try await wait { haiku.streamCount == 2 }
         let new = await helper.collect(desk.run.ask("what is next", to: .training))
         #expect(new.last == .finished("Legs"))
-        #expect(await helper.collect(old).last == .failed("Cancelled, nothing was changed"))
+        #expect(await helper.collect(old).last
+            == .failed("Didn't finish “log bench”, say it again if you still want it"))
         #expect(desk.engine.pendingRecords().isEmpty && changes(desk).allSatisfy { $0.state == .undone })
     }
 

@@ -17,6 +17,8 @@ public final class TessLive {
         /// It was stopped after it had changed something: whether all of that was taken back. Nil when it changed
         /// nothing.
         public var tookBack: Bool?
+        /// Another ask stopped it before it ended: `line` says so and has to be shown.
+        public var replaced = false
         public var line = ""
         public var shell: [ShellIntent] = []
         /// The run could not answer (no key, offline, over the cap): `line` is the phone-made line, never a raw error.
@@ -146,6 +148,7 @@ public final class TessLive {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
             case let .tookBack(whole): answer.tookBack = whole
+            case .replaced: answer.replaced = true
             case let .refused(names): answer.refused = names
             case let .speaking(speaker):
                 if speaker.isTess, !answer.speaker.isTess {

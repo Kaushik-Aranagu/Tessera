@@ -44,9 +44,14 @@ extension AppModel {
     }
 
     /// Puts the words away. One still thinking is stopped first.
-    func closeRoomTalk() {
+    /// `forNext`: he didn't close it, he is saying something else, so he hears that this one wasn't finished.
+    func closeRoomTalk(forNext: Bool = false) {
         if roomTalk.isBusy {
-            tessLive?.cancel()
+            let whole = tessLive?.cancel()
+            if forNext {
+                roomTalk.told = roomTalk.turn
+                Tessera.TessVoice.shared.say(TessRun.replacedLine(roomTalk.question, whole: whole))
+            }
         }
         roomTalk.close()
     }
@@ -104,7 +109,9 @@ extension AppModel {
             // He stopped it, or it gave up: a change it had started is not kept.
             let tookBack = answer.records.isEmpty ? answer.tookBack : engine.takeBack(all: answer.records).isEmpty
             // "Stopped, nothing changed" is already in its title's place.
-            if let tookBack, talk.phase != .stopped || !tookBack {
+            if answer.replaced {
+                Tessera.TessVoice.shared.say(answer.line)
+            } else if talk.told != turn, let tookBack, talk.phase == .stopped ? !tookBack : talk.phase == .rest {
                 sayStopped(whole: tookBack, by: to)
             }
             touch()
