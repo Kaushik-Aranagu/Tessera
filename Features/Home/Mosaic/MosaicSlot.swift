@@ -43,13 +43,18 @@ struct MosaicSlot: View {
         let clear = Color.clear
             .frame(maxWidth: zone)
             .frame(height: HomeMosaic.moodsMosaicSize.height)
-            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(HomeMosaicPage.space)).minY } action: {
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(BridgePlace.space)).minY } action: {
                 coreTop = $0
             }
         if let faces {
             clear
                 .contentShape(Rectangle())
-                .onTapGesture { openRoom() }
+                .onTapGesture {
+                    // A short slide that settled back still ends as a tap to the system; it never opens the room.
+                    if !faces.drag.isSliding {
+                        openRoom()
+                    }
+                }
                 .mosaicFaceSwipe(faces)
                 .tesseraFeedback(.pageTurn, trigger: faces.impacts)
         } else {
@@ -114,6 +119,7 @@ struct SettingsEntry: View {
         HStack(spacing: 0) {
             Button(action: open) {
                 Text("Settings")
+                    .fixedSize()
                     .font(Theme.voice(size: 16))
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .frame(minWidth: 44, minHeight: 44)

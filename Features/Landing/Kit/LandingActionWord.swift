@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The foot's action (sheet 283 v3): a verb (Figtree 600 24/32, room color) over its object (500 13/18 ink 2) at
 /// x 24, bottom 22, 220 x 64. Never "Start Push A": the verb is "Start", the object is "Push A". Tap does it.
-/// Swiping across past 56 pt moves to the room's next action (`alternates`): the letters stream in leaning from the
-/// swipe side, 480 ms, 22 ms apart, and the object rises in. A start (`hold`) needs a 500 ms hold that fills the
+/// Swiping across past 56 pt moves to the room's next action (`alternates`): the old verb and its object leave
+/// together, then the new pair comes in together from the swipe side. A start (`hold`) needs a 500 ms hold that fills
+/// the
 /// verb with color from left to right; a tap shows "Hold to start." Reduce Motion: a plain swap.
 struct LandingFootAction {
     /// One of the room's actions: Log has Write, Speak, List; Deck has Start, Log, Rest; and so on.
@@ -39,8 +40,8 @@ struct LandingFootAction {
 struct LandingActionWord: View {
     let action: LandingFootAction
     let accent: Color
-    /// The shell's move (sheet 283 v4): when set, the verb's letters stream in from the left after this many
-    /// seconds, 24 ms apart, 460 ms. Nil (the scaffold) shows the word at once.
+    /// The shell's move: when set, the verb and its object come in together after this many seconds, once the old
+    /// pair has left. Nil (the scaffold) shows them at once.
     var arrival: Double?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,33 +63,24 @@ struct LandingActionWord: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .leading) {
-                letters(
-                    holdHint ? "Hold to \(step.verb.lowercased())" : step.verb,
-                    color: accent.opacity(step.hold ? 0.35 : 1)
-                )
-                if step.hold {
-                    letters(step.verb, color: accent)
-                        .mask(alignment: .leading) {
-                            Rectangle().frame(width: 220 * fill)
-                        }
-                }
-            }
-            .frame(height: verbHeight, alignment: .leading)
-            // At sizes where verb and object outgrow the slot, the verb stands alone (VoiceOver still reads both), so
-            // the foot never rises into the doors above it.
-            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot {
-                Text(step.object)
-                    .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
-                    .foregroundStyle(Theme.Colors.inkSecondary)
-                    .lineLimit(1)
-                    .frame(height: objectHeight, alignment: .leading)
-                    .id("object-\(current)")
-                    .transition(.offset(y: reduceMotion ? 0 : 6))
-            }
+        let alignment = Self.alignment(verb: verbHeight, object: objectHeight)
+        // The old and the new pair share the slot for a moment, so they stand in one place, never one under the other.
+        ZStack(alignment: alignment) {
+            pair
+                .id(current)
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .offset(x: 24 * CGFloat(direction), y: 0).combined(with: .opacity)
+                        .animation(.easeOut(duration: Self.arrives).delay(Self.leaves)),
+                    removal: .offset(x: -16 * CGFloat(direction), y: 0).combined(with: .opacity)
+                        .animation(.easeIn(duration: Self.leaves))
+                ))
         }
-        .frame(width: 220, height: Self.slot, alignment: Self.alignment(verb: verbHeight, object: objectHeight))
+        .offset(x: arrived || arrival == nil || reduceMotion ? 0 : -16)
+        .opacity(arrived || arrival == nil ? 1 : 0)
+        .animation(arrival.map {
+            MotionPolicy.resolve(.easeOut(duration: Self.arrives).delay($0), reduceMotion: reduceMotion)
+        }, value: arrived)
+        .frame(width: 220, height: Self.slot, alignment: alignment)
         .offset(x: max(-18, min(18, pull / 3)))
         .contentShape(Rectangle())
         .onTapGesture { tapped() }
@@ -131,25 +123,42 @@ struct LandingActionWord: View {
         verb * 1.3 + object > slot ? .bottomLeading : .topLeading
     }
 
-    /// The verb's letters; on a change they stream in from the swipe side, leaning, 22 ms apart.
-    private func letters(_ text: String, color: Color) -> some View {
-        HStack(spacing: 0) {
-            ForEach(Array(text.enumerated()), id: \.offset) { position, letter in
-                Text(String(letter))
-                    .font(.custom("Figtree", size: 24, relativeTo: .title2).weight(.semibold))
-                    .foregroundStyle(color)
-                    .offset(x: arrived || arrival == nil ? 0 : -28)
-                    .opacity(arrived || arrival == nil ? 1 : 0)
-                    .animation(arrival.map { MotionPolicy.resolve(.spring(duration: 0.46, bounce: 0.15)
-                            .delay($0 + Double(position) * 0.024), reduceMotion: reduceMotion) }, value: arrived)
-                    .transition(reduceMotion ? .opacity : .asymmetric(
-                        insertion: .offset(x: 28 * CGFloat(direction), y: 0).combined(with: .opacity)
-                            .animation(.spring(duration: 0.48, bounce: 0.15).delay(Double(position) * 0.022)),
-                        removal: .opacity.animation(.easeIn(duration: 0.15))
-                    ))
+    /// How long the old pair takes to leave on a swipe, and the new one to arrive after it.
+    static let leaves = 0.16
+    static let arrives = 0.3
+
+    /// The verb over its object: one thing, so they come and go together.
+    private var pair: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack(alignment: .leading) {
+                verb(holdHint ? "Hold to \(step.verb.lowercased())" : step.verb,
+                     color: accent.opacity(step.hold ? 0.35 : 1))
+                if step.hold {
+                    verb(step.verb, color: accent)
+                        .mask(alignment: .leading) {
+                            Rectangle().frame(width: 220 * fill)
+                        }
+                }
+            }
+            .frame(height: verbHeight, alignment: .leading)
+            // At sizes where verb and object outgrow the slot, the verb stands alone (VoiceOver still reads both), so
+            // the foot never rises into the doors above it.
+            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot {
+                Text(step.object)
+                    .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
+                    .foregroundStyle(Theme.Colors.inkSecondary)
+                    .lineLimit(1)
+                    .frame(height: objectHeight, alignment: .leading)
             }
         }
-        .id("\(current)-\(text)")
+    }
+
+    private func verb(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.custom("Figtree", size: 24, relativeTo: .title2).weight(.semibold))
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     private func tapped() {

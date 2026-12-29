@@ -15,6 +15,12 @@ enum ChartRoomFlag {
 }
 
 extension ChartRoomModel {
+    /// Sample plants go only into the sample's own store, or the simulator's (`-demo`, `-resetChart`: flags the phone
+    /// ignores). His own store never gets them.
+    static func seeds(in app: AppModel) -> Bool {
+        app.isSample || AppModel.isDemo || LaunchFlags.has("-resetChart")
+    }
+
     /// The one live model: kept on this iPhone (`chartRoom.document`), and `-resetChart` on the simulator starts blank.
     static func live() -> ChartRoomModel {
         let defaults = UserDefaults.standard
@@ -67,7 +73,7 @@ final class ChartRoomDriver: ShellRoomDriver {
     @ObservationIgnored private(set) lazy var chart = ChartRoomModel.live()
 
     func content(model: AppModel, scheme _: ColorScheme) -> any RoomContent {
-        chart.attach(model.engine)
+        chart.attach(model.engine, seedsPlants: ChartRoomModel.seeds(in: model))
         chart.onSmile = { [weak soul = model.soul] in soul?.smileOnce() }
         chart.onSmileEnd = { [weak soul = model.soul] in soul?.smileEnds() }
         return DocumentRoom(nodes: chart.nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
@@ -161,7 +167,7 @@ struct ChartShellHost: View {
 
     var body: some View {
         let _ = app.revision
-        let _ = chart.attach(app.engine)
+        let _ = chart.attach(app.engine, seedsPlants: ChartRoomModel.seeds(in: app))
         ShellView(
             room: DocumentRoom(
                 nodes: chart.nodes,

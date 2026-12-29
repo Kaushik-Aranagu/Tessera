@@ -242,6 +242,12 @@ enum ElementRegistry {
         RankedPageElement(),
         ItemPageElement.sets,
         ItemPageElement.siblings,
+        ItemPageElement.hours,
+        ItemPageElement.steps,
+        ItemPageElement.checks,
+        ItemPageElement.week,
+        ItemPageElement.ledger,
+        ItemPageElement.text,
     ]
 
     static func contains(_ name: String) -> Bool {

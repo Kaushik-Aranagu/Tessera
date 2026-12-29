@@ -5,7 +5,7 @@ import TesseraCore
 // Past hours are set, the hours ahead are pale, the current column breathes and a tile pops now and then. A touch
 // ripples the tiles and reads the hour; a finished thing flies in and is laid in this hour's column. Builder B places
 // it
-// on Home behind their `homeMosaic` switch (default Off); Core feeds `MosaicFacts`.
+// on Home behind their switches; Core feeds `MosaicFacts`.
 
 /// Holds one mosaic's engine so a host (Next, an app's finish) can lay a tile without owning the drawing.
 @MainActor

@@ -44,8 +44,8 @@ final class ShellUITests: SimulatorOnlyTestCase {
     }
 
     private func back(_ app: XCUIApplication) {
-        let nav = app.buttons["Back to Log"]
-        XCTAssertTrue(nav.waitForExistence(timeout: 5), "The nav word reads Log on the door page")
+        let nav = app.buttons["Back to Doors"]
+        XCTAssertTrue(nav.waitForExistence(timeout: 5), "The nav word reads Doors on the door page")
         nav.tap()
     }
 
@@ -80,16 +80,19 @@ final class ShellUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(switcher.label == "Due" || app.descendants(matching: .any)["Due"].waitForExistence(timeout: 3))
         // The dial: tap the neighbour to turn to it.
         let neighbour = app.buttons
-            .matching(NSPredicate(format: "label BEGINSWITH 'Loose' OR label BEGINSWITH 'Private'"))
+            .matching(NSPredicate(format: "label BEGINSWITH 'Pinned' OR label BEGINSWITH 'Private'"))
             .firstMatch
-        XCTAssertTrue(neighbour.waitForExistence(timeout: 5), "The dial has a second door")
-        let name = neighbour.label.components(separatedBy: ",").first ?? neighbour.label
-        sleep(1)
-        neighbour.tap()
-        sleep(1)
+        // Pinned and Private are only there with a note in them; without one the dial stays on All notes.
+        let turned = neighbour.waitForExistence(timeout: 5)
+        let name = turned ? neighbour.label.components(separatedBy: ",").first ?? neighbour.label : "All notes"
+        if turned {
+            sleep(1)
+            neighbour.tap()
+            sleep(1)
+        }
         let before = settledState(app)
         XCTAssertTrue(before.contains("switcher 1"), before)
-        XCTAssertTrue(before.contains("focus 1"), before)
+        XCTAssertTrue(before.contains(turned ? "focus 1" : "focus 0"), before)
 
         // Open the focused door, then come back.
         let focused = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch

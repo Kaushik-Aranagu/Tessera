@@ -30,6 +30,11 @@ protocol ShellRoomDriver: AnyObject {
     func overlay(navigator: ShellNavigator) -> AnyView
     /// Called when the room's landing comes in from Bridge.
     func entered(navigator: ShellNavigator)
+    /// What she says when he touches her on `route`; nil keeps her usual question.
+    func tessLine(on route: ShellRoute) -> String?
+    /// What Tess can't read off the room's rows by themselves: a row with a plain id, or a keystone the room draws
+    /// itself (docs/ai/harness/tess-screen.md). A row whose id holds its object's id needs nothing here.
+    var tessHook: TessRoomHook { get }
 }
 
 extension ShellRoomDriver {
@@ -62,6 +67,14 @@ extension ShellRoomDriver {
     }
 
     func entered(navigator _: ShellNavigator) {}
+
+    var tessHook: TessRoomHook {
+        TessRoomHook()
+    }
+
+    func tessLine(on _: ShellRoute) -> String? {
+        nil
+    }
 }
 
 /// The rooms of the root shell, by id, routing each route to its room's content.
@@ -119,30 +132,24 @@ extension EnvironmentValues {
     @Entry var openShellDoor: @MainActor (HomeV2Door) -> Bool = { _ in false }
 }
 
-/// Whether Bridge and its rooms run in the one standing shell. On by default; `-classicBridge` on the simulator
-/// draws Bridge as its own page with rooms as full-screen pages, as before.
-enum ShellHome {
-    static var isOn: Bool {
-        !LaunchFlags.has("-classicBridge")
-    }
-}
-
 /// The root of Home in the standing shell (sheet 283 v5): one persistent `ShellView` holds Bridge and every room the
-/// registry has a driver for. Opening a room from Bridge pushes its route, and every place changes in place: the
-/// masthead flaps, the mosaic flips into the room's keystone in the room's order, the widget rises, the dial reels,
-/// the action word streams. Back (the Nav word, the edge pull, Tess's double tap) runs it the other way, every place
+/// registry has a driver for. Opening a room from Bridge pushes its route, and Bridge's
+/// words leave, the mosaic flips into the room's keystone in the room's order, then the room's words arrive. Back (the
+/// Nav word, the edge pull, Tess's double tap) runs it the other way, every place
 /// restored. Rooms without a driver yet open on their own pages, as before.
 struct RootShellHost: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.realModel) private var realModel
+    @Environment(\.scenePhase) private var scenePhase
     @State private var navigator = ShellNavigator(root: .landing(BridgeRoomContent.room))
     @State private var stage = BridgeStage()
     @State private var drivers: [String: any ShellRoomDriver] = ShellRooms.drivers()
     /// The mosaic's own pixels behind Bridge: kept while it flips away, gone in a room.
     @State private var field = FieldState()
     @State private var minute = 0
+    @State private var cache = RoomContentCache()
 
     private var onBridge: Bool {
         navigator.route.room == BridgeRoomContent.room
@@ -150,9 +157,10 @@ struct RootShellHost: View {
 
     var body: some View {
         let _ = model.revision
+        let _ = cache.tick
         let route = navigator.route
         let driver = drivers[route.room]
-        ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: handle)
+        ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
             .environment(\.openShellDoor) { door in openDoor(door) }
@@ -172,12 +180,35 @@ struct RootShellHost: View {
                     drivers[id]?.presenter()
                 }
             }
-            .onAppear { wire() }
+            .onAppear {
+                wire()
+                wireTess()
+            }
+            // Her reader loads the room's facts, which follow the scheme and the model.
+            .onChange(of: scheme) { wireTess() }
+            .onDisappear {
+                model.tessScreen.read = nil
+                model.tessScreen.play = nil
+            }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
-                if !now, let driver {
+                if now {
+                    // A room reads settings and files when it opens, so nothing old waits for the next visit.
+                    cache.clear()
+                } else if let driver {
                     driver.entered(navigator: navigator)
                 }
+            }
+            // Back from another app: settings, files and the calendar may have moved without the model knowing.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    cache.invalidate(navigator.route.room)
+                }
+            }
+            .task(id: scheme) {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                await SlateStore.shared.warm(dark: scheme == .dark)
             }
             // Rooms that read the clock (Lookout's sky) refresh each minute.
             .task {
@@ -191,6 +222,7 @@ struct RootShellHost: View {
                 NotesDemo.seedIfRequested(model)
                 await ShellStills.walkRoot(navigator)
             }
+            .task { await ShellTess.walkIfRequested(model, enter: enter) }
         #endif
     }
 
@@ -208,7 +240,8 @@ struct RootShellHost: View {
         // privacy scan alone), and the shell only ever asks for the current route.
         let current = navigator.route.room
         if let driver = drivers[current] {
-            rooms[current] = driver.content(model: model, scheme: scheme)
+            let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
+            rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
         }
         return RootShellContent(rooms: rooms, flips: flips)
     }
@@ -254,18 +287,45 @@ struct RootShellHost: View {
         if onBridge, stage.layerOn, HomeMosaic.appsListIsOn {
             BridgeTess(stage: stage)
         } else {
-            BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom)
+            BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom,
+                         opening: driver?.tessLine(on: navigator.route))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         }
     }
 
     // MARK: Intents and opening rooms
 
+    /// His own tap: Tess hears which thing it was ("this" means it for a while), then it plays.
+    private func tapped(_ intent: ShellIntent) {
+        if let touch = ShellTess.touched(intent, on: content().screen(for: navigator.route, state: navigator.state)) {
+            model.tessScreen.touched(touch.place, touch.id)
+        }
+        handle(intent)
+    }
+
+    /// Tess reads the screen the shell draws, and her view changes play as his taps do.
+    private func wireTess() {
+        model.tessScreen.read = {
+            guard !ShellTess.isCovered(model) else { return nil }
+            let route = navigator.route, state = navigator.state
+            // The room's facts load with its content, and its hook reads them, so the content comes first.
+            let screen = content().screen(for: route, state: state)
+            let hook = onBridge ? stage.tessHook : drivers[route.room]?.tessHook ?? TessRoomHook()
+            return TessScreenMap(screen: screen, route: route, state: state, store: model.store,
+                                 classes: model.classes, hook: hook, touch: model.tessScreen.touch)
+        }
+        model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
+    }
+
     private func handle(_ intent: ShellIntent) {
         if let driver = drivers[navigator.route.room], driver.handle(intent, navigator: navigator) {
+            // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
+            cache.invalidate(driver.room)
             return
         }
-        if intent == .back {
+        if case let .openItem(id) = intent, onBridge {
+            stage.openShown(id)
+        } else if intent == .back {
             navigator.pop()
         }
     }
@@ -365,7 +425,10 @@ struct FieldFlip: ViewModifier, Animatable {
                 let rect = CGRect(x: slot.minX + dx, y: slot.minY * scale, width: slot.width, height: slot.height)
                 Canvas { context, size in
                     // Outside the slot the field fades with the change.
-                    let outside = entering ? time : 1 - time
+                    // It is gone before the room's words arrive, and comes back once they have left.
+                    let gone = ShellTiming.contentOut / TileFlipTransition.whole
+                    let back = ShellTiming.roomArrive / TileFlipTransition.whole
+                    let outside = entering ? min(1, max(0, (time - back) / (1 - back))) : max(0, 1 - time / gone)
                     var around = Path(CGRect(origin: .zero, size: size))
                     around.addRect(rect)
                     context.fill(around, with: .color(.black.opacity(outside)), style: FillStyle(eoFill: true))

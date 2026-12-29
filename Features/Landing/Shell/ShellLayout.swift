@@ -284,13 +284,15 @@ enum ShellTiming {
     static let rowStagger = 0.03
     static let rowSeconds = 0.3
     static let rowsShown = 6
-    /// The dial reel, the longest move.
-    static let reel = 0.98
-    /// The door summary comes in as the reel slows (v4 says 640 ms; 560 keeps the change inside 1 s).
+    /// From one room to another: the old room is gone (`contentOut`) before the new one's words start to arrive.
+    static let roomArrive = 0.2
+    /// The foot's new verb and object arrive once the old pair has left (0.22 s).
+    static let footArrive = 0.24
+    /// The door summary comes in after the rest (560 ms keeps the change inside 1 s).
     static let summaryDelay = 0.56
-    /// The opening: places in order, 80 ms apart, 0.5 s each.
-    static let openingStagger = 0.08
-    static let openingSeconds = 0.5
+    /// The opening: places in order, 30 ms apart, 0.3 s each, so every word is readable within half a second.
+    static let openingStagger = 0.03
+    static let openingSeconds = 0.3
 
     /// When a place's entry has finished, so it takes touches again.
     static func entryEnd(_ place: Place, move: PlaceMove, merging: Bool, splitting: Bool) -> Double {
@@ -306,14 +308,19 @@ enum ShellTiming {
             return min(whole, splitArrive + Double(arrivalOrder(place)) * arriveStagger + arriveSeconds)
         }
         switch place {
-        case .dial: return reel
+        case .dial: return 0.3
         case .doorSummary: return summaryDelay + 0.42
-        case .actionWord: return 0.42 + 0.46
+        case .actionWord: return footArrive + 0.36
         case .caption: return 0.52 + 0.32
         case .widget: return 0.2 + 0.42
         case .glyph: return 0.33 + 0.44
         default: return 0.18 + 0.34 + 0.06
         }
+    }
+
+    /// When a place has arrived after a change of room.
+    static func roomEntryEnd(_ place: Place) -> Double {
+        roomArrive + Double(arrivalOrder(place)) * arriveStagger + arriveSeconds
     }
 
     /// The order places arrive in after a split or at the opening.

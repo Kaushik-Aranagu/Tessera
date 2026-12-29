@@ -10,12 +10,16 @@ struct LookoutRowsTests {
 
     @Test func everyHoursRowOpensItsHour() {
         let page = LookoutRoomContent(facts: facts).screen(for: .door("lookout", "hours"), state: RoomState())
-        guard case let .list(rows) = page[.page]?.payload else {
+        guard case let .ranked(data) = page[.page]?.payload else {
             Issue.record("no page")
             return
         }
+        let rows = data.rows
         #expect(!rows.isEmpty)
         for (index, row) in rows.enumerated() {
+            let item = facts.item(door: .hours, rowID: row.id)
+            #expect(item.isHour && item.title == row.title, "row \(row.id) opens its hour's page")
+            #expect(item.facts.first?.number == "\(facts.snapshot.hours[index].temperature)")
             let detail = facts.detail(forRow: row.id)
             #expect(detail != nil, "row \(row.id) opens")
             #expect(detail?.title == WeatherWords.hour(facts.snapshot.hours[index].date))

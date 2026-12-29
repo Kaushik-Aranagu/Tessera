@@ -40,7 +40,7 @@ struct TessSoul: View {
     /// How much the host scales this view (the chrome draws her at 0.72), so the working constellation keeps the
     /// lab's on-screen sizes.
     var hostScale: CGFloat = 1
-    /// Two ink dots (tess-motion.md §1): a setting, off by default.
+    /// Two ink dots (tess-motion.md §1): a setting, on by default.
     var eyes = false
     var gaze: SoulGaze = .ahead
     /// A finger or drag near her, as a direction her eyes follow, and her reaction to touch, a line or a deed.
@@ -80,6 +80,11 @@ struct TessSoul: View {
     @Environment(\.onWorkoutGround) private var onWorkoutGround
     @State private var layers: [SoulLayer] = []
     @State private var glider = SoulPaletteGlider()
+    /// Her last picture, kept while nothing is happening (see `SoulCloudKeeper`).
+    @State private var keeper = SoulCloudKeeper()
+    /// Something just touched or moved her (a stroke, a beat, waking, a smile, a new mode): full rate until it has
+    /// played.
+    @State private var stirred = false
     /// The working overlay, from its split to a second after its gather.
     @State private var work: SoulWorkTimes?
     /// Working ticks at 60 fps, then 30 after 20 s (the frame budget).
@@ -92,17 +97,27 @@ struct TessSoul: View {
     var body: some View {
         let slow = SoulParameters.table(mode).isSlow || (work != nil && workIsLong)
         let size = canvasSize
+        let calm = isCalm
         // By the look, not the colour scheme (themes.md addendum); the workout is always its own dark palette.
         let store = ThemeStore.shared
         let palette = onWorkoutGround
             ? SoulPalette.look(store.workoutLook)
             : SoulPalette.look(colorScheme == .dark ? store.pair.night : store.pair.day)
-        LiveClock(minimumInterval: slow ? 1 / 30 : 1 / 60, paused: reduceMotion && work == nil) { context in
+        let still = (reduceMotion && work == nil) || (lowPower && calm)
+        LiveClock(minimumInterval: slow ? 1 / 30 : 1 / 60, paused: still) { context in
             let drawn = frame(at: context.date)
-            let cloud = SoulCloud.image(cloudInput(drawn.frame, at: context.date, dark: palette.layered == false))
+            let cloud = keeper.image(cloudInput(drawn.frame, at: context.date, dark: palette.layered == false),
+                                     calm: calm)
             Canvas(rendersAsynchronously: true) { context, canvasSize in
-                SoulRenderer.draw(drawn.frame, in: &context, size: canvasSize, palette: palette, lights: drawn.lights,
-                                  blurScale: 1 / hostScale, cloud: cloud)
+                SoulRenderer.draw(
+                    drawn.frame,
+                    in: &context,
+                    size: canvasSize,
+                    palette: palette,
+                    lights: drawn.lights,
+                    blurScale: 1 / hostScale,
+                    cloud: cloud
+                )
             }
             .saturation(drawn.frame.look.saturation)
             .contrast(drawn.frame.look.contrast)
@@ -149,6 +164,13 @@ struct TessSoul: View {
                 work?.gather = now
             }
         }
+        .task(id: stirs) {
+            guard stirs != SoulStirs() else { return }
+            stirred = true
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            stirred = false
+        }
         .task(id: work) {
             guard let work else { return }
             if let gather = work.gather {
@@ -165,6 +187,17 @@ struct TessSoul: View {
         .accessibilityElement()
         .accessibilityLabel(accessibilityText)
         .allowsHitTesting(false)
+    }
+
+    /// Everything that can move her while she rests.
+    private var stirs: SoulStirs {
+        SoulStirs(dates: [stroke, strokeBlink, beat, wake, smileStart, reaction?.start, heardAt,
+                          layers.last?.start])
+    }
+
+    /// Nothing is happening: she is at rest and nobody is touching her or talking.
+    private var isCalm: Bool {
+        (mode == .idle || mode == .resting) && work == nil && !stirred && voice == 0
     }
 
     /// What her body is made of right now: the paints for the look, her spread from the frame, slow under Reduce
@@ -272,18 +305,25 @@ struct TessSoul: View {
         // The workout corner stands on the workout's look (one base); everywhere else, the paint look.
         let look = onWorkoutGround ? ThemeStore.shared.workoutLook : ThemeStore.shared.paintLook
         // Light looks: ink mixed 14% toward the ground at full opacity (a solid tone, never faded).
-        let dark = look.isDark ? Color(hex: look.ground) : Color(hex: SoulPalette.mixed(
+        // A room's color can be as deep as ink (the Log's violet), so on a deep body her eyes are the page's color.
+        let deep = !pageAccents.isEmpty && !look.isDark
+            && (director.paints(dark: false, pageAccents: pageAccents).first.map { SoulPaints.lch($0).lightness < 0.6 }
+                ?? false)
+        let dark = look.isDark || deep ? Color(hex: look.ground) : Color(hex: SoulPalette.mixed(
             look.ink,
             toward: look.ground,
             by: 0.14
         ))
-        return LiveClock(minimumInterval: reduceMotion || slow ? 1 / 30 : 1 / 60) { context in
+        // In Low Power a calm Tess holds still with her eyes open.
+        let held = lowPower && isCalm
+        return LiveClock(minimumInterval: reduceMotion || slow ? 1 / 30 : 1 / 60, paused: held) { context in
             let frame = baseFrame(at: context.date)
             // Waking: shut, then open, then one blink (a 200 ms crossfade under Reduce Motion or Low Power).
             // A moment's own blink (the beat's landing, a stroke's leaving), else the wake's lids, else the schedule.
             let lid = beat.flatMap { SoulBlink.once(since: context.date.timeIntervalSince($0)) }
                 ?? strokeBlink.flatMap { SoulBlink.once(since: context.date.timeIntervalSince($0)) }
                 ?? wake.map { SoulWake.lid(at: context.date.timeIntervalSince($0), quiet: reduceMotion || lowPower) }
+                ?? (held ? 1 : nil)
             SoulEyes(frame: frame, time: context.date.timeIntervalSinceReferenceDate, gaze: gaze, color: dark,
                      still: reduceMotion, lid: lid, attention: attention,
                      reaction: smileStart.map { (SoulLife.Reaction.drink, $0.timeIntervalSinceReferenceDate) }
@@ -320,6 +360,41 @@ struct TessSoul: View {
     static func phase(_ time: Double, period: Double, delay: Double = 0) -> Double {
         let value = (time - delay).truncatingRemainder(dividingBy: period) / period
         return value < 0 ? value + 1 : value
+    }
+}
+
+/// The moments that stir her, compared as one.
+struct SoulStirs: Equatable {
+    var dates: [Date?] = Array(repeating: nil, count: 8)
+}
+
+/// Keeps her last picture. Painting her is the dearest thing on a page at rest, and at rest her colors take seconds to
+/// move, so a calm Tess is painted twelve times a second while her float and her eyes keep their own rate. Anything
+/// that stirs her is painted every frame, as before.
+@MainActor
+final class SoulCloudKeeper {
+    static let calmStep = 1.0 / 12
+
+    private var last: SoulCloud.Input?
+    private var picture: CGImage?
+    /// How many times she has been painted (for tests).
+    private(set) var painted = 0
+
+    func image(_ input: SoulCloud.Input, calm: Bool) -> CGImage? {
+        if let last, let picture, last == input || (calm && Self.canKeep(last, for: input)) {
+            return picture
+        }
+        last = input
+        picture = SoulCloud.image(input)
+        painted += 1
+        return picture
+    }
+
+    /// The same body a moment later: only the time and what follows from it may differ.
+    private static func canKeep(_ last: SoulCloud.Input, for input: SoulCloud.Input) -> Bool {
+        let since = input.time - last.time
+        return since >= 0 && since < calmStep - 0.002 && last.dark == input.dark && last.quiet == input.quiet
+            && last.flat == input.flat && last.chroma == input.chroma && last.sway == input.sway
     }
 }
 

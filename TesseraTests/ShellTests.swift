@@ -1,6 +1,7 @@
 import CoreGraphics
 import SwiftUI
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// Sheet 283 v5, the standing shell: the navigator keeps every route's state, the diff decides each place's move,
@@ -75,6 +76,25 @@ struct ShellNavigatorTests {
         #expect(navigator.change == nil)
     }
 
+    @Test func goingStraightToAnItemKeepsTheDoorBetweenAndPlaysOnce() throws {
+        let item = ShellRoute.item("log", "all", "a")
+        let navigator = ShellNavigator(root: landing)
+        navigator.state.dialFocus = 2
+        navigator.go([all, item])
+        #expect(navigator.stack == [landing, all, item])
+        let change = try #require(navigator.change)
+        #expect(change.from == landing && change.to == item && !change.retargeted)
+        // From inside the room the open pages give way, and the landing stays as he left it.
+        navigator.go([.door("log", "new")])
+        #expect(navigator.stack == [landing, .door("log", "new")])
+        navigator.go([.door("log", "new")])
+        #expect(navigator.stack.count == 2, "already there: nothing moves")
+        navigator.go([.door("deck", "today")])
+        #expect(navigator.route.room == "log", "never into a room that isn't open")
+        navigator.pop()
+        #expect(navigator.state.dialFocus == 2)
+    }
+
     @Test func pushingTheCurrentRouteIsIgnored() {
         let navigator = ShellNavigator(root: landing)
         navigator.push(landing)
@@ -120,9 +140,9 @@ struct ShellDiffTests {
         let plan = PlaceMove.plan(from: landing, to: door)
         #expect(plan[.keystone] == .untouched)
         #expect(plan[.title] == .untouched)
-        #expect(plan[.caption] == .untouched)
-        #expect(plan[.actionWord] == .untouched)
-        #expect(plan[.navWord] == .move, "Bridge becomes Log by the masthead flap")
+        #expect(plan[.caption] == .move, "each door has its own hint")
+        #expect(plan[.actionWord] == .move, "the foot turns to Add and Ask")
+        #expect(plan[.navWord] == .move, "Bridge becomes Doors by the masthead flap")
         #expect(plan[.doorTitle] == .enter)
         #expect(plan[.page] == .enter)
         for place in [Place.switcher, .needs, .widget, .glyph, .dial, .doorSummary] {
@@ -145,12 +165,12 @@ struct ShellDiffTests {
     @Test func privateNotesNeverReachThePageAsWords() {
         let content = NotesRoomContent(facts: Self.facts)
         let door = content.screen(for: .door("log", "all"), state: RoomState())
-        guard case let .list(rows)? = door[.page]?.payload else {
+        guard case let .ranked(page)? = door[.page]?.payload else {
             Issue.record("the All notes door has a page")
             return
         }
-        #expect(rows.contains { $0.isPrivate && $0.title == "Private note" })
-        #expect(!rows.contains { $0.title.contains("Diary") })
+        #expect(!page.rows.contains { $0.isPrivate }, "private notes are only a count, on their own door")
+        #expect(!page.rows.contains { $0.title.contains("Diary") })
     }
 
     static var facts: NotesRoomContent.Facts {
@@ -165,10 +185,9 @@ struct ShellDiffTests {
             WidgetItem(id: "1", header: "Newest", big: "SLEEP"),
             WidgetItem(id: "2", header: "Newest", big: "IDEAS"),
         ]
-        facts.rows = ["all": [
-            ShellRow(id: "1", title: "Sleep"),
-            ShellRow(id: "3", title: "Private note", isPrivate: true),
-        ]]
+        facts.pages.doors["all"] = .init(line: "1 note, newest first", rows: [
+            LevelRow(id: "note:1", title: "Sleep", value: "9:12", sub: "A note"),
+        ])
         return facts
     }
 }
@@ -212,6 +231,15 @@ struct ShellMergeTests {
         for place in Place.allCases {
             #expect(ShellLayout.exists(place, in: .landing) || ShellLayout.exists(place, in: .door), "\(place)")
         }
+    }
+
+    @Test func theNewRoomsWordsWaitUntilTheOldRoomsAreGone() {
+        #expect(ShellTiming.contentOut < ShellTiming.roomArrive)
+        for place in Place.allCases {
+            #expect(ShellTiming.roomEntryEnd(place) < 1, "\(place)")
+        }
+        // The foot's old pair leaves in 0.22 s; the new one waits for it.
+        #expect(ShellTiming.footArrive >= 0.22)
     }
 
     @Test func theWholeChangeEndsWithinASecond() {
@@ -291,14 +319,97 @@ struct RootShellTests {
         }
         #expect(enter.flip == .rows)
         #expect(enter.flipIn)
-        #expect(enter.style(.keystone, dial: bridge[.dial]).flip == .rows)
-        #expect(
-            enter.style(.dial, dial: bridge[.dial]).reelFrom == ShellPlan.bridgeApps,
-            "the dial reels from the apps"
-        )
+        #expect(enter.style(.keystone).flip == .rows)
         let back = ShellPlan(from: log, to: bridge)
         #expect(back.flip == .rows)
         #expect(!back.flipIn)
+    }
+
+    @Test func aChangeOfRoomEmptiesEveryPlaceBeforeItFillsThem() {
+        let bridge = BridgeRoomContent().screen(for: .landing("bridge"), state: RoomState())
+        let log = NotesRoomContent(facts: ShellDiffTests.facts).screen(for: .landing("log"), state: RoomState())
+        for plan in [
+            ShellPlan(from: bridge, to: log, crossing: true),
+            ShellPlan(from: log, to: bridge, crossing: true),
+        ] {
+            for place in Place.allCases {
+                #expect(plan.style(place).context == .merge, "\(place) leaves and arrives in turn")
+            }
+            #expect(plan.style(.keystone).flip == .rows, "only the keystone turns across the change")
+        }
+    }
+
+    @Test func aThemeColorReadTwiceIsTheSameColor() {
+        #expect(Theme.Colors.Accent.chart == Theme.Colors.Accent.chart)
+        #expect(Theme.Colors.ink == Theme.Colors.ink && Theme.Colors.inkSecondary == Theme.Colors.inkSecondary)
+        #expect(Color(light: 0x112233, dark: 0xAABBCC) == Color(light: 0x112233, dark: 0xAABBCC))
+        #expect(Color(light: 0x112233, dark: 0xAABBCC) != Color(light: 0x112233, dark: 0xAABBCD))
+    }
+
+    @Test func aThemeColorStillFollowsLightAndDark() {
+        let color = UIColor(Color(light: 0x112233, dark: 0xAABBCC, lightAlpha: 1, darkAlpha: 0.5))
+        for _ in 0 ..< 2 {
+            for (style, hex, alpha) in [(UIUserInterfaceStyle.light, 0x112233, 1.0), (.dark, 0xAABBCC, 0.5)] {
+                var (red, green, blue, opacity): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+                color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
+                    .getRed(&red, green: &green, blue: &blue, alpha: &opacity)
+                let shown = Int((red * 255).rounded()) << 16 | Int((green * 255).rounded()) << 8
+                    | Int((blue * 255).rounded())
+                #expect(shown == hex)
+                #expect(abs(opacity - alpha) < 0.01)
+            }
+        }
+    }
+
+    @Test func everyRoomAskedTwiceGivesTheSameScreen() {
+        // A screen that never equals itself makes the shell redraw without end.
+        let lookout = LookoutRoomContent(facts: .init(snapshot: WeatherSample.make(now: .now, fahrenheit: true)))
+        for route in [ShellRoute.landing("lookout"), .door("lookout", "hours"), .door("lookout", "week")] {
+            #expect(lookout.screen(for: route, state: RoomState()) == lookout.screen(for: route, state: RoomState()))
+        }
+    }
+
+    @Test func aRoomLoadsOncePerChangeNotOncePerDraw() async {
+        let cache = RoomContentCache()
+        let watched = ShellNavigator(root: .landing("log"))
+        var loads = 0
+        func draw(_ revision: Int) {
+            _ = cache.content("log", stamp: .init(revision: revision, dark: false, minute: 0)) {
+                loads += 1
+                _ = watched.route
+                return BridgeRoomContent()
+            }
+        }
+        for _ in 0 ..< 10 {
+            draw(1)
+        }
+        #expect(loads == 1)
+        draw(2)
+        #expect(loads == 2, "his change loads it again")
+        cache.invalidate("log")
+        draw(2)
+        #expect(loads == 3, "a tap inside the room loads it again")
+        watched.push(.door("log", "all"))
+        for _ in 0 ..< 50 where cache.tick < 2 {
+            await Task.yield()
+        }
+        draw(2)
+        #expect(loads == 4, "something the load read moved")
+    }
+
+    @Test func tessWearsTheRoomsOwnColor() {
+        let rooms: [AppID] = [.training, .kitchen, .money, .notes, .routines]
+        for room in rooms {
+            for dark in [false, true] {
+                let paints = SoulRoomDirector(room: room).paints(dark: dark, pageAccents: [room])
+                #expect(paints.first == SoulRoomTint.hex(room, dark: dark))
+                let own = SoulPaints.lch(SoulRoomTint.hex(room, dark: dark))
+                for paint in paints {
+                    let near = SoulPaints.lch(paint)
+                    #expect(abs(near.lightness - own.lightness) < 0.06 && near.chroma < own.chroma + 0.02, "\(room)")
+                }
+            }
+        }
     }
 
     @Test func eachRoomFlipsInItsOwnOrder() {
@@ -333,5 +444,14 @@ struct RootShellTests {
         #expect(ShellRoomIDs.room(for: HomeLink.today) == nil)
         #expect(Set(ShellRooms.drivers().keys) == Set(Self.rooms + (ChartRoomFlag.isOn ? [DocumentRoom.room] : [])),
                 "every room has a driver")
+    }
+
+    /// Bridge's own live switch wraps the whole shell. It once closed as soon as a room opened, which froze the
+    /// woodland, the Lookout sky and every glyph.
+    @Test func aRoomInTheShellKeepsMoving() {
+        #expect(BridgeLife.isLive(covered: false, showing: false, inShell: true), "a room is showing")
+        #expect(BridgeLife.isLive(covered: false, showing: true, inShell: true))
+        #expect(!BridgeLife.isLive(covered: true, showing: true, inShell: true), "her layer is over it")
+        #expect(!BridgeLife.isLive(covered: false, showing: false, inShell: false), "Home alone, hidden")
     }
 }

@@ -35,7 +35,6 @@ public struct FeatureFlag: Equatable, Sendable, Identifiable {
 public enum FeatureFlags {
     public static let all: [FeatureFlag] = [
         // Home
-        .init("homeV2", "Home v2", .home), .init("homeMosaic", "Mosaic", .home),
         .init("homeMosaicMoods", "Mosaic moods", .home), .init("homeMosaicMoments", "Mosaic moments", .home),
         .init("homeAppsList", "Apps list", .home), .init("daySentence", "Day sentence", .home),
         .init("quietHoursV2", "Quiet hours", .home),
@@ -145,7 +144,7 @@ public enum FeatureFlags {
         return next
     }
 
-    /// "homeV2;pagesV2": the one text field the app stores. Sorted, so it never changes without a change.
+    /// "pagesV2;restTimer": the one text field the app stores. Sorted, so it never changes without a change.
     public static func encoded(off: Set<String>) -> String? {
         let known = off.filter { flag($0) != nil }
         return known.isEmpty ? nil : known.sorted().joined(separator: ";")

@@ -4,9 +4,9 @@ import TesseraCore
 // The Weather landing's facts (sheet 243 on the landing contract), the pure part: what the sky is now, the next
 // hours, the week and the air, and every line the page says, longest form first. No city is ever named here.
 //
-// There is no live forecast in the app yet: Open-Meteo lives on unmerged branches (core/weather, #1401, #1402). Until
-// it lands the landing reads the same deterministic sample the Home mosaic reads (`SampleWeatherSource`), says so in
-// its brief, and keeps the house rules for the fetcher in one place (`WeatherFetchRules`).
+// The live forecast is `LiveWeather` (Open-Meteo). Without one the landing reads the same deterministic sample the Home
+// mosaic reads (`SampleWeatherSource`) and says so, with the reason, in its brief. Both become the same
+// `WeatherReport`.
 
 /// The rules the live source must keep: free Open-Meteo only, the coordinate rounded to 0.1 degree before it leaves
 /// the phone, one fetch per 30 minutes. Nothing keeps the coordinate; no city is looked up or shown.
@@ -31,6 +31,10 @@ struct WeatherHour: Equatable {
     let date: Date
     let temperature: Int
     let kind: WeatherKind
+    var isNight = false
+    /// 0 to 100; nil when the source gave none.
+    var rainChance: Int?
+    var wind: Int?
 }
 
 /// One day of the week.
@@ -58,9 +62,15 @@ struct WeatherSnapshot: Equatable {
     var wind: Int
     var isSample: Bool
     var fetchedAt: Date
+    /// Whether the sun is up, from the forecast; nil goes by the clock.
+    var isDay: Bool?
+    /// Tonight, the air and the sun and moon; nil leaves the Tonight and Sky doors out.
+    var extras: WeatherExtras?
+    /// Why the sample shows, after "Sample sky"; nil is the plain words.
+    var sampleReason: String?
 
     var night: Bool {
-        WeatherKind.isNight(at: now)
+        isDay.map { !$0 } ?? WeatherKind.isNight(at: now)
     }
 }
 
@@ -87,37 +97,68 @@ enum WeatherSample {
     }
 
     static func make(now: Date, fahrenheit: Bool, calendar: Calendar = .current) -> WeatherSnapshot {
-        let source = SampleWeatherSource(fahrenheit: fahrenheit)
-        let reading = source.reading(now: now)
-        let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
-        let hours = (1 ... 12).map { step -> WeatherHour in
-            let date = calendar.date(byAdding: .hour, value: step, to: hourStart) ?? now
-            let temperature = source.reading(now: date)?.temperature ?? 0
-            return WeatherHour(date: date, temperature: temperature,
-                               kind: kind(for: date, now: now, calendar: calendar))
-        }
+        let report = report(now: now, calendar: calendar)
+        guard var made = WeatherSnapshot(report: report, now: now, fahrenheit: fahrenheit, isSample: true,
+                                         calendar: calendar)
+        else { preconditionFailure("the sample always holds the hours ahead") }
+        // The mosaic's own rounding, so Home and the room never disagree.
+        let reading = SampleWeatherSource(fahrenheit: fahrenheit).reading(now: now)
+        made.temperature = reading?.temperature ?? made.temperature
+        return made
+    }
+
+    /// The sample as a report: the mosaic's hours and highs, with rain, wind, air, sun and moon to match.
+    static func report(now: Date, calendar: Calendar = .current) -> WeatherReport {
+        let source = SampleWeatherSource(fahrenheit: false)
+        let day = calendar.ordinality(of: .day, in: .era, for: now) ?? 0
         let today = calendar.startOfDay(for: now)
-        let highs = reading?.week ?? Array(repeating: 0, count: 7)
-        let week = highs.enumerated().map { offset, high -> WeatherDay in
+        let hourStart = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        let wind = Double(8 + (day * 3) % 14)
+        func condition(_ date: Date) -> WeatherCondition {
+            WeatherCondition(rawValue: kind(for: date, now: now, calendar: calendar).rawValue) ?? .partlyCloudy
+        }
+        // Core's own sample, with every hour and day set to the mosaic's.
+        var made = SampleWeather.forecast(now: now, calendar: calendar)
+        for step in made.hourly.indices {
+            let date = calendar.date(byAdding: .hour, value: step, to: hourStart) ?? now
+            let hour = calendar.component(.hour, from: date)
+            let celsius = Double(source.reading(now: date)?.temperature ?? 0)
+            let sky = condition(date)
+            made.hourly[step].time = date
+            made.hourly[step].condition = sky
+            made.hourly[step].isDay = !WeatherKind.isNight(at: date, calendar: calendar)
+            made.hourly[step].temperatureC = celsius
+            made.hourly[step].apparentC = celsius - 1
+            made.hourly[step].precipitationChance = sky.isPrecipitation ? 90 : (sky == .overcast ? 20 : 5)
+            made.hourly[step].windKph = wind
+            made.hourly[step].gustKph = wind + (step < 5 ? 12 : 4)
+            made.hourly[step].uvIndex = (8 ..< 18).contains(hour) ? Double(max(1, 6 - abs(13 - hour))) : 0
+            made.hourly[step].humidity = min(58 + step, 88)
+            made.hourly[step].pressureHpa = 1013 - Double(step) * 0.3
+        }
+        let highs = source.reading(now: now)?.week ?? Array(repeating: 0, count: 7)
+        for (offset, high) in highs.enumerated() where made.daily.indices.contains(offset) {
             let date = calendar.date(byAdding: .day, value: offset, to: today) ?? today
             let noon = calendar.date(byAdding: .hour, value: 13, to: date) ?? date
-            return WeatherDay(date: date, high: high, low: high - (fahrenheit ? 12 : 7),
-                              kind: dayKind(noon, calendar: calendar))
+            let sky = WeatherCondition(rawValue: dayKind(noon, calendar: calendar).rawValue) ?? .partlyCloudy
+            made.daily[offset].date = date
+            made.daily[offset].condition = sky
+            made.daily[offset].highC = Double(high)
+            made.daily[offset].lowC = Double(high - 7)
+            made.daily[offset].apparentHighC = Double(high - 1)
+            made.daily[offset].precipitationChance = sky.isPrecipitation ? 90 : 10
+            made.daily[offset].gustKph = wind + 12
+            made.daily[offset].sunrise = calendar.date(byAdding: .minute, value: 7 * 60 + 24 + offset, to: date)
+            made.daily[offset].sunset = calendar.date(byAdding: .minute, value: 18 * 60 + 8 - offset, to: date)
         }
-        let temperature = reading?.temperature ?? 0
-        let todays = hours.filter { calendar.isDate($0.date, inSameDayAs: now) }
-        let hour = calendar.component(.hour, from: now)
-        let uvIndex = (8 ..< 18).contains(hour) ? max(1, 6 - abs(13 - hour)) : 0
-        let day = calendar.ordinality(of: .day, in: .era, for: now) ?? 0
-        let wind = (fahrenheit ? 5 : 8) + (day * 3) % (fahrenheit ? 9 : 14)
-        return WeatherSnapshot(now: now, temperature: temperature, feelsLike: temperature - 2,
-                               high: ([week.first?.high ?? temperature, temperature] + todays.map(\.temperature)).max()
-                                   ?? temperature,
-                               low: ([week.first?.low ?? temperature, temperature] + todays.map(\.temperature)).min()
-                                   ?? temperature, fahrenheit: fahrenheit,
-                               kind: kind(for: now, now: now, calendar: calendar), hours: hours, week: week,
-                               air: day % 5 == 4 ? "fair" : "good", uvIndex: uvIndex, wind: wind, isSample: true,
-                               fetchedAt: now)
+        made.now = WeatherReport.Now(
+            condition: condition(now), isDay: !WeatherKind.isNight(at: now, calendar: calendar),
+            temperatureC: made.hourly[0].temperatureC, apparentC: made.hourly[0].apparentC, windKph: wind,
+            gustKph: wind + 12,
+            windFromDegrees: 270, humidity: 58, pressureHpa: 1013
+        )
+        made.air?.usAQI = day % 5 == 4 ? 62 : 21
+        return made
     }
 
     /// The day's sky from the mosaic's rule, then the change it says is coming a few hours on.
@@ -238,7 +279,11 @@ enum WeatherWords {
         rest: String
     )] {
         if snapshot.isSample {
-            return [("Sample sky", " until the live forecast is on"), ("Sample sky", "")]
+            return [("Sample sky", snapshot.sampleReason ?? " until the live forecast is on"), ("Sample sky", "")]
+        }
+        if snapshot.now.timeIntervalSince(snapshot.fetchedAt) > 90 * 60 {
+            let from = hour(snapshot.fetchedAt, calendar: calendar)
+            return [("Forecast from \(from)", ", no newer one yet"), ("Forecast from \(from)", "")]
         }
         if let change = change(snapshot, calendar: calendar) {
             return [(change.capitalizedFirst, "")]
@@ -252,13 +297,16 @@ enum WeatherWords {
 
     /// The Air door's lines.
     static func airLines(_ snapshot: WeatherSnapshot) -> [String] {
-        ["Air is \(snapshot.air)", "UV \(snapshot.uvIndex)", "Wind \(snapshot.wind) \(windUnit(snapshot.fahrenheit))"]
+        (snapshot.air.isEmpty ? [] : ["Air is \(snapshot.air)"]) + [
+            "UV \(snapshot.uvIndex)",
+            "Wind \(snapshot.wind) \(windUnit(snapshot.fahrenheit))",
+        ]
     }
 
     /// The Hours door: the next three hours, one line each ("4 pm 58° rain").
     static func hourLines(_ snapshot: WeatherSnapshot, calendar: Calendar = .current) -> [String] {
         snapshot.hours.prefix(3).map {
-            "\(hour($0.date, calendar: calendar)) \(degrees($0.temperature)) \(short($0.kind, night: false).lowercased())"
+            "\(hour($0.date, calendar: calendar)) \(degrees($0.temperature)) \(short($0.kind, night: $0.isNight).lowercased())"
         }
     }
 

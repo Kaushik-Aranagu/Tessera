@@ -1,0 +1,176 @@
+import Foundation
+import TesseraCore
+
+/// Sheet 284 on the Log: each door's ranked page (level 1) and a note or list's own page (level 2). Lists live here
+/// as checkable notes. A private note is only ever a count: it has no row of its own and no page.
+struct LogPages: Equatable {
+    struct Door: Equatable {
+        var line: String
+        var rows: [LevelRow]
+    }
+
+    enum Kind: Equatable {
+        case list(UUID, lines: [ChecksBody.Line])
+        case note(UUID, text: String)
+    }
+
+    struct Item: Equatable {
+        var kind: Kind
+        var title: String
+        var line: String
+        var facts: [ItemFact]
+    }
+
+    var doors: [String: Door] = [:]
+    var items: [String: Item] = [:]
+
+    static let privateRow = "private"
+
+    static func moreID(_ door: String) -> String {
+        "more:\(door)"
+    }
+
+    static func uuid(_ id: String, kind: String) -> UUID? {
+        id.hasPrefix("\(kind):") ? UUID(uuidString: String(id.dropFirst(kind.count + 1))) : nil
+    }
+
+    /// "noon" or "9:12" today, "Mon" within the week, then "Oct 19".
+    static func when(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) {
+            let parts = calendar.dateComponents([.hour, .minute], from: date)
+            if parts.hour == 12, parts.minute == 0 {
+                return "noon"
+            }
+            let hour = (parts.hour ?? 0) % 12
+            return "\(hour == 0 ? 12 : hour):\(String(format: "%02d", parts.minute ?? 0))"
+        }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                           to: calendar.startOfDay(for: now)).day ?? 0
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = days < 7 ? "EEE" : "MMM d"
+        return formatter.string(from: date)
+    }
+
+    static func count(_ number: Int, _ noun: String) -> String {
+        "\(number) \(noun)\(number == 1 ? "" : "s")"
+    }
+
+    /// A note's words after its title line, without the @ of a mention.
+    static func rest(of body: String) -> String {
+        body.split(separator: "\n", omittingEmptySubsequences: true).dropFirst().first
+            .map { $0.replacingOccurrences(of: "@", with: "") } ?? ""
+    }
+}
+
+// MARK: - From the store
+
+extension LogPages {
+    private struct Entry {
+        var row: LevelRow
+        var item: Item
+        var changed: Date
+        var pinned: Bool
+        var mentions = false
+        var fromTess = false
+    }
+
+    @MainActor
+    static func load(model: AppModel, now: Date) -> Self {
+        let store = model.store
+        let classes = model.classes
+        let landing = NotesLanding(store: store, classes: classes)
+        let notes = NoteList(store: store, classes: classes).recent(limit: 200)
+        let hidden = notes.count { landing.isPrivate($0) }
+        let open = notes.filter { !landing.isPrivate($0) }
+        let entries = (open.map { note($0, model: model, now: now) }
+            + lists(model: model, now: now))
+            .sorted { $0.changed > $1.changed }
+        let pinned = entries.filter(\.pinned)
+
+        var pages = Self()
+        let mentioning = entries.filter(\.mentions)
+        let fromTess = entries.filter(\.fromTess)
+        pages.doors["mentions"] = Door(
+            line: mentioning.isEmpty ? "Nothing here yet" : "\(count(mentioning.count, "note")) with a link",
+            rows: mentioning.map(\.row)
+        )
+        pages.doors["tess"] = Door(
+            line: fromTess.isEmpty ? "Nothing here yet" : "\(fromTess.count) Tess kept for you to sort",
+            rows: fromTess.map(\.row)
+        )
+        pages.doors["all"] = Door(
+            line: entries.isEmpty ? "Nothing here yet" : "\(count(entries.count, "note")), newest first",
+            rows: entries.map(\.row)
+        )
+        pages.doors["pinned"] = Door(
+            line: pinned.isEmpty ? "Nothing here yet" : "\(pinned.count) pinned, they stay on top",
+            rows: pinned.map(\.row)
+        )
+        let privateCount = max(hidden, 0)
+        pages.doors["private"] = Door(
+            line: "Kept apart",
+            rows: privateCount == 0 ? [] : [LevelRow(id: privateRow,
+                                                     title: count(privateCount, "private note"),
+                                                     sub: "Tap to see them", isPrivate: true)]
+        )
+        for entry in entries {
+            pages.items[entry.row.id] = entry.item
+        }
+        return pages
+    }
+
+    @MainActor
+    private static func note(_ note: ObjectRecord, model: AppModel, now: Date) -> Entry {
+        let store = model.store
+        let id = "note:\(note.id.uuidString)"
+        let body = store.value("body", of: note)?.stringValue ?? note.title
+        let title = note.title.replacingOccurrences(of: "@", with: "")
+        let when = when(note.updatedAt, now: now)
+        let text = body.replacingOccurrences(of: "@", with: "")
+        let words = text.split(whereSeparator: \.isWhitespace).count
+        // What the note is, not its first line cut off.
+        let sub = store.isKeptToSort(note) ? "To sort" : "A note, \(count(words, "word"))"
+        let lines = text.split(separator: "\n").count
+        return Entry(
+            row: LevelRow(id: id, title: title, value: when, sub: sub),
+            item: Item(kind: .note(note.id, text: text), title: title, line: "A note, \(when)",
+                       facts: [ItemFact(number: "\(words)", label: words == 1 ? "Word" : "Words"),
+                               ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")]),
+            changed: note.updatedAt, pinned: store.value("pinned", of: note) == .bool(true),
+            mentions: body.contains("@"), fromTess: store.isKeptToSort(note)
+        )
+    }
+
+    /// Every list but Groceries, which is the Galley's.
+    @MainActor
+    private static func lists(model: AppModel, now: Date) -> [Entry] {
+        let store = model.store
+        let contents = ListContents(store: store, classes: model.classes)
+        return contents.lists().filter { !$0.isDeleted && $0.id != Groceries.listID }.map { list in
+            let isPrivate = ObjectPrivacy.isPrivateWord(list.title, in: store)
+            let title = isPrivate ? RecipeStock.privateItem : list.title
+            let items = contents.items(of: list).filter { !$0.object.isDeleted }
+            let lines = items.map { item in
+                ChecksBody.Line(id: item.id,
+                                text: ObjectPrivacy.isPrivateWord(item.text, in: store)
+                                    ? RecipeStock.privateItem : item.text,
+                                done: item.isDone)
+            }
+            let left = lines.count { !$0.done }
+            let done = lines.count - left
+            let changed = max(list.updatedAt, items.compactMap(\.checkedAt).max() ?? .distantPast)
+            let line = "A list, \(left) left"
+            let id = "list:\(list.id.uuidString)"
+            return Entry(
+                row: LevelRow(id: id, title: title, value: when(changed, now: now), sub: line),
+                item: Item(kind: .list(list.id, lines: lines), title: title, line: line,
+                           facts: [ItemFact(number: "\(left)", label: "Left"),
+                                   ItemFact(number: "\(done)", label: "Done")]),
+                changed: changed, pinned: store.value("pinned", of: list) == .bool(true)
+            )
+        }
+    }
+}

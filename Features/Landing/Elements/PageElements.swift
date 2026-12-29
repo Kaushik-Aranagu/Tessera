@@ -140,7 +140,7 @@ struct RankedPageElement: TesseraElement {
                                               size: layout.subSize, ink: .ink2))
             }
             if valueWidth > 0 {
-                let valueTop = layout.rect.minY + (layout.rect.height - layout.valueSize * 1.25) / 2
+                let valueTop = top + (titleHeight - layout.valueSize * 1.25) / 2
                 let valueOnly = valueWidth - unitWidth
                 render.runs.append(ElementRun(text: row.value,
                                               rect: CGRect(x: layout.rect.maxX - valueWidth, y: valueTop,
@@ -165,7 +165,7 @@ struct RankedPageElement: TesseraElement {
 /// The item page: Facts over a Body drawn by the item's kind. One element per kind, so the suite proves each.
 struct ItemPageElement: TesseraElement {
     enum Sample {
-        case sets, siblings
+        case sets, siblings, hours, steps, checks, text, week, ledger
     }
 
     var sample: Sample
@@ -177,6 +177,61 @@ struct ItemPageElement: TesseraElement {
     static var siblings: Self {
         Self(sample: .siblings)
     }
+
+    static var hours: Self {
+        Self(sample: .hours)
+    }
+
+    static var steps: Self {
+        Self(sample: .steps)
+    }
+
+    static var checks: Self {
+        Self(sample: .checks)
+    }
+
+    static var text: Self {
+        Self(sample: .text)
+    }
+
+    static var week: Self {
+        Self(sample: .week)
+    }
+
+    static var ledger: Self {
+        Self(sample: .ledger)
+    }
+
+    static let ledgerBody = LedgerBody(rows: [
+        .init(id: "1", date: "Oct 24", what: "Groceries", amount: "38"),
+        .init(id: "2", date: "Oct 22", what: "Lunch", amount: "12"),
+    ], line: "The newest 5 of 12 this month")
+
+    static let weekBody = WeekBody(days: [
+        .init(name: "Mon", word: "tended"), .init(name: "Tue"), .init(name: "Wed", word: "tended"),
+        .init(name: "Thu"), .init(name: "Fri"), .init(name: "Sat", word: "today", isToday: true),
+        .init(name: "Sun"),
+    ], facts: [.init(label: "Last time", words: "Yesterday, 6:10 pm"), .init(label: "Usually", words: "Around 6 pm")],
+    line: "Rain from 7 tonight, go before 6:30")
+
+    static let checksBody = ChecksBody(lines: [
+        .init(id: UUID(), text: "Passport", done: true), .init(id: UUID(), text: "Charger", done: false),
+        .init(id: UUID(), text: "Jacket", done: false),
+    ])
+
+    static let textBody = TextBody(text: "Ask the office about the dishwasher.\nRenew the parking spot.")
+
+    static let stepsBody = StepsBody(steps: ["Warm the tortillas.", "Char the beans.", "Slice the lime.", "Serve."])
+
+    static let hoursBody = HoursBody(
+        lines: [
+            HoursLine(id: "h6", time: "6 PM", word: "Cloudy", temp: "62", unit: "\u{00B0}"),
+            HoursLine(id: "h7", time: "7 PM", word: "Rain starts", temp: "60", unit: "\u{00B0}", isOpen: true),
+            HoursLine(id: "h8", time: "8 PM", word: "Rain", temp: "58", unit: "\u{00B0}"),
+            HoursLine(id: "h9", time: "9 PM", word: "Easing", temp: "57", unit: "\u{00B0}"),
+        ],
+        advice: "Wet, take a coat"
+    )
 
     static let setsBody = SetsBody(
         lines: [
@@ -202,6 +257,12 @@ struct ItemPageElement: TesseraElement {
         switch sample {
         case .sets: .sets(Self.setsBody)
         case .siblings: .siblings(Self.siblingsBody)
+        case .hours: .hours(Self.hoursBody)
+        case .steps: .steps(Self.stepsBody)
+        case .checks: .checks(Self.checksBody)
+        case .text: .text(Self.textBody)
+        case .week: .week(Self.weekBody)
+        case .ledger: .ledger(Self.ledgerBody)
         }
     }
 
@@ -213,6 +274,8 @@ struct ItemPageElement: TesseraElement {
         answers[.frame] = .says("Facts 24,412 354 x 64 (columns 1.2 : 1 : 1), Body 24,484 354 x 292")
         answers[.shape] = .says("few: three facts over the kind's body")
         answers[.touch] = .says(kind == "siblings" ? "tap a row opens it; across on the Item title goes to the next item"
+            : kind == "steps" ? "tap a step makes it current; across on the Item title goes to the next item"
+            : kind == "checks" ? "tap a line checks it; across on the Item title goes to the next item"
             : "none of its own; across on the Item title goes to the next item")
         answers[.moves] = .says("replace: facts and body leave softly and settle from the top, 0.38 s")
         answers[.look] = .says("number Outfit Light 28 pt, the first in the room colour, unit at half size; label 10.5 pt "

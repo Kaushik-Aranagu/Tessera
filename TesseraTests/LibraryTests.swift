@@ -134,6 +134,30 @@ struct LibraryTests {
         #expect(routines(titled: "Machine Push", in: model) == 1, "a saved workout stays when the try is undone")
     }
 
+    @Test func theDecksTodayPageTakesATryBack() throws {
+        clean()
+        defer { clean() }
+        let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        func foot(_ door: String) -> [ShellStep] {
+            let screen = DeckRoomContent(facts: .load(model: model, scheme: .dark))
+                .screen(for: .door(DeckRoomContent.room, door), state: RoomState())
+            guard case let .action(steps, _)? = screen[.actionWord]?.payload else { return [] }
+            return steps
+        }
+        #expect(!foot("today").contains { $0.id == "undoTry" })
+        #expect(try model.tryToday(#require(ReadyWorkouts.workout(id: "W02"))))
+        #expect(foot("today").first { $0.id == "undoTry" }?.object == "Machine Push")
+        #expect(foot("today").first?.id == "add", "a plain tap on the foot never takes it back by accident")
+        #expect(!foot("plan").contains { $0.id == "undoTry" })
+        let navigator = ShellNavigator(root: .landing(DeckRoomContent.room))
+        navigator.push(.door(DeckRoomContent.room, "today"))
+        DeckRouting.step("undoTry", navigator: navigator, actions: DeckActions(model: model) { _ in })
+        #expect(model.triedToday() == nil)
+        #expect(!foot("today").contains { $0.id == "undoTry" })
+    }
+
     @Test func aTriedRoutineNobodySavedGoesWhenItsDayIsOver() throws {
         clean()
         defer { clean() }

@@ -53,6 +53,8 @@ struct LevelRow: Identifiable, Equatable, Sendable {
     var sub = ""
     var state: RankState = .none
     var isPrivate = false
+    /// Money reads "about" small before the value.
+    var about = false
 }
 
 /// The Page's payload: the rows in rank order, the room's colour, and the id of the "and N more" row when more rows
@@ -64,6 +66,8 @@ struct RankedPageData: Equatable {
     var empty = "Nothing here yet"
     /// The id the last row carries when it stands for the rows past the sixth; nil shows the first seven.
     var moreID: String?
+    /// A swipe right on a row opens `"swiped:<id>"` (the Galley's Groceries: it is in the bag).
+    var swipes = false
 }
 
 /// One row placed: its rect in the Page's space and the sizes of its words.
@@ -74,6 +78,11 @@ struct LevelRowLayout: Equatable, Sendable {
     var unitSize: CGFloat
     var subSize: CGFloat
     var showsSub: Bool
+
+    var titleLines: Int {
+        // Two lines wherever two 17 pt lines fit, so a long name wraps before it goes tiny.
+        rect.height >= min(titleSize * 2.3, 44) + (showsSub ? subSize * 1.3 : 0) ? 2 : 1
+    }
 }
 
 enum RankedLayout {
@@ -90,8 +99,8 @@ enum RankedLayout {
     static let titleRange: ClosedRange<CGFloat> = 17 ... 34
     static let valueRatio: CGFloat = 0.82
     static let unitFloor: CGFloat = 10
-    /// The mix of the room colour with ink for the first row (58% ink).
-    static let firstRowInk = 0.58
+    /// The mix of the room colour with ink for the first row (42% ink).
+    static let firstRowInk = 0.42
     /// Gap between a title and its value.
     static let gap: CGFloat = 12
 
@@ -147,8 +156,8 @@ enum RankedLayout {
             let sub = subSize * min(scale, 1.2)
             let fitsSub = title * 1.25 + sub * 1.3 + 4 <= height
             let layout = LevelRowLayout(rect: CGRect(x: frame.minX, y: y, width: frame.width, height: height),
-                                         titleSize: title, valueSize: value, unitSize: unit, subSize: sub,
-                                         showsSub: !dropSubs && height > subMinHeight && fitsSub)
+                                        titleSize: title, valueSize: value, unitSize: unit, subSize: sub,
+                                        showsSub: !dropSubs && height > subMinHeight && fitsSub)
             y += height
             return layout
         }
@@ -209,6 +218,9 @@ struct RankedPage: View {
                         LevelRowView(row: row, index: index, layout: layouts[index], accent: data.accent) {
                             open(row.id)
                         }
+                        .modifier(SwipeRight(isOn: data.swipes && row.id != data.moreID) {
+                            open("swiped:\(row.id)")
+                        })
                         .frame(height: layouts[index].rect.height)
                         .offset(y: settled || !settle ? 0 : -8)
                         .blur(radius: settled || !settle ? 0 : 2)
@@ -230,6 +242,26 @@ struct RankedPage: View {
     }
 }
 
+/// A swipe right on a row. Taps still reach the row; a mostly upright drag is left alone.
+private struct SwipeRight: ViewModifier {
+    let isOn: Bool
+    let act: () -> Void
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content
+                .highPriorityGesture(DragGesture(minimumDistance: 24).onEnded { value in
+                    if value.translation.width > 60, abs(value.translation.height) < 40 {
+                        act()
+                    }
+                })
+                .accessibilityAction(named: "In the bag", act)
+        } else {
+            content
+        }
+    }
+}
+
 /// One row: title (and a sub line under it when the row is tall enough) on the left, the value and its unit on the
 /// right. A value never wraps; the title yields to it.
 private struct LevelRowView: View {
@@ -242,25 +274,30 @@ private struct LevelRowView: View {
     var body: some View {
         let ink = RankedLayout.color(for: row, index: index, accent: accent)
         Button(action: open) {
-            HStack(alignment: .center, spacing: RankedLayout.gap) {
+            // The value sits on the title's line, not between the title and its sub line.
+            HStack(alignment: .firstTextBaseline, spacing: RankedLayout.gap) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(row.title)
                         .font(.custom("Figtree", fixedSize: layout.titleSize).weight(index == 0 ? .bold : .semibold))
                         .tracking(-0.015 * layout.titleSize)
                         .foregroundStyle(ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
+                        // A long name takes a second line where the row is tall enough for it.
+                        .lineLimit(layout.titleLines)
+                        // Down to 17 pt before a name is ever cut.
+                        .minimumScaleFactor(min(0.6, 17 / layout.titleSize))
                     if layout.showsSub, !row.sub.isEmpty {
-                        Text(row.sub)
-                            .font(.custom("Figtree", fixedSize: layout.subSize))
-                            .foregroundStyle(Theme.Colors.inkSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                        // One size for every sub line; a long one is cut on whole words.
+                        WholeWordLine(text: row.sub, size: layout.subSize)
                     }
                 }
                 Spacer(minLength: 0)
                 if !row.value.isEmpty {
                     HStack(alignment: .lastTextBaseline, spacing: 3) {
+                        if row.about {
+                            Text("about")
+                                .font(.custom("Figtree", fixedSize: 12))
+                                .foregroundStyle(Theme.Colors.inkSecondary)
+                        }
                         Text(row.value)
                             .font(.custom("Outfit", fixedSize: layout.valueSize).weight(.light))
                             .foregroundStyle(Theme.Colors.ink)
@@ -287,11 +324,35 @@ private struct LevelRowView: View {
     private var label: String {
         var parts = [row.title]
         if !row.value.isEmpty {
-            parts.append(row.unit.isEmpty ? row.value : "\(row.value) \(row.unit)")
+            let value = row.unit.isEmpty ? row.value : "\(row.value) \(row.unit)"
+            parts.append(row.about ? "about \(value)" : value)
         }
         if !row.sub.isEmpty {
             parts.append(row.sub)
         }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A sub line at its one size (already scaled): the longest whole-word cut that fits.
+private struct WholeWordLine: View {
+    let text: String
+    let size: CGFloat
+
+    var body: some View {
+        let forms = FitLine.cuts(text)
+        ViewThatFits(in: .horizontal) {
+            ForEach(forms.dropLast(), id: \.self) { form in
+                line(form).fixedSize(horizontal: true, vertical: false)
+            }
+            line(forms.last ?? "").lineLimit(1)
+        }
+        .accessibilityLabel(text)
+    }
+
+    private func line(_ form: String) -> some View {
+        Text(form)
+            .font(.custom("Figtree", fixedSize: size))
+            .foregroundStyle(Theme.Colors.inkSecondary)
     }
 }

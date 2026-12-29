@@ -251,7 +251,7 @@ struct MePage: View {
     /// His four areas with the line each is holding now (the area index's lines, read, never changed).
     private var areas: some View {
         let lines = AreaLines.lines(model, now: AppClock.now)
-        let pages = HomeSpatialView.Page.allCases
+        let pages = HomeArea.allCases
         return MarginSection(label: MeCopy.areasLabel) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element) { offset, page in

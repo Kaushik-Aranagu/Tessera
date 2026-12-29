@@ -26,6 +26,7 @@ final class DeckRoomDriver: ShellRoomDriver {
     var logOpen = false
     @ObservationIgnored private var facts: DeckRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private weak var navigator: ShellNavigator?
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
         self.model = model
@@ -47,10 +48,21 @@ final class DeckRoomDriver: ShellRoomDriver {
         }
     }
 
+    /// The rows of the Deck that don't name a thing by an object's id: today's workout, a day of the week, a lift (a
+    /// class, not an object), and the blackboard's bests.
+    var tessHook: TessRoomHook {
+        guard let model, let facts else { return TessRoomHook() }
+        return DeckTess.hook(model: model, board: facts.deck.board)
+    }
+
+    /// Her line about today, on the landing and on Today; every other page keeps her question.
+    func tessLine(on route: ShellRoute) -> String? {
+        route.level == 0 || (route.level == 1 && route.door == DeckRoomContent.firstDoor) ? facts?.tessLine : nil
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key == DeckRoomContent.boardKey, let facts, let actions else { return nil }
-        return AnyView(TrainingBlackboard(board: facts.deck.board, openToday: { actions.goTo(.page) },
-                                          openLift: { actions.goTo(.route(.classDef($0))) }))
+        return AnyView(DeckRouting.board(facts, navigator: { [weak self] in self?.navigator }, actions: actions))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
@@ -59,14 +71,23 @@ final class DeckRoomDriver: ShellRoomDriver {
             break
         case .back: return false
         case let .openDoor(id): navigator.push(.door(room, id))
-        case let .openItem(id): DeckRouting.open(id, navigator: navigator, actions: actions)
-        case let .action(id): DeckRouting.step(id, navigator: navigator, actions: actions)
+        case let .openItem(id):
+            DeckRouting.open(id, navigator: navigator, actions: actions, pages: facts?.pages ?? DeckPages())
+        case let .action(id):
+            DeckRouting.step(id, navigator: navigator, actions: actions, pages: facts?.pages ?? DeckPages())
         }
         return true
     }
 
-    func overlay(navigator _: ShellNavigator) -> AnyView {
-        AnyView(ChalkDustHandOver())
+    func entered(navigator: ShellNavigator) {
+        self.navigator = navigator
+        // A workout he only tried on another day goes, as the old Training page did on opening.
+        model?.purgeStaleTried()
+    }
+
+    func overlay(navigator: ShellNavigator) -> AnyView {
+        self.navigator = navigator
+        return AnyView(ChalkDustHandOver())
     }
 
     func presenter() -> AnyView {
@@ -101,136 +122,6 @@ private struct DeckPresenter: View {
     }
 }
 
-// MARK: - Galley
-
-@MainActor
-@Observable
-final class GalleyRoomDriver: ShellRoomDriver {
-    let room = GalleyRoomContent.room
-    let tessRoom: AppID? = .kitchen
-    let flip = KeystoneFlip.columns
-    let summaryStyle = DoorSummaryStyle.ticket
-    let glyphRoom: GlyphKind.Room? = .galley
-    var accent: Color {
-        LandingAccent.kitchen
-    }
-
-    var link: HomeLink?
-    var recipe: KitchenCookCover?
-    var cookCover: KitchenCookCover?
-    var shopping = false
-    @ObservationIgnored private var facts: GalleyRoomContent.Facts?
-    @ObservationIgnored private var front: KitchenFront?
-    @ObservationIgnored private weak var model: AppModel?
-
-    func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
-        self.model = model
-        let front = KitchenFront(model: model, now: AppClock.now)
-        let facts = GalleyRoomContent.Facts.load(model: model, scheme: scheme, front: front)
-        self.front = front
-        self.facts = facts
-        return GalleyRoomContent(facts: facts)
-    }
-
-    func scene(_ key: String) -> AnyView? {
-        guard key == GalleyRoomContent.sceneKey, let facts else { return nil }
-        return AnyView(GalleyRail(tickets: facts.pass.tickets) { [weak self] in self?.go($0) })
-    }
-
-    func overlay(navigator _: ShellNavigator) -> AnyView {
-        guard let facts else { return AnyView(EmptyView()) }
-        return AnyView(KeystoneHandover(kind: .galleyTicket,
-                                        from: KitchenLandingPage.firstTicketCentre(facts.pass.tickets)))
-    }
-
-    private func go(_ opens: GalleyTicket.Opens) {
-        switch opens {
-        case let .recipe(id): recipe = .init(id: id)
-        case .recipes: link = .recipes
-        case .groceries: link = .groceries
-        case .pantry: link = .pantry
-        }
-    }
-
-    func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
-        switch intent {
-        case .done, .notNow:
-            break
-        case .back:
-            return false
-        case let .openDoor(id):
-            navigator.push(.door(room, id))
-        case let .openItem(id):
-            item(id)
-        case let .action(id):
-            if id == "get" {
-                if Tier1b.shopModeIsOn {
-                    shopping = true
-                } else {
-                    link = .groceries
-                }
-            } else if let meal = front?.tonight {
-                cook(meal)
-            } else {
-                link = .recipes
-            }
-        }
-        return true
-    }
-
-    private func item(_ id: String) {
-        switch id {
-        case "cooking": cookCover = front?.cooking.map { KitchenCookCover(id: $0.id) }
-        case "dinner": go(front?.tonight?.recipe.map { GalleyTicket.Opens.recipe($0) } ?? .recipes)
-        case "toget": link = .groceries
-        case "runsout": link = .pantry
-        default:
-            if let uuid = UUID(uuidString: id) {
-                recipe = .init(id: uuid)
-            } else if id.hasPrefix("pantry.") {
-                link = .pantry
-            } else if id.hasPrefix("toget.") {
-                link = .groceries
-            } else {
-                link = .recipes
-            }
-        }
-    }
-
-    /// Cook: tonight's recipe starts at its size and its clock opens (the same as Cook on the landing).
-    private func cook(_ meal: KitchenFront.Meal) {
-        guard let model, let id = meal.recipe else {
-            link = .recipes
-            return
-        }
-        guard let cook = try? model.engine.perform(StartCooking(recipe: id, time: AppClock.now), by: .user).output
-        else {
-            TessVoice.shared.say("Didn't start that. Try again.")
-            return
-        }
-        model.touch()
-        cookCover = .init(id: cook.id)
-    }
-
-    func presenter() -> AnyView {
-        AnyView(GalleyPresenter(driver: self))
-    }
-}
-
-private struct GalleyPresenter: View {
-    @Bindable var driver: GalleyRoomDriver
-
-    var body: some View {
-        Color.clear
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .fullScreenCover(isPresented: $driver.shopping) { GalleyShopModePage() }
-            .fullScreenCover(item: $driver.link) { $0.destination }
-            .fullScreenCover(item: $driver.recipe) { RecipeView(recipeID: $0.id) }
-            .fullScreenCover(item: $driver.cookCover) { CookEntry(cookID: $0.id) }
-    }
-}
-
 // MARK: - Watch
 
 @MainActor
@@ -254,6 +145,7 @@ final class WatchRoomDriver: ShellRoomDriver {
     var opened: Opened?
     var planting = false
     var draft = ""
+    @ObservationIgnored private var plantingFrom: String?
     @ObservationIgnored var handOver = WatchHandOver.Moment(kind: .bird, at: Date())
     @ObservationIgnored private var facts: WatchRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
@@ -270,9 +162,7 @@ final class WatchRoomDriver: ShellRoomDriver {
         guard key.hasPrefix("watch."), let facts else { return nil }
         return AnyView(RoutinesWoodlandScene(trees: facts.trees, selected: selected, hour: WatchActions.hour(facts.now),
                                              tap: { [weak self] id in self?.tapTree(id) },
-                                             water: { id in
-                                                 WatchActions.watered(facts.trees.first { $0.id == id }?.name ?? "It")
-                                             }, waterRequest: waterRequest)
+                                             water: { [weak self] in self?.water($0) }, waterRequest: waterRequest)
                 .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
@@ -301,9 +191,9 @@ final class WatchRoomDriver: ShellRoomDriver {
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
         case let .done(id):
-            // Swipe right starts it: its page opens.
+            // Swipe right means Done: the tree is watered.
             if let uuid = UUID(uuidString: id) {
-                opened = Opened(id: uuid)
+                water(uuid)
             }
         case let .notNow(id):
             // Sheet 355: "not now" hides it for today and carries a 10 s Undo that brings it back where it was.
@@ -324,30 +214,87 @@ final class WatchRoomDriver: ShellRoomDriver {
         case let .openDoor(id):
             navigator.push(.door(room, id))
         case let .openItem(id):
-            if let uuid = UUID(uuidString: id) {
-                opened = Opened(id: uuid)
+            if id.hasPrefix("swiped:"), let uuid = UUID(uuidString: String(id.dropFirst("swiped:".count))) {
+                water(uuid)
+            } else if let uuid = UUID(uuidString: id) {
+                openRoutine(uuid, navigator: navigator)
             } else {
                 navigator.push(.door(room, "today"))
             }
         case .action("water"):
-            if let target = facts?.waterTarget {
+            if let uuid = navigator.route.item.flatMap(UUID.init(uuidString:)) {
+                waterRequest = WoodlandWaterRequest(id: uuid, at: Date())
+                water(uuid)
+            } else if let target = facts?.waterTarget {
                 waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
-                WatchActions.watered(target.name)
+                water(target.id)
             }
         case .action("pause"):
             if let model {
                 WatchActions.togglePause(model: model)
             }
+        case .action("rest"):
+            rest(navigator.route.item)
+        case .action("resume"):
+            resume(navigator.route.item)
+        case .action("ask"):
+            TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
         case .action:
             draft = ""
+            plantingFrom = navigator.route.door
             planting = true
         }
         return true
     }
 
+    /// A row or a tree opens the routine's page; a private routine keeps the page it had.
+    private func openRoutine(_ uuid: UUID, navigator: ShellNavigator) {
+        let route = navigator.route
+        guard route.level > 0, facts?.items.first(where: { $0.id == uuid })?.isPrivate == false else {
+            opened = Opened(id: uuid)
+            return
+        }
+        let door = route.door ?? "today"
+        if route.level == 1 {
+            navigator.push(.item(room, door, uuid.uuidString))
+        } else {
+            navigator.replace(.item(room, door, uuid.uuidString))
+        }
+    }
+
+    /// Rest this one routine for today, with a 10 s Undo.
+    private func rest(_ item: String?) {
+        guard let model, let id = item.flatMap(UUID.init(uuidString:)) else { return }
+        let now = AppClock.now
+        let action = TakeRest(scope: .routine, routine: id, from: now, until: now)
+        guard let result = try? model.engine.perform(action, by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        let line = action.receipt(in: model.store, output: result.output) ?? "Resting today"
+        TessVoice.shared.say(line, undo: result.record, holds: .seconds(10))
+    }
+
+    private func resume(_ item: String?) {
+        guard let model, let id = item.flatMap(UUID.init(uuidString:)),
+              let result = try? model.engine.perform(ResumeRoutine(routine: id, at: AppClock.now), by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say("Back on", undo: result.record, holds: .seconds(10))
+    }
+
+    private func water(_ id: UUID) {
+        guard let model else { return }
+        WatchActions.water(id, name: facts?.trees.first { $0.id == id }?.name ?? "It", model: model)
+    }
+
     func plant() {
         guard let model else { return }
-        if let id = WatchActions.plant(draft, model: model) {
+        if let id = WatchActions.plant(draft, door: plantingFrom, model: model) {
             opened = Opened(id: id)
         }
         draft = ""
@@ -390,8 +337,13 @@ final class PurseRoomDriver: ShellRoomDriver {
         LandingAccent.money
     }
 
+    struct Opened: Identifiable {
+        let id: UUID
+    }
+
     var adding = false
     var draft = ""
+    var opened: Opened?
     @ObservationIgnored private var facts: PurseRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
@@ -405,8 +357,28 @@ final class PurseRoomDriver: ShellRoomDriver {
 
     func scene(_ key: String) -> AnyView? {
         guard key == PurseRoomContent.sceneKey, let facts, let navigator else { return nil }
-        return AnyView(PurseIndexView(categories: facts.categories, category: navigator.binding(\.dialFocus),
-                                      index: navigator.binding(\.keystonePage)))
+        // Behind a door the chart is that door's; on a kind's page it is that kind's line.
+        let dial = navigator.binding(\.dialFocus), page = navigator.binding(\.keystonePage)
+        let category = Binding<Int> {
+            let route = navigator.route
+            guard route.level > 0 else { return dial.wrappedValue }
+            return facts.categories.firstIndex { $0.id == route.door } ?? dial.wrappedValue
+        } set: { next in
+            let route = navigator.route
+            if route.level > 0, facts.categories.indices.contains(next) {
+                navigator.replace(.door(PurseRoomContent.room, facts.categories[next].id))
+            } else {
+                dial.wrappedValue = next
+            }
+        }
+        let index = Binding<Int> {
+            guard let kind = navigator.route.item?.dropFirst("kind:".count),
+                  let kinds = facts.categories.first(where: { $0.id == "kinds" }),
+                  let found = kinds.indices.firstIndex(where: { $0.name == String(kind) })
+            else { return page.wrappedValue }
+            return found
+        } set: { page.wrappedValue = $0 }
+        return AnyView(PurseIndexView(categories: facts.categories, category: category, index: index))
     }
 
     func entered(navigator: ShellNavigator) {
@@ -426,8 +398,8 @@ final class PurseRoomDriver: ShellRoomDriver {
             return false
         case let .openDoor(id):
             navigator.push(.door(room, id))
-        case .openItem:
-            break
+        case let .openItem(id):
+            open(id, navigator: navigator)
         case let .action(id):
             switch id {
             case "look":
@@ -437,13 +409,32 @@ final class PurseRoomDriver: ShellRoomDriver {
                     navigator.state.switcherIndex = 0
                 }
             case "plan":
-                TessVoice.shared.say("Plans for the month come with Bills.")
+                TessVoice.shared.say("Plans for the month come with Bills")
+            case "ask":
+                TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
+            case "make":
+                TessVoice.shared.say("Hold me and say what the index should count")
             default:
                 draft = ""
                 adding = true
             }
         }
         return true
+    }
+
+    /// A kind opens its own page; a row that stands for a spend, bill, pool or debt opens its object.
+    private func open(_ id: String, navigator: ShellNavigator) {
+        let route = navigator.route
+        if route.level > 0, facts?.kinds[id] != nil {
+            let door = route.door ?? "kinds"
+            if route.level == 1 {
+                navigator.push(.item(room, door, id))
+            } else {
+                navigator.replace(.item(room, door, id))
+            }
+        } else if let uuid = UUID(uuidString: id) {
+            opened = Opened(id: uuid)
+        }
     }
 
     func log(reduceMotion: Bool) {
@@ -464,6 +455,9 @@ private struct PursePresenter: View {
         Color.clear
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+            .sheet(item: $driver.opened) { item in
+                NavigationStack { ObjectPage(route: .object(item.id)) }
+            }
             .alert("Log a spend", isPresented: $driver.adding) {
                 TextField("12.40 lunch", text: $driver.draft)
                     .keyboardType(.numbersAndPunctuation)
@@ -564,12 +558,17 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     func content(model _: AppModel, scheme: ColorScheme) -> any RoomContent {
         let facts = LookoutRoomContent.Facts(
-            snapshot: WeatherSample.snapshot(now: LookoutShellHost.minute(AppClock.now)),
+            snapshot: LiveWeather.shared.snapshot(now: LookoutShellHost.minute(AppClock.now)),
             alertOn: alertOn
         )
         self.facts = facts
         plate = LookoutPlate.pick(kind: facts.snapshot.kind, at: facts.snapshot.now, dark: scheme == .dark)
         return LookoutRoomContent(facts: facts)
+    }
+
+    var tessHook: TessRoomHook {
+        guard let facts else { return TessRoomHook() }
+        return LookoutTess.hook(facts)
     }
 
     func scene(_ key: String) -> AnyView? {
@@ -598,7 +597,7 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
-        return AnyView(LookoutDropHandover())
+        return AnyView(LookoutDropHandover().modifier(LiveWeatherLife()))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
@@ -611,14 +610,13 @@ final class LookoutRoomDriver: ShellRoomDriver {
         case let .openDoor(id):
             navigator.push(.door(room, id))
         case let .openItem(id):
-            // A widget card opens its door; a page row has nothing deeper yet.
-            if navigator.route.level == 0 {
-                navigator.push(.door(room, facts.door(forItem: id).rawValue))
-            }
+            LookoutRouting.open(id, navigator: navigator, facts: facts)
         case .action("hours"):
             navigator.push(.door(room, "hours"))
         case .action("walk"):
             LookoutActions.walk(facts.snapshot)
+        case .action("ask"):
+            LookoutActions.ask(navigator.route.door)
         case .action:
             LookoutActions.toggleAlert { [weak self] in self?.alertOn = $0 }
         }

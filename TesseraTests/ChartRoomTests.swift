@@ -427,7 +427,7 @@ struct ChartRoomTests {
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let said = Said()
         let room = model(said: said)
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         for _ in 0 ..< 3 {
             room.saySomething()
             room.tapGhost()
@@ -454,7 +454,7 @@ struct ChartRoomTests {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let room = model()
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         for index in 0 ..< 12 {
             room.saySomething()
             #expect(room.pending != nil, "sentence \(index + 1) refused: \(room.note?.line ?? "nothing")")
@@ -493,12 +493,41 @@ struct ChartRoomTests {
         #expect(stored.reach == ["write Plant.lastWatered"])
     }
 
+    /// His own store: opening the room, through the shell's driver and with the first sentence said, adds no plants, no
+    /// Plant class and no routine. The sample's store gets them.
+    @Test func openingTheRoomNeverWritesSamplePlantsIntoHisStore() throws {
+        let app = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                           launchDefaults: .testSuite())
+        #expect(!ChartRoomModel.seeds(in: app))
+        let classes = app.store.allClasses().map(\.name).sorted()
+        let routines = try app.store.objects(of: #require(app.classes[.routine])).count
+        let objects = app.store.context.all(ObjectRecord.self).count
+        _ = ChartRoomDriver().content(model: app, scheme: .dark)
+        #expect(app.store.classDef(named: "Plant") == nil)
+        #expect(app.store.allClasses().map(\.name).sorted() == classes)
+        #expect(app.store.context.all(ObjectRecord.self).count == objects, "opening the room writes nothing")
+        let room = model()
+        room.attach(app.engine)
+        room.saySomething()
+        #expect(room.pending != nil || room.note != nil, "she answers: \(room.note?.line ?? "a ghost")")
+        room.tapGhost()
+        #expect(app.store.classDef(named: "Plant") == nil)
+        #expect(try app.store.objects(of: #require(app.classes[.routine])).count == routines)
+
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite(), isSample: true)
+        #expect(ChartRoomModel.seeds(in: sample))
+        _ = ChartRoomDriver().content(model: sample, scheme: .dark)
+        let plants = try #require(sample.store.classDef(named: "Plant"))
+        #expect(sample.store.objects(of: plants).count == 4)
+    }
+
     @Test func aKitMissOnARealStoreIsQueuedWithUndo() {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let said = Said()
         let room = model(said: said)
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         room.propose(RoomPatch(room: "Chart room", say: "Ring", ops: [
             .init(op: "add", id: "ring", kind: "ring", place: "keystone"),
         ]))
@@ -523,7 +552,7 @@ struct ChartRoomTests {
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let said = Said()
         let room = model(said: said)
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         room.saySomething()
         room.tapGhost()
         let book = RoomBook(store: app.store, classes: app.classes)
@@ -556,7 +585,7 @@ struct ChartRoomTests {
         ])
         _ = try app.engine.perform(PatchRoom(patch: patch), by: .tess, pending: true)
         let room = model()
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         room.takeDown()
         #expect(room.note?.line == "This room is waiting for your Allow, so it stays up")
         #expect(RoomBook(store: app.store, classes: app.classes).room(named: "Chart room") != nil)
@@ -578,7 +607,7 @@ struct ChartRoomTests {
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let said = Said()
         let room = model(said: said)
-        room.attach(app.engine)
+        room.attach(app.engine, seedsPlants: true)
         room.saySomething()
         #expect(room.pending != nil)
         #expect(room.cancelPending())

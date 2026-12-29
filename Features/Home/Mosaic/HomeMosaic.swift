@@ -3,7 +3,6 @@ import Foundation
 /// Home as a mosaic (sheet 199): three lines about the day, a picture of it, and the next three things. Behind
 /// Settings › Review › "Mosaic" (default Off: Home exactly as it is). "Apps list" adds sheet 197's list under Next.
 enum HomeMosaic {
-    nonisolated static let choiceID = "homeMosaic"
     nonisolated static let appsListID = "homeAppsList"
     nonisolated static let moodsID = "homeMosaicMoods"
     nonisolated static let faceTurnID = "homeFaceTurn"
@@ -25,17 +24,13 @@ enum HomeMosaic {
     /// A row open on its why line.
     static let openRowHeight: CGFloat = 78
 
-    @MainActor static var isOn: Bool {
-        ReviewChoices.shared.value(of: choiceID) == "On"
-    }
-
     @MainActor static var appsListIsOn: Bool {
         ReviewChoices.shared.value(of: appsListID) == "On"
     }
 
-    /// Sheet 200: the departure board over the sentence. It rides on the Mosaic, so it needs both On.
+    /// Sheet 200: the departure board over the sentence.
     @MainActor static var moodsIsOn: Bool {
-        isOn && ReviewChoices.shared.value(of: moodsID) == "On"
+        ReviewChoices.shared.value(of: moodsID) == "On"
     }
 
     /// Home 236: whether the faces turn by themselves.

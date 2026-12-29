@@ -69,6 +69,22 @@ final class ShellNavigator {
         begin(from: from)
     }
 
+    /// Straight to a page some levels down (a lift tapped on the landing or on the keystone): the levels above it go on
+    /// the stack too, so its Nav word and back are true, and it plays as one change. From inside the room the pages
+    /// open now give way to these; the room's landing stays as it was left.
+    func go(_ path: [ShellRoute]) {
+        guard let room = path.first?.room,
+              let landing = stack.lastIndex(where: { $0.level == 0 && $0.room == room }) else { return }
+        let next = Array(stack[...landing]) + path
+        guard next != stack else { return }
+        let from = presenting
+        for left in stack where !next.contains(left) {
+            states[left] = nil
+        }
+        stack = next
+        begin(from: from)
+    }
+
     /// Writes the state kept for a route below the top (a door page's across moves the landing's dial focus, so back
     /// lands on the door you were on).
     func setState(_ state: RoomState, for route: ShellRoute) {

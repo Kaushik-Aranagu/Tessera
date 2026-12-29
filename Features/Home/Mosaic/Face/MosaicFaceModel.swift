@@ -39,6 +39,11 @@ final class MosaicFaceDrag {
         travel != 0 || glide != nil || holding
     }
 
+    /// A finger is sliding the face, or has just let it go. A peek is the face's own move and doesn't count.
+    var isSliding: Bool {
+        holding || (glide != nil && !peeking)
+    }
+
     func follow(tiles: CGFloat) {
         glide = nil
         holding = true

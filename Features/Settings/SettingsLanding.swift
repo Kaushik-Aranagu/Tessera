@@ -289,7 +289,8 @@ enum SettingsLandingWords {
         default:
             let last = opened.max { $0.value < $1.value }.flatMap { SettingsArea(rawValue: $0.key) }
             let backup = brief(facts.backupLine)
-            let when = briefWhen(backup.rest).map { "Backup \($0)" } ?? "No backup read yet"
+            let when = hasNoBackup(facts.backupLine) ? "No backup yet"
+                : briefWhen(backup.rest).map { "Backup \($0)" } ?? "No backup read yet"
             return [last.map { "Last opened \($0.title)" } ?? "Nothing opened yet", when]
         }
     }
@@ -297,11 +298,12 @@ enum SettingsLandingWords {
     /// The widget's items: the last backup, whether Tess asks Claude (never the key), the units. No strike.
     static func cards(_ facts: SettingsLandingFacts) -> [WidgetItem] {
         let backup = brief(facts.backupLine)
-        let when = briefWhen(backup.rest)
+        let none = hasNoBackup(facts.backupLine)
+        let when = none ? nil : briefWhen(backup.rest)
         let units = facts.units
         return [
             WidgetItem(id: SettingsArea.backups.rawValue, header: "Backups",
-                       big: backup.lead == nil ? "Not read yet" : "Backed up",
+                       big: none ? "Not backed up" : backup.lead == nil ? "Not read yet" : "Backed up",
                        middle: when.map { "Last one \($0)" } ?? "Open to make one",
                        small: "Kept on this phone", strikeable: false),
             WidgetItem(
@@ -316,6 +318,12 @@ enum SettingsLandingWords {
                        middle: units.dropFirst().joined(separator: ", "), small: "Measures in",
                        strikeable: false),
         ]
+    }
+
+    /// Whether the line says there is no backup at all. A line is not proof of a backup: with none, Core still writes
+    /// one.
+    static func hasNoBackup(_ backupLine: String?) -> Bool {
+        backupLine == BackupWords.lastLine(createdAt: nil, things: nil, now: .distantPast)
     }
 
     /// The brief at 612: the backup line's first words bold ("Last backup"), the rest in ink 2; nil lead when unread.

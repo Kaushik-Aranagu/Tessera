@@ -1,7 +1,8 @@
 import SwiftUI
 import TesseraCore
 
-// Bridge's parts, each drawn at its own place's origin (sheet 283 v4). `HomeMosaicPage` positions them at the sheet's
+// Bridge's parts, each drawn at its own place's origin (sheet 283 v4). `BridgeRoomContent` positions them at the
+// sheet's
 // fixed points; the standing shell hands each to its place. All of them read one `BridgeStage`.
 
 /// The departure board in its masthead place (140, 74, 238 x 104). Its rows ride 8 pt above the place and may run
@@ -11,32 +12,38 @@ struct BridgeBoard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        MosaicSentence(pickedClauses: stage.momentClause.map { [$0] }, dayClauses: stage.dayClauses,
-                       onDoor: { clause, frame in
-                           stage.doorwayFrom(frame) {
-                               DaySentence.open(clause, model: model, openLink: { stage.present($0) })
-                           }
-                       },
-                       noticeList: stage.notices,
-                       onRoom: { app, frame in
-                           stage.doorwayFrom(frame) { stage.openRoomWord(app) }
-                       },
-                       onSky: { stage.playDusk() },
-                       facts: stage.facts,
-                       paused: !stage.active || stage.link != nil,
-                       onAnnouncement: { stage.announce($0) })
-            // Until the first refresh has read Core's loaders the sentence waits (no flicker between the fallback and
-            // the real lines).
-            .opacity(stage.dayClauses == nil ? 0 : 1)
-            .accessibilityHidden(stage.dayClauses == nil)
-            .mosaicShield()
-            .frame(width: BridgePlace.board.width, alignment: .topTrailing)
-            .frame(maxHeight: BridgePlace.board.height + 18, alignment: .top)
-            // Nothing draws past the board's place (Kaushik, Oct 26: every element keeps inside its boundary).
-            .clipped()
-            .offset(y: -8)
-            // The board's rows are fixed 30 pt flaps: its type stops at xLarge so rows never overlap at AX5.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        // The board is only made once the first refresh has read Core's loaders: made any earlier, it would say "A
+        // quiet day" and then flip to the real lines.
+        ZStack(alignment: .topTrailing) {
+            if stage.dayClauses != nil {
+                MosaicSentence(
+                    pickedClauses: stage.momentClause
+                        .map { [$0] },
+                    dayClauses: stage.dayClauses,
+                    onDoor: { clause, frame in
+                        stage.doorwayFrom(frame) {
+                            DaySentence.open(clause, model: model, openLink: { stage.present($0) })
+                        }
+                    },
+                    noticeList: stage.notices,
+                    onRoom: { app, frame in
+                        stage.doorwayFrom(frame) { stage.openRoomWord(app) }
+                    },
+                    onSky: { stage.playDusk() },
+                    facts: stage.facts,
+                    paused: !stage.active || stage.link != nil,
+                    onAnnouncement: { stage.announce($0) }
+                )
+            }
+        }
+        .mosaicShield()
+        .frame(width: BridgePlace.board.width, alignment: .topTrailing)
+        .frame(maxHeight: BridgePlace.board.height + 18, alignment: .top)
+        // Nothing draws past the board's place (Kaushik, Oct 26: every element keeps inside its boundary).
+        .clipped()
+        .offset(y: -8)
+        // The board's rows are fixed 30 pt flaps: its type stops at xLarge so rows never overlap at AX5.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -183,6 +190,10 @@ struct BridgeLife: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    static func isLive(covered: Bool, showing: Bool, inShell: Bool) -> Bool {
+        !covered && (showing || inShell)
+    }
+
     func body(content: Content) -> some View {
         let _ = wire()
         content
@@ -199,8 +210,10 @@ struct BridgeLife: ViewModifier {
             .mosaicTouchFeed(stage.controller, enabled: stage.layerOn && showing)
             // Sheet 215: Home sits under her blur (hers alone) while her layer is open.
             .tessBackdrop(open: stage.tessOpen)
-            // Live only when seen: her layer, a full-screen link or a room in the shell hides Bridge.
-            .liveScope(!stage.tessOpen && stage.link == nil && showing)
+            // Live only when seen: her layer or a full-screen link hides Bridge. In the shell this wraps the rooms too,
+            // so there a room showing stops nothing here: the shell mounts only the places that show.
+            .liveScope(Self.isLive(covered: stage.tessOpen || stage.link != nil, showing: showing,
+                                   inShell: tessElsewhere))
             .onChange(of: stage.layerOn && showing, initial: true) { _, on in
                 model.homeTessLayerActive = tessElsewhere || (on && HomeMosaic.appsListIsOn)
             }
@@ -216,7 +229,13 @@ struct BridgeLife: ViewModifier {
                     }
                 }
             )
-            .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) { stage.refreshPick() }
+            .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) {
+                // Last time's words go up first. The read waits until the private words are judged, off this thread.
+                _ = stage.showLastThing()
+                await PrivateWarmUp.wait(for: model.store)
+                guard !Task.isCancelled else { return }
+                stage.refreshPick()
+            }
             .task {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(250))

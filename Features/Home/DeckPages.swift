@@ -27,9 +27,11 @@ struct DeckPages: Equatable {
     /// Keyed by the lift's target id ("x:<uuid>"): a row id with its "#..." suffix cut.
     var items: [String: DeckItem] = [:]
 
-    /// The key a row id looks its lift up by.
+    /// The key a row id looks its lift up by. A best is the lift it belongs to, so a lift has one page whichever door
+    /// opened it.
     static func itemKey(_ rowID: String) -> String {
-        String(rowID.prefix { $0 != "#" })
+        let key = String(rowID.prefix { $0 != "#" })
+        return key.hasPrefix("best:") ? "x:\(key.dropFirst("best:".count))" : key
     }
 
     /// The row ids that open the rest of a list ("more:library", "more:bests"): the old page, not an item.
@@ -173,12 +175,25 @@ extension DeckPages {
         var position: [UUID: String] = [:]
     }
 
+    /// The workout or routine the Today page is about.
+    static func todaySource(model: AppModel, now: Date) -> ObjectRecord? {
+        model.session?.workout ?? model.tonightWorkout(around: now)
+            ?? model.triedRoutine() ?? model.todaysRoutine(now: now) ?? model.finishedToday(now: now).first?.workout
+    }
+
+    /// The days of the This week page, Monday first; a row's id is "week#" and its place here.
+    static func weekDays(model: AppModel, now: Date, calendar: Calendar) -> [WeekDay] {
+        let plan = model.plan
+        let perWeek = NowPage.sessionsPerWeek(model: model, plan: plan) ?? 0
+        return model.ledger.week(containing: now, plan: plan, now: now,
+                                 sessionsPerWeek: perWeek > 0 ? perWeek : nil, calendar: calendar)
+    }
+
     /// Today's source (the workout running, tonight's, the routine, or the one finished today). A private workout is
     /// one row and nothing else.
     private static func today(model: AppModel, now: Date, calendar: Calendar) -> TodayPage {
         let store = model.store
-        let source: ObjectRecord? = model.session?.workout ?? model.tonightWorkout(around: now)
-            ?? model.triedRoutine() ?? model.todaysRoutine(now: now) ?? model.finishedToday(now: now).first?.workout
+        let source = todaySource(model: model, now: now)
         var page = TodayPage()
         let name = source.map { ObjectPrivacy.routineTitle($0.title, in: store) } ?? ""
         if name == ObjectPrivacy.routineLabel {
@@ -209,14 +224,59 @@ extension DeckPages {
         return page
     }
 
+    /// "Push A, chest and triceps, 45 min": the workout, the two muscles with the most sets and the time it takes. Nil
+    /// on
+    /// a day with nothing to start, and for a private workout, which never names a muscle.
+    static func todayLine(_ day: TrainingDay, muscles: [String]) -> String? {
+        guard case let .ready(name, minutes, _) = day, name != ObjectPrivacy.routineLabel else { return nil }
+        return [name, MuscleSummary.sentence(muscles), "\(minutes) min"].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// The muscles a workout or a routine works most, by sets; none for a private one. (Core's
+    /// `MuscleSummary.topWords` counts a routine's slots; this also counts the sets a scheduled workout plans.)
+    static func muscles(_ source: ObjectRecord?, store: ObjectStore, limit: Int = 3) -> [String] {
+        guard let source, ObjectPrivacy.routineTitle(source.title, in: store) != ObjectPrivacy.routineLabel
+        else { return [] }
+        let routine = MuscleSummary.topWords(of: source, store: store, limit: limit)
+        guard routine.isEmpty else { return routine }
+        var sets: [String: Double] = [:]
+        for entry in source.orderedChildren where !entry.isDeleted {
+            guard let exercise = store.linkedClass("exercise", of: entry),
+                  !ObjectPrivacy.isPrivateWord(exercise.name, in: store) else { continue }
+            for muscle in store.linkedObjects("primaryMuscles", ofClass: exercise) {
+                sets[MuscleSummary.word(for: muscle.title), default: 0] += store.number("targetSets", of: entry) ?? 3
+            }
+        }
+        // The order they were first met decides a tie the same way every time.
+        return sets.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(limit).map(\.key)
+    }
+
+    /// What Tess says about today when he touches her on the landing or on Today: a lift he has never done, a weight
+    /// the plan raised, how a finished workout went, else the day in a line. Nothing for a private workout.
+    static func tessLine(model: AppModel, wall: TrainingWallFacts, now: Date) -> String? {
+        let store = model.store
+        guard let source = todaySource(model: model, now: now) else { return wall.brief?.text }
+        guard ObjectPrivacy.routineTitle(source.title, in: store) != ObjectPrivacy.routineLabel else { return nil }
+        guard case .ready = wall.day, let first = source.orderedChildren.first(where: { !$0.isDeleted }),
+              let exercise = store.linkedClass("exercise", of: first),
+              !ObjectPrivacy.isPrivateWord(exercise.name, in: store) else { return wall.brief?.text }
+        if model.ledger.sessions(of: exercise).first?.sets.first == nil {
+            return TrainingPage.firstTimeLine(exercise, store: store)
+        }
+        if model.tonightWorkout(around: now) != nil {
+            let prefill = model.ledger.prefill(for: first)
+            if prefill.source == .target, let weight = prefill.weight, weight > 0 {
+                return "\(exercise.name) is ready for \(Format.mass(weight)) today"
+            }
+        }
+        return wall.brief?.text
+    }
+
     /// This week, Monday first: only the days with something on them, a workout done or one planned. Today's row is
     /// titled "Today"; a done day says its minutes, a planned day "Plan". Never "missed".
     private static func week(model: AppModel, now: Date, calendar: Calendar) -> DeckDoorPage {
         let store = model.store
-        let plan = model.plan
-        let perWeek = NowPage.sessionsPerWeek(model: model, plan: plan) ?? 0
-        let days = model.ledger.week(containing: now, plan: plan, now: now,
-                                     sessionsPerWeek: perWeek > 0 ? perWeek : nil, calendar: calendar)
+        let days = weekDays(model: model, now: now, calendar: calendar)
         var rows: [LevelRow] = []
         var done = 0
         var planned = 0
@@ -281,13 +341,15 @@ extension DeckPages {
             return ItemFact(number: text.number, unit: text.unit, label: label)
         }
         let open = (before ?? logged)?.sets.first?.weight
+        var best = fact(lift.best?.weight, "Best")
+        best.isBest = lift.best != nil
         let estimate = lift.best.flatMap { $0.e1RM > 0 ? $0.e1RM.rounded() : nil }
         let day = lift.last.formatted(.dateTime.month(.abbreviated).day())
         return DeckItem(
             title: lift.exercise.name,
             line: today.position[lift.exercise.id] ?? "Last \(day)",
             facts: [fact(open, today.planned[lift.exercise.id] == nil ? "Last" : "Today"),
-                    fact(lift.best?.weight, "Best"), fact(estimate, "Est. 1 rep")],
+                    best, fact(estimate, "Est. 1 rep")],
             sets: SetsBody(lines: lines, lastTime: DeckSets.lastTime(sets(before))),
             start: DeckSets.startObject(lines)
         )
@@ -357,7 +419,11 @@ extension DeckPages {
             return door?.label ?? door?.lines.first ?? fallback
         }
         var pages = DeckPages()
-        pages.doors["today"] = DeckDoorPage(line: line("today", "Nothing planned today"), rows: today.rows)
+        pages.doors["today"] = DeckDoorPage(
+            line: todayLine(wall.day, muscles: muscles(todaySource(model: model, now: now), store: store, limit: 2))
+                ?? line("today", "Nothing planned today"),
+            rows: today.rows
+        )
         pages.doors["week"] = week(model: model, now: now, calendar: calendar)
         pages.doors["library"] = library
         pages.doors["bests"] = DeckDoorPage(

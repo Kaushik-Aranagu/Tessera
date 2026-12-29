@@ -152,7 +152,7 @@ final class AppModel {
         soul.mode
     }
 
-    /// "Tess has eyes": the review switch "Tess has eyes" (Off by default; its UserDefaults key is `review.tessFace`),
+    /// "Tess has eyes": the review switch "Tess has eyes" (on by default; its UserDefaults key is `review.tessFace`),
     /// or the simulator's `-tessEyes` flag (LaunchFlags is simulator-only, so never on the phone).
     var tessHasEyes: Bool {
         LaunchFlags.has("-tessEyes") || Choice.tessHasEyes()

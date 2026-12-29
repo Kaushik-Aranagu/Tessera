@@ -19,7 +19,7 @@ extension View {
             GeometryReader { proxy in
                 Color.clear.preference(
                     key: MosaicShieldKey.self,
-                    value: [proxy.frame(in: .named(HomeMosaicPage.space))]
+                    value: [proxy.frame(in: .named(BridgePlace.space))]
                 )
             }
         }

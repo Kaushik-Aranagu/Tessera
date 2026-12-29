@@ -98,8 +98,8 @@ struct NotesLandingPage: View {
             linkSuggest: false
         )
         let words = open.enumerated().map { index, note in
-            WallWord(id: note.id.uuidString, text: Self.short(note.title),
-                     weight: 1 - Double(index) / Double(max(open.count, 1)))
+            NotesWallWords.word(note, weight: 1 - Double(index) / Double(max(open.count, 1)),
+                                store: model.store, classes: model.classes)
         }
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
         let now = AppClock.now
@@ -148,6 +148,27 @@ struct NotesLandingPage: View {
 
     /// A wall word: the title cut on a whole word at 14 characters, then stepped back past trailing small words
     /// and punctuation (228). Never "...", never an empty word.
+    /// A title for a single line that shrinks to fit: whole when it is short, else cut where a phrase ends.
+    static func phrase(_ title: String, max: Int = 22) -> String {
+        let plain = title.replacingOccurrences(of: "@", with: "")
+        guard plain.count > max else { return plain }
+        let words = plain.split(separator: " ").map(String.init)
+        var best: Int?
+        var length = -1
+        for (index, word) in words.enumerated() {
+            length += word.count + 1
+            if length > max {
+                break
+            }
+            let next = index + 1 < words.count ? words[index + 1].lowercased() : ""
+            if word.last.map({ ",;:.".contains($0) }) == true || Self.small.contains(next) {
+                best = index
+            }
+        }
+        guard let best else { return short(plain) }
+        return words[...best].joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:."))
+    }
+
     /// The Log's own colour, violet, his pick Oct 27 (5B2277 / BB70E1).
     static func plum(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color(hex: 0xBB70E1) : Color(hex: 0x5B2277)
@@ -212,5 +233,22 @@ struct NotesLandingPage: View {
             model.touch()
         }
         TessVoice.shared.say(isPrivate ? "Private note, kept" : "Note kept", undo: result.record)
+    }
+}
+
+/// A note on the wall (sheet 394): its title once and whole, with the areas it names and its first line for fillers.
+/// Only notes that may be worded reach here, so a private note supplies no word.
+@MainActor
+enum NotesWallWords {
+    static func word(_ note: ObjectRecord, weight: Double, store: ObjectStore,
+                     classes: [SystemCatalog.Key: ClassDef]) -> WallWord
+    {
+        let body = store.value("body", of: note)?.stringValue ?? ""
+        let title = note.title.filter { !"@[]".contains($0) }
+        return WallWord(
+            id: note.id.uuidString, text: title.isEmpty ? "Note" : title, weight: weight, once: true,
+            areas: NoteList(store: store, classes: classes).mentions(in: body).map(\.title),
+            firstLine: LogPages.rest(of: body)
+        )
     }
 }

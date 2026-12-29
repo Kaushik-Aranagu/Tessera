@@ -349,4 +349,44 @@ struct MosaicScreenTests {
         #expect(drawn / frames < 11500)
         #expect(milliseconds / Double(frames) < 24, "a frame took \(milliseconds / Double(frames)) ms")
     }
+
+    // MARK: Rest
+
+    @Test func aStillMosaicIsDrawnLessOftenAndAMovingOneAtTheDisplaysRate() {
+        #expect(MosaicHomeLayer.pace(resting: true, lowPower: false) == 1.0 / 20)
+        #expect(MosaicHomeLayer.pace(resting: true, lowPower: true) == 1.0 / 20)
+        #expect(MosaicHomeLayer.pace(resting: false, lowPower: true) == 1.0 / 30)
+        #expect(MosaicHomeLayer.pace(resting: false, lowPower: false) == nil)
+    }
+
+    @Test func theMosaicRestsOnlyWhenNothingTravels() {
+        let engine = engine()
+        engine.settle { _, _ in (0.5, 0.5, 0.5) }
+        var time: TimeInterval = 1000
+        func run(_ seconds: TimeInterval) {
+            let end = time + seconds
+            while time < end {
+                time += 1.0 / 60
+                engine.step(to: time)
+            }
+        }
+        run(8)
+        #expect(engine.isResting, "a settled mosaic rests")
+
+        #expect(engine.touch(at: engine.grid.center(column: engine.targetCore.left + 10,
+                                                    row: engine.targetCore.top + 10)))
+        run(0.1)
+        #expect(!engine.isResting, "not under a finger")
+        engine.endTouch()
+        run(6)
+        #expect(engine.isResting, "at rest again once the tiles are back")
+
+        engine.morph(.flipRows, origin: (engine.grid.centreColumn, engine.targetCore.top), total: 1) { _, _ in
+            (0.2, 0.2, 0.2)
+        }
+        run(0.2)
+        #expect(!engine.isResting, "not while a new face comes in")
+        run(6)
+        #expect(engine.isResting)
+    }
 }

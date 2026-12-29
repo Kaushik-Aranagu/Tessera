@@ -2,8 +2,7 @@ import SwiftUI
 import TesseraCore
 
 /// Tess in a room's colour on its landing (sheet 283: bottom right, 306,776 96x96, the room's colour, Ember only
-/// while she cues). Core's director already derives her three paints from a screen's one accent; this hands it the
-/// room's accent in OKLCH.
+/// while she cues). Her body is the room's own color, not a brighter one made from it.
 enum SoulRoomTint {
     /// Each room's landing accent, light and dark (landing contract §9).
     static func hex(_ room: AppID, dark: Bool) -> UInt32 {
@@ -16,28 +15,28 @@ enum SoulRoomTint {
         }
     }
 
-    /// The director that paints her from `room`'s accent.
-    static func director(_ room: AppID) -> CoreSoulDirector {
-        CoreSoulDirector(accents: { dark in [room: oklch(hex: hex(room, dark: dark))] })
+    /// Her three paints in a room: the room's color itself, and two close neighbors (a little lighter and a little
+    /// darker, 10 degrees of hue either way) so she still looks like wet paint. Core's palette lifts every accent to
+    /// one lightness and at least 0.15 chroma, which turned plum and green neon.
+    static func paints(_ room: AppID, dark: Bool) -> [UInt32] {
+        let base = hex(room, dark: dark)
+        let own = SoulPaints.lch(base)
+        let turn = 10 * Double.pi / 180
+        return [base,
+                SoulPaints.hex(lightness: own.lightness + 0.04, chroma: own.chroma, hue: own.hue - turn),
+                SoulPaints.hex(lightness: own.lightness - 0.04, chroma: own.chroma, hue: own.hue + turn)]
+    }
+}
+
+/// Paints her in one room's color; her bursts keep the seeded schedule.
+struct SoulRoomDirector: SoulDirecting {
+    let room: AppID
+
+    func burst(at time: Double, quiet: Bool) -> SoulCloud.ActiveBurst? {
+        SoulCloud.burst(at: time, quiet: quiet)
     }
 
-    /// sRGB hex to OKLCH (Björn Ottosson's matrices), hue in degrees.
-    static func oklch(hex: UInt32) -> OKLCH {
-        func linear(_ channel: UInt32) -> Double {
-            let value = Double(channel) / 255
-            return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-        }
-        let red = linear((hex >> 16) & 0xFF), green = linear((hex >> 8) & 0xFF), blue = linear(hex & 0xFF)
-        let long = cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
-        let medium = cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
-        let short = cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
-        let lightness = 0.2104542553 * long + 0.7936177850 * medium - 0.0040720468 * short
-        let axisA = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short
-        let axisB = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short
-        var hue = atan2(axisB, axisA) * 180 / .pi
-        if hue < 0 {
-            hue += 360
-        }
-        return OKLCH(lightness: lightness, chroma: (axisA * axisA + axisB * axisB).squareRoot(), hue: hue)
+    func paints(dark: Bool, pageAccents _: Set<AppID>) -> [UInt32] {
+        SoulRoomTint.paints(room, dark: dark)
     }
 }

@@ -8,6 +8,14 @@ import UIKit
 /// The Routines woodland (sheet 248, landing contract): stage and health thresholds, the log read by day and by week,
 /// the state line forms and their fit, the brief rows, and private routines.
 struct RoutinesWoodlandTests {
+    @Test func aFrameDatedBeforeTheWaterDrawsNoBloom() {
+        let tapped = Date(timeIntervalSinceReferenceDate: 1000)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped.addingTimeInterval(-30)) == nil)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped) == 0)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped.addingTimeInterval(1)) == 1)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped.addingTimeInterval(5)) == nil)
+    }
+
     private static func tree(_ name: String = "Push A", days: Int = 10, marks: [WoodlandMark] = [],
                              done: Bool = false, due: Bool = false, cap: CGFloat = 104,
                              isPrivate: Bool = false) -> WoodlandTree

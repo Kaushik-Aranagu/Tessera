@@ -31,6 +31,9 @@ struct PasteRecipe: View {
     @State private var readingLink = false
     /// The next change to the box is the link reader's, not his, so its line stays up.
     @State private var fromLink = false
+    /// The box's words were read from a web page, not typed by him, until the box is emptied. The recipe is saved
+    /// marked as web text, so Tess treats it as a page and not as his own words.
+    @State private var textFromWeb = false
     /// The shelf's links, read when the page shows and after each read.
     @State private var waitingLinks: [URL] = []
 
@@ -166,6 +169,9 @@ struct PasteRecipe: View {
             }
         }
         .onChange(of: text) { old, new in
+            if new.isEmpty {
+                textFromWeb = false
+            }
             // A link with a name or password in it is refused whole: never read, kept, saved or printed back (#810).
             // The same inside a longer paste: a recipe holding one is never painted or saveable (Kitchen on #821).
             if RecipePasteLink.isSecretLink(new) || PasteCopy.hasSecretLink(new) {
@@ -288,6 +294,7 @@ struct PasteRecipe: View {
                     corrections = [:]
                     // Only a real change fires onChange; an unchanged box would leave the flag set.
                     fromLink = recipe != text
+                    textFromWeb = true
                     text = recipe
                 } else if outcome.kept {
                     reading = false
@@ -317,7 +324,8 @@ struct PasteRecipe: View {
 
     private func save() {
         let outcome = PasteCopy.save(text, corrections: corrections, engine: model.engine, store: model.store,
-                                     classes: model.classes, missLog: CaptureMissLog.beside(model.store))
+                                     classes: model.classes, missLog: CaptureMissLog.beside(model.store),
+                                     fromWeb: textFromWeb)
         let result: (output: ObjectRecord, record: OpRecord)
         switch outcome {
         case let .saved(recipe, record):
@@ -565,14 +573,16 @@ enum PasteCopy {
     /// paste for week one, unless it holds a secret word, money, a body fact or a password link.
     @MainActor
     static func save(_ text: String, corrections: [Int: String], engine: ActionEngine, store: ObjectStore,
-                     classes: [SystemCatalog.Key: ClassDef], missLog: CaptureMissLog?) -> SaveOutcome
+                     classes: [SystemCatalog.Key: ClassDef], missLog: CaptureMissLog?,
+                     fromWeb: Bool = false) -> SaveOutcome
     {
         if let line = duplicateLine(text, store: store, classes: classes) {
             return .duplicate(line)
         }
         do {
             let done = try engine.perform(
-                CreateRecipe(text: text, corrections: corrections.isEmpty ? nil : corrections), by: .user
+                CreateRecipe(text: text, corrections: corrections.isEmpty ? nil : corrections, fromWeb: fromWeb),
+                by: .user
             )
             return .saved(done.output, done.record)
         } catch let ActionError.invalidArguments(_, reason) where isDuplicate(reason) {

@@ -13,8 +13,8 @@ struct GalleyRoomContentTests {
         let plan = PlaceMove.plan(from: landing, to: door)
         #expect(plan[.keystone] == .untouched)
         #expect(plan[.title] == .untouched)
-        #expect(plan[.caption] == .untouched)
-        #expect(plan[.actionWord] == .untouched)
+        #expect(plan[.caption] == .move, "each door has its own hint")
+        #expect(plan[.actionWord] == .move, "the foot turns to Add and Ask")
         #expect(plan[.navWord] == .move)
         #expect(plan[.doorTitle] == .enter)
         #expect(plan[.page] == .enter)
@@ -49,22 +49,45 @@ struct GalleyRoomContentTests {
         for place in [Place.switcher, .needs, .widget, .glyph, .dial, .doorSummary, .tess] {
             #expect(screen[place] == nil, "\(place) is empty on a door page")
         }
-        guard case let .doorTitle(name, line, _)? = screen[.doorTitle]?.payload else {
+        guard case let .pageTitle(title)? = screen[.doorTitle]?.payload else {
             Issue.record("door title")
             return
         }
-        #expect(name == "Tonight")
-        #expect(line == "2 dinners planned")
+        #expect(title.name == "Tonight")
+        #expect(title.line == "Tacos, 25 min")
     }
 
     @Test func aWalledDishReadsPrivateRecipeOnThePage() {
         let screen = GalleyRoomContent(facts: Self.facts).screen(for: .door("galley", "tonight"), state: RoomState())
-        guard case let .list(rows)? = screen[.page]?.payload else {
+        guard case let .ranked(page)? = screen[.page]?.payload else {
             Issue.record("the Tonight door has a page")
             return
         }
-        #expect(rows.contains { $0.isPrivate && $0.title.hasSuffix("Private recipe") })
-        #expect(!rows.contains { $0.title.contains("Secret") })
+        #expect(page.rows.contains { $0.isPrivate && $0.title == "Private recipe" })
+        #expect(!page.rows.contains { $0.title.contains("Secret") })
+    }
+
+    @Test func aRecipeRowOpensItsStepsAndTheFootCooksOrSwaps() {
+        let content = GalleyRoomContent(facts: Self.facts)
+        let screen = content.screen(for: .item("galley", "tonight", "recipe:a"), state: RoomState())
+        guard case let .item(data)? = screen[.page]?.payload, case let .steps(steps) = data.body,
+              case let .action(foot, _)? = screen[.actionWord]?.payload
+        else {
+            Issue.record("a recipe page has steps and a foot")
+            return
+        }
+        #expect(steps.steps == ["Warm the tortillas."])
+        #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", "Swap for dal"])
+    }
+
+    @Test func aPrivateRowOnlyAsks() {
+        let content = GalleyRoomContent(facts: Self.facts)
+        let screen = content.screen(for: .item("galley", "tonight", "recipe:b"), state: RoomState())
+        guard case let .action(foot, _)? = screen[.actionWord]?.payload else {
+            Issue.record("action")
+            return
+        }
+        #expect(foot.map(\.verb) == ["Ask"])
     }
 
     @Test func theSwitcherChangesOnlyTheNeeds() {
@@ -112,10 +135,14 @@ struct GalleyRoomContentTests {
         facts.caption = "Swipe a ticket up for its next page"
         facts.widget = [WidgetItem(id: "dinner", header: "Dinner", big: "Tacos", strikeable: false)]
         facts.cookObject = "Tacos"
-        facts.rows = ["tonight": [
-            ShellRow(id: "a", title: "Mon Tacos", detail: "6:05 pm"),
-            ShellRow(id: "b", title: "Wed Private recipe", detail: "7 pm", isPrivate: true),
-        ]]
+        facts.pages.doors["tonight"] = .init(line: "Tacos, 25 min", rows: [
+            LevelRow(id: "recipe:a", title: "Tacos", value: "7:00", sub: "25 min"),
+            LevelRow(id: "recipe:b", title: "Private recipe", isPrivate: true),
+        ])
+        facts.pages.items["recipe:a"] = .init(recipe: UUID(), title: "Tacos", line: "Tonight, 25 min",
+                                              facts: [ItemFact(number: "25", unit: "min", label: "Time")],
+                                              steps: ["Warm the tortillas."], start: "start the 25 min",
+                                              swap: .init(recipe: UUID(), name: "dal"))
         return facts
     }
 }

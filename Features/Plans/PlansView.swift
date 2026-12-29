@@ -80,7 +80,7 @@ struct PlansView: View {
         }
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, Theme.Spacing.m)
-        .padding(.bottom, HomeSpatialView.dockClearance)
+        .padding(.bottom, HomeRoom.dockClearance)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         if typeSize.isAccessibilitySize {
             ScrollView(.vertical) { content }.scrollIndicators(.hidden)
