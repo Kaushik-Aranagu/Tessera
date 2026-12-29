@@ -47,6 +47,9 @@ No class or field was added. A build that doesn't know the mark reads such a tur
 **Tess is told.** Her pack carries the last three direct exchanges from the past day. They are never in her own history,
 so she doesn't take the Deck's words for hers. **The expert is told** the last exchange with Tess when it is recent.
 
+**The Deck is told too.** After an exchange with Tess, its next message carries that exchange in the words he used, by
+the same rule as her own history: under lab everything but a key goes, under strict a masked turn stays on the phone.
+
 **A wall that was in the way.** Episodes and notebooks refused weights, body facts and private words, so the Deck could
 not keep "you weighed 82.4 kg" or a sore shoulder. Under lab, while `ClaudeSees.everything` is on (his Oct 27 ruling),
 they now refuse only a key or a password with its value. Both classes stay out of every backup, copy and export.

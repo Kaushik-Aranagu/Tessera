@@ -210,11 +210,11 @@ extension TessRun {
             out.append(line)
         }
         let since = sitting.messages.isEmpty ? now().addingTimeInterval(-Self.followUpWindow) : sitting.lastAt
-        let withTess = conversation.withTess(since: since)
+        let withTess = conversation.withTess(since: since, everything: policy == .lab)
         if !withTess.isEmpty {
             out.append(PackFragment("Just before, with Tess:\n" + withTess.map {
                 ($0.role == .user ? "They said: " : "Tess said: ") + $0.text
-            }.joined(separator: "\n")))
+            }.joined(separator: "\n"), taint: policy == .lab ? .deviceOnly : .claudeSafe))
         }
         return out.filter { policy.allows($0, onClaude: onClaude) }
     }

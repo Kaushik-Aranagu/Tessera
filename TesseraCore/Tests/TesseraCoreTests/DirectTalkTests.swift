@@ -234,6 +234,20 @@ struct DirectTalkTests {
         #expect(try lastMessage(#require(brain.requestsSeen.last)).contains("how did I sleep"))
     }
 
+    @Test(arguments: [DoorPolicy.lab, .strict])
+    func theDeckHearsABodyNumberSaidToTessUnlessThePolicyIsStrict(policy: DoorPolicy) async throws {
+        let (desk, brain, clock) = try rig([[.text("Go lighter.")]], policy: policy)
+        let conversation = desk.conversation
+        let said = try #require(conversation.append(role: .user, text: "I weighed 82.4 kg today", at: clock.now))
+        _ = conversation.append(role: .tess, text: "Noted", at: clock.now)
+        #expect(conversation.isHeldBack(said) && !conversation.text(of: said).contains("82.4"), "the phone masks it")
+        clock.pass(60)
+        _ = await helper.collect(desk.run.ask("does that change my squat", to: .training))
+        let sent = try #require(brain.requestsSeen.first)
+        #expect(lastMessage(sent).contains("82.4 kg") == (policy == .lab))
+        #expect(!lastMessage(sent).contains(TessConversation.placeholder))
+    }
+
     @Test func aQuestionOutsideTheRoomIsPassedToTessInTheSameAnswer() async throws {
         let (desk, brain, _) = try rig([
             [helper.use("h1", TessRun.handToTess, "{}")], [.text("Pasta tonight.")],

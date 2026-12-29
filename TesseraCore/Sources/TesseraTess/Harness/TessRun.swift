@@ -461,7 +461,7 @@ public final class TessRun {
     }
 
     private func history() -> [BrainMessage] {
-        conversation.forClaude(asksClaude: door.asksClaude()).map {
+        conversation.forClaude(asksClaude: door.asksClaude(), everything: door.policy() == .lab).map {
             BrainMessage($0.role == .user ? .user : .assistant, text: $0.text)
         }
     }
@@ -1114,6 +1114,9 @@ public final class TessRun {
                 }))
                 state.round += 1
             }
+            // The pack is built again below and is not the one she was thinking about (the screen has gone). The API can
+            // refuse thinking whose context changed, so the run goes on from what was said and done, without it.
+            state.messages = state.messages.compactMap(\.withoutThinking)
             let claudeOn = flagOn() && door.asksClaude()
             let plan = claudeOn ? pickRung(state.askText) : RungPlan.deviceOnly
             let pack = pack(about: about, screen: nil, withTools: claudeOn)

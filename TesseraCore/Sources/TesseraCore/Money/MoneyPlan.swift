@@ -49,7 +49,10 @@ public struct MoneyPlan {
     /// Every spend, newest last.
     func spends() -> [Row] {
         guard let spendClass = classes[.spend] else { return [] }
-        return store.objects(of: spendClass).compactMap { spend in
+        if let kept = store.cache.derived.moneySpends, kept.revision == store.revision {
+            return kept.rows
+        }
+        let rows = store.objects(of: spendClass).compactMap { spend -> Row? in
             guard !spend.isDeleted, let at = store.value("spentAt", of: spend)?.dateValue else { return nil }
             return Row(id: spend.id, at: at,
                        amount: MoneyAmount.parse(store.value("typed", of: spend)?.stringValue ?? "")?.amount ?? 0,
@@ -61,6 +64,8 @@ public struct MoneyPlan {
                        billDue: store.value("billDue", of: spend)?.dateValue,
                        debt: store.linkedObjects("debt", of: spend).first?.id)
         }.sorted { $0.at < $1.at }
+        store.cache.derived.moneySpends = (store.revision, rows)
+        return rows
     }
 
     func moves() -> [Row] {

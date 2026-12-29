@@ -53,6 +53,17 @@ struct DoorTests {
         })
     }
 
+    /// A reply that broke off after it started was billed, but never said how much: the cap counts its estimate. One
+    /// that never started cost nothing.
+    @Test(arguments: [(200, 100_000.0), (529, 0.0)])
+    func aReplyThatBrokeOffIsCountedAtItsEstimate(status: Int, cost: Double) async throws {
+        let brain = ScriptedBrain(.haiku, rounds: [[.status(status), .failed(.other)]])
+        let rig = try DoorRig(brains: [.haiku: brain])
+        _ = await rig.events(job([.haiku]))
+        #expect(rig.ledger.calls().map { rig.store.number("costNano", of: $0) ?? 0 } == [cost])
+        #expect(rig.ledger.pendingNano == 0)
+    }
+
     @Test func noHedgeWhenSonnetAnswersInTime() async throws {
         let sonnet = FakeBrain(.sonnet), haiku = FakeBrain(.haiku)
         let rig = try DoorRig(brains: [.sonnet: sonnet, .haiku: haiku], hedgeWait: nil)

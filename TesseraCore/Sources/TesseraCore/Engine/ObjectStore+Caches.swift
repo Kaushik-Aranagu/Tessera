@@ -96,6 +96,8 @@ final class DerivedCache {
     /// The zone each object happened in, from the op log (OpZones), and the read so far behind it.
     var opZones: (revision: Int, zones: [UUID: TimeZone])?
     var opZonesState: OpZonesState?
+    /// Every spend as the Purse reads it, newest last: one load of the Purse asks for them a dozen times.
+    var moneySpends: (revision: Int, rows: [MoneyPlan.Row])?
     /// Objects written since derived caches were last brought up to date.
     var touched: Set<UUID> = []
     var needsRebuild = false
