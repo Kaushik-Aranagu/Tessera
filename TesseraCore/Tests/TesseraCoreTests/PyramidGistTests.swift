@@ -55,7 +55,7 @@ struct PyramidGistTests {
             (long, [day(1)]),
         ])
         let checked = PyramidDistiller.check(input, material: material, level: .month)
-        let kept = checked.sentences.map { $0.text }
+        let kept = checked.sentences.map(\.text)
         #expect(kept == ["The busiest day held 9 sets."])
         #expect(checked.dropped == [.unsupportedNumber, .unsupportedNumber, .noCite, .unknownCite, .empty,
                                     .overBudget])
@@ -130,7 +130,7 @@ struct PyramidGistTests {
         let rig = try DoorRig(brains: [.haiku: brain], policy: .lab)
         let written = await PyramidDistiller(door: rig.door).distill(month, in: pyramid, gists: PyramidGists(),
                                                                      policy: .strict)
-        let words = Door.words(try #require(brain.requestsSeen.first))
+        let words = try Door.words(#require(brain.requestsSeen.first))
         #expect(!words.contains("dollars") && !words.contains(day(5)))
         #expect(written?.policy == .strict)
     }
@@ -148,6 +148,26 @@ struct PyramidGistTests {
             PyramidSentence(text: "Pull day led.", cites: [day(2)], taint: .claudeSafe),
         ], dropped: [])
         #expect(pyramid.zoom(month, policy: .strict, gists: gists).text.contains("In short: Pull day led."))
+    }
+
+    // MARK: Why there is none
+
+    @Test func aMissSaysWhy() async throws {
+        let pyramid = small()
+        func write(_ events: [BrainEvent], _ path: String, _ policy: DoorPolicy = .lab) async throws
+            -> PyramidDistiller.Written
+        {
+            let rig = try DoorRig(brains: [.haiku: ScriptedBrain(.haiku, rounds: [events])], policy: policy)
+            return await PyramidDistiller(door: rig.door).write(path, in: pyramid, gists: PyramidGists())
+        }
+        // A tool call cut off mid-way reaches the Door as a failure.
+        #expect(try await write([.status(200), .failed(.other)], month).result == .failure(.noReply(.other)))
+        #expect(try await write(reply([("Sets peaked at 77.", [day(2)])]), month).result
+            == .failure(.nothingBacked([.unsupportedNumber])))
+        #expect(try await write([], day(5), .strict).result == .failure(.nothingToRead))
+        // A sentence can cite every day of a month: the reply has room for it.
+        let node = try #require(pyramid.nodes[month])
+        #expect(PyramidDistiller.request(node, children: []).maxTokens == 2500)
     }
 
     // MARK: The night

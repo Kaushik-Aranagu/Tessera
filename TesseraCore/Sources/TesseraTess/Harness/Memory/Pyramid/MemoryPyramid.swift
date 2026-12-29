@@ -20,9 +20,11 @@ public struct PyramidLeaf: Sendable, Equatable {
     public var taint: Taint
     /// What it adds to the totals above it, by `PyramidStats` key.
     public var stats: [String: Double]
+    /// What it is one more of: the routine a workout followed, the recipe a meal came from. Nil for a private thing.
+    public var name: String?
 
     public init(id: String, at: Date, kind: String, text: String, taint: Taint = .claudeSafe,
-                stats: [String: Double] = [:])
+                stats: [String: Double] = [:], name: String? = nil)
     {
         self.id = id
         self.at = at
@@ -30,6 +32,7 @@ public struct PyramidLeaf: Sendable, Equatable {
         self.text = text
         self.taint = taint
         self.stats = stats
+        self.name = name
     }
 }
 
@@ -67,6 +70,8 @@ public struct PyramidNode: Sendable, Equatable {
     public var also: [String]
     /// Exact totals of everything under it.
     public var stats: [String: Double]
+    /// How many times each routine and recipe was done under it, by leaf kind then name. Claude-safe leaves only.
+    public var names: [String: [String: Int]]
     /// What makes each child differ from all its siblings, over every total: what lab reads.
     public var residuals: PyramidResiduals
     /// The same over only the siblings strict can see and only claude-safe totals, so a walled sibling never shapes
@@ -191,7 +196,7 @@ public struct MemoryPyramid: Sendable {
             let safeFirst = sorted.indices.filter { sorted[$0].taint == .claudeSafe }
                 + sorted.indices.filter { sorted[$0].taint != .claudeSafe }
             for index in safeFirst {
-                named[index] = Self.leafPath(dayPath, sorted[index].id, taken: named.compactMap { $0 })
+                named[index] = Self.leafPath(dayPath, sorted[index].id, taken: named.compactMap(\.self))
             }
             var paths: [String] = []
             for (index, leaf) in sorted.enumerated() {
@@ -203,7 +208,7 @@ public struct MemoryPyramid: Sendable {
                 let stats = leaf.taint == .claudeSafe ? leaf.stats
                     : leaf.stats.filter { !PyramidStats.safeKeys.contains($0.key) }
                 nodes[path] = PyramidNode(path: path, level: .leaf, title: leaf.kind, children: [], also: [],
-                                          stats: stats, residuals: PyramidResiduals(),
+                                          stats: stats, names: Self.names(of: leaf), residuals: PyramidResiduals(),
                                           strictResiduals: PyramidResiduals(), hash: Self.fnv(print),
                                           text: PyramidLine(text: leaf.text, taint: leaf.taint),
                                           safeLeaves: leaf.taint == .claudeSafe ? 1 : 0)
@@ -237,17 +242,39 @@ public struct MemoryPyramid: Sendable {
                               also: [String])
     {
         let kids = children.compactMap { nodes[$0] }
-        var stats: [String: Double] = [:]
+        var stats: [String: Double] = [:], names: [String: [String: Int]] = [:]
         for kid in kids {
             stats.merge(kid.stats, uniquingKeysWith: +)
+            names.merge(kid.names) { $0.merging($1, uniquingKeysWith: +) }
         }
         let hash = Self.fnv(([path] + kids.map { String($0.hash) }).joined(separator: "|"))
         let lab = level == .day ? PyramidResiduals() : Self.residuals(kids, PyramidStats.shown)
         let strict = level == .day ? PyramidResiduals()
             : Self.residuals(kids.filter { $0.safeLeaves > 0 }, PyramidStats.shown.filter { $0.taint == .claudeSafe })
         nodes[path] = PyramidNode(path: path, level: level, title: title, children: children, also: also,
-                                  stats: stats, residuals: lab, strictResiduals: strict, hash: hash, text: nil,
+                                  stats: stats, names: names, residuals: lab, strictResiduals: strict, hash: hash,
+                                  text: nil,
                                   safeLeaves: kids.reduce(0) { $0 + $1.safeLeaves })
+    }
+
+    // MARK: Done most
+
+    private static func names(of leaf: PyramidLeaf) -> [String: [String: Int]] {
+        guard leaf.taint == .claudeSafe, let name = leaf.name, !name.isEmpty else { return [:] }
+        return [leaf.kind: [name: 1]]
+    }
+
+    /// "Routine done most: Leg Day, 7 times": what a week, month or year came back to, counted exactly. A tie names up
+    /// to three; a wider one, or nothing done twice, says nothing. A day lists its things word for word instead.
+    static func doneMost(_ node: PyramidNode) -> [String] {
+        guard node.level != .day, node.level != .leaf else { return [] }
+        return [("workout", "Routine done most"), ("cook", "Recipe cooked most")].compactMap { kind, label in
+            let counts = node.names[kind] ?? [:]
+            guard let best = counts.values.max(), best > 1 else { return nil }
+            let leaders = counts.filter { $0.value == best }.keys.sorted()
+            guard leaders.count <= 3 else { return nil }
+            return "\(label): \(leaders.joined(separator: " and ")), \(best) times\(leaders.count > 1 ? " each" : "")"
+        }
     }
 
     // MARK: Residuals
@@ -323,6 +350,7 @@ public struct MemoryPyramid: Sendable {
         if !totals.isEmpty {
             lines.append("Totals: " + totals.joined(separator: ", "))
         }
+        lines += Self.doneMost(node)
         for fact in promotions?.facts(at: node.level) ?? [] {
             if let line = factLine(fact, at: key, policy: policy), allowed(line) {
                 lines.append(line.text)

@@ -69,7 +69,7 @@ public extension MemoryPyramid {
                 let text = done.isEmpty ? workout.title : "\(workout.title): \(done.joined(separator: ", "))"
                 leaves.append(PyramidLeaf(id: id, at: at, kind: "workout", text: text, stats: [
                     "workouts": 1, "sets": sets[workout.id] ?? 0, "volumeKg": volume[workout.id] ?? 0,
-                ]))
+                ], name: workout.title == "Workout" ? nil : workout.title))
             }
         }
 
@@ -85,7 +85,7 @@ public extension MemoryPyramid {
                                               taint: .deviceOnly))
                 } else {
                     leaves.append(PyramidLeaf(id: id, at: at, kind: "cook", text: "Cooked \(name)",
-                                              stats: ["cooks": 1]))
+                                              stats: ["cooks": 1], name: name))
                 }
             }
         }

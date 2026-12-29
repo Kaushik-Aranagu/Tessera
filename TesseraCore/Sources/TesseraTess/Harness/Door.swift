@@ -309,6 +309,11 @@ public final class Door {
                 // A cancelled rung may have been billed up to what was held for it: it is recorded at that estimate.
                 rung.usage.costNano = max(rung.usage.costNano, job.estimateNano)
             }
+            if rung.reservation != nil, rung.status == 200, rung.outcome != .works, rung.usage.costNano == 0 {
+                // A reply that broke off or was refused here never said what it used, but it was billed: it is recorded
+                // at its estimate, so the cap never counts short.
+                rung.usage.costNano = job.estimateNano
+            }
             if let held = rung.reservation {
                 ledger.settle(held)
                 ledger.record(use: .door, model: Self.modelName(rung.brain) ?? "", input: rung.usage.inTokens,
