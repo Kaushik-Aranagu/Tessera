@@ -18,6 +18,8 @@ struct PurseRoomContent: RoomContent {
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = []
         var caption = "Nothing yet"
+        /// The month's line, for the keystone.
+        var line = PurseLineFacts()
         var widget: [WidgetItem] = []
         var doors: [DialDoor] = []
         /// Each door's ranked page, and each kind's own.
@@ -144,10 +146,8 @@ struct PurseRoomContent: RoomContent {
         return SlotContent(id: "purse.action", kind: .action, payload: .action(steps, accent: accent))
     }
 
-    /// A door with no line on the chart says so, rather than naming one that isn't there.
     private func doorCaption(_ id: String) -> String {
-        facts.categories.first { $0.id == id }?.indices.isEmpty == true ? "Nothing on the chart yet"
-            : PursePages.caption(id)
+        PursePages.caption(id)
     }
 
     // MARK: Shared by both levels (same ids: the chart, title, caption and action are not touched)
@@ -160,7 +160,7 @@ struct PurseRoomContent: RoomContent {
         SlotContent(
             id: ContentID(Self.sceneKey),
             kind: .scene,
-            payload: .scene(Self.sceneKey, label: "You are the stock")
+            payload: .scene(Self.sceneKey, label: "Money this month")
         )
     }
 
@@ -190,7 +190,9 @@ extension PurseRoomContent.Facts {
         let month = now.formatted(Date.FormatStyle().locale(Locale(identifier: "en_US")).month(.wide))
         facts.switcher = [month, "This year", "Since \(facts.firstMonth)"]
         facts.needs = (0 ..< facts.switcher.count).map { needs(facts.wall, firstMonth: facts.firstMonth, window: $0) }
-        facts.caption = caption(facts.wall)
+        facts.line = PurseLineFacts(line: MoneyPlan(store: model.store, classes: model.classes, now: now,
+                                                    calendar: .current).line(), now: now)
+        facts.caption = facts.line.hasLine ? PurseLineFacts.hint : PurseLineFacts.none
         facts.widget = widget(facts.categories)
         facts.doors = doors(facts.categories)
         facts.pages = PursePages.load(model: model, now: now)
@@ -236,11 +238,6 @@ extension PurseRoomContent.Facts {
         }
     }
 
-    /// The chart in words, never a figure: "Heading down at this pace." / "Nothing yet".
-    static func caption(_ wall: MoneyWall) -> String {
-        wall.monthCount == 0 ? "Nothing yet" : "The dashed line is where this pace ends the month"
-    }
-
     /// Two lines beside the switcher: the month in words, or that the longer views come next. Never a figure.
     static func needs(_ wall: MoneyWall, firstMonth: String, window: Int) -> [String] {
         switch window {
@@ -266,12 +263,12 @@ extension PurseRoomContent.Facts {
         let hasIncome = (month.solid.max() ?? 0) > 0
         return [
             WidgetItem(id: "yours", header: "Still yours", big: figure(month.solid.last ?? 0), bigIsNumber: true,
-                       middle: "in minus out this month", small: "The solid line", bigColor: LandingAccent.money,
+                       middle: "in minus out this month", small: "Read it on the line", bigColor: LandingAccent.money,
                        strikeable: false),
             WidgetItem(id: "today", header: "Today", big: figure(today), bigIsNumber: true, middle: "spent today",
-                       small: "Every spend a tick down", bigColor: LandingAccent.money, strikeable: false),
+                       small: "Since this morning", bigColor: LandingAccent.money, strikeable: false),
             WidgetItem(id: "month", header: "This month", big: figure(spend.solid.last ?? 0), bigIsNumber: true,
-                       middle: "spent so far", small: "The dashed line is this pace", bigColor: LandingAccent.money,
+                       middle: "spent so far", small: "Bills are on the line", bigColor: LandingAccent.money,
                        strikeable: false),
         ].filter { hasIncome || $0.id != "yours" }
     }
