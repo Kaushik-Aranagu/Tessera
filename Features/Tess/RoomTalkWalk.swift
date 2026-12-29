@@ -35,7 +35,7 @@
             } else {
                 enter("deck")
                 await wait(3)
-                if scene == "change" || scene == "long" {
+                if ["change", "long", "longer"].contains(scene) {
                     model.tessScreen.answer([TesseraTess.ShellIntent(call: "openDoor", arguments: ["door": "Bests"])],
                                             on: model.tessScreen.read?())
                     await wait(2.5)
@@ -44,7 +44,7 @@
             let question = switch scene {
             case "hand", "homehand": "what should I cook tonight"
             case "talk": "talk to the Deck"
-            case "change", "long": "make bench 82.5 next time"
+            case "change", "long", "longer": "make bench 82.5 next time"
             default: "how did bench go last week"
             }
             if home {
@@ -81,10 +81,13 @@
                 Tessera.TessVoice.shared.say("Deck, bench 82.5 kg", takeBack: {
                     Tessera.TessVoice.shared.say("Deck, taken back")
                 })
-            case "long":
+            case "long", "longer":
                 await wait(1.4)
                 await answer("Done", talk)
-                let line = "Bench is 82.5 kg next time, squat stays at 100 kg and rows go up to 70 kg"
+                // "longer" is long enough to roll at the largest text size.
+                let more = scene == "longer"
+                    ? ". Pull down stays at 60 kg, the deadlift goes to 120 kg, and Thursday is legs again" : ""
+                let line = "Bench is 82.5 kg next time, squat stays at 100 kg and rows go up to 70 kg" + more
                 Tessera.TessVoice.shared.say(line, takeBack: {
                     Tessera.TessVoice.shared.say("Deck, taken back")
                 })
