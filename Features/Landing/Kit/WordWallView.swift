@@ -23,7 +23,14 @@ struct WordWallView: View {
         0xA9D48A, 0xF08E9C, 0x5FD0C0, 0xF0B07A, 0x9DB8F0, 0xF1EEE9,
     ]
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At large text the caption under the wall sits higher, so the wall ends 8 pt above it.
     var body: some View {
+        wall.padding(.bottom, typeSize.isAccessibilitySize ? 8 : 0)
+    }
+
+    private var wall: some View {
         GeometryReader { proxy in
             let bricks = WordWallMemo.pack(arranged, size: proxy.size)
             ZStack(alignment: .topLeading) {
