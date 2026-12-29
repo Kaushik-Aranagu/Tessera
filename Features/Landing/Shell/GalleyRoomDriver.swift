@@ -86,8 +86,19 @@ final class GalleyRoomDriver: ShellRoomDriver {
             done = run(FinishCooking(cook: cook.output.id, time: AppClock.now))
             said = "\(ticket.name), cooked"
         case let .toGet(items):
-            done = items.allSatisfy { run(CheckListItem(item: $0, time: AppClock.now)) }
-            said = "\(items.count) \(items.count == 1 ? "thing" : "things"), got"
+            do {
+                let got = try model.engine.perform(CheckListItems(items: items, time: AppClock.now), by: .user)
+                records.append(got.record)
+                said = "\(got.output.count) \(got.output.count == 1 ? "thing" : "things"), got"
+                done = true
+            } catch ActionError.invalidArguments {
+                // Nothing left to get: it was done elsewhere, so there is nothing to save or undo.
+                model.touch()
+                return true
+            } catch {
+                said = ""
+                done = false
+            }
         case let .leftover(id):
             done = run(FinishLeftover(leftover: id, at: AppClock.now))
             said = "\(ticket.name), eaten"
