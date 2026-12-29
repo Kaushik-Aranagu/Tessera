@@ -92,6 +92,8 @@ public enum TesseraBackup {
         }
         let copy = try DatabaseQueue(path: work.path)
         try context.database.backup(to: copy)
+        // Money and health things he keeps by saying so are in no copy at all, the local one included.
+        try PrivateKinds.leaveOut(of: copy)
         // The copy for iCloud Drive leaves private notes, recipes, items and secret-word lines out (G28). The local
         // copy on the phone keeps every word.
         if leavingOutPrivate {
@@ -145,6 +147,7 @@ public enum TesseraBackup {
         defer { try? source.close() }
         let copy = try DatabaseQueue(path: url.path)
         try source.backup(to: copy)
+        try PrivateKinds.leaveOut(of: copy)
         try copy.writeWithoutTransaction { try $0.execute(sql: "PRAGMA journal_mode = DELETE") }
         try copy.write { db in
             try db.execute(sql: """
@@ -445,6 +448,17 @@ public enum TesseraBackup {
                 }
             } catch {
                 TesseraSchema.setLaunchNote("Couldn't keep a copy of your data first, so I didn't restore. "
+                    + "I'll try again next time")
+                return false
+            }
+        }
+        // No copy holds his private kinds, so they come along from the store that is about to go. If they can't, nothing
+        // is replaced.
+        if hasStore {
+            do {
+                try PrivateKinds.carry(from: storeURL, into: pending)
+            } catch {
+                TesseraSchema.setLaunchNote("Couldn't bring your private things along, so I didn't restore. "
                     + "I'll try again next time")
                 return false
             }

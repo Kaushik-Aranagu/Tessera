@@ -145,6 +145,7 @@ public extension TesseraExport {
                     route: record.routeRaw, model: record.model, zone: record.zone)
         }
         if maskingPrivate {
+            try leaveOutPrivateKinds(context)
             let local = PrivateWords.localOnlyIDs(in: context)
             if !local.isEmpty {
                 objects.removeAll { local.contains($0.id) }
@@ -156,6 +157,23 @@ public extension TesseraExport {
             }
             let current = PrivateWords.labels(in: context)
             mask(current, past: PrivateWords.historyLabels(in: context, current: current), context: context)
+        }
+    }
+
+    /// Money and health things he keeps by saying so are not in the shared file, not even by their label.
+    private mutating func leaveOutPrivateKinds(_ context: TesseraContext) throws {
+        try context.save()
+        let hidden = try context.database.read(PrivateKinds.find)
+        guard !hidden.isEmpty else { return }
+        let fields = Set(classes.filter { hidden.ids.contains($0.id) }.flatMap(\.fields).map(\.id.uuidString))
+        classes.removeAll { hidden.ids.contains($0.id) }
+        fieldKeys = fieldKeys.filter { !fields.contains($0.key) }
+        objects.removeAll { hidden.ids.contains($0.id) }
+        links.removeAll { link in
+            [link.from, link.toObject, link.toClass].contains { $0.map(hidden.ids.contains) ?? false }
+        }
+        operations.removeAll { entry in
+            hidden.records.contains(entry.id) || entry.ops.contains { hidden.ids.contains($0.objectID) }
         }
     }
 
