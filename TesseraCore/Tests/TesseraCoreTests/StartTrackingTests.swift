@@ -635,6 +635,6 @@ struct TrackingJobTests {
         }
         #expect(text.contains("- Plant:") && text.contains("lastWatered (date)") && text.contains("He has Fern"))
         #expect(text.contains("It is 20"))
-        #expect(request.tools.map(\.name) == RoomJob.toolNames)
+        #expect(request.tools.map(\.name) == RoomJob.toolNames + [RoomJob.cantDo])
     }
 }

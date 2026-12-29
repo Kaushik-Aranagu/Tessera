@@ -15,6 +15,8 @@ enum TrackEvalCorpus {
         var check: (RoomJob.Result, ActionEngine) -> String? = { _, _ in nil }
         /// The call a scripted brain answers with in the dry run; nil answers in words.
         var golden: (name: String, input: [String: Any])?
+        /// The calls that come with it, for a sentence that asks for more than one thing.
+        var others: [(name: String, input: [String: Any])] = []
         /// He keeps nothing yet. The rest are said by someone who already keeps coffee and plants, where asking to start
         /// either one again is rightly answered with "already here".
         var isFirst = false
@@ -122,6 +124,23 @@ enum TrackEvalCorpus {
         return thinking.first(where: line.contains).map { "her thinking shows: \($0)" }
     }
 
+    private static func logs(_ kind: String, thing: String = "", _ values: [String: String])
+        -> (name: String, input: [String: Any])
+    {
+        ("logThing", ["kind": kind, "thing": thing, "values": values.sorted { $0.key < $1.key }
+                .map { ["field": $0.key, "value": $0.value] }])
+    }
+
+    private static func both(_ sentence: String, _ calls: [(name: String, input: [String: Any])],
+                             _ check: @escaping (ActionEngine, String) -> String?) -> Case
+    {
+        Case(sentence: sentence, want: "both", check: { result, engine in
+            guard case let .together(_, say, _) = result else { return "only one thing was done, or none" }
+            if say.count > RoomJob.maxSaid { return "it is cut off" }
+            return check(engine, say)
+        }, golden: calls[0], others: Array(calls.dropFirst()))
+    }
+
     static let cases: [Case] = [
         new("Track my coffee, how many cups and what kind", "Coffee", .entries,
             [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text], isFirst: true),
@@ -152,6 +171,32 @@ enum TrackEvalCorpus {
             needs: [.bool]),
         new("Track what I pay the piano teacher", "Piano lesson", .entries,
             [field("Paid", .number, unit: "dollars", reads: .total)], needs: [.number], isPrivate: true),
+
+        both("Note the size of each coffee too, and I just had a large filter", [
+            ("changeKeeps", ["kind": "Coffee", "add": [field("Size", .text)], "out": [], "back": [], "rename": []]),
+            logs("Coffee", ["Size": "Large", "Cups": "1", "Kind": "Filter"]),
+        ]) { engine, _ in
+            guard let coffee = engine.store.classDef(named: "Coffee"), let size = TrackedKind.field("Size", of: coffee) else {
+                return "there is no size"
+            }
+            return engine.store.objects(of: coffee).contains { engine.store.value(size.key, of: $0) != nil }
+                ? nil : "the large one isn't there with its size"
+        },
+        both("I had an espresso, and start keeping track of my umbrellas and where I left them", [
+            logs("Coffee", ["Cups": "1", "Kind": "Espresso"]),
+            ("startTracking", ["kind": "Umbrella", "title": "Umbrellas", "shape": "things",
+                               "fields": [field("Where", .text)], "first": [], "glyph": "", "color": ""]),
+        ]) { engine, _ in
+            guard let coffee = engine.store.classDef(named: "Coffee"), !engine.store.objects(of: coffee).isEmpty else {
+                return "the espresso is missing"
+            }
+            return engine.store.allClasses().contains { $0.name.lowercased().contains("umbrella") } ? nil : "no umbrellas"
+        },
+        both("Watered the fern, and remind me to do the orchid at six", [
+            logs("Plant", thing: "Fern", ["Last watered": "today"]), ("cantDo", ["part": "remind you at six"]),
+        ]) { _, say in
+            say.localizedCaseInsensitiveContains("can't") || say.contains("not the rest") ? nil : "he isn't told: \(say)"
+        },
 
         new("Track my rent payments", "Rent payment", .entries, [field("Amount", .number, unit: "dollars", reads: .total)],
             needs: [.number], isPrivate: true),
@@ -346,7 +391,11 @@ struct TrackLiveEvalTests {
             } else {
                 .text(item.words)
             }
-            let scripted = ScriptedBrain(model, rounds: [[answer, .done(BrainUsage(), stop: "end_turn")]])
+            let more = try item.others.enumerated().map { index, other in
+                try BrainEvent.toolUse(id: "golden\(index)", name: other.name,
+                                       input: JSONSerialization.data(withJSONObject: other.input))
+            }
+            let scripted = ScriptedBrain(model, rounds: [[answer] + more + [.done(BrainUsage(), stop: "end_turn")]])
             let before = spent()
             let seen = Seen()
             let brain = try Watching(inner: DoorBrain(door: door(scripted), name: "track-eval", ladder: [model]),
@@ -357,6 +406,7 @@ struct TrackLiveEvalTests {
             case .tracking: ("new", nil)
             case .logged: ("log", nil)
             case let .keeping(_, output): ("keep", output.say)
+            case let .together(_, say, _): ("both", say)
             case let .said(text): ("said", text)
             case let .refused(refusal, _): ("refused", refusal.line)
             case .noAnswer: ("noAnswer", nil)
@@ -379,7 +429,7 @@ struct TrackLiveEvalTests {
 
     @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
         let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
-        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 44)
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 47)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
             #expect(row.calls.count == 1 && row.calls.first?.stop == "end_turn" && row.calls.first?.failure == nil)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live run of the Chart room's 20-sentence eval (RoomEvalCorpus), or with --set track the 44 sentences about
+# The live run of the Chart room's 20-sentence eval (RoomEvalCorpus), or with --set track the 47 sentences about
 # keeping track of things (TrackEvalCorpus): each sentence goes through the room job, and every
 # call goes through the Door and its ledger. Writes eval-runs/<date>-<set>-<model>.json.
 #

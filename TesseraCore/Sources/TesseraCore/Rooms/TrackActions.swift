@@ -271,7 +271,7 @@ public struct LogThing: EngineAction {
         public let kind: UUID
         public let isNew: Bool
         /// "Fern, updated", for the room he is in; a new choice is named too ("Coffee, added, and Latte is new").
-        public let say: String
+        public var say: String
     }
 
     public static let descriptor = ActionDescriptor(
