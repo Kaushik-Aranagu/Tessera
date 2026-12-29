@@ -173,7 +173,7 @@ struct RootShellHost: View {
         let _ = model.revision
         let _ = cache.tick
         let route = navigator.route
-        let driver = driver(route.room)
+        let driver = self.driver(route.room)
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
@@ -283,7 +283,7 @@ struct RootShellHost: View {
         // Only the room on screen loads its facts: every room's facts on every frame is far too slow (the Settings
         // privacy scan alone), and the shell only ever asks for the current route.
         let current = navigator.route.room
-        if let driver = driver(current) {
+        if let driver = self.driver(current) {
             flips[current] = driver.flip
             if let chart = driver as? ChartRoomDriver {
                 // A room he made reads only the page that is open, so what it shows follows the route: never kept.
@@ -389,7 +389,7 @@ struct RootShellHost: View {
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
         model.tessScreen.hear = { sentence in
-            guard !onBridge, !ShellTess.isCovered(model), let driver = driver(navigator.route.room)
+            guard !onBridge, !ShellTess.isCovered(model), let driver = self.driver(navigator.route.room)
             else { return false }
             return driver.hear(sentence)
         }
@@ -405,7 +405,7 @@ struct RootShellHost: View {
             }
             return
         }
-        if let driver = driver(navigator.route.room), driver.handle(intent, navigator: navigator) {
+        if let driver = self.driver(navigator.route.room), driver.handle(intent, navigator: navigator) {
             // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
             cache.invalidate(driver.room)
             return
