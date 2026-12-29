@@ -114,6 +114,7 @@ struct SettingsEntry: View {
         HStack(spacing: 0) {
             Button(action: open) {
                 Text("Settings")
+                    .fixedSize()
                     .font(Theme.voice(size: 16))
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .frame(minWidth: 44, minHeight: 44)
