@@ -224,6 +224,15 @@ final class MosaicScreenEngine {
             || signIsMoving
     }
 
+    /// Nothing is travelling: only the slow life is left (the seven second wave, a lone pop, a sign's own breath).
+    var isResting: Bool {
+        flight == nil && touchPoint == nil && !leaning && pops.count < 2 && signTrade == nil
+            && clock - morphStart >= morphDuration + 1
+            && signLend.map { clock >= $0.landedAt + 0.5 } ?? true
+            && abs(windowColumns - Double(windowTarget.columns)) < 0.5
+            && abs(windowRows - Double(windowTarget.rows)) < 0.5
+    }
+
     private var morphDuration: TimeInterval {
         (lengths.max() ?? 0.3) + (delays.max() ?? 0)
     }
