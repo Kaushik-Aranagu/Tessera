@@ -82,7 +82,7 @@ extension TessGrammar.Parse {
     /// A question, not a write: a guarded phrase or the SQ8 ask.
     var isAsk: Bool {
         switch self {
-        case .ask, .askSetCount, .askDatedLift: true
+        case .ask, .askSetCount, .askDatedLift, .askHeardSet: true
         default: false
         }
     }

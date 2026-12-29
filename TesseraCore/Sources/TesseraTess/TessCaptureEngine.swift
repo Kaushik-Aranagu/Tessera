@@ -46,6 +46,9 @@ public final class TessCaptureEngine: TessCapturing {
                 return answer(ask, choice, context: context)
             }
         }
+        if let answered = await answerHeardSet(phrase, context: context) {
+            return answered
+        }
         // A new weight changes which numbers are his weight: those are judged off the main thread before it is written.
         if let kilograms = BodyWeight.kilograms(in: phrase), kilograms != BodyWeight.lastKg(in: engine.store) {
             await engine.store.warmPrivateWords(weighing: kilograms)
@@ -57,6 +60,10 @@ public final class TessCaptureEngine: TessCapturing {
             return result
         case let .datedLift(ask)?:
             pendingDatedLift = ask
+            return result
+        case let .heardSet(ask)?:
+            heardSet = ask
+            heardSet?.askedAt = context.now
             return result
         default: break
         }
@@ -75,6 +82,9 @@ public final class TessCaptureEngine: TessCapturing {
 
     /// The SQ8 ask waiting for an answer ("2 × 10: 2 sets, or 2 kg?"); its two answers are ghost rows.
     public private(set) var pendingAsk: TessSetCountAsk?
+
+    /// Read it as `pendingHeardSet`.
+    var heardSet: TessHeardSetAsk?
 
     /// The dated-lift ask waiting for LOG or NOT NOW.
     public private(set) var pendingDatedLift: TessDatedLiftAsk?
@@ -256,6 +266,8 @@ public final class TessCaptureEngine: TessCapturing {
                 return TessCapture(records: [], line: ask.line, source: .grammar, asking: .setCount(ask))
             case let .askDatedLift(ask):
                 return TessCapture(records: [], line: ask.line, source: .grammar, asking: .datedLift(ask))
+            case let .askHeardSet(ask):
+                return TessCapture(records: [], line: ask.line, source: .grammar, asking: .heardSet(ask))
             default: break
             }
             if let unchanged = unchangedCapture(parse) {
@@ -310,7 +322,7 @@ public final class TessCaptureEngine: TessCapturing {
         }
     }
 
-    private func perform(_ parse: TessGrammar.Parse, context: TessContext) throws -> (OpRecord, String) {
+    func perform(_ parse: TessGrammar.Parse, context: TessContext) throws -> (OpRecord, String) {
         let pending = !context.commitImmediately
         switch parse {
         case let .lift(exercise, sets, reps, weight, unit):
