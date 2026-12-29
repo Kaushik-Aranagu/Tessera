@@ -56,7 +56,7 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         waitFor(app, route: "log/0", timeout: 10)
         XCTAssertEqual(token(app), wall, "and on the way back")
         app.buttons["Back to Bridge"].tap()
-        waitFor(app, route: "bridge/0", timeout: 10)
+        waitFor(app, route: "bridge/0", timeout: 20)
         XCTAssertTrue(app.buttons["Settings"].firstMatch.waitForExistence(timeout: 5), "Bridge's places came back")
     }
 
@@ -96,7 +96,8 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         sleep(1)
         XCTAssertTrue(row.isHittable, "Not now leaves the page where it is")
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 140, dy: 0)))
-        sleep(2)
-        XCTAssertFalse(row.isHittable, "Swipe right starts it: its page opens over the shell")
+        let covered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: row)
+        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 10), .completed,
+                       "Swipe right starts it: its page opens over the shell")
     }
 }

@@ -30,6 +30,8 @@ final class PantryRoomTapUITests: SimulatorOnlyTestCase {
             turns += 1
         }
         XCTAssertTrue(row.exists, "The new thing is a row")
+        // It drops into its column; a tap counts once it has landed.
+        sleep(3)
         return row
     }
 
