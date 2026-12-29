@@ -49,7 +49,12 @@ struct MosaicSlot: View {
         if let faces {
             clear
                 .contentShape(Rectangle())
-                .onTapGesture { openRoom() }
+                .onTapGesture {
+                    // A short slide that settled back still ends as a tap to the system; it never opens the room.
+                    if !faces.drag.isSliding {
+                        openRoom()
+                    }
+                }
                 .mosaicFaceSwipe(faces)
                 .tesseraFeedback(.pageTurn, trigger: faces.impacts)
         } else {
