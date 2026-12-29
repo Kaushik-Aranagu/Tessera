@@ -153,6 +153,9 @@ final class WatchRoomDriver: ShellRoomDriver {
     var selected: UUID?
     var waterRequest: WoodlandWaterRequest?
     var opened: Opened?
+    /// The meadow (sheet 407). It lives here, so loading the room again never restarts it.
+    @ObservationIgnored let meadow = Meadow()
+    @ObservationIgnored private weak var navigator: ShellNavigator?
     var planting = false
     var draft = ""
     @ObservationIgnored private var plantingFrom: String?
@@ -170,28 +173,31 @@ final class WatchRoomDriver: ShellRoomDriver {
         return WatchRoomContent(facts: facts)
     }
 
+    var keystoneLine: String? {
+        meadow.line
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key.hasPrefix("watch."), let facts else { return nil }
-        return AnyView(RoutinesWoodlandScene(trees: facts.trees, selected: selected, hour: WatchActions.hour(facts.now),
-                                             tap: { [weak self] id in self?.tapTree(id) },
-                                             water: { [weak self] in self?.water($0) }, waterRequest: waterRequest)
+        meadow.done = { [weak self] in self?.water($0.id) }
+        meadow.name = { [weak self] in self?.selected = $0 }
+        meadow.open = { [weak self] flower in
+            guard let self, let navigator else { return }
+            openRoutine(flower.id, navigator: navigator)
+        }
+        return AnyView(MeadowKeystone(meadow: meadow, facts: MeadowFacts(items: facts.items, now: facts.now),
+                                      focus: navigator?.route.item.flatMap(UUID.init(uuidString:)))
                 .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
-    private func tapTree(_ id: UUID) {
-        if selected == id {
-            opened = Opened(id: id)
-        } else {
-            withTesseraAnimation(Theme.Motion.snappy, reduceMotion: false) { selected = id }
-        }
-    }
-
     func entered(navigator: ShellNavigator) {
+        self.navigator = navigator
         navigator.state.switcherIndex = WatchTime.current(AppClock.now).rawValue
         handOver = .init(kind: .bird, at: Date())
     }
 
     func overlay(navigator: ShellNavigator) -> AnyView {
+        self.navigator = navigator
         let widget = navigator.state.widgetIndex
         if widget != lastWidget {
             lastWidget = widget

@@ -289,7 +289,7 @@ struct WatchRoomContent: RoomContent {
     }
 
     private var keystone: SlotContent {
-        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your woodland"))
+        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your meadow"))
     }
 
     /// The caption's id follows the tapped tree, so naming a tree plays the caption's own move.

@@ -148,6 +148,8 @@ enum LiveFeatures {
                                         mode: .uiRead, cost: .still)
     static let watchWoodland = LiveFeature(id: "keystone.watch.woodland", title: "Watch woodland", owner: .builderB,
                                            mode: .uiRead, cost: .frames(perSecond: 30))
+    static let watchMeadow = LiveFeature(id: "keystone.watch.meadow", title: "Watch meadow", owner: .builderB,
+                                         mode: .uiRead, cost: .frames(perSecond: 30))
     static let lookoutSky = LiveFeature(id: "keystone.lookout.sky", title: "Lookout sky and glass", owner: .builderA,
                                         mode: .uiRead, cost: .frames(perSecond: 60))
     static let mosaicHome = LiveFeature(id: "home.mosaic", title: "Bridge mosaic", owner: .builderB,
@@ -243,7 +245,8 @@ enum LiveFeatures {
                                           mode: .uiRead, cost: .frames(perSecond: 1))
 
     static let all: [LiveFeature] = [
-        deckChalk, deckBar, galleyRail, purseChart, watchWoodland, lookoutSky, mosaicHome, landingGlyph, tessSoul,
+        deckChalk, deckBar, galleyRail, purseChart, watchWoodland, watchMeadow,
+        lookoutSky, mosaicHome, landingGlyph, tessSoul,
         lookoutHandover, wallHandover, watchHandover, thinking,
         tessGlint, tessRoundRobin, processSeam, inkDrops, groundSky, driftWash, soulBreath, doorway, tessConversation,
         exerciseStrip, workoutSetMarks, swapPanel, weatherWords, cookClock, nowBreath, planBlock, routineClock,
