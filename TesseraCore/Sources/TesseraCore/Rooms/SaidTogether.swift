@@ -135,10 +135,10 @@ public enum SaidTogether {
         switch change {
         case let .start(action):
             return [action.kind, action.title].contains { TrackedKind.isWalled($0, in: store) }
-                || action.fields.contains { TrackedKind.isPrivate($0, in: store) }
+                || action.fields.contains { TrackedKind.isPrivate($0, of: [action.kind, action.title], in: store) }
         case let .keep(action):
             return TrackedKind.named(action.kind, in: store).map(PrivateKinds.holds) ?? false
-                || action.add.contains { TrackedKind.isPrivate($0, in: store) }
+                || action.add.contains { TrackedKind.isPrivate($0, of: [action.kind], in: store) }
                 || action.rename.contains { TrackedKind.isWalled($0.name, in: store) }
         case let .log(action):
             return TrackedKind.named(action.kind, in: store).map(PrivateKinds.holds) ?? false

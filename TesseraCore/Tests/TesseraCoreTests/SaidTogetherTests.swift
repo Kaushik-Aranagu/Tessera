@@ -184,6 +184,74 @@ extension TrackingJobTests {
         #expect(told.contains("Kind") && told.contains("in out"), "\(told)")
     }
 
+    @Test func whatHappenedIsNeverLeftOutSilently() async throws {
+        let coffee = try keepCoffee()
+        let sentence = "Note the size of each coffee too, and I just had a large"
+        let keep = use("1", "changeKeeps", Self.size)
+        // Asked once, she sends only the log: both are done.
+        let (both, brain) = await run(sentence, [[keep], [use("2", "logThing", Self.large)]])
+        guard case let .together(records, say, _) = both else {
+            Issue.record("\(both)")
+            return
+        }
+        #expect(say == "Size added and Coffee added" && brain.requestsSeen.count == 2)
+        #expect(store.objects(of: coffee).count == 1)
+        undo(records)
+        // Still not logged, or no whole answer the second time: the size is added and he is told.
+        for second in [[keep], [BrainEvent.failed(.timeout)], [.text("I added the size")]] {
+            let (told, _) = await run(sentence, [[keep], second])
+            guard case let .together(records, say, _) = told else {
+                Issue.record("\(told)")
+                return
+            }
+            #expect(say == "Size added, but not the rest: nothing was logged", "\(say)")
+            #expect(records.count == 1 && store.objects(of: coffee).isEmpty)
+            undo(records)
+        }
+        // Beside something she can't do, that is said too.
+        let cant = use("3", "cantDo", #"{"part":"remind you at six"}"#)
+        let (said, _) = await run("I just had a large, and remind me at six", [[cant], [cant]])
+        guard case .said("I can't remind you at six, and nothing was logged") = said else {
+            Issue.record("\(said)")
+            return
+        }
+    }
+
+    @Test func onlyWhatHappenedCountsAsHappened() {
+        for sentence in ["Just had an espresso", "Note the size too, and I just had a large", "Watered the fern, and remind me",
+                         "I had an espresso, and start keeping my umbrellas", "Went for a run", "Ate a cookie after lunch",
+                         "I\u{2019}ve just finished the blue one"] {
+            #expect(RoomJob.saysItHappened(sentence), "\(sentence)")
+        }
+        for sentence in ["Borrowed tools, and who has them", "Films I've seen and what I'd score them", "I just want to track swims",
+                         "Keep where I had each coffee, and drop the kind", "Shows I've started, and whether I finished them",
+                         "Note every time I practice", "I need a list of plants", "Stop asking what kind of coffee",
+                         "I started swimming, keep my swims", "Used books I buy"] {
+            #expect(!RoomJob.saysItHappened(sentence), "\(sentence)")
+        }
+    }
+
+    @Test func anAnswerIsNeverCutInsideAWord() async {
+        let raw = BrainEvent.assistant([Data(#"{"type":"text","text":"no"}"#.utf8)])
+        let long = "Say what to leave out and I will stop asking for it from then on whenever you add coffee"
+        let (short, brain) = await run("How do I take something out?", [[.text(long), raw], [.text("Say stop asking the kind")]])
+        guard case .said("Say stop asking the kind") = short else {
+            Issue.record("\(short)")
+            return
+        }
+        let told = String(describing: brain.requestsSeen.last?.messages.last)
+        #expect(told.contains("at most 60"))
+        let (twice, _) = await run("How do I take something out?", [[.text(long), raw], [.text(long)]])
+        guard case let .said(line) = twice else {
+            Issue.record("\(twice)")
+            return
+        }
+        #expect(line == "Say what to leave out and I will stop asking for it from then on whenever you\u{2026}")
+        #expect(line.count <= RoomJob.maxSaid)
+        let exact = String(repeating: "a", count: 74) + " bbbbb"
+        #expect(RoomJob.whole(exact) == exact)
+    }
+
     @Test func whatSheCantDoIsReadSafely() {
         func part(_ json: String) -> String {
             RoomJob.part(from: Data(json.utf8))

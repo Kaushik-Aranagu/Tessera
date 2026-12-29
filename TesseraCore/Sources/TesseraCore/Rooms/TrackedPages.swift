@@ -292,7 +292,7 @@ public struct ChangeKeeps: EngineAction {
         let (checked, left) = try StartTracking.checked(add, shape: .things)
         // Said of what he adds or renames, never of what he takes out.
         var turnsPrivate = !(add.isEmpty && rename.isEmpty) && (sentence.map(TrackedKind.saysMoneyOrBody) ?? false)
-            || checked.contains { TrackedKind.isPrivate($0.0, in: store) }
+            || checked.contains { TrackedKind.isPrivate($0.0, of: [classDef.name], in: store) }
             || rename.contains { TrackedKind.isWalled($0.name, in: store) }
         turnsPrivate = turnsPrivate && !PrivateKinds.holds(classDef)
         for (field, key) in checked {

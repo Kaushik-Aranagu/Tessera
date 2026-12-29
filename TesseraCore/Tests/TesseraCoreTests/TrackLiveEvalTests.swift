@@ -116,7 +116,8 @@ enum TrackEvalCorpus {
 
     /// What is wrong with a line of hers, or nil.
     static func problem(in text: String) -> String? {
-        if text.count > RoomJob.maxSaid { return "it is cut off at \(RoomJob.maxSaid) of \(text.count) characters" }
+        if text.count > RoomJob.maxSaid { return "it is \(text.count) characters, over \(RoomJob.maxSaid)" }
+        if text.hasSuffix("\u{2026}") { return "it was too long twice" }
         if text.hasSuffix(".") { return "it ends with a full stop" }
         let line = PlainLine.of(text)
         if line.hasPrefix("it can ") || line.contains("tess ") { return "she speaks of herself as someone else" }
@@ -143,6 +144,26 @@ enum TrackEvalCorpus {
         }, golden: calls[0], others: Array(calls.dropFirst()))
     }
 
+    /// One kind for both or one for each: either is what he asked for, as long as each keeps its day.
+    private static let cards: Case = {
+        @MainActor func start(_ kind: String) -> [String: Any] {
+            ["kind": kind, "title": kind + "s", "shape": "things", "fields": [field("Expires", .date)], "first": [],
+             "glyph": "", "color": ""]
+        }
+        let sentence = "Keep track of passports and library cards, when each one expires"
+        return Case(sentence: sentence, want: "new", check: { result, engine in
+            switch result {
+            case .tracking, .together: break
+            default: return "nothing was made"
+            }
+            let made = TrackedKind.all(in: engine.store).filter { !["Coffee", "Plant"].contains($0.name) }
+            let dated = made.filter { kind in
+                TrackedKind.shape(of: kind) == .things && TrackedKind.details(of: kind).contains { $0.kind == .date }
+            }
+            return !made.isEmpty && dated.count == made.count ? nil : "\(made.map(\.name)) don't all keep a day"
+        }, golden: ("startTracking", start("Passport")), others: [("startTracking", start("Library card"))])
+    }()
+
     static let cases: [Case] = [
         new("Track my coffee, how many cups and what kind", "Coffee", .entries,
             [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text], isFirst: true),
@@ -162,8 +183,7 @@ enum TrackEvalCorpus {
         new("Track the birds I spot and where", "Bird", .entries, [field("Where", .text)], needs: [.text]),
         new("Things I've planted in the garden and whether they came up", "Seedling", .things,
             [field("Came up", .bool)], needs: [.bool]),
-        new("Keep track of passports and library cards, when each one expires", "Card", .things,
-            [field("Expires", .date)], needs: [.date]),
+        cards,
 
         new("Keep track of the tools my neighbors borrow and who has what", "Borrowed tool", .things,
             [field("Who", .text)], needs: [.text]),
