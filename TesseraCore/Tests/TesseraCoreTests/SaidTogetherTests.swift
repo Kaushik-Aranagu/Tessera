@@ -107,7 +107,13 @@ extension TrackingJobTests {
     }
 
     @Test func hisRentNeverStaysInHisCoffeesHistoryNorTakesItOffHome() async throws {
-        let (result, _) = await run("Track my coffee, and my rent of 2400", [[
+        // An id has no spaces, so this can't turn up in one by chance, as bare digits did. Written as money it would be
+        // masked wherever it stood, and the check below couldn't fail.
+        let amount = "2400 a month"
+        func exported() throws -> String {
+            try String(decoding: TesseraExport(context: store.context).encoded(), as: UTF8.self)
+        }
+        let (result, _) = await run("Track my coffee, and my rent of \(amount)", [[
             use("1", "startTracking", start("Coffee", "Cups")), use("2", "startTracking", start("Rent", "Amount")),
         ]])
         guard case let .together(records, _, room) = result, records.count == 2, room == "Coffee" else {
@@ -117,8 +123,13 @@ extension TrackingJobTests {
         let coffee = try #require(store.classDef(named: "Coffee")), rent = try #require(store.classDef(named: "Rent"))
         #expect(!PrivateKinds.holds(coffee) && PrivateKinds.holds(rent))
         #expect(!records.contains { ($0.summary + ($0.receipt ?? "")).localizedCaseInsensitiveContains("rent") })
-        let export = try String(decoding: TesseraExport(context: store.context).encoded(), as: UTF8.self)
-        #expect(export.contains("Coffee") && !export.contains("Rent") && !export.contains("2400"))
+        let export = try exported()
+        #expect(export.contains("Coffee") && !export.contains("Rent") && !export.contains(amount))
+        // The same words said of something plain are in the file, so this would see them if they leaked.
+        try engine.perform(StartTracking(kind: "Tea", title: "Tea", shape: .entries, fields: [],
+                                         sentence: "Track my tea, \(amount)"), by: .tess)
+        let withAmount = try exported()
+        #expect(withAmount.contains(amount), "a leak would show")
         undo(records)
         #expect(store.classDef(named: "Coffee") == nil && store.classDef(named: "Rent") == nil)
     }
