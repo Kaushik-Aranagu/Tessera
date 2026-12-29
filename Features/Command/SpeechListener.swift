@@ -169,9 +169,7 @@ final class SpeechListener {
     private func beginLive(_ streaming: TessLiveSpeech) throws {
         heard = ""
         endedInSilence = false
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let session = try ListeningAudio.begin()
         guard session.isInputAvailable else { throw ListenError.noInput }
         live = streaming
         let input = engine.inputNode
@@ -200,10 +198,7 @@ final class SpeechListener {
     private func begin(with recognizer: SFSpeechRecognizer) throws {
         heard = ""
         endedInSilence = false
-        let session = AVAudioSession.sharedInstance()
-        // .duckOthers needs playAndRecord (QA S1: with .record it throws, and every listen read as "busy").
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let session = try ListeningAudio.begin()
         // Touching inputNode with no input route aborts inside Core Audio (seen on the Simulator), so ask first.
         guard session.isInputAvailable else { throw ListenError.noInput }
         let request = SFSpeechAudioBufferRecognitionRequest()
