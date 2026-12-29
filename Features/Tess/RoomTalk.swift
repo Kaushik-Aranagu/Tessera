@@ -358,6 +358,12 @@ final class RoomTalk {
         close(after: phase == .cannot ? Self.remedyStaysFor : Self.staysFor)
     }
 
+    /// He is still reading: the words stay their whole time again.
+    func keepReading() {
+        guard closing != nil, phase != .rest else { return }
+        close(after: phase == .cannot || phase == .stopped ? Self.remedyStaysFor : Self.staysFor)
+    }
+
     /// In Tess's layer the words stay as long as the layer does.
     private func close(after seconds: Double) {
         closing?.cancel()

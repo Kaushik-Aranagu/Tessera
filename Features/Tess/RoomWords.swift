@@ -144,6 +144,7 @@ private struct MastheadLines: View {
             }
             .onEnded { _ in
                 pullStart = nil
+                talk.keepReading()
                 withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) {
                     pulled = min((pulled / itsLine).rounded() * itsLine, overflow)
                 }
