@@ -5,14 +5,14 @@ import TesseraCore
 /// a short "Next" window. Nothing is ever cut (home-first-review.md 41). Grouping is by space and type alone.
 struct NowPage: View {
     /// Pages Home to a sibling (used by the empty state).
-    var onShow: (HomeSpatialView.Page) -> Void = { _ in }
+    var onShow: (HomeArea) -> Void = { _ in }
     /// While a trip is away (the awayV2 switch On and an occasion marked away today): its line, else nil.
     private var awayLine: String? {
         guard AwayHome.isOn else { return nil }
         return Away.line(engine: model.engine, now: AppClock.now)
     }
 
-    /// Home v2 always leads with the day sentence; Today does when Together's switch is On (135 part 1).
+    /// Leads with the day sentence; without it, only when Together's switch is On (135 part 1).
     var daySentence = false
 
     @Environment(AppModel.self) private var model
@@ -387,9 +387,9 @@ struct NowPage: View {
             }
         } else {
             VStack(alignment: .leading, spacing: Theme.Spacing.l) {
-                Text("Nothing else is planned today.")
+                Text("Nothing else is planned today")
                     .textRole(.title)
-                    .wordFit("Nothing else is planned today.")
+                    .wordFit("Nothing else is planned today")
                     .foregroundStyle(Theme.Colors.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Button {
@@ -446,7 +446,7 @@ struct NowPage: View {
             model.touch()
         }
         let hasNext = model.currentTask(around: AppClock.now) != nil
-        TessVoice.shared.say(hasNext ? "Done. Next one is up." : "\(task.title), done.", undo: record)
+        TessVoice.shared.say(hasNext ? "Done. Next one is up" : "\(task.title), done", undo: record)
     }
 }
 
@@ -586,7 +586,7 @@ private struct GhostRow: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+        LiveClock(LiveFeatures.nowBreath, minimumInterval: 1 / 30, paused: reduceMotion) { context in
             words(breath: (sin(context.date.timeIntervalSinceReferenceDate / 1.6 * .pi) + 1) / 2)
         }
         .frame(maxHeight: .infinity)
@@ -601,7 +601,7 @@ private struct GhostRow: View {
         .opacity(arrived ? 1 - Double(min(abs(drag) / 200, 0.8)) : 0)
         .contentShape(Rectangle())
         .onTapGesture(perform: accept)
-        .rowSwipe(.trailing, limit: 200) { event in
+        .rowSwipe(.trailing, limit: 200, allowsFlick: false) { event in
             switch event {
             case let .pulled(value): drag = min(0, value)
             case .committed:
@@ -618,7 +618,7 @@ private struct GhostRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Proposed: \(item.title), \(Format.clock(item.start))")
-        .accessibilityHint("Saves in two seconds. Double-tap to keep it now.")
+        .accessibilityHint("Saves in two seconds. Double-tap to keep it now")
         .accessibilityAction(named: "Drop it") { model.discardCapture() }
     }
 }

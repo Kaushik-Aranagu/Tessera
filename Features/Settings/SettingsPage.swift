@@ -90,11 +90,9 @@ struct SettingsPage: View {
                         .padding(.top, Theme.Spacing.xxl)
                         .entrance(4)
 
-                    // Sheet 199: what Home shows, only while the Mosaic Home is on. Off leaves this page as it was.
-                    if HomeMosaic.isOn {
-                        HomeSettingsSection()
-                            .padding(.top, Theme.Spacing.section)
-                    }
+                    // Sheet 199: what Home shows.
+                    HomeSettingsSection()
+                        .padding(.top, Theme.Spacing.section)
 
                     // Drawn only while some switch ships in this build (Product, Oct 20).
                     if !ReviewChoices.drawnPages().isEmpty {
@@ -114,6 +112,12 @@ struct SettingsPage: View {
                     .accessibilityHint("Where your history is kept")
 
                     #if DEBUG
+                        // The stored Off list, so a hidden landing can be told from a missing one.
+                        Text("featureFlags.off: " + FeatureFlagStore.off().sorted().joined(separator: ", "))
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Colors.inkSecondary)
+                            .padding(.top, Theme.Spacing.l)
+                            .accessibilityIdentifier("debug.featureFlagsOff")
                         // Design 283 v8: the shared landing layout as raised glass, read-only. A debug surface.
                         NavigationLink {
                             LayoutModeView()
@@ -243,7 +247,7 @@ struct ReviewSection: View {
         let choices = ReviewChoices.shared
         return reviewFrame(SettingsV2.isOn) {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                Text("Try a new way; today's stays one tap away.")
+                Text("Try a new way; today's stays one tap away")
                     .textRole(.body)
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -401,7 +405,7 @@ struct ReviewSection: View {
 /// Review's words.
 enum ReviewSwitchCopy {
     static let everythingAsBefore = "Everything as before"
-    static let reset = "Everything is as before."
+    static let reset = "Everything is as before"
     static let needsClaude = "Needs Claude"
 
     /// The value VoiceOver hears, with the row's mark when it has one: "On, Needs Claude".
@@ -438,8 +442,8 @@ enum ReviewSwitchCopy {
     static func hint(_ choice: ReviewChoices.Choice, value: String) -> String {
         switch choice.readiness {
         case .live: choice.says[value] ?? value
-        case .later: "Later: this needs a build with access."
-        case let .arrivesWith(feature): "Arrives with \(feature)."
+        case .later: "Later: this needs a build with access"
+        case let .arrivesWith(feature): "Arrives with \(feature)"
         }
     }
 }

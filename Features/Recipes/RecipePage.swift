@@ -41,6 +41,8 @@ struct RecipePage: View {
         if typeSize.isAccessibilitySize {
             ScrollView { page }
                 .scrollIndicators(.hidden)
+                // Room to scroll the last line out from under Tess.
+                .contentMargins(.bottom, 96, for: .scrollContent)
                 .background { ThemedBackground() }
                 .task(id: recipeID) { markOpened() }
         } else {
@@ -86,9 +88,10 @@ struct RecipePage: View {
                 .accessibilityAddTraits(.isHeader)
                 .entrance(1, hero: true)
 
-                Text(RecipeCopy.context(recipe, serves: size, model: model, now: AppClock.now).keepingUnits)
-                    .font(Theme.voice)
-                    .foregroundStyle(Theme.Colors.context)
+                Text(GalleyPages.capitalized(RecipeCopy.context(recipe, serves: size, model: model, now: AppClock.now))
+                    .keepingUnits)
+                    .textRole(.body)
+                    .foregroundStyle(Theme.Colors.inkSecondary)
                     .padding(.top, Theme.Spacing.s)
                     .entrance(2)
                 // "Last time: less salt." from the newest cook note, behind the Cook notes switch.
@@ -169,23 +172,15 @@ struct RecipePage: View {
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .padding(.top, Theme.Spacing.m)
                 let cooking = RecipeCopy.cookStep(of: recipe, model: model)
-                HStack(spacing: Theme.Spacing.l) {
-                    // No Cook key until cook mode lands: a cook nobody can see is worse than none (G55, Product).
-                    if Self.cookModeReady {
-                        PaintKey(finish: .ink, paint: Theme.Colors.now, isTap: true,
-                                 action: { cook(recipe.id, size) })
-                        { _ in
-                            Text(cooking == nil ? "Cook" : "Cooking")
-                        }
-                        .frame(maxWidth: 220)
-                        .accessibilityHint(cooking == nil ? "Starts cooking at this size" : "It's cooking now")
-                    }
-                    if let cooking {
-                        Text(cooking)
-                            .font(Theme.voice)
-                            .foregroundStyle(Theme.Colors.ink)
-                            .transition(.opacity)
-                    }
+                // The room's own foot verb, as on the Galley. It leaves the corner to Tess.
+                Group {
+                    LandingActionWord(action: LandingFootAction(word: cooking == nil ? "Cook" : "Cooking",
+                                                                object: cooking ?? "at this size",
+                                                                hint: cooking == nil ? "Starts cooking at this size"
+                                                                    : "It's cooking now")
+                        {
+                            cook(recipe.id, size)
+                        }, accent: LandingAccent.kitchen)
                 }
                 .padding(.top, Theme.Spacing.s)
                 .tesseraAnimation(Theme.Motion.house, value: cooking)
@@ -193,7 +188,7 @@ struct RecipePage: View {
             }
             .padding(.horizontal, Theme.Spacing.gutter)
             .padding(.top, Theme.Spacing.s)
-            .padding(.bottom, Theme.Spacing.l)
+            .padding(.bottom, Theme.Spacing.s)
             .background { ThemedBackground() }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
@@ -219,7 +214,7 @@ struct RecipePage: View {
         } else {
             // Product's wording (kitchen gap hunt G3): the fact, then the one way back.
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                Text("Recipe gone.")
+                Text("Recipe gone")
                     .font(Theme.voice)
                     .foregroundStyle(Theme.Colors.context)
                 Button("Back to the list") { dismiss() }
@@ -520,7 +515,7 @@ private struct RecipeOriginal: View {
                     .accessibilityAddTraits(.isHeader)
                 MarginSection(label: "Cooked", color: Theme.Colors.inkSecondary) {
                     if cooks.isEmpty {
-                        Text("Not yet.")
+                        Text("Not yet")
                             .font(Theme.voice)
                             .foregroundStyle(Theme.Colors.inkSecondary)
                     } else {
@@ -598,7 +593,7 @@ enum RecipeCopy {
     {
         // ER14 (ruled Oct 17, 4:35): a private recipe's failure keeps the form and prints only the kind.
         guard let result = try? perform() else {
-            return .failed(isPrivate ? "Didn't save that. Private recipe." : "Didn't save that. Try again.")
+            return .failed(isPrivate ? "Didn't save that. Private recipe" : "Didn't save that. Try again")
         }
         // The engine's own line, masked for a private recipe since #836: "Tacos, 3 updated.", "Tacos, 2 added, 3
         // updated.", "Private recipe, 2 added.". A write of any kind (new rows or changed amounts) is an add with
@@ -606,7 +601,7 @@ enum RecipeCopy {
         var line = result.record.receipt ?? result.record.summary
         if isPrivate, !line.hasPrefix(ObjectPrivacy.recipeLabel) {
             // Belt and braces: never a private title, whatever the engine said.
-            line = "\(ObjectPrivacy.recipeLabel), \(result.record.ops.isEmpty ? "nothing to add" : "added")."
+            line = "\(ObjectPrivacy.recipeLabel), \(result.record.ops.isEmpty ? "nothing to add" : "added")"
         }
         return result.record.ops.isEmpty ? .nothing(line) : .added(line, result.record)
     }
@@ -631,7 +626,7 @@ enum RecipeCopy {
         } catch let ActionError.invalidArguments(_, reason) where reason == StartCooking.workoutRunningReason {
             return StartCooking.workoutRunningLine
         } catch {
-            return "Didn't save that. Try again."
+            return "Didn't save that. Try again"
         }
     }
 
@@ -654,7 +649,7 @@ enum RecipeCopy {
 
     /// Paste's receipt, thing first: "Carbonara, on Recipes."; a private one "Private recipe, on Recipes." (K87.3).
     static func saved(_ shownTitle: String) -> String {
-        "\(shortName(shownTitle)), on Recipes."
+        "\(shortName(shownTitle)), on Recipes"
     }
 
     /// A receipt's short name: the title's first noun phrase (Product 4:57, K87.2), so a long title never makes a long
@@ -712,7 +707,7 @@ enum RecipeCopy {
     /// "4 steps", "1 step", and with none, "No steps yet. Paste them below." (G55, Product).
     static func stepCount(_ count: Int) -> String {
         switch count {
-        case 0: "No steps yet. Paste them below."
+        case 0: "No steps yet. Paste them below"
         case 1: "1 step"
         default: "\(count) steps"
         }

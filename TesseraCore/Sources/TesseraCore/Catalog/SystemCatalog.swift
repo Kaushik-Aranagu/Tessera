@@ -18,10 +18,11 @@ public enum SystemCatalog {
         case ingredient, recipe, recipeLine, recipeStep, cook, kitchenTimer
         case cookSession, cookDish
         case process
-        case slot, plan
+        case slot, plan, routineStep
         case tessCall
         case event, sleepNight, stepsDay, restingHeartRate, closedDay, heldNotice, spend, book
         case pool, inflow, poolMove, rateNote
+        case bill, debt, moneyIndex
         case tessSent
         case tessSentExact
         case settings
@@ -33,7 +34,10 @@ public enum SystemCatalog {
         case tessTurn
         case belief
         case routineRun, rest
+        case leftover
+        case sinkLoad
         case tessAgent, notebookPage, agentEpisode
+        case room, roomPart, pageLayer
 
         public var systemKey: String {
             "system.\(rawValue)"
@@ -192,6 +196,11 @@ public enum SystemCatalog {
                       // Which kind of day it is, so its colour and muscles do not depend on the title ("Bench day").
                       // Optional: a routine of his own may have none.
                       FieldSpec(key: "kind", name: "Kind", kind: .choice, options: ["push", "pull", "legs"]),
+                      // The warm-up before the first lift (sheet 230): "Rower", 8 minutes, "Keep it easy, about 22
+                      // strokes a minute." Empty is no warm-up.
+                      FieldSpec(key: "warmupName", name: "Warm-up", kind: .text),
+                      FieldSpec(key: "warmupMinutes", name: "Warm-up minutes", kind: .number, unit: "min"),
+                      FieldSpec(key: "warmupNote", name: "Warm-up note", kind: .text),
                       // The name Tess gave the day, and the exercises it was given for: while the title is still this,
                       // Tess may rename it as the exercises change; once he types another, it never does.
                       FieldSpec(key: "autoName", name: "Name from Tess", kind: .text),
@@ -224,6 +233,22 @@ public enum SystemCatalog {
             FieldSpec(key: "until", name: "Until", kind: .date),
             FieldSpec(key: "endedAt", name: "Ended", kind: .date),
         ]),
+        // A step of a routine mode (sheets 323 and 329): "Stretch", 6 minutes, and under it the moves ("Hips", 2 minutes,
+        // "Knee over ankle, breathe out"). A step is a child of its routine; a move is a child of its step.
+        ClassSpec(key: .routineStep, name: "Routine Step", parent: .thing, symbol: "figure.cooldown",
+                  colorRole: "planning", fields: [
+                      // A step's minutes, or a move's (in `seconds`).
+                      FieldSpec(key: "minutes", name: "Minutes", kind: .number, unit: "min"),
+                      FieldSpec(key: "seconds", name: "Seconds", kind: .number, unit: "s"),
+                      // What is done, big on screen; the title when empty.
+                      FieldSpec(key: "move", name: "Move", kind: .text),
+                      // One line in Tess's voice.
+                      FieldSpec(key: "cue", name: "Cue", kind: .text),
+                      // Words only, never a pace: "in", "out" or "in/out".
+                      FieldSpec(key: "breath", name: "Breath", kind: .choice, options: ["in", "out", "in/out"]),
+                      // When it was last checked off; today's checks are the ones on today's Tessera day.
+                      FieldSpec(key: "doneAt", name: "Done at", kind: .date),
+                  ]),
         ClassSpec(key: .slot, name: "Slot", parent: .thing, symbol: "rectangle.stack", colorRole: "planning",
                   fields: [
                       FieldSpec(key: "exercise", name: "Exercise", kind: .classRef, target: .exercise),
@@ -233,6 +258,9 @@ public enum SystemCatalog {
                       FieldSpec(key: "targetRPE", name: "Target RPE", kind: .number),
                       FieldSpec(key: "restSeconds", name: "Rest", kind: .duration, unit: "s"),
                       FieldSpec(key: "progression", name: "Progression", kind: .text),
+                      // The weight he picked for next time, and when: it holds until this slot is lifted again.
+                      FieldSpec(key: "nextWeight", name: "Next weight", kind: .mass, unit: "kg"),
+                      FieldSpec(key: "nextWeightAt", name: "Next weight picked", kind: .date),
                   ]),
         // A plan cycles through routines in order; a missed day just moves to the next routine.
         ClassSpec(key: .plan, name: "Plan", parent: .thing, symbol: "calendar", colorRole: "planning",
@@ -322,7 +350,40 @@ public enum SystemCatalog {
             FieldSpec(key: "about", name: "About", kind: .refList, target: .thing),
             // Money pools: the pool it came out of. Unmarked spends read as an Unassigned bucket; nothing is rewritten.
             FieldSpec(key: "pool", name: "Pool", kind: .ref, target: .pool),
+            // The bill or debt it paid, and the due day it paid for: a bill is paid when a live spend says so.
+            FieldSpec(key: "bill", name: "Bill", kind: .ref, target: .bill),
+            FieldSpec(key: "billDue", name: "For", kind: .date),
+            FieldSpec(key: "debt", name: "Debt", kind: .ref, target: .debt),
         ]),
+        // A bill: the same amount on the same day each month. Paid or not is read from the spends that paid it.
+        ClassSpec(key: .bill, name: "Bill", parent: .thing, symbol: "calendar.badge.clock", colorRole: "neutral",
+                  fields: [
+                      FieldSpec(key: "amountTyped", name: "Amount", kind: .text),
+                      FieldSpec(key: "currency", name: "Currency", kind: .text),
+                      // 1 to 31; a short month uses its last day.
+                      FieldSpec(key: "day", name: "Day", kind: .number),
+                      FieldSpec(key: "pool", name: "Pool", kind: .ref, target: .pool),
+                      FieldSpec(key: "startsAt", name: "From", kind: .date),
+                      FieldSpec(key: "endedAt", name: "Ended", kind: .date),
+                  ]),
+        // A debt: what was owed when he last said, less what he paid since. `startTyped` and `startedAt` are the plan's
+        // first point and never move.
+        ClassSpec(key: .debt, name: "Debt", parent: .thing, symbol: "arrow.down.right", colorRole: "neutral", fields: [
+            FieldSpec(key: "balanceTyped", name: "Balance", kind: .text),
+            FieldSpec(key: "balanceAt", name: "As of", kind: .date),
+            FieldSpec(key: "startTyped", name: "Started at", kind: .text),
+            FieldSpec(key: "startedAt", name: "Since", kind: .date),
+            FieldSpec(key: "monthlyTyped", name: "Monthly", kind: .text),
+            FieldSpec(key: "day", name: "Day", kind: .number),
+            FieldSpec(key: "endsOn", name: "Ends", kind: .date),
+            FieldSpec(key: "currency", name: "Currency", kind: .text),
+            FieldSpec(key: "paidInFull", name: "Paid in full each month", kind: .bool, defaultValue: .bool(false)),
+        ]),
+        // An index of his own: a saved question over the ledger (sheet 279). `rule` is a `MoneyRule` as JSON.
+        ClassSpec(key: .moneyIndex, name: "Index", parent: .thing, symbol: "chart.line.uptrend.xyaxis",
+                  colorRole: "neutral", fields: [
+                      FieldSpec(key: "rule", name: "Rule", kind: .text),
+                  ]),
         // A pool: where money sits, in one currency. Amounts are typed digits (Decimal, never Double). Private pools
         // read "Private pool" everywhere outside their own page.
         ClassSpec(key: .pool, name: "Pool", parent: .thing, symbol: "tray.full", colorRole: "neutral", fields: [
@@ -333,16 +394,30 @@ public enum SystemCatalog {
             FieldSpec(key: "openingTyped", name: "Opening", kind: .text, defaultValue: .text("0.00")),
             FieldSpec(key: "isPrivate", name: "Private", kind: .bool),
             FieldSpec(key: "archivedAt", name: "Archived", kind: .date),
+            // A saving pool's goal: how much, by when, and the plan's first point (what it held when the goal was set).
+            FieldSpec(key: "goalTyped", name: "Goal", kind: .text),
+            FieldSpec(key: "goalBy", name: "By", kind: .date),
+            FieldSpec(key: "goalFromTyped", name: "Goal from", kind: .text),
+            FieldSpec(key: "goalSetAt", name: "Goal set", kind: .date),
+            // What he means to add each month, and on which day.
+            FieldSpec(key: "monthlyTyped", name: "Monthly", kind: .text),
+            FieldSpec(key: "monthlyDay", name: "Monthly day", kind: .number),
         ]),
         // An occasion: a trip, a move, a wedding week. Dates and links to things of any app; what it says about each
         // linked app is derived on read (OccasionFacts), never stored.
-        ClassSpec(key: .occasion, name: "Occasion", parent: .thing, symbol: "calendar.badge.clock", colorRole: "neutral",
-                  fields: [
-                      FieldSpec(key: "start", name: "Start", kind: .date),
-                      FieldSpec(key: "end", name: "End", kind: .date),
-                      FieldSpec(key: "links", name: "Links", kind: .refList, target: .thing),
-                      FieldSpec(key: "away", name: "Away", kind: .bool, defaultValue: .bool(false)),
-                  ]),
+        ClassSpec(
+            key: .occasion,
+            name: "Occasion",
+            parent: .thing,
+            symbol: "calendar.badge.clock",
+            colorRole: "neutral",
+            fields: [
+                FieldSpec(key: "start", name: "Start", kind: .date),
+                FieldSpec(key: "end", name: "End", kind: .date),
+                FieldSpec(key: "links", name: "Links", kind: .refList, target: .thing),
+                FieldSpec(key: "away", name: "Away", kind: .bool, defaultValue: .bool(false)),
+            ]
+        ),
         // Money in: a paycheck, a gift, a refund. Typed digits in the pool's currency.
         ClassSpec(key: .inflow, name: "Inflow", parent: .thing, symbol: "arrow.down.circle", colorRole: "neutral",
                   fields: [
@@ -422,22 +497,38 @@ public enum SystemCatalog {
         // The words of one request to Claude, exactly as sent ("Private phrase" for a walled one), beside its Tess Call
         // row and linked by requestID. On the phone only: never in a backup copy, the iCloud copy or an export, and
         // never the key. "Clear what was sent" deletes the rows; the spend stays in Tess Call (G653).
-        // One turn of her conversation, on the phone only (sheet 215 rev 5): written without ops, kept seven days, never in
+        // One turn of her conversation, on the phone only (sheet 215 rev 5): written without ops, kept seven days,
+        // never in
         // any backup copy (the local one included), the iCloud copy, an export, a log or a widget. Money, health, body,
         // calorie and calendar text is never stored here, only a shown label or a placeholder.
-        ClassSpec(key: .tessTurn, name: "Tess Turn", parent: .thing, symbol: "bubble.left", colorRole: "neutral", fields: [
-            FieldSpec(key: "role", name: "Role", kind: .text),
-            FieldSpec(key: "text", name: "Text", kind: .text),
-            FieldSpec(key: "at", name: "At", kind: .date),
-            FieldSpec(key: "about", name: "About", kind: .refList, target: .thing),
-            FieldSpec(key: "held", name: "Held back", kind: .bool),
-        ]),
-        ClassSpec(key: .tessSent, name: "Tess Sent", parent: .thing, symbol: "paperplane", colorRole: "neutral", fields: [
-            FieldSpec(key: "use", name: "Use", kind: .text),
-            FieldSpec(key: "words", name: "Words", kind: .text),
-            FieldSpec(key: "requestID", name: "Request", kind: .text),
-        ]),
-        // A Tess Sent row written in lab mode (harness H1b): the words exactly as sent, health and money included. It is
+        ClassSpec(
+            key: .tessTurn,
+            name: "Tess Turn",
+            parent: .thing,
+            symbol: "bubble.left",
+            colorRole: "neutral",
+            fields: [
+                FieldSpec(key: "role", name: "Role", kind: .text),
+                FieldSpec(key: "text", name: "Text", kind: .text),
+                FieldSpec(key: "at", name: "At", kind: .date),
+                FieldSpec(key: "about", name: "About", kind: .refList, target: .thing),
+                FieldSpec(key: "held", name: "Held back", kind: .bool),
+            ]
+        ),
+        ClassSpec(
+            key: .tessSent,
+            name: "Tess Sent",
+            parent: .thing,
+            symbol: "paperplane",
+            colorRole: "neutral",
+            fields: [
+                FieldSpec(key: "use", name: "Use", kind: .text),
+                FieldSpec(key: "words", name: "Words", kind: .text),
+                FieldSpec(key: "requestID", name: "Request", kind: .text),
+            ]
+        ),
+        // A Tess Sent row written in lab mode (harness H1b): the words exactly as sent, health and money included. It
+        // is
         // a mirror: in no backup copy (the local one too), no export, no op.
         ClassSpec(key: .tessSentExact, name: "Tess Sent (exact)", parent: .tessSent, symbol: "paperplane.fill",
                   colorRole: "neutral", fields: []),
@@ -554,6 +645,41 @@ public enum SystemCatalog {
                       FieldSpec(key: "lab", name: "Under lab", kind: .bool, defaultValue: .bool(false)),
                       FieldSpec(key: "held", name: "Held back", kind: .bool, defaultValue: .bool(false)),
                   ]),
+        // A room Tess builds by talking (R1, docs/design/tess-built-rooms/r1-spec.md): its parts are its children. A
+        // patch
+        // is only create, setValue, softDelete and setSortIndex, so undo and history come free.
+        ClassSpec(key: .room, name: "Room", parent: .thing, symbol: "square.dashed", colorRole: "neutral", fields: [
+            FieldSpec(key: "name", name: "Name", kind: .text),
+            FieldSpec(key: "color", name: "Color", kind: .choice, options: RoomKit.colorRoles),
+            // JSON of LookCatalog trait values, e.g. {"density":"airy","motion":"calm"}.
+            FieldSpec(key: "look", name: "Look", kind: .text),
+            // JSON array of grants, e.g. ["write Plant.lastWatered"]; reads of the classes a part binds are implicit.
+            FieldSpec(key: "reach", name: "Reach", kind: .text),
+            // JSON array of part names he asked for that the kit does not have yet; the install notes read it (R5 builds them).
+            FieldSpec(key: "queue", name: "Queued parts", kind: .text),
+            // When he took the room down (Design sheet 371); empty is a room that is up. Nothing it binds to is touched.
+            FieldSpec(key: "archivedAt", name: "Taken down", kind: .date),
+            // Set when a taken-down room is brought back: a replay of how it was made is owed until its first open.
+            FieldSpec(key: "restoredAt", name: "Brought back", kind: .date),
+        ]),
+        ClassSpec(key: .roomPart, name: "Room Part", parent: .thing, symbol: "square.on.square.dashed",
+                  colorRole: "neutral", fields: [
+                      FieldSpec(key: "kind", name: "Kind", kind: .choice, options: RoomKit.kinds.map(\.name)),
+                      FieldSpec(key: "place", name: "Place", kind: .choice, options: RoomKit.places),
+                      // JSON, per kind.
+                      FieldSpec(key: "props", name: "Props", kind: .text),
+                      // The class (and optionally a query) whose objects the part shows, resolved at render time.
+                      FieldSpec(key: "bind", name: "Bind", kind: .text),
+                  ]),
+        // A layer on an object's plain page (Design sheets 375 to 378): over a whole class ("every plant's page") or over
+        // one object ("just for the orchid"). Its parts are `roomPart` children, so a patch is the same four ops.
+        ClassSpec(key: .pageLayer, name: "Page Layer", parent: .thing, symbol: "doc.text", colorRole: "neutral",
+                  fields: [
+                      FieldSpec(key: "name", name: "Name", kind: .text),
+                      // The class (its id) the layer is for, or the one object (its id); exactly one is set.
+                      FieldSpec(key: "forClass", name: "For class", kind: .text),
+                      FieldSpec(key: "forObject", name: "For object", kind: .text),
+                  ]),
         // The actionable list block (groceries, packing, any list). Items are the list's children, in order.
         ClassSpec(key: .list, name: "List", parent: .thing, symbol: "list.bullet", colorRole: "planning", fields: [
             FieldSpec(key: "pinned", name: "Pinned", kind: .bool, defaultValue: .bool(false)),
@@ -577,6 +703,14 @@ public enum SystemCatalog {
                       // Where it lives in the Pantry (a Place) and the section inside it ("Door"); both optional.
                       FieldSpec(key: "place", name: "Place", kind: .ref, target: .place),
                       FieldSpec(key: "section", name: "Section", kind: .text),
+                      // What he told the Pantry by hand (Kitchen actions): in, low or out, and when. A later buy or cook
+                      // is newer than this; the ledger takes whichever fact is later.
+                      FieldSpec(key: "stock", name: "Stock", kind: .choice, options: ["in", "low", "out"]),
+                      FieldSpec(key: "stockAt", name: "Stock set", kind: .date),
+                      // "Not now": the Pantry stops asking until this moment (the next 4 am).
+                      FieldSpec(key: "snoozedUntil", name: "Snoozed until", kind: .date),
+                      // Pinned to the top of its place (three at most per place).
+                      FieldSpec(key: "pinned", name: "Pinned", kind: .bool, defaultValue: .bool(false)),
                   ]),
         // A place in the Pantry (Fridge, Freezer, Shelf, Counter, or his own): ordered, with its sections as words.
         ClassSpec(key: .place, name: "Place", parent: .thing, symbol: "refrigerator", colorRole: "health",
@@ -587,11 +721,18 @@ public enum SystemCatalog {
         // A recipe: its ingredient lines and steps are its children, in order. The pasted text is kept verbatim.
         ClassSpec(key: .recipe, name: "Recipe", parent: .thing, symbol: "fork.knife", colorRole: "health", fields: [
             FieldSpec(key: "serves", name: "Serves", kind: .number),
+            // How many pans, pots and trays it dirties; empty counts as one (the sink, sheet 388).
+            FieldSpec(key: "cookware", name: "Cookware", kind: .number),
             FieldSpec(key: "activeMinutes", name: "Active", kind: .number, unit: "min"),
             FieldSpec(key: "totalMinutes", name: "Total", kind: .number, unit: "min"),
             FieldSpec(key: "sourceText", name: "Original text", kind: .text),
             // Set when the recipe page opens, without an op (kitchen week one: opened but never cooked).
             FieldSpec(key: "lastOpenedAt", name: "Last opened", kind: .date),
+            // Pinned to the top of the shelf (three at most).
+            FieldSpec(key: "pinned", name: "Pinned", kind: .bool, defaultValue: .bool(false)),
+            // Its words came from a web page (a pasted link, or Tess after reading one), so they are third-party text:
+            // Tess may cook from them but they never teach her about him (input-hygiene H4).
+            FieldSpec(key: "fromWeb", name: "From the web", kind: .bool, defaultValue: .bool(false)),
         ]),
         ClassSpec(key: .recipeLine, name: "Recipe Line", parent: .thing, symbol: "list.dash", colorRole: "health",
                   fields: [
@@ -620,6 +761,25 @@ public enum SystemCatalog {
             FieldSpec(key: "serves", name: "Serves", kind: .number),
             FieldSpec(key: "cookedAt", name: "Cooked", kind: .date),
             FieldSpec(key: "note", name: "Note", kind: .text),
+        ]),
+        // Food kept from a cook (Design's Galley levels): what it is, when it was cooked, the day it goes out, and the Cook
+        // it came from. Open until it is eaten or thrown out (`doneAt`). Nothing is guessed: no day goes out unless said.
+        ClassSpec(key: .leftover, name: "Leftover", parent: .thing, symbol: "takeoutbag.and.cup.and.straw",
+                  colorRole: "health", fields: [
+                      FieldSpec(key: "what", name: "What", kind: .text),
+                      FieldSpec(key: "cookedOn", name: "Cooked on", kind: .date),
+                      FieldSpec(key: "goesOutOn", name: "Goes out on", kind: .date),
+                      FieldSpec(key: "source", name: "From", kind: .ref, target: .cook),
+                      FieldSpec(key: "doneAt", name: "Eaten or thrown out", kind: .date),
+                  ]),
+        // One batch of dirty dishes that went into the sink together (Design sheet 388). Open while `washedAt` is empty.
+        // Not private: the count may show anywhere and go to Claude. Nothing resets on its own.
+        ClassSpec(key: .sinkLoad, name: "Sink Load", parent: .thing, symbol: "drop.fill", colorRole: "health", fields: [
+            FieldSpec(key: "count", name: "Dishes", kind: .number),
+            FieldSpec(key: "at", name: "In the sink", kind: .date),
+            FieldSpec(key: "label", name: "Label", kind: .text),
+            FieldSpec(key: "source", name: "From", kind: .ref, target: .thing),
+            FieldSpec(key: "washedAt", name: "Washed", kind: .date),
         ]),
         // Several recipes cooked in one session on one clock (multi-dish Cook, Part A). Status: planned, running,
         // paused, done or dropped. The plan itself is never stored: it is derived from the dishes on every read.

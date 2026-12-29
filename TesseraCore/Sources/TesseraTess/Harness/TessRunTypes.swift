@@ -5,10 +5,19 @@ import Foundation
 public enum TessRunEvent: Sendable, Equatable {
     /// At once, so the layer can show her hearing or thinking state.
     case waiting
+    /// Who answers from here on. Sent only when it isn't Tess, or when an expert passed the ask to her.
+    case speaking(TessSpeaker)
     /// A text delta, as it arrives.
     case words(String)
     /// A pending row a tool made (an op id).
     case ghost(UUID)
+    /// The changes asked for that couldn't be made, in a few words each: the whole list so far, so the last one wins.
+    case refused([String])
+    /// The run was stopped after it had changed something, and what it changed was taken back: `whole` when all of it
+    /// was. A terminal event follows.
+    case tookBack(whole: Bool)
+    /// Another ask stopped this one before it ended; the `failed` line that follows names it.
+    case replaced
     /// A call that only changes what is shown (open this, go back): the host plays it, nothing is written.
     case shell(ShellIntent)
     /// Her whole reply.
@@ -176,6 +185,9 @@ public struct TessRunState: Codable, Equatable, Sendable {
     public var toolResults: [String: String]
     /// Words streamed so far, over all rounds.
     public var words: String
+    /// What the run has read so far (H4), for its digest (`RunDigest.all(from:readings:)`). Nil on a run saved before
+    /// it was kept, which a digest reads as `.unknown`.
+    public var reading: RunDigest.Reading?
 
     public init(id: UUID = UUID(), startedAt: Date, askText: String, aboutIDs: [UUID], messages: [BrainMessage]) {
         self.id = id

@@ -57,6 +57,18 @@ struct RecipeParserTests {
 
 @MainActor
 struct RecipeObjectTests {
+    @Test func aRecipeFromAPageSaysSoAndARecipeActionKeptBeforeTheFieldStillReads() throws {
+        let store = ObjectStore.open(inMemory: true)
+        let engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+        let web = try engine.perform(CreateRecipe(text: RecipeParserTests.carbonara, fromWeb: true), by: .user).output
+        #expect(store.value("fromWeb", of: web) == .bool(true))
+        let own = try engine.perform(CreateRecipe(text: "Toast\nIngredients\n2 slices bread\nMethod\nToast it"),
+                                     by: .user).output
+        #expect(store.value("fromWeb", of: own) != .bool(true))
+        let old = try JSONDecoder().decode(CreateRecipe.self, from: Data(#"{"text":"Toast"}"#.utf8))
+        #expect(old.fromWeb == nil)
+    }
+
     @Test func savingMakesLinkedObjectsAndUndoes() throws {
         let store = ObjectStore.open(inMemory: true)
         let classes = try store.prepareCatalog()
@@ -196,7 +208,7 @@ struct RecipeTitleTests {
             try engine.perform(CreateRecipe(text: text), by: .user)
             Issue.record("a second copy was written")
         } catch {
-            #expect("\(error)".contains("Weeknight dal is already on Recipes."), "\(error)")
+            #expect("\(error)".contains("Weeknight dal is already on Recipes"), "\(error)")
         }
         #expect(book.recipes().count == 1)
         // A private title is never named.

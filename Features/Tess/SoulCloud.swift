@@ -95,9 +95,11 @@ enum SoulCloud {
     private static func linearChannels(_ lightness: Double, _ greenRed: Double, _ blueYellow: Double)
         -> (red: Double, green: Double, blue: Double)
     {
-        let lCube = pow(lightness + 0.3963377774 * greenRed + 0.2158037573 * blueYellow, 3)
-        let mCube = pow(lightness - 0.1055613458 * greenRed - 0.0638541728 * blueYellow, 3)
-        let sCube = pow(lightness - 0.0894841775 * greenRed - 1.291485548 * blueYellow, 3)
+        // Plain products: `pow` here was most of her cost, up to thirty times a pixel.
+        let long = lightness + 0.3963377774 * greenRed + 0.2158037573 * blueYellow
+        let medium = lightness - 0.1055613458 * greenRed - 0.0638541728 * blueYellow
+        let short = lightness - 0.0894841775 * greenRed - 1.291485548 * blueYellow
+        let lCube = long * long * long, mCube = medium * medium * medium, sCube = short * short * short
         return (4.0767416621 * lCube - 3.3077115913 * mCube + 0.2309699292 * sCube,
                 -1.2684380046 * lCube + 2.6097574011 * mCube - 0.3413193965 * sCube,
                 -0.0041960863 * lCube - 0.7034186147 * mCube + 1.707614701 * sCube)
@@ -107,7 +109,8 @@ enum SoulCloud {
     static func inGamut(lightness: Double, greenRed: Double, blueYellow: Double) -> Bool {
         let value = linearChannels(lightness, greenRed, blueYellow)
         let slack = -0.0005, top = 1.0005
-        return [value.red, value.green, value.blue].allSatisfy { $0 >= slack && $0 <= top }
+        return value.red >= slack && value.red <= top && value.green >= slack && value.green <= top
+            && value.blue >= slack && value.blue <= top
     }
 
     /// The colour with its chroma pulled in, at the same lightness and hue, until it fits the gamut: the chroma
@@ -249,6 +252,9 @@ enum SoulCloud {
         return (across + first + second, down + third)
     }
 
+    /// The most her edge reaches out: her slow waves and a full voice together (see `alpha`).
+    static let reachMax = 1 + 0.045 + 0.03 + 0.035 + 0.05 + 0.035
+
     /// Alpha (0 ... 1) of her body at a point `(u, v)` of the reference square from her centre: dense in the middle, a
     /// long even fall-off, a soft edge that swells and draws in on slow waves.
     static func alpha(across: Double, down: Double, input: Input) -> Double {
@@ -274,6 +280,7 @@ enum SoulCloud {
         let centres = centres(input)
         let radius = radius(input)
         let cap = (input.dark ? 235.0 : 225.0) / 255
+        let farthest = radius * 2.3 * reachMax
         var flatColour: (Double, Double, Double)?
         if input.flat {
             let mean = (
@@ -288,6 +295,10 @@ enum SoulCloud {
             for column in 0 ..< count {
                 let across = (Double(column) / Double(count) - 0.5) * span
                 let down = (Double(row) / Double(count) - 0.5) * span
+                // Past her farthest edge nothing is drawn, so nothing is worked out.
+                if across * across + down * down > farthest * farthest {
+                    continue
+                }
                 var cover = alpha(across: across, down: down, input: input)
                 if let flatColour {
                     let ratio = hypot(across, down) / radius

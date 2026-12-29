@@ -43,12 +43,21 @@ struct RoutinesWoodlandScene: View {
     /// How long a hold waters a tree (268).
     static let holdSeconds: Double = 1.5
 
+    /// Seconds into the watering moment (4.5 s), nil outside it. A frame dated before the water draws none: the
+    /// spring grows without limit on a negative time.
+    static func bloomAge(since at: Date, now: Date) -> Double? {
+        let age = now.timeIntervalSince(at)
+        return age >= 0 && age < 4.5 ? age : nil
+    }
+
     var body: some View {
-        let places = WoodlandLayout.places(count: trees.count)
-        let families = WoodlandLayout.families(for: places)
+        let fallback = WoodlandLayout.places(count: trees.count)
+        let places = trees.enumerated().map { $1.spot ?? fallback[$0] }
+        let worn = WoodlandLayout.families(for: places)
+        let families = trees.enumerated().map { $1.family ?? worn[$0] }
         let still = reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled
         let light = WoodlandLight.at(hour: hour)
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { timeline in
+        LiveClock(LiveFeatures.watchWoodland, minimumInterval: 1 / 30, paused: still) { timeline in
             let now = timeline.date
             let t = still ? 0 : now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
             Canvas { context, _ in
@@ -60,10 +69,9 @@ struct RoutinesWoodlandScene: View {
                         $0.id,
                         min(1, now.timeIntervalSince($0.since) / Self.holdSeconds)
                     ) },
-                    bloom: still ? nil : bloom.flatMap { now.timeIntervalSince($0.at) < 4.5 ? (
-                        $0.id,
-                        now.timeIntervalSince($0.at)
-                    ) : nil }
+                    bloom: still ? nil : bloom.flatMap { watered in
+                        Self.bloomAge(since: watered.at, now: now).map { (watered.id, $0) }
+                    }
                 )
                 painter.paint(&context)
             }

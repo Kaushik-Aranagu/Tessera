@@ -12,19 +12,27 @@ struct TesseraApp: App {
     @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var didWarmUp = false
+    /// The test world's $20 monthly allowance (a `-testStore` launch only; nil otherwise).
+    private let testAllowance: TestSpendAllowance?
 
     init() {
         FontRegistry.registerAll()
         Theme.configure()
+        LookInk.install()
         AppClock.configure()
-        let container = TesseraSchema.makeContainer()
+        // `-testStore` (simulator only): a fresh stamped store under the temporary folder, so his store is never
+        // opened.
+        let testContainer = TestStoreGate.flaggedContainer()
+        // `-rehearse` (simulator only) starts from an empty store in memory, so every recording begins the same.
+        let container = testContainer ?? TesseraSchema.makeContainer(inMemory: Rehearsal.isOn)
         self.container = container
         // Data from builds before GRDB (SwiftData) moves across once, then the old store goes to Backups.
         // Only into a store on disk: if opening fell back to memory, leave the old files for next launch.
-        if TesseraSchema.lastOpenOutcome != .inMemoryFallback {
+        if testContainer == nil, !Rehearsal.isOn, TesseraSchema.lastOpenOutcome != .inMemoryFallback {
             try? LegacyStore.migrate(into: container.mainContext)
         }
         let model = AppModel(context: container.mainContext, seedsStarterLists: true)
+        testAllowance = TestSpendAllowance.begin(store: model.store, classes: model.classes)
         // Fake history only when asked for (simulator, recordings): never on Kaushik's phone.
         // -resetDemo starts the first-launch rest day over too (QA low on #641); LaunchFlags is simulator-only.
         if LaunchFlags.has("-resetDemo") {
@@ -35,9 +43,9 @@ struct TesseraApp: App {
         }
         _model = State(initialValue: model)
         LiveWorkout.model = model
-        HomeV2.resetOnce()
         // Approved features ship On (Kaushik, Oct 23); he asks for one to be turned off.
         if FeatureFlagStore.isRealLaunch {
+            FeatureFlagStore.retireOldHomes()
             FeatureFlagStore.migrateOnce()
             if let surfaces = ReviewChoices.all.first(where: { $0.id == SurfacesV2.choiceID }) {
                 SurfacesV2.mirrorFlag(SurfacesV2.isOn(value: ReviewChoices.shared.value(of: surfaces)))
@@ -49,6 +57,10 @@ struct TesseraApp: App {
             AppDependencyManager.shared.add(dependency: runtime)
         }
         health = HealthExporter(engine: model.engine)
+        // A change cut off while it was drying (the app was closed inside its 2 s) settles now, so Undo and the day
+        // have it.
+        // Only here: nothing is being asked yet, and what waits for Allow stays waiting.
+        model.engine.commitExpired(now: .distantFuture)
     }
 
     var body: some Scene {
@@ -67,7 +79,7 @@ struct TesseraApp: App {
                         } else if LaunchFlags.has("-notes") {
                             NotesView()
                         } else if LaunchFlags.has("-trainingLanding") {
-                            TrainingRoomView()
+                            TrainingRoomView().hostsWorkoutCover()
                         } else if LaunchFlags.has("-routinesLanding") {
                             NavigationStack { RoutinesWoodlandLandingPage() }
                         } else if LaunchFlags.has("-settingsLanding") {
@@ -126,6 +138,9 @@ struct TesseraApp: App {
                 WatchBridge.shared.update(for: model.session)
             }
             .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase != .active {
+                    testAllowance?.commit()
+                }
                 // Once a day, on the way out: a backup copy (docs/research/free-signing-survival.md).
                 if phase == .background {
                     BackupKeeper.runDaily(model.context)
@@ -156,6 +171,10 @@ struct TesseraApp: App {
             .onOpenURL { url in
                 if url.host() == "workout", model.session != nil {
                     model.isWorkoutPresented = true
+                }
+                // Sheet 344: the cooking activity opens the ticket with the alert printed.
+                if url.host() == "cook" {
+                    model.openCook(from: url)
                 }
             }
         }

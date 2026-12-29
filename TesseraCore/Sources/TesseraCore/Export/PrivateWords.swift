@@ -236,7 +236,7 @@ enum PrivateWords {
         if let label = ObjectPrivacy.label(of: object, in: store, classes: classes) {
             return label
         }
-        if store.value("isPrivate", of: object) == .bool(true)
+        if store.value("isPrivate", of: object) == .bool(true) || PrivateKinds.isSource(object)
             || isPrivateTitle(object.title, lastWeightKg: last)
             || words(of: object, store: store, classes: classes)
             .contains(where: { !isNumberList($0) && isPrivateText($0, lastWeightKg: last) })
@@ -279,6 +279,9 @@ enum PrivateWords {
     }
 
     static func fullState(in context: TesseraContext, store: ObjectStore, lastKg last: Double?) -> LabelState {
+        for answers in [PrivateAnswers.titles, .texts] {
+            answers.forget(weightsOtherThan: last)
+        }
         let classes = systemClasses(in: context)
         let records = context.all(ObjectRecord.self).filter { !$0.isClassObject }
         var direct: [UUID: String] = [:]
@@ -286,7 +289,9 @@ enum PrivateWords {
         for object in records {
             if let label = directLabel(of: object, store: store, classes: classes, lastKg: last) {
                 direct[object.id] = label
-                directTitles[object.id] = object.title.lowercased()
+                if PrivateKinds.passesTitleOn(object, lastWeightKg: last) {
+                    directTitles[object.id] = object.title.lowercased()
+                }
             }
         }
         // What is inside a private object, and what carries its title, is private with it.
@@ -341,7 +346,8 @@ enum PrivateWords {
         for object in affected.values {
             if let label = directLabel(of: object, store: store, classes: classes, lastKg: last) {
                 state.direct[object.id] = label
-                state.directTitles[object.id] = object.title.lowercased()
+                state.directTitles[object.id] = PrivateKinds.passesTitleOn(object, lastWeightKg: last)
+                    ? object.title.lowercased() : nil
             } else {
                 state.direct[object.id] = nil
                 state.directTitles[object.id] = nil
@@ -360,7 +366,8 @@ enum PrivateWords {
             for object in affected.values where state.direct[object.id] == nil {
                 if let label = directLabel(of: object, store: store, classes: classes, lastKg: last) {
                     state.direct[object.id] = label
-                    state.directTitles[object.id] = object.title.lowercased()
+                    state.directTitles[object.id] = PrivateKinds.passesTitleOn(object, lastWeightKg: last)
+                        ? object.title.lowercased() : nil
                 }
             }
             // The new objects can move titles again; settle until they stop.
@@ -404,7 +411,9 @@ enum PrivateWords {
 
     static func forkBase(of store: ObjectStore) -> ForkBase {
         let real = labels(in: store.context)
-        var titles = Set(real.keys.compactMap { store.context.objects[$0]?.title.lowercased() })
+        let last = BodyWeight.lastKg(in: store)
+        var titles = Set(real.keys.compactMap { store.context.objects[$0] }
+            .filter { PrivateKinds.passesTitleOn($0, lastWeightKg: last) }.map { $0.title.lowercased() })
         titles.subtract(Self.labels.map { $0.lowercased() })
         titles.remove("")
         return ForkBase(labels: real, titles: titles)
@@ -440,7 +449,7 @@ enum PrivateWords {
         }
         // An ingredient only private things use gives their words away: in a copy, all-private users decide it.
         if let ingredientClass = classes[.ingredient], object.classDef?.id == ingredientClass.id {
-            let users = (object.incomingLinks ?? []).compactMap(\.from)
+            let users = users(of: object)
             if !users.isEmpty, users.allSatisfy({
                 forkLabel(of: $0, in: store, base: base, touched: touched, depth: depth + 1) != nil
             }) {
@@ -450,9 +459,15 @@ enum PrivateWords {
         return nil
     }
 
-    /// Whether something links to the ingredient and every object that does is private (deleted ones count).
+    /// What uses an ingredient (deleted ones count). A mirror is no use of it: a line said to Tess about rice must not
+    /// make the rice private, nor show it when only a private recipe uses it.
+    private static func users(of ingredient: ObjectRecord) -> [ObjectRecord] {
+        (ingredient.incomingLinks ?? []).compactMap(\.from).filter { !isMirror($0) }
+    }
+
+    /// Whether something uses the ingredient and everything that does is private.
     private static func onlyPrivateUse(of ingredient: ObjectRecord, private result: [UUID: String]) -> Bool {
-        let users = (ingredient.incomingLinks ?? []).compactMap(\.from)
+        let users = users(of: ingredient)
         return !users.isEmpty && users.allSatisfy { result[$0.id] != nil }
     }
 

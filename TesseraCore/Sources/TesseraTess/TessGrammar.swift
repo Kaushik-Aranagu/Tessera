@@ -49,6 +49,8 @@ public struct TessGrammar {
         case askDatedLift(TessDatedLiftAsk)
         /// A guarded set phrase the grammar mustn't guess ("81", "fail at 6"): Tess's question, if no model reads it.
         case ask(String)
+        /// "848" for "80 for 8": nothing is written until he answers (`TessHeardSetAsk`).
+        case askHeardSet(TessHeardSetAsk)
         /// "spent 12.40 on coffee", "paid rent 1200": a spend, dated `on` (a past day) or now.
         case spend(MoneyAmount, note: String, on: Date?)
         /// Money pools: "got 3200 paycheck", "got 500 rupees". Read only with the switch on, on the phone.
@@ -120,6 +122,9 @@ public struct TessGrammar {
             return bare
         }
         let entry = context.entry.flatMap { store.object(id: $0) }
+        if let entry, let heard = parseHeardSet(phrase, entry: entry) {
+            return heard
+        }
         if let entry, let live = parseInFocus(phrase, text: text, context: context, entry: entry) {
             return live.parse
         }
@@ -404,14 +409,14 @@ public struct TessGrammar {
         if let match = text.firstMatch(of: /^drop(?: to)? (\d+(?:\.\d+)?)(?: (kg|lb))? (?:for|x) (\d+)$/),
            let weight = Double(match.1), let reps = Double(match.3)
         {
-            let unit = match.2.flatMap { MassUnit(parsing: String($0)) } ?? .kilograms
+            let unit = match.2.flatMap { MassUnit(parsing: String($0)) } ?? TessUnits.weight
             return .set(entry: entry, weight: unit.toKilograms(weight), reps: reps, kind: .drop, phrase: .drop,
                         unit: unit)
         }
         if let match = text.firstMatch(of: /^(\d+(?:\.\d+)?)(?: ?(kg|lb))?(?: ?x ?| for | by )(\d+)$/),
            let weight = Double(match.1), let reps = Double(match.3)
         {
-            let unit = match.2.flatMap { MassUnit(parsing: String($0)) } ?? .kilograms
+            let unit = match.2.flatMap { MassUnit(parsing: String($0)) } ?? TessUnits.weight
             return .set(entry: entry, weight: unit.toKilograms(weight), reps: reps, kind: .working, phrase: .full,
                         unit: unit)
         }
@@ -548,7 +553,7 @@ public struct TessGrammar {
             remembered = true
         }
         if Self.isQuestion(text) || body.hasSuffix("?") {
-            return .ask("It's in your private notes.")
+            return .ask("It's in your private notes")
         }
         if !SecretWords.hasValue(body), !remembered, let task = parseTask(phrase, context: context) {
             return task

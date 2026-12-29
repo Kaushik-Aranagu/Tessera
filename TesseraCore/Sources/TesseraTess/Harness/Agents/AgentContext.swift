@@ -12,16 +12,21 @@ public enum AgentContext {
     /// The most beliefs the second block lists; recall pages in more.
     public static let maxBeliefs = 20
 
+    /// - direct: the person is talking to this agent, not Tess, so it answers them itself.
+    /// - expertise: its room's expertise pack rides in the first block (stable text, so it caches).
     public static func blocks(for spec: AgentSpec, engine: ActionEngine, policy: DoorPolicy, now: Date = .now,
-                              calendar: Calendar = .current) -> [TextBlock]
+                              calendar: Calendar = .current, direct: Bool = false,
+                              expertise: Bool = false) -> [TextBlock]
     {
-        [TextBlock(identity(spec)), TextBlock(memory(for: spec, engine: engine, policy: policy, now: now,
-                                                     calendar: calendar))]
+        let pack = expertise ? ExpertisePack.build(for: spec, store: engine.store, classes: engine.classes) : nil
+        let first = identity(spec, direct: direct) + (pack.map { "\n\n" + $0.text } ?? "")
+        return [TextBlock(first), TextBlock(memory(for: spec, engine: engine, policy: policy, now: now,
+                                                   calendar: calendar))]
     }
 
     /// Who it is. Fixed per agent, so the prefix caches.
-    static func identity(_ spec: AgentSpec) -> String {
-        let role = spec.room == AgentSpec.tess.room
+    static func identity(_ spec: AgentSpec, direct: Bool = false) -> String {
+        let role = direct ? directRole : spec.room == AgentSpec.tess.room
             ? "He talks to you. Ask a room's agent when its room knows more, then answer him yourself."
             : "You work for Tess, not for him directly: she asks, you report back in a line or two, in your own "
             + "character, and she answers him."
@@ -33,6 +38,16 @@ public enum AgentContext {
         record money.
         """
     }
+
+    /// How an expert speaks when it is the one being talked to: the house rules Tess has, in its own character.
+    static let directRole = """
+    The person is talking to you directly now, not through Tess. Answer them yourself, in your own character, in a \
+    sentence or two unless they ask for more, with no full stop at the end of a line. Look things up with your tools \
+    before you state a number. A change you make is only proposed until they approve it. Things a message is about \
+    have short handles like o1; read one with open. Don't repeat the context back. If a message is about another \
+    room or another part of their life, call hand_to_tess and say nothing. Keep in your notebook what you'll want to \
+    know next time: a decision, a preference, how something felt.
+    """
 
     /// What it keeps and what it said lately.
     static func memory(for spec: AgentSpec, engine: ActionEngine, policy: DoorPolicy, now: Date,
@@ -58,7 +73,7 @@ public enum AgentContext {
         if !lately.isEmpty {
             let format = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "en_US"),
                                           calendar: calendar, timeZone: calendar.timeZone)
-            parts.append("Lately with Tess:\n" + lately.map { episode in
+            parts.append("Lately:\n" + lately.map { episode in
                 "\(episode.at.formatted(format)). Asked: \(episode.ask) You said: \(episode.report)"
             }.joined(separator: "\n"))
         }

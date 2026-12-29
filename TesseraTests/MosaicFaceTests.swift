@@ -166,12 +166,14 @@ struct MosaicFaceTests {
         let model = MosaicFaceModel()
         model.update(MosaicFaceInputs(scenery: .beach, weather: weather), sequence: [.beach], on: on)
         #expect(model.faces.count == 2)
+        #expect(!model.drag.isSliding)
         model.dragged(travel: -40)
+        #expect(model.drag.isSliding, "a lift now is the end of a slide, not a tap")
         #expect(model.drag.shift() == -10, "40 pt is ten tiles of 4 pt")
         model.dragged(travel: -80)
         #expect(model.drag.shift() == -20)
         model.released(travel: -80, velocity: -50)
-        #expect(model.drag.isGliding)
+        #expect(model.drag.isGliding && model.drag.isSliding)
         #expect(model.index == 0, "a short pull does not turn it")
         #expect(model.impacts == 0, "no impact for a cancel")
     }
@@ -187,6 +189,12 @@ struct MosaicFaceTests {
         #expect(model.current?.kind == .weather)
         #expect(model.transition == .slid && model.turnToken == before + 1)
         #expect(model.direction == 1)
+    }
+
+    @MainActor @Test func aPeekIsNotASlideSoATapStillOpensTheRoom() {
+        let drag = MosaicFaceDrag()
+        drag.peek(tiles: 8, seconds: 1.1)
+        #expect(drag.isActive && !drag.isSliding)
     }
 
     @MainActor @Test func aSingleFaceCannotBeSwiped() {
@@ -455,7 +463,8 @@ struct MosaicFaceTests {
         engine.reduceMotion = true
         let core = engine.liveCore
         let column = core.left + 40
-        // Walking out from the window's top edge (the left side runs off a 402 pt screen at 88 tiles) the colour climbs from the scene's toward the page's in whole tiles:
+        // Walking out from the window's top edge (the left side runs off a 402 pt screen at 88 tiles) the colour climbs
+        // from the scene's toward the page's in whole tiles:
         // never an alpha ramp, always a solid colour between the two, and nothing is drawn 16 tiles out.
         var levels: [Double] = []
         for step in 0 ..< MosaicRim.reach {

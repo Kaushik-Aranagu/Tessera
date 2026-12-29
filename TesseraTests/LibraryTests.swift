@@ -34,12 +34,12 @@ struct LibraryTests {
         let noon = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 21, hour: 12)))
         let tried = TriedToday(routineID: UUID(), title: "Upper", replacedTitle: "Push A", minutes: 25,
                                day: TriedToday.dayKey(noon), triedAt: noon)
-        #expect(tried.line(now: noon) == "Trying Upper in 25 today. Push A on Thursday.")
+        #expect(tried.line(now: noon) == "Trying Upper in 25 today. Push A on Thursday")
         #expect(tried.undoIsOpen(now: noon.addingTimeInterval(9)))
         #expect(!tried.undoIsOpen(now: noon.addingTimeInterval(10.5)))
         let alone = TriedToday(routineID: UUID(), title: "Upper", replacedTitle: nil, minutes: 25,
                                day: TriedToday.dayKey(noon), triedAt: noon)
-        #expect(alone.line(now: noon) == "Trying Upper in 25 today.")
+        #expect(alone.line(now: noon) == "Trying Upper in 25 today")
     }
 
     @Test func triedTodayIsOnlyForItsOwnDay() throws {
@@ -134,6 +134,30 @@ struct LibraryTests {
         #expect(routines(titled: "Machine Push", in: model) == 1, "a saved workout stays when the try is undone")
     }
 
+    @Test func theDecksTodayPageTakesATryBack() throws {
+        clean()
+        defer { clean() }
+        let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        func foot(_ door: String) -> [ShellStep] {
+            let screen = DeckRoomContent(facts: .load(model: model, scheme: .dark))
+                .screen(for: .door(DeckRoomContent.room, door), state: RoomState())
+            guard case let .action(steps, _)? = screen[.actionWord]?.payload else { return [] }
+            return steps
+        }
+        #expect(!foot("today").contains { $0.id == "undoTry" })
+        #expect(try model.tryToday(#require(ReadyWorkouts.workout(id: "W02"))))
+        #expect(foot("today").first { $0.id == "undoTry" }?.object == "Machine Push")
+        #expect(foot("today").first?.id == "add", "a plain tap on the foot never takes it back by accident")
+        #expect(!foot("plan").contains { $0.id == "undoTry" })
+        let navigator = ShellNavigator(root: .landing(DeckRoomContent.room))
+        navigator.push(.door(DeckRoomContent.room, "today"))
+        DeckRouting.step("undoTry", navigator: navigator, actions: DeckActions(model: model) { _ in })
+        #expect(model.triedToday() == nil)
+        #expect(!foot("today").contains { $0.id == "undoTry" })
+    }
+
     @Test func aTriedRoutineNobodySavedGoesWhenItsDayIsOver() throws {
         clean()
         defer { clean() }
@@ -195,7 +219,7 @@ struct LibraryTests {
         let pushUp = try #require(items.first { $0.name == "Push-Up" }?.classDef)
         let bench = try #require(items.first { $0.name == "Bench Press" }?.classDef)
         #expect(TrainingPage
-            .firstTimeLine(pushUp, store: model.store) == "First time on push-ups. Keep the first set easy.")
-        #expect(TrainingPage.firstTimeLine(bench, store: model.store) == "First time on bench press. Start light.")
+            .firstTimeLine(pushUp, store: model.store) == "First time on push-ups. Keep the first set easy")
+        #expect(TrainingPage.firstTimeLine(bench, store: model.store) == "First time on bench press. Start light")
     }
 }

@@ -29,7 +29,7 @@ struct MePageTests {
     @Test func weightIsHiddenUntilTapped() {
         #expect(MeCopy.weightWord(82.4, shown: false, format: kg) == "hidden")
         #expect(MeCopy.weightWord(82.4, shown: true, format: kg) == "82.4 kg")
-        #expect(MeCopy.weightTail(82.4) == ", from your last weigh-in.")
+        #expect(MeCopy.weightTail(82.4) == ", from your last weigh-in")
     }
 
     @Test func noWeighInSaysNotLogged() {
@@ -40,7 +40,7 @@ struct MePageTests {
     @Test func theOtherThreeAreNotSaidAndTheKeptLineNamesThePhone() {
         #expect(MeCopy.unsaidFields == ["Height", "Age", "Sex"])
         #expect(MeCopy.notSaid == "not said")
-        #expect(MeCopy.keptLine == "That stays on this phone.")
+        #expect(MeCopy.keptLine == "That stays on this phone")
         #expect(!MeCopy.keptLine.contains("never"))
     }
 
@@ -56,18 +56,18 @@ struct MePageTests {
 
     @Test func workoutTotalsReadAsASentence() throws {
         let march = try #require(calendar.date(from: DateComponents(year: 2025, month: 3, day: 9, hour: 18)))
-        #expect(MeCopy.workouts(0, since: nil) == "No workouts logged yet.")
-        #expect(MeCopy.workouts(1, since: march, calendar: calendar) == "1 workout, in March 2025.")
-        #expect(MeCopy.workouts(1142, since: march, calendar: calendar) == "1,142 workouts since March 2025.")
+        #expect(MeCopy.workouts(0, since: nil) == "No workouts logged yet")
+        #expect(MeCopy.workouts(1, since: march, calendar: calendar) == "1 workout, in March 2025")
+        #expect(MeCopy.workouts(1142, since: march, calendar: calendar) == "1,142 workouts since March 2025")
     }
 
     @Test func setsAndRhythmLines() {
         #expect(MeCopy.sets(0) == nil)
-        #expect(MeCopy.sets(1) == "1 working set.")
-        #expect(MeCopy.sets(1860) == "1,860 working sets.")
+        #expect(MeCopy.sets(1) == "1 working set")
+        #expect(MeCopy.sets(1860) == "1,860 working sets")
         #expect(MeCopy.rhythm(nil) == nil)
-        #expect(MeCopy.rhythm(1) == "Trains 1 day a week.")
-        #expect(MeCopy.rhythm(4) == "Trains 4 days a week.")
+        #expect(MeCopy.rhythm(1) == "Trains 1 day a week")
+        #expect(MeCopy.rhythm(4) == "Trains 4 days a week")
     }
 
     // MARK: Bests
@@ -132,6 +132,17 @@ struct MePageTests {
         let privateE1RM = try #require(model.ledger.e1RM(weight: 140, reps: 5))
         #expect(best < privateE1RM)
         #expect(best > 90)
+    }
+
+    @Test func aBestTypedInByHandIsAmongTheBestsAndNotTheTotals() throws {
+        let bench = try #require(model.store.classDef(id: SystemCatalog.stableID("library.dbBenchPress")))
+        try model.engine.perform(AddBest(exercise: bench.id, weight: 40, reps: 5, day: .now), by: .user)
+        let facts = MeFacts.read(model)
+        let best = try #require(facts.bests.first)
+        #expect(facts.bests.count == 1 && best.id == bench.id && best.sessions == 0)
+        #expect(best.bestE1RM == model.ledger.bestSet(of: bench)?.e1RM)
+        #expect(facts.workouts == 0 && facts.workingSets == 0)
+        #expect(!MeCopy.bestSpoken(best, format: kg).contains("session"))
     }
 
     @Test func aFreshInstallHasNoTotalsAndNoBests() {

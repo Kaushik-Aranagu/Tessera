@@ -38,6 +38,8 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
     fileprivate let keys: any TessKeychain
     fileprivate let session: URLSession
     fileprivate let url: URL
+    /// Off in the live evals, so a set of tools Claude refuses fails there instead of being quietly mended.
+    private let resendsLoose: Bool
 
     public var id: BrainID {
         switch model {
@@ -60,12 +62,14 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
         model: Model,
         keys: any TessKeychain = SystemKeychain(),
         session: URLSession = ClaudeBrain.makeSession(),
-        url: URL = ClaudeBrain.endpoint
+        url: URL = ClaudeBrain.endpoint,
+        resendsLoose: Bool = true
     ) {
         self.model = model
         self.keys = keys
         self.session = session
         self.url = url
+        self.resendsLoose = resendsLoose
     }
 
     public var isAvailable: Bool {
@@ -77,8 +81,9 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
     /// The JSON body for a request. Pure and key-free, so a test can read exactly what would be sent. A `.raw` block is
     /// spliced in as the exact bytes the API sent. Throws when a 1-hour cache mark comes after a 5-minute one, or when
     /// there are more than four marks.
+    /// With `strict` off no tool is strict, for the second try after Claude calls them too large together.
     public static func body(for request: BrainRequest, model: Model, stream: Bool,
-                            maxTokens: Int? = nil) throws -> Data
+                            maxTokens: Int? = nil, strict: Bool = true) throws -> Data
     {
         let marks = request.cacheAfter.sorted { $0.index < $1.index }
         guard marks.count <= 4 else { throw BrainRequestError.tooManyBreakpoints }
@@ -141,7 +146,7 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
             // The first tools that fit the strict budget stay strict (writes before reads, so a write's arguments are
             // the
             // ones the API guarantees); the rest are plain and Tess checks their arguments itself.
-            var strictLeft = Self.maxStrictTools
+            var strictLeft = strict ? Self.maxStrictTools : 0
             var unionsLeft = Self.maxStrictUnions
             var strictNames: Set<String> = []
             // The real write tools (TessTools minus the reads) rank first; guide, zoom, notebook and the rest follow.
@@ -196,7 +201,9 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
         } else if model == .haiku {
             body["thinking"] = ["type": "disabled"]
         }
-        let data = try JSONSerialization.data(withJSONObject: body)
+        // Sorted, so the same request is always the same bytes. A dictionary writes its keys in any order, and tools in
+        // another order are new tools to Claude: it compiles them again and can't use the cached start.
+        let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard !raws.isEmpty, var text = String(data: data, encoding: .utf8) else { return data }
         for (index, raw) in raws.enumerated() {
             text = text.replacingOccurrences(of: "\"\(token)\(index)__\"",
@@ -241,13 +248,41 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
         }
     }
 
+    /// The status is 0 when what came back isn't HTTP.
+    private func send(_ body: Data, key: String,
+                      deadline: Duration) async throws -> (bytes: URLSession.AsyncBytes, status: Int)
+    {
+        let http = urlRequest(body: body, key: key, timeout: Self.seconds(deadline))
+        let (bytes, response) = try await session.bytes(for: http, delegate: NoRedirects.shared)
+        return (bytes, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
+    /// The start of an error reply, which is all of it.
+    private static func start(of bytes: URLSession.AsyncBytes) async throws -> Data {
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > 8192 {
+                break
+            }
+        }
+        return data
+    }
+
+    /// "The compiled grammar is too large" and "Schema is too complex for compilation".
+    static func isTooLargeTogether(_ reply: Data) -> Bool {
+        let object = (try? JSONSerialization.jsonObject(with: reply)) as? [String: Any]
+        let message = (object?["error"] as? [String: Any])?["message"] as? String ?? ""
+        return message.contains("grammar is too large") || message.contains("too complex for compilation")
+    }
+
     private func run(_ request: BrainRequest, continuation: AsyncThrowingStream<BrainEvent, Error>.Continuation) async {
         guard let key = keys.read() else {
             continuation.yield(.failed(.badKey))
             continuation.finish()
             return
         }
-        let body: Data
+        var body: Data
         do {
             body = try Self.body(for: request, model: model, stream: true)
         } catch {
@@ -256,22 +291,26 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
             return
         }
         do {
-            let http = urlRequest(body: body, key: key, timeout: Self.seconds(request.deadline))
-            let (bytes, response) = try await session.bytes(for: http, delegate: NoRedirects.shared)
-            guard let status = (response as? HTTPURLResponse)?.statusCode else {
+            var (bytes, status) = try await send(body, key: key, deadline: request.deadline)
+            var refusal = status == 200 ? Data() : try await Self.start(of: bytes)
+            // Each tool can be fine by itself and all of them too large together, which only Claude can tell. He still
+            // gets his answer: once more with none strict, since every tool's arguments are checked here anyway. A
+            // refusal costs nothing.
+            if status == 400, resendsLoose, Self.isTooLargeTogether(refusal),
+               let loose = try? Self.body(for: request, model: model, stream: true, strict: false), loose != body
+            {
+                body = loose
+                (bytes, status) = try await send(body, key: key, deadline: request.deadline)
+                refusal = status == 200 ? Data() : try await Self.start(of: bytes)
+            }
+            guard status > 0 else {
                 continuation.yield(.failed(.other))
                 continuation.finish()
                 return
             }
             continuation.yield(.status(status))
             guard status == 200 else {
-                var data = Data()
-                for try await byte in bytes {
-                    data.append(byte)
-                    if data.count > 8192 {
-                        break
-                    }
-                }
+                let data = refusal
                 let outcome = await MainActor.run { ClaudeKeyCheck.outcome(status: status, body: data) }
                 continuation.yield(.failed(ClaudeOutcome(outcome)))
                 continuation.finish()
@@ -353,7 +392,7 @@ extension ClaudeBrain {
               as? [String: Any] else { return nil }
         body["max_tokens"] = nil
         body["stream"] = nil
-        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        guard let data = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys]) else { return nil }
         var http = URLRequest(url: url.deletingLastPathComponent().appendingPathComponent("messages/count_tokens"),
                               timeoutInterval: 10)
         http.httpMethod = "POST"

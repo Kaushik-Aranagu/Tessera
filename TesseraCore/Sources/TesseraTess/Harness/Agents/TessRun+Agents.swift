@@ -28,7 +28,9 @@ extension TessRun {
         ]
         return ToolSpec(name: askAgent, description: "Ask your room agents. Each answers from its own memory and "
             + "may make small changes; you answer him.",
-            schema: (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data("{}".utf8))
+            schema: (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data(
+                "{}".utf8
+            ))
     }
 
     struct AgentAnswer {
@@ -62,19 +64,22 @@ extension TessRun {
                                ghosts: [])
         }
         let rooms = Array(picked.prefix(agent.maxChildren))
+        // What Tess has read so far goes with the question: after a page, no room may teach itself from it either.
+        let asker = reading?.read
 
         // In parallel: every room thinks at once, and the slowest one sets the wait. Main-actor tasks started
         // together and awaited in order (a task group's sendability check refuses this shape).
         let tasks = rooms.indices.map { position in
             Task { @MainActor in
-                await self.runAgent(rooms[position], question: question, handles: handles, onDevice: onDevice)
+                await self.runAgent(rooms[position], question: question, handles: handles, onDevice: onDevice,
+                                    read: asker)
             }
         }
         // Unstructured tasks don't inherit cancellation: a cancelled ask stops every room, so none keeps spending.
         let results = await withTaskCancellationHandler {
-            var out: [(report: String, ghosts: [UUID], failed: Bool)] = []
+            var out: [(report: String, ghosts: [UUID], failed: Bool, read: RunProvenance?)] = []
             for task in tasks {
-                out.append(await task.value)
+                await out.append(task.value)
             }
             return out
         } onCancel: {
@@ -88,27 +93,45 @@ extension TessRun {
         for (spec, result) in zip(rooms, results) {
             lines.append("\(spec.title): \(result.report)")
             ghosts += result.ghosts
-            if !result.failed {
-                episodes.append(agent: spec.name, ask: question, report: result.report, about: about,
-                                lab: policy == .lab, at: now())
+            // A room's report is a tool result: what the room read, Tess has now read too.
+            if let read = result.read {
+                alsoRead(read)
+            }
+            // A report made after a page is not kept as the room's episode: its next run would start from it.
+            if !Task.isCancelled, !result.failed, asker?.hasUntrusted != true, result.read?.hasUntrusted != true {
+                let kept = episodes.append(agent: spec.name, ask: question, report: result.report, about: about,
+                                           lab: policy == .lab, at: now())
+                kept.map { changes?.episodes.append($0) }
             }
         }
-        return AgentAnswer(text: lines.joined(separator: "\n"), isError: results.allSatisfy { $0.failed },
+        return AgentAnswer(text: lines.joined(separator: "\n"), isError: results.allSatisfy(\.failed),
                            ghosts: ghosts)
     }
 
-    /// One room agent's run: a child loop with the agent's own context, scope and tools, and no history but its own
-    /// episodes (they are in its context). Its words never reach him; its report goes back to Tess.
-    func runAgent(_ spec: AgentSpec, question: String, handles: [String: UUID], onDevice: Bool,
-                  plan chosen: RungPlan? = nil, remembers: Int? = nil) async
-        -> (report: String, ghosts: [UUID], failed: Bool)
-    {
+    /// A loop that runs as a room's agent: its own scope and tools, the same Door, store and clock, no checkpoint.
+    func roomRun(for spec: AgentSpec, read: RunProvenance?) -> TessRun {
         let child = TessRun(door: door, engine: engine, conversation: conversation, trace: trace,
                             runs: TessRunStore(url: nil))
         child.agent = spec
         child.now = now
         child.calendar = calendar
         child.flagOn = flagOn
+        child.inherited = read
+        child.changes = changes
+        child.pyramidSource = pyramidSource
+        child.pyramidRouter = pyramidRouter
+        child.pyramidGists = pyramidGists
+        child.pyramidRuns = pyramidRuns
+        return child
+    }
+
+    /// One room agent's run: a child loop with the agent's own context, scope and tools, and no history but its own
+    /// episodes (they are in its context). Its words never reach him; its report goes back to Tess.
+    func runAgent(_ spec: AgentSpec, question: String, handles: [String: UUID], onDevice: Bool,
+                  plan chosen: RungPlan? = nil, remembers: Int? = nil, read: RunProvenance? = nil) async
+        -> (report: String, ghosts: [UUID], failed: Bool, read: RunProvenance?)
+    {
+        let child = roomRun(for: spec, read: read)
         child.remembersLeft = remembers
         let system = AgentContext.blocks(for: spec, engine: engine, policy: door.policy(), now: now(),
                                          calendar: calendar)
@@ -130,9 +153,9 @@ extension TessRun {
         case let .reply(text):
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let report = trimmed.count > Self.maxReport ? String(trimmed.prefix(Self.maxReport - 1)) + "…" : trimmed
-            return (report, ghosts, false)
+            return (report, ghosts, false, child.lastRead)
         case let .phone(line):
-            return ("No answer (\(line.isEmpty ? "stopped" : line))", ghosts, true)
+            return ("No answer (\(line.isEmpty ? "stopped" : line))", ghosts, true, child.lastRead)
         }
     }
 }

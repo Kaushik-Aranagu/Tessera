@@ -478,6 +478,8 @@ struct MosaicHomeLayer: View {
     @State private var firedSky = false
     @State private var visible = true
     @State private var active: MosaicMomentEvent?
+    /// Nothing on the mosaic is travelling, so it can be drawn less often. The canvas finds out as it draws.
+    @State private var resting = false
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -487,7 +489,9 @@ struct MosaicHomeLayer: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 30 : nil, paused: !visible)) { timeline in
+        LiveClock(LiveFeatures.mosaicHome, minimumInterval: Self.pace(resting: resting, lowPower: lowPower),
+                  paused: !visible)
+        { timeline in
             Canvas(rendersAsynchronously: false) { context, size in
                 draw(&context, size: size, time: timeline.date.timeIntervalSinceReferenceDate)
             }
@@ -604,6 +608,13 @@ struct MosaicHomeLayer: View {
         return (request, accent, spec.token, spec.washes)
     }
 
+    /// The display's own rate while something travels (a swipe, a change of face, a flying tile). At rest only
+    /// slow life is left, which twenty a second carries: eleven thousand tiles sixty times a second kept a whole core
+    /// at work on a still page.
+    static func pace(resting: Bool, lowPower: Bool) -> TimeInterval? {
+        resting ? 1.0 / 20 : lowPower ? 1.0 / 30 : nil
+    }
+
     private func draw(_ context: inout GraphicsContext, size: CGSize, time: TimeInterval) {
         let environment = context.environment
         let dark = colorScheme == .dark
@@ -633,7 +644,10 @@ struct MosaicHomeLayer: View {
         if engine.consumeLandings() > 0 {
             DispatchQueue.main.async { cue.play(.fleckReachesNow) }
         }
-        let grid = engine.grid
+        let rests = engine.isResting && active == nil && faceModel?.drag.isActive != true
+        if rests != resting {
+            DispatchQueue.main.async { resting = rests }
+        }
         let nowColumn = engine.nowColumn(facts.now)
         let region = engine.region
         context.withCGContext { cg in

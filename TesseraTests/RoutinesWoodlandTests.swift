@@ -8,11 +8,76 @@ import UIKit
 /// The Routines woodland (sheet 248, landing contract): stage and health thresholds, the log read by day and by week,
 /// the state line forms and their fit, the brief rows, and private routines.
 struct RoutinesWoodlandTests {
-    private static func tree(_ name: String = "Push A", days: Int = 10, marks: [WoodlandMark] = [],
+    private static let day = Date(timeIntervalSinceReferenceDate: 0)
+
+    private static func stood(_ trees: [WoodlandTree], _ order: WoodlandDayOrder) -> [WoodlandTree] {
+        RoutinesWoodlandFacts(trees: trees, order: order).trees
+    }
+
+    @Test func wateringUndoAndASecondWaterMoveNoTree() {
+        let due = Self.tree(days: 3, due: true), old = Self.tree(days: 40), young = Self.tree(days: 5)
+        let morning = [young, old, due]
+        let order = WoodlandDayOrder.next(kept: nil, trees: morning, day: Self.day)
+        let before = Self.stood(morning, order)
+        var watered = morning
+        watered[0] = Self.tree(id: young.id, days: 60, done: true)
+        for trees in [watered, morning, watered] {
+            let next = WoodlandDayOrder.next(kept: order, trees: trees, day: Self.day)
+            #expect(next == order)
+            let after = Self.stood(trees, next)
+            #expect(after.map(\.id) == before.map(\.id))
+            #expect(after.map(\.spot) == before.map(\.spot))
+        }
+        // The next day sets the places again.
+        let tomorrow = WoodlandDayOrder.next(kept: order, trees: watered, day: Self.day.addingTimeInterval(86400))
+        #expect(tomorrow.ids.first == due.id)
+        #expect(tomorrow.ids[1] == young.id)
+    }
+
+    @Test func aWaterEarlierTodayDoesNotChangeWhereTheDayStarts() {
+        let a = Self.tree(days: 10), b = Self.tree(days: 10, done: true)
+        let order = WoodlandDayOrder.next(kept: nil, trees: [b, a], day: Self.day)
+        // b had 9 days when the day began.
+        #expect(order.ids == [a.id, b.id])
+    }
+
+    @Test func rowsStayWhereTheyWereWhileThePageIsOpen() {
+        let ids = [UUID(), UUID(), UUID()]
+        let now = ids.map { WatchPages.Item(id: $0, name: "A") }
+        #expect(WatchPages.holding([now[2], now[0], now[1]], held: [ids[0], ids[1]]).map(\.id) == [
+            ids[0],
+            ids[1],
+            ids[2],
+        ])
+    }
+
+    @Test func aPlantingTakesTheNextPlaceAndARemovalLeavesItsOwnEmpty() {
+        let trees = [Self.tree(days: 30), Self.tree(days: 20), Self.tree(days: 10)]
+        let order = WoodlandDayOrder.next(kept: nil, trees: trees, day: Self.day)
+        let before = Self.stood(trees, order)
+        let planted = Self.tree(days: 0, due: true)
+        let withNew = WoodlandDayOrder.next(kept: order, trees: trees + [planted], day: Self.day)
+        let after = Self.stood(trees + [planted], withNew)
+        #expect(after.prefix(3).map(\.spot) == before.map(\.spot))
+        #expect(after.last?.id == planted.id)
+        let without = [trees[0], trees[2]]
+        let left = Self.stood(without, WoodlandDayOrder.next(kept: order, trees: without, day: Self.day))
+        #expect(left.map(\.spot) == [before[0].spot, before[2].spot])
+    }
+
+    @Test func aFrameDatedBeforeTheWaterDrawsNoBloom() {
+        let tapped = Date(timeIntervalSinceReferenceDate: 1000)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped.addingTimeInterval(-30)) == nil)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped) == 0)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped.addingTimeInterval(1)) == 1)
+        #expect(RoutinesWoodlandScene.bloomAge(since: tapped, now: tapped.addingTimeInterval(5)) == nil)
+    }
+
+    private static func tree(id: UUID = UUID(), _ name: String = "Push A", days: Int = 10, marks: [WoodlandMark] = [],
                              done: Bool = false, due: Bool = false, cap: CGFloat = 104,
                              isPrivate: Bool = false) -> WoodlandTree
     {
-        WoodlandTree(id: UUID(), name: name, isPrivate: isPrivate, days: days, marks: marks, doneToday: done,
+        WoodlandTree(id: id, name: name, isPrivate: isPrivate, days: days, marks: marks, doneToday: done,
                      dueToday: due, cap: cap, species: .oak)
     }
 
@@ -120,13 +185,13 @@ struct RoutinesWoodlandTests {
     @Test func stateLineFormsAreLongestFirstWithNoCounters() {
         let trees = [Self.tree(done: true), Self.tree(), Self.tree(marks: [.slipped, .slipped, .slipped])]
         let forms = RoutinesWoodlandFacts.stateLine(trees)
-        #expect(forms.first == "1 done today, 1 to tend, 1 needs a little care.")
+        #expect(forms.first == "1 done today, 1 to tend, 1 needs a little care")
         #expect(forms == forms.sorted { $0.count > $1.count })
         for form in forms {
             #expect(!form.contains(" of "))
             #expect(!form.contains("..."))
         }
-        #expect(RoutinesWoodlandFacts.stateLine([]).last == "Quiet day.")
+        #expect(RoutinesWoodlandFacts.stateLine([]).last == "Quiet day")
     }
 
     @Test func theShortestFormsFitAtDefaultAndAX5() throws {

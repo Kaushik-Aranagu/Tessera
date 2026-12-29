@@ -45,6 +45,17 @@ public enum OneThingDone: Equatable, Sendable {
 public struct OneThing: Equatable, Sendable, Identifiable {
     public enum Kind: String, CaseIterable, Sendable {
         case training, groceries, birthday, task, list, weather, routine
+        /// Something of a kind he made himself, on or past its day.
+        case made
+    }
+
+    /// The room of a kind he made: its name for the header, and where a tap goes.
+    public struct MadeRoom: Equatable, Sendable {
+        /// `MadeRooms.Room.id`.
+        public let id: UUID
+        public let title: String
+        /// A color role from `RoomKit.colorRoles`.
+        public let color: String
     }
 
     public enum Target: Equatable, Sendable {
@@ -52,6 +63,8 @@ public struct OneThing: Equatable, Sendable, Identifiable {
         case object(UUID)
         case today
         case weather
+        /// The room of a kind he made, by `MadeRooms.Room.id`.
+        case madeRoom(UUID)
     }
 
     public enum Accent: Equatable, Sendable {
@@ -62,6 +75,8 @@ public struct OneThing: Equatable, Sendable, Identifiable {
         case birthday
         /// The sky gradient: the weather.
         case sky
+        /// The color role of the room of a kind he made.
+        case made(String)
     }
 
     public let id: String
@@ -77,12 +92,14 @@ public struct OneThing: Equatable, Sendable, Identifiable {
     public let isPrivate: Bool
     /// Where a tap goes: an app's room, one object, Today or the weather page.
     public let target: Target
+    /// For `.made` only.
+    public var madeRoom: MadeRoom?
     /// Lower is more important: minutes until it matters.
     let urgency: Int
 
     /// "Pack the charger, done." or "Private, done." for the one Undo line.
     public var undoLine: String? {
-        done == nil ? nil : "\(isPrivate ? "Private" : big), done."
+        done == nil ? nil : "\(isPrivate ? "Private" : big), done"
     }
 }
 
@@ -100,7 +117,8 @@ public enum OneThings {
         var things: [OneThing] = []
         things += [training(engine, plan, now, unit, calendar), groceries(engine, now, calendar),
                    task(engine, now, calendar), list(engine, now, calendar),
-                   routine(engine, routines, now, calendar)].compactMap(\.self)
+                   routine(engine, routines, now, calendar),
+                   OneThingMade.thing(engine: engine, now: now, calendar: calendar)].compactMap(\.self)
         // The index counts entries sharing the same month and day, in the host's entry order, so adding or removing
         // someone with another date never shifts an id.
         var perDate: [String: Int] = [:]
@@ -337,7 +355,7 @@ public enum OneThings {
             .flatMap { AppSummaryLines.shown($0, in: engine.store, classes: engine.classes).isPrivate
                 ? nil : $0
             }
-        let small = note ?? (days == 0 ? "Today." : days == 1 ? "One day." : "\(word(days).capitalized) days.")
+        let small = note ?? (days == 0 ? "Today" : days == 1 ? "One day" : "\(word(days).capitalized) days")
         return OneThing(
             // Month, day and the place in the list: nothing of the name, not even a hash.
             id: "birthday-\(birthday.month)-\(birthday.day)-\(index)",

@@ -12,8 +12,9 @@ enum MoveContext: Equatable {
 struct PlaceStyle: Equatable {
     var move: PlaceMove = .untouched
     var context: MoveContext = .state
-    /// The dial reel: the old doors' names, when the dial plays its reel.
-    var reelFrom: [String] = []
+    /// The keystone's flip between Bridge's mosaic and a room (and which way).
+    var flip: KeystoneFlip?
+    var flipIn = true
 
     static let rest = PlaceStyle()
 }
@@ -24,6 +25,9 @@ enum PlaceTransition {
     static func make(_ place: Place, _ style: PlaceStyle, reduceMotion: Bool) -> AnyTransition {
         guard !reduceMotion else {
             return .opacity.animation(MotionPolicy.reducedMotionFade)
+        }
+        if place == .keystone, let flip = style.flip {
+            return TileFlipTransition.make(flip)
         }
         return .asymmetric(insertion: insertion(place, style), removal: removal(place, style))
     }
@@ -70,17 +74,16 @@ enum PlaceTransition {
         case .glyph:
             return form.animation(motion(.spring(duration: 0.44, bounce: 0.3).delay(route ? 0.33 : 0.2)))
         case .dial:
-            // The reel plays inside the dial place; without one the dial fades in.
-            return style.reelFrom.isEmpty ? .opacity.animation(motion(.easeOut(duration: 0.3))) : .identity
+            return .opacity.animation(motion(.easeOut(duration: 0.3)))
         case .doorSummary:
             if route {
-                return .modifier(active: Shift(x: 90, opacity: 0), identity: Shift())
+                return .modifier(active: Shift(x: -90, opacity: 0), identity: Shift())
                     .animation(motion(.spring(duration: 0.42, bounce: 0.2).delay(ShellTiming.summaryDelay)))
             }
             // Inside the room the summary rises 6 pt by a clip as the dial turns.
             return .modifier(active: Shift(y: 6, opacity: 0), identity: Shift()).animation(motion(Theme.Motion.firm))
         case .actionWord:
-            // The letters stream in inside the action word.
+            // The verb and its object arrive together inside the action word, once the old pair has left.
             return .identity
         case .keystone:
             return dissolve.animation(motion(.easeOut(duration: 0.4).delay(route ? 0.2 : 0.1)))
@@ -134,7 +137,7 @@ enum PlaceTransition {
         case .dial:
             return .opacity.animation(motion(.easeOut(duration: 0.14)))
         case .doorSummary:
-            return route ? .modifier(active: Shift(x: 80, opacity: 0), identity: Shift())
+            return route ? .modifier(active: Shift(x: -80, opacity: 0), identity: Shift())
                 .animation(motion(.easeIn(duration: 0.26)))
                 : .opacity.animation(motion(.easeOut(duration: 0.15)))
         case .actionWord:
@@ -246,64 +249,5 @@ private struct Shift: ViewModifier {
             .transformEffect(CGAffineTransform(a: 1, b: 0, c: CGFloat(tan(skew * .pi / 180)), d: 1, tx: 0, ty: 0))
             .offset(x: x, y: y)
             .opacity(opacity)
-    }
-}
-
-/// The dial reel (sheet 283 v4): a 120 pt window masked at both ends shows the old doors, nine mixed names from both
-/// lists, then the new doors. It runs 980 ms, fast at first with a 3 pt blur, and slows to rest on the new doors;
-/// the real dial fades in under it over the last 140 ms.
-struct DialReel: View {
-    let from: [String]
-    let to: [String]
-    var color: Color = Theme.Colors.ink
-
-    @State private var landed = false
-    @State private var gone = false
-
-    static func names(from: [String], to: [String]) -> [String] {
-        let old = Array(from.prefix(3))
-        let new = Array(to.prefix(3))
-        let pool = from + to
-        let mixed = pool.isEmpty ? [] : (0 ..< 9).map { pool[($0 * 5 + 1) % pool.count] }
-        return old + mixed + new
-    }
-
-    var body: some View {
-        let names = Self.names(from: from, to: to)
-        let travel = CGFloat(max(names.count - 3, 0)) * 40
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(names.enumerated()), id: \.offset) { _, name in
-                Text(name)
-                    .font(.custom("Figtree", size: 20, relativeTo: .title3).weight(.bold))
-                    .foregroundStyle(Theme.Colors.inkSecondary)
-                    .lineLimit(1)
-                    .frame(width: 160, height: 40, alignment: .leading)
-            }
-        }
-        .offset(y: landed ? -travel : 0)
-        .blur(radius: landed ? 0 : 3)
-        .frame(width: 160, height: 120, alignment: .topLeading)
-        .clipped()
-        .mask {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22),
-                                   .init(color: .black, location: 0.78), .init(color: .clear, location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-        }
-        .opacity(gone ? 0 : 1)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .onAppear {
-            withAnimation(MotionPolicy.resolve(.timingCurve(0.1, 0.7, 0.15, 1, duration: ShellTiming.reel),
-                                               reduceMotion: false))
-            {
-                landed = true
-            }
-            withAnimation(MotionPolicy.resolve(
-                .easeOut(duration: 0.14).delay(ShellTiming.reel - 0.14),
-                reduceMotion: false
-            )) {
-                gone = true
-            }
-        }
     }
 }

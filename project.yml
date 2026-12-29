@@ -77,6 +77,7 @@ targets:
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: Tessera saves your finished workouts to Apple Health.
         INFOPLIST_KEY_NSHealthShareUsageDescription: Tessera reads your sleep, steps, resting heart rate, workouts and body weight from Apple Health to plan your day and show them beside your training.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Tessera reads your calendar to see how full your day is. It never changes your events.
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: Tessera uses your rough location, to about 11 km, to get the forecast for the Lookout. It is never saved.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Tess listens only while you talk to her, so you can log by voice. Audio stays on this iPhone.
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: Tess turns what you say into text on this iPhone. Audio is never sent anywhere.
         CODE_SIGN_ENTITLEMENTS: App/Tessera.entitlements
@@ -94,6 +95,7 @@ targets:
           - InterTight-Variable.ttf
           - Figtree-Variable.ttf
           - Outfit-Variable.ttf
+          - BarlowCondensed-SemiBold.ttf
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     sources:
@@ -101,6 +103,7 @@ targets:
       - Shared
       - path: Resources/Fonts/Figtree-Variable.ttf
       - path: Resources/Fonts/Outfit-Variable.ttf
+      - path: Resources/Fonts/BarlowCondensed-SemiBold.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaushikaranagu.tessera.widgets

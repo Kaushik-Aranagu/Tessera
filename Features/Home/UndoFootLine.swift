@@ -24,7 +24,7 @@ enum UndoRun {
     }
 }
 
-/// The page foot on Today and Home v2 (164, undoLogV2): the last change of the last 10 minutes as a quiet sentence,
+/// The page foot on Today (164, undoLogV2): the last change of the last 10 minutes as a quiet sentence,
 /// with an ink "Undo". Drawn only while its switch is On and there is such a change; otherwise nothing at all.
 struct UndoFootLine: View {
     @Environment(AppModel.self) private var model
@@ -38,7 +38,10 @@ struct UndoFootLine: View {
             // The 10 minutes pass with the clock, so the line is looked at again every half minute.
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 let _ = model.revision
-                if let entry = UndoLog.latest(engine: model.engine, now: AppClock.now) {
+                // While Tess's own line has the Undo, one is enough.
+                if TessVoice.shared.note?.canUndo != true,
+                   let entry = UndoLog.latest(engine: model.engine, now: AppClock.now)
+                {
                     foot(entry)
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 }

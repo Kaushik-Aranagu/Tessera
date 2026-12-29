@@ -27,17 +27,49 @@ final class TessVoice {
     }
 
     private(set) var note: Note?
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    @ObservationIgnored private var leavesAt = ContinuousClock.now
+    /// Where her words and the room's action word stand on the screen, so neither ever covers the other.
+    let foot = FootPlaces()
 
-    /// Shows `text` for 4 s (with UNDO when there's an op to undo). `holds` overrides how long it stays.
+    /// Shows `text` for 4 s, longer when it takes longer to read (with UNDO when there's an op to undo). `holds`
+    /// overrides how long it stays.
     func say(_ text: String, undo: OpRecord? = nil, holds: Duration? = nil, takeBack: (() -> Void)? = nil) {
         let note = Note(text: text, undo: undo, takeBack: takeBack)
         self.note = note
-        Task { @MainActor in
-            try? await Task.sleep(for: Self.hold(undo: undo != nil || takeBack != nil, holds: holds))
-            if self.note?.id == note.id {
-                self.note = nil
-            }
+        let canUndo = undo != nil || takeBack != nil
+        leave(at: .now + Self.hold(undo: canUndo, holds: holds ?? Self.reading(text, undo: canUndo)))
+    }
+
+    private func leave(at end: ContinuousClock.Instant) {
+        leavesAt = end
+        leaving?.cancel()
+        leaving = Task { @MainActor in
+            try? await Task.sleep(until: end, clock: .continuous)
+            guard !Task.isCancelled else { return }
+            note = nil
         }
+    }
+
+    /// He is rolling a long line under his finger: it stays while he does, and at least `stays` after he stops.
+    func rolls(_ isRolling: Bool) {
+        guard note != nil else { return }
+        if isRolling {
+            leaving?.cancel()
+        } else {
+            leave(at: max(leavesAt, .now + Self.stays))
+        }
+    }
+
+    /// How long a line he has rolled stays after his last touch, as in a room's own words.
+    static let stays = Duration.seconds(9)
+
+    /// The time a long line needs, at 0.35 s a word and at most a minute; nil when its usual time is enough (4 s, or
+    /// the
+    /// 10 s of a line with something to take back, which is never made shorter).
+    static func reading(_ text: String, undo: Bool = false) -> Duration? {
+        let seconds = min(60, Double(text.split(separator: " ").count) * 0.35)
+        return seconds > (undo ? 10 : 4) ? .seconds(seconds) : nil
     }
 
     /// How long a line stays: a line with something to take back 10 s (M37), a plain line 4 s, or `holds`. Under
@@ -52,7 +84,49 @@ final class TessVoice {
     }
 
     func clear() {
+        leaving?.cancel()
         note = nil
+    }
+
+    /// Undo under `note`, wherever it is drawn: takes back what the line says and says so.
+    func undo(_ note: Note, in model: AppModel, reduceMotion: Bool) {
+        if let record = note.undo {
+            _ = model.engine.undo(record)
+        }
+        note.takeBack?()
+        model.touch()
+        // UNDO says what it took back, thing first: "Tacos, taken back." (K36.2, Product 10:55). A take-back closure
+        // speaks its own line. The new line takes the old one's place; clearing first left both on screen for a
+        // moment.
+        if note.undo != nil, note.takeBack == nil {
+            say(UndoCopy.takenBack(after: note.text))
+        } else if self.note?.id == note.id {
+            withTesseraAnimation(reduceMotion: reduceMotion) { clear() }
+        }
+    }
+
+    /// A capture's line with its Undo. By record, so something said since is never taken back in its place.
+    func say(_ text: String, taking changes: [OpRecord], in model: AppModel, holds: Duration? = nil) {
+        say(text, holds: holds, takeBack: { [weak self, model] in
+            let left = model.takeBack(all: changes)
+            self?.say(left.isEmpty ? UndoCopy.takenBack(after: text)
+                : ChangeLine.takenBack(who: nil, records: changes, left: left))
+        })
+    }
+
+    /// Core's overnight lines (the 04:00 roll, a workout wrapped up while away) show once, beside her (late-night
+    /// #13). The empty wrap-up's UNDO brings the workout back (QA L2).
+    func sayOvernight(in model: AppModel) {
+        guard !model.processNotes.isEmpty else { return }
+        say(model.processNotes.joined(separator: " "), undo: model.processUndo)
+        model.processNotes = []
+        model.processUndo = nil
+    }
+}
+
+extension TessVoice.Note {
+    var canUndo: Bool {
+        undo != nil || takeBack != nil
     }
 }
 
@@ -113,7 +187,7 @@ struct QueueWindow: View {
 
     var body: some View {
         if next.isEmpty, later.isEmpty {
-            Text("Nothing else today.")
+            Text("Nothing else today")
                 .textRole(.body)
                 .foregroundStyle(Theme.Colors.inkSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -515,7 +589,7 @@ struct QueueRow: View {
             {
                 model.touch()
             }
-            voice.say("\(entry.title), done.", undo: record, holds: hand == nil ? nil : .seconds(5))
+            voice.say("\(entry.title), done", undo: record)
             finished?()
         }
     }
@@ -542,7 +616,7 @@ struct QueueRow: View {
             let moved = model.store.object(id: entry.id).flatMap { model.store.value("startsAt", of: $0)?.dateValue }
             let when = entry.time == nil ? "next week"
                 : moved.map { TessCaptureEngine.when($0, context: TessContext(now: AppClock.now)) } ?? "tomorrow"
-            voice.say("\(entry.title), \(when).", undo: record, holds: hand == nil ? nil : .seconds(5))
+            voice.say("\(entry.title), \(when)", undo: record)
         }
     }
 }

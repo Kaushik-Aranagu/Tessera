@@ -10,7 +10,7 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
     /// G647: Remove asks "Remove the Claude key?"; Keep it keeps it; Remove deletes at once, with no UNDO.
     func testRemoveAsksThenAddRefusesANonKey() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-openLink", "review", "-fakeClaudeKey"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-review", "-fakeClaudeKey"]
         app.launch()
         openSettings(app)
 
@@ -24,7 +24,7 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
 
         app.buttons["REMOVE"].tap()
         XCTAssertTrue(app.staticTexts["Remove the Claude key?"].waitForExistence(timeout: 3))
-        app.buttons["KEEP IT"].tap()
+        app.buttons["Keep it"].tap()
         let gone = expectation(for: NSPredicate(format: "exists == false"),
                                evaluatedWith: app.staticTexts["Remove the Claude key?"])
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 3), .completed, "Keep it closes the question")
@@ -33,7 +33,7 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
 
         app.buttons["REMOVE"].tap()
         app.buttons["Remove the Claude key"].tap()
-        XCTAssertTrue(app.staticTexts["Claude key removed. Everything stays on this phone."]
+        XCTAssertTrue(app.staticTexts["Claude key removed. Everything stays on this phone"]
             .waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["UNDO"].exists, "Remove is final: no UNDO")
         let add = app.buttons["Add a Claude key"]
@@ -56,7 +56,7 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
     /// Design 7af4026: one "Tess asks Claude" switch with Tess's inline answer; the month's amount opens Receipts.
     func testSwitchAnswersAndTheAmountOpensReceipts() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-openLink", "review", "-fakeClaudeKey"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-review", "-fakeClaudeKey"]
         app.launch()
         openSettings(app)
 
@@ -65,10 +65,10 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
         app.swipeUp()
         sleep(1)
         toggle.tap()
-        XCTAssertTrue(app.staticTexts["Tess stays on this phone."].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Tess stays on this phone"].waitForExistence(timeout: 3))
         sleep(2)
         toggle.tap()
-        XCTAssertTrue(app.staticTexts["Tess asks Claude when she's unsure, and for Plan my day."]
+        XCTAssertTrue(app.staticTexts["Tess asks Claude when she's unsure, and for Plan my day"]
             .waitForExistence(timeout: 3))
         sleep(2)
         app.buttons["$0.00"].tap()

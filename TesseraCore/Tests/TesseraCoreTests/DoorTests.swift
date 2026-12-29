@@ -6,7 +6,7 @@ import Testing
 /// Harness H1b: the Door's order of steps, the router, the hedge, the cap, the key scan and the two policies.
 @MainActor
 struct DoorTests {
-    static let ask = BrainRequest(system: [TextBlock("Be brief.")], messages: [BrainMessage(.user, text: "Hi")])
+    static let ask = BrainRequest(system: [TextBlock("Be brief")], messages: [BrainMessage(.user, text: "Hi")])
 
     func job(_ ladder: [BrainID], fragments: [PackFragment] = [], hedge: Bool = false, estimate: Int64 = 100_000,
              validator: @escaping @Sendable (Data) -> Bool = { _ in true }) -> DoorJob
@@ -51,6 +51,17 @@ struct DoorTests {
         #expect(rows.contains { rig.store.value("outcome", of: $0)?.stringValue == "cancelled"
                 && rig.store.number("costNano", of: $0) == 100_000
         })
+    }
+
+    /// A reply that broke off after it started was billed, but never said how much: the cap counts its estimate. One
+    /// that never started cost nothing.
+    @Test(arguments: [(200, 100_000.0), (529, 0.0)])
+    func aReplyThatBrokeOffIsCountedAtItsEstimate(status: Int, cost: Double) async throws {
+        let brain = ScriptedBrain(.haiku, rounds: [[.status(status), .failed(.other)]])
+        let rig = try DoorRig(brains: [.haiku: brain])
+        _ = await rig.events(job([.haiku]))
+        #expect(rig.ledger.calls().map { rig.store.number("costNano", of: $0) ?? 0 } == [cost])
+        #expect(rig.ledger.pendingNano == 0)
     }
 
     @Test func noHedgeWhenSonnetAnswersInTime() async throws {
@@ -190,7 +201,7 @@ struct DoorTests {
         let claude = FakeBrain(.haiku), apple = FakeBrain(.appleOnDevice)
         apple.reply = "kept home"
         let rig = try DoorRig(brains: [.haiku: claude, .appleOnDevice: apple], policy: .strict)
-        let own = BrainRequest(system: [TextBlock("Be brief.")],
+        let own = BrainRequest(system: [TextBlock("Be brief")],
                                messages: [BrainMessage(.user, text: "I weighed in at 82.4 kg and ate 650 kcal")])
         let hit = await rig.events(DoorJob(name: "t", ladder: [.haiku, .appleOnDevice], request: own,
                                            estimateNano: 100_000))

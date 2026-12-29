@@ -113,7 +113,7 @@ struct MePage: View {
             }
 
             ForEach(MeCopy.unsaidFields, id: \.self) { field in
-                Text("\(field) \(Text(MeCopy.notSaid).fontWeight(.semibold)).")
+                Text("\(field) \(Text(MeCopy.notSaid).fontWeight(.semibold))")
                     .textRole(.body)
                     .foregroundStyle(Theme.Colors.ink)
                     .accessibilityElement(children: .ignore)
@@ -251,7 +251,7 @@ struct MePage: View {
     /// His four areas with the line each is holding now (the area index's lines, read, never changed).
     private var areas: some View {
         let lines = AreaLines.lines(model, now: AppClock.now)
-        let pages = HomeSpatialView.Page.allCases
+        let pages = HomeArea.allCases
         return MarginSection(label: MeCopy.areasLabel) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element) { offset, page in

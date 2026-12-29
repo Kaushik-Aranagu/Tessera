@@ -121,16 +121,19 @@ public struct TrainingLedger {
         let sessions = ClassResolver.descendants(of: exercise).lazy
             .flatMap { index.sessionsByClass[$0.id] ?? [] }
             .filter { $0.workoutID != excludedID }
-        for session in sessions {
-            for set in session.sets {
-                if set.isE1RMEligible, set.e1RM > (records.bestE1RM?.e1RM ?? -.infinity) {
-                    records.bestE1RM = set
-                }
-                let reps = Int(set.reps.rounded())
-                if Self.repMaxRange.contains(reps) {
-                    records.bestWeightByReps[reps] = max(records.bestWeightByReps[reps] ?? 0, set.weight)
-                }
+        func count(_ set: LoggedSet) {
+            if set.isE1RMEligible, set.e1RM > (records.bestE1RM?.e1RM ?? -.infinity) {
+                records.bestE1RM = set
             }
+            let reps = Int(set.reps.rounded())
+            if Self.repMaxRange.contains(reps) {
+                records.bestWeightByReps[reps] = max(records.bestWeightByReps[reps] ?? 0, set.weight)
+            }
+        }
+        // A best he typed in counts here and nowhere else.
+        typedBests(of: exercise).forEach { count($0.set) }
+        for session in sessions {
+            session.sets.forEach(count)
             records.bestSessionVolume = max(records.bestSessionVolume ?? 0, session.volume)
         }
         return records

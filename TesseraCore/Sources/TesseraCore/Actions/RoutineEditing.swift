@@ -38,7 +38,7 @@ public struct MoveSlot: EngineAction {
     }
 }
 
-/// Changes a slot's sets, rep range, rest or progression. Nil arguments stay as they are.
+/// Changes a slot's sets, rep range, rest, progression or next weight. Nil arguments stay as they are.
 public struct EditSlot: EngineAction {
     public static let descriptor = ActionDescriptor(
         name: "editSlot",
@@ -50,6 +50,7 @@ public struct EditSlot: EngineAction {
             .init("repMax", .integer, "Top of the rep range", required: false),
             .init("restSeconds", .integer, "Rest between sets", required: false),
             .init("progression", .string, "Rule such as dp(+2.5, 8, 12)", required: false),
+            .init("nextWeight", .number, "Weight in kilograms for the next workout only", required: false),
         ]
     )
 
@@ -59,9 +60,11 @@ public struct EditSlot: EngineAction {
     public var repMax: Double?
     public var restSeconds: Double?
     public var progression: String?
+    /// Kilograms. The next workout started from the routine opens at it; after that the rule decides again.
+    public var nextWeight: Double?
 
     public init(slot: UUID, sets: Double? = nil, repMin: Double? = nil, repMax: Double? = nil,
-                restSeconds: Double? = nil, progression: String? = nil)
+                restSeconds: Double? = nil, progression: String? = nil, nextWeight: Double? = nil)
     {
         self.slot = slot
         self.sets = sets
@@ -69,6 +72,7 @@ public struct EditSlot: EngineAction {
         self.repMax = repMax
         self.restSeconds = restSeconds
         self.progression = progression
+        self.nextWeight = nextWeight
     }
 
     public func apply(_ transaction: inout Transaction) throws {
@@ -85,6 +89,9 @@ public struct EditSlot: EngineAction {
         if let progression, ProgressionRule(parsing: progression) == nil {
             throw ActionError.invalidArguments(action: name, reason: "progression must look like dp(+2.5, 8, 12)")
         }
+        if let nextWeight, !(0 ... 1000).contains(nextWeight) {
+            throw ActionError.invalidArguments(action: name, reason: "nextWeight must be 0 to 1000 kg")
+        }
         if let sets {
             try transaction.set("sets", to: .number(sets), on: slot)
         }
@@ -99,6 +106,10 @@ public struct EditSlot: EngineAction {
         }
         if let progression {
             try transaction.set("progression", to: .text(progression), on: slot)
+        }
+        if let nextWeight {
+            try transaction.set("nextWeight", to: .mass(nextWeight), on: slot)
+            try transaction.set("nextWeightAt", to: .date(transaction.now), on: slot)
         }
     }
 
@@ -143,7 +154,7 @@ public struct RemoveSlot: EngineAction {
     }
 }
 
-/// Replaces a slot's exercise (keeps its sets, reps and rule).
+/// Replaces a slot's exercise (keeps its sets, reps and rule; a next weight was for the old one, so it goes).
 public struct SwapSlotExercise: EngineAction {
     public static let descriptor = ActionDescriptor(
         name: "swapSlotExercise",
@@ -165,6 +176,8 @@ public struct SwapSlotExercise: EngineAction {
     public func apply(_ transaction: inout Transaction) throws {
         let slot = try transaction.object(slot, is: .slot)
         try transaction.setClassLink("exercise", on: slot, to: transaction.exerciseClass(exercise))
+        try transaction.set("nextWeight", to: nil, on: slot)
+        try transaction.set("nextWeightAt", to: nil, on: slot)
     }
 
     public func summary(in store: ObjectStore) -> String {

@@ -25,6 +25,15 @@ the ones that fail. The full design, with prior art and the diagram, is the "Tes
 - **The store slice must also:**
   - build leaf text from his titles through `ObjectPrivacy.shownLabel` and the PrivateWords taint;
   - taint a told line by `isPrivateText`.
+  - **Money (built):** each spend and each money in is a `deviceOnly` leaf ("Spent $12.40 on food: lunch", "Got
+    $1,200.00 from paycheck"). Its words are its own while Claude sees everything, else "Private spend" or "Private
+    inflow", and always the label when they hold a key. Its typed amount adds to its currency's total (dollars,
+    euros, pounds or rupees, spent and in), which only lab reads; strict reads as if no money moved.
+  - **Health, body and the calendar (built):** each sleep night, steps day, resting heart rate and past calendar
+    event (not cancelled) is a `deviceOnly` leaf ("Slept 7 h 20 min", "On the calendar: Dentist"), and a weigh-in
+    (a private note `BodyWeight` reads as his weight) adds to the body weight average. Words follow the money rule;
+    the totals (sleep, steps, resting heart rate, weight, events) are lab's alone. The pyramid lives in memory, so
+    none of it reaches a backup, a log or a widget.
 - **Forward pass.** The night pass rebuilds only the nodes whose hash changed.
 - **Backward pass** (P3). A read ledger records which nodes were read, which lines were cited, where Tess had to go
   deeper, and how the checks came out. It stores paths only. Each night:
@@ -66,6 +75,9 @@ tool `writeGist` whose cites can only name the children it was shown.
 - **Stale is exact.** A gist keeps its node's hash. `stale(in:policy:)` lists the nodes to rewrite, lowest level
   first, so `refresh` writes each node after its children and reads their new gists.
 - `zoom` shows a fresh gist as "In short:" under the title.
+- A week, month or year also names the routine and recipe done most, counted exactly ("Routine done most: Leg Day, 7
+  times"), so what repeats never needs a gist.
+- `write` says why a node got none (`PyramidMiss`), and the live report lists each one.
 
 `PyramidGistTests` runs all of it with a scripted brain, no paid call: the check drops each kind of bad sentence,
 strict never sends a walled line (and its material is identical to a pyramid built without the walled leaves), a
@@ -84,6 +96,9 @@ night writes every gist bottom up, and one edit stales only its chain's gists.
   spent.
 - Under strict, every sent request is scanned for a walled leaf's words and for a key shape.
 - Pass line: zoom with gists at least as accurate as flat, with at most 70% of its input tokens.
+- Dec 29, 2026, lab, Haiku: zoom with gists 37 of 37, zoom 36, flat 23. Before the "done most" lines it was 30, 29 and
+  25, and all seven misses were "which routine or recipe most often". 25 of 183 gists were still missing, 24 for a
+  sentence with no cite; a cite is now required by the schema, not scored yet.
 
 ## P3 simulation (prototype, Oct 27): the backward pass on a made-up year
 
@@ -338,3 +353,15 @@ Each has a pass line set before it runs. A failure gets written up here too.
 6. **P6: learned parts.**
    - A small router that picks the start level, and a small distiller.
    - This is the first step that may need more compute than the Mac. He offered to arrange it.
+
+## In the app (`TessUpkeep`)
+
+`TessLive` hangs one `TessUpkeep` on its `TessRun`. It needs no night task: the daily upkeep runs after the first ask
+of a new day, once the reply is out.
+
+- **Router** (`tess-router.json`): learns from a run that answered, read no page, and opened a node with `zoom`. The
+  last node opened stands in for "the node the answer cited", which the app does not track.
+- **Run memory** (`tess-run-log.json`, 200 runs or 90 days): a digest of each run. Tool paths are learned from the
+  log and ride in the pack as one line once a path has three tries; runs that used a tool or got no answer are leaves.
+- **Gists** (`tess-gists.json`): read and pruned. Writing them calls Claude, so `gistsPerDay` is 0 until turned on.
+- A store held only in memory (Sample data) writes none of the three.

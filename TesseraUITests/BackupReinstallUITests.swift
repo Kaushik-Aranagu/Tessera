@@ -5,7 +5,7 @@ import XCTest
 final class BackupReinstallUITests: SimulatorOnlyTestCase {
     func testFreshInstallOffersRestore() {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetDemo", "-openLink", "review"]
+        app.launchArguments = ["-resetDemo", "-review"]
         app.launch()
         openSettings(app)
         let backups = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Backups")).firstMatch
@@ -13,7 +13,7 @@ final class BackupReinstallUITests: SimulatorOnlyTestCase {
         app.swipeUp()
         app.swipeUp()
         backups.tap()
-        XCTAssertTrue(app.staticTexts["Reinstalled? Restore brings back your copy from iCloud Drive."]
+        XCTAssertTrue(app.staticTexts["Reinstalled? Restore brings back your copy from iCloud Drive"]
             .waitForExistence(timeout: 5))
         sleep(2)
     }

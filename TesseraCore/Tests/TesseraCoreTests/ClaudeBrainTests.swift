@@ -105,7 +105,7 @@ private func answer(_ text: String, input: Int = 300, output: Int = 12) -> Strin
 @Suite(.serialized) @MainActor
 struct ClaudeBrainTests {
     static let key = "sk-" + "ant-" + "BRAIN-" + UUID().uuidString
-    let request = BrainRequest(system: [TextBlock("Be brief."), TextBlock("Big stable prefix.")],
+    let request = BrainRequest(system: [TextBlock("Be brief"), TextBlock("Big stable prefix")],
                                messages: [BrainMessage(.user, text: "Hello")], effort: .low, cacheAfter: [1])
 
     func brain(_ model: ClaudeBrain.Model = .haiku, key: String? = ClaudeBrainTests.key) -> ClaudeBrain {
@@ -122,7 +122,91 @@ struct ClaudeBrainTests {
         return events
     }
 
+    // MARK: Tools too large together
+
+    static let tooLarge = #"""
+    {"type":"error","error":{"type":"invalid_request_error","message":"The compiled grammar is too large, which would \
+    cause performance issues. Simplify your tool schemas or reduce the number of strict tools."}}
+    """#.replacingOccurrences(of: "\\\n", with: "")
+
+    func strictCount(_ body: Data) throws -> Int {
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        return try #require(object["tools"] as? [[String: Any]]).count(where: { $0["strict"] as? Bool == true })
+    }
+
+    var withTool: BrainRequest {
+        let schema = Data(#"{"type":"object","additionalProperties":false,"properties":{},"required":[]}"#.utf8)
+        return BrainRequest(messages: [BrainMessage(.user, text: "Hello")],
+                            tools: [ToolSpec(name: "wave", description: "Wave", schema: schema)])
+    }
+
+    @Test func toolsTooLargeTogetherAreSentOnceMoreWithNoneStrict() async throws {
+        BrainStub.script([.init(status: 400, body: Self.tooLarge), .init(body: answer("Hi"))])
+        let events = await collect(brain(), withTool)
+        #expect(events.contains {
+            if case .text("Hi") = $0 {
+                true
+            } else {
+                false
+            }
+        }, "\(events)")
+        // The refusal he never sees isn't reported as the answer's status either.
+        #expect(events.compactMap {
+            if case let .status(code) = $0 {
+                code
+            } else {
+                nil
+            }
+        } == [200])
+        #expect(try BrainStub.bodies.map(strictCount) == [1, 0])
+    }
+
+    @Test func anyOtherRefusalIsNotSentAgainAndASecondOneEndsIt() async {
+        BrainStub.script([.init(status: 400, body: #"{"error":{"message":"messages: at least one message"}}"#)])
+        let other = await collect(brain(), withTool)
+        #expect(BrainStub.bodies.count == 1)
+        #expect(other.contains {
+            if case .failed(.other) = $0 {
+                true
+            } else {
+                false
+            }
+        }, "\(other)")
+        BrainStub.script([.init(status: 400, body: Self.tooLarge), .init(status: 400, body: Self.tooLarge)])
+        let twice = await collect(brain(), withTool)
+        #expect(BrainStub.bodies.count == 2)
+        #expect(twice.contains {
+            if case .failed(.other) = $0 {
+                true
+            } else {
+                false
+            }
+        }, "\(twice)")
+        // The live evals want to see it fail.
+        BrainStub.script([.init(status: 400, body: Self.tooLarge), .init(body: answer("Hi"))])
+        _ = await collect(ClaudeBrain(model: .haiku, keys: InMemoryKeychain(Self.key), session: BrainStub.session(),
+                                      resendsLoose: false), withTool)
+        #expect(BrainStub.bodies.count == 1)
+    }
+
     // MARK: Body
+
+    @Test func theSameRequestIsAlwaysTheSameBytes() throws {
+        /// Every tool Tess has, encoded afresh each time as the room job does: Claude compiles the tools again and
+        /// drops the cached start when a key moves.
+        func sent() throws -> Data {
+            let specs = try TessTools.all.map {
+                try ToolSpec(name: $0.name, description: $0.description,
+                             schema: JSONSerialization.data(withJSONObject: $0.input.json))
+            }
+            return try ClaudeBrain.body(for: BrainRequest(system: request.system, messages: request.messages,
+                                                          tools: specs, cacheAfter: [1]), model: .haiku, stream: true)
+        }
+        let first = try sent()
+        for _ in 0 ..< 8 {
+            #expect(try sent() == first)
+        }
+    }
 
     @Test func theBodyHasNoSamplingParametersAndTheRightShape() throws {
         let data = try ClaudeBrain.body(for: request, model: .haiku, stream: true)

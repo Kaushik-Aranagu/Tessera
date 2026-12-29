@@ -30,6 +30,27 @@ public extension TrainingLedger {
         return cycle[(last.1 + 1) % cycle.count]
     }
 
+    /// The plan's routine for today, still to do: the one source for "what is today's workout" on Home, the Deck and
+    /// the Watch. Nil on a rest day, once he has trained today, and with nothing planned.
+    func dueToday(in plan: ObjectRecord, now: Date = .now, calendar: Calendar = .current) -> ObjectRecord? {
+        guard restDay(plan: plan, now: now, calendar: calendar) == nil else { return nil }
+        return week(containing: now, plan: plan, now: now, calendar: calendar).first { $0.state == .today }?.planned
+    }
+
+    /// Whether a routine is one of today's. One that is in a plan is due only when his plan gives it to today; any
+    /// other goes by its own days, and with none set it can be done on any day.
+    func isDueToday(_ routine: ObjectRecord, plan: ObjectRecord?, now: Date = .now,
+                    calendar: Calendar = .current) -> Bool
+    {
+        let planned = classes[.plan].map { store.objects(of: $0) } ?? []
+        if planned.contains(where: { store.linkedObjects("routines", of: $0).contains { $0.id == routine.id } }) {
+            return plan.flatMap { dueToday(in: $0, now: now, calendar: calendar) }?.id == routine.id
+        }
+        let weekdays = PlanSchedule.weekdays(of: routine, store: store)
+        let today = TesseraDay(calendar: calendar).today(now)
+        return weekdays.isEmpty || weekdays.contains(calendar.component(.weekday, from: today))
+    }
+
     struct DayVolume: Identifiable, Hashable, Sendable {
         public var id: Date {
             day

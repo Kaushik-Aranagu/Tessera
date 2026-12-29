@@ -121,7 +121,7 @@ public struct TessFrame: Sendable, Equatable {
     /// A name or fact keeps its own taint, so the Door drops money, body and calendar under strict.
     public func fragments(itemsPerPlace: Int = 5) -> [PackFragment] {
         let level = level == 0 ? "the landing" : "the \(door ?? "door") page"
-        var fragments = [PackFragment("Where: \(room.capitalized), \(level)\(window.map { ", \($0)" } ?? "").")]
+        var fragments = [PackFragment("Where: \(room.capitalized), \(level)\(window.map { ", \($0)" } ?? "")")]
         if let referent = referent() {
             fragments.append(PackFragment("This: \(line(referent.item)) (\(referent.place.rawValue))",
                                           taint: taint(of: referent.item)))
@@ -150,6 +150,9 @@ public struct TessFrame: Sendable, Equatable {
         "move",
         "rate note",
         "bill",
+        "debt",
+        "saving goal",
+        "index",
     ]
 
     /// A thing is device-only when it says so, when any of its facts do, when it is private, when it is money, or

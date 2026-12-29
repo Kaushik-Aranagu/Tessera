@@ -57,10 +57,8 @@ final class AppModel {
     /// Whether the settings object lives in his real store (not a memory fallback or a failed seed).
     var settingsAreReal = false
 
-    /// "Tess asks Claude", for misses and Plan my day: the one settings field, and never on a throwaway store.
-    var asksClaude: Bool {
-        settingsAreReal && SettingsStore(engine: engine).read().sendsMissesToClaude
-    }
+    /// For the Sample data model: his own model, whose "Tess asks Claude" choice the sample follows (read only).
+    @ObservationIgnored weak var claudeOwner: AppModel?
 
     /// Plan my day's Claude wording stays off until Core's G4 and G9 land and its eval passes (AI architecture, Oct
     /// 16). Turning it on is their one-line change.
@@ -86,7 +84,7 @@ final class AppModel {
 
     /// A demo flag is on: Claude's Home words are never read or written (home-lines-job.md §5).
     static var isDemo: Bool {
-        ["-demo", "-resetDemo", "-theme", "-fakeClaudeKey"].contains(where: { LaunchFlags.has($0) })
+        ["-demo", "-resetDemo", "-theme", "-fakeClaudeKey", Rehearsal.flag].contains(where: { LaunchFlags.has($0) })
     }
 
     @ObservationIgnored private var homeDoneStore: ClaudeHomeDone?
@@ -112,6 +110,26 @@ final class AppModel {
     var session: WorkoutSession?
     /// The workout cover zooms out of Training's first lane (set by START; cleared when the cover goes).
     var workoutRisesFromLane = false
+    /// The cook a Live Activity link opened (`tessera://cook?cook=<id>&alert=<food>`): the cooking cover shows it, with
+    /// the alert printed when one came with the link.
+    struct CookLink: Identifiable, Equatable {
+        let id: UUID
+        let alert: String?
+    }
+
+    var cookLink: CookLink?
+
+    /// The link from the cooking activity: its own cook if the link names one that still runs, else the cook running
+    /// now; nothing opens when no cook runs.
+    func openCook(from url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let named = items.first { $0.name == "cook" }?.value.flatMap { UUID(uuidString: $0) }
+        let running = KitchenFront(model: self, now: AppClock.now).cooking?.id
+        guard let id = [named, running].compactMap(\.self).first(where: { store.object(id: $0) != nil }) else { return }
+        let alert = items.first { $0.name == "alert" }?.value.flatMap { $0.isEmpty ? nil : $0 }
+        cookLink = CookLink(id: id, alert: alert)
+    }
+
     var isWorkoutPresented = false {
         didSet {
             if isWorkoutPresented {
@@ -134,7 +152,7 @@ final class AppModel {
         soul.mode
     }
 
-    /// "Tess has eyes": the review switch "Tess has eyes" (Off by default; its UserDefaults key is `review.tessFace`),
+    /// "Tess has eyes": the review switch "Tess has eyes" (on by default; its UserDefaults key is `review.tessFace`),
     /// or the simulator's `-tessEyes` flag (LaunchFlags is simulator-only, so never on the phone).
     var tessHasEyes: Bool {
         LaunchFlags.has("-tessEyes") || Choice.tessHasEyes()
@@ -195,8 +213,9 @@ final class AppModel {
         // A cold launch is a foreground too: told now, so her first frame already has her eyes shut if she wakes.
         soul.handle(.foregrounded(underLive: false))
         // Claude is the last capture step, gated on the one "Tess asks Claude" field, the key and the pause
-        // (it checks each at every call). Off in demos, so a fake key never goes over the network.
-        if !demo, let capture = runtime.tess as? TessCaptureEngine {
+        // (it checks each at every call). Off in demos, so a fake key never goes over the network. Sample data keeps
+        // it (Kaushik, Oct 24): its calls are counted in the sample's own store, never written to his.
+        if !Self.isDemo, let capture = runtime.tess as? TessCaptureEngine {
             capture.claude = ClaudeTessModel(
                 keys: SystemKeychain(),
                 ledger: TessUsageLedger(store: store, classes: classes),
@@ -205,14 +224,25 @@ final class AppModel {
                 self?.asksClaude ?? false
             }
             // Only when a request really leaves the phone: the Ask shows "Asking Claude." with Cancel (batch 3).
-            claudeFlags.willSend = { [weak self] in self?.isAskingClaude = true }
+            claudeFlags.willSend = { [weak self] in
+                // The Chart room says itself that she is reading, with Stop.
+                guard let self, roomAsk == nil else { return }
+                isAskingClaude = true
+            }
             refreshKeyQuestion()
+            // What he says to Tess that the phone's grammar missed goes through TessRun and the Door, with the key from
+            // the Keychain: her reply, her tools, the ledger and "What was sent". The old Claude capture step now only
+            // reads the phrases that waited offline.
+            capture.claudeInline = false
+            tessLive = TessLive(engine: engine, keys: SystemKeychain(), asksClaude: { [weak self] in
+                self?.asksClaude ?? false
+            }, folder: TesseraSchema.defaultURL.deletingLastPathComponent())
         }
         // Core's calm note (store couldn't open, legacy migration pending) wins; else this launch's outcome.
         let outcome: String? = switch TesseraSchema.lastOpenOutcome {
         case .opened: nil
-        case .recoveredWithBackup: "Started fresh; your old data is saved in Backups."
-        case .inMemoryFallback: "Couldn't open your data, so nothing will be saved this time."
+        case .recoveredWithBackup: "Started fresh; your old data is saved in Backups"
+        case .inMemoryFallback: "Couldn't open your data, so nothing will be saved this time"
         }
         // Both are read, oldest first, one at a time (hunt 28 CALL 3 B); a restore says its copy's date (sheet 111).
         launchNotes = LaunchNoteQueue([TesseraSchema.launchNote.map(RestoreOffer.dated), outcome])
@@ -231,6 +261,14 @@ final class AppModel {
     private(set) var isAskingClaude = false
     /// "Use the Claude key still on this phone?" is due: a key is here and he has never answered (G687).
     private(set) var keyQuestionDue = false
+    /// Whether a Claude key is stored: a Bool only, for Tess's status line ("Claude is on" or "No key yet"). The key's
+    /// text is never kept.
+    private(set) var claudeKeyPresent = false
+    /// Why the last call to Claude gave no answer (live path first, then the old one); nil after one that worked.
+    var claudeFailure: ClaudeFailure? {
+        tessLive?.lastFailure ?? claudeFlags.lastFailure
+    }
+
     /// He said Later, or Now already showed it this launch: Now stays quiet until the next cold launch.
     var keyQuestionQuietOnNow = false
 
@@ -244,12 +282,6 @@ final class AppModel {
     @ObservationIgnored private(set) var engine: ActionEngine!
     @ObservationIgnored private(set) var ledger: TrainingLedger!
 
-    /// What's running (Core's process table): the running process is Now; suspended ones form Home's ledger.
-    var processes: ProcessTable {
-        _ = revision
-        return ProcessTable(engine: engine)
-    }
-
     // MARK: Tess captures (ghost rows)
 
     /// A capture Tess made that is still wet paint: drawn as a ghost row until committed or dropped.
@@ -257,7 +289,7 @@ final class AppModel {
     /// The capture just committed, for the Undo in the Ask Tess bar (about 4 s).
     private(set) var lastCapture: OpRecord?
     /// Every record the last capture committed (one phrase can log several sets); Undo reverts them all.
-    @ObservationIgnored private var lastCaptures: [OpRecord] = []
+    @ObservationIgnored private(set) var lastCaptures: [OpRecord] = []
     /// Captured ids, so the delayed timers never touch a record that is gone (a reset context, a discard).
     @ObservationIgnored private var pendingCaptureID: UUID?
     @ObservationIgnored private var lastCaptureID: UUID?
@@ -285,17 +317,41 @@ final class AppModel {
         return record.objectIDs.first
     }
 
-    func isGhost(_ objectID: UUID) -> Bool {
-        pendingCaptures.contains { $0.objectIDs.contains(objectID) }
-    }
-
     /// Everything Tess just proposed (one phrase can become several actions).
     private(set) var pendingCaptures: [OpRecord] = []
 
     /// Ask Tess: the grammar or on-device model turns the phrase into pending actions (ghost rows), which dry after
     /// `captureDryTime` unless tapped or dropped. Returns Tess's one line.
-    func ask(_ phrase: String) async -> String {
+    /// Said while an earlier one is still going, it waits its turn (`asked`).
+    func ask(_ said: String) async -> String {
+        await asked(said).line
+    }
+
+    /// Each ask that landed, for the Undo that comes back.
+    @ObservationIgnored var landedAsks: [LandedAsk] = []
+
+    /// `to` is who it is said to, from where he was when he said it, and `map` the screen as it was then.
+    func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?,
+             into facts: AskFacts) async -> String
+    {
         commitCapture()
+        let rises = askMove.risesNext
+        askMove.risesNext = nil
+        let phrase = to?.expert == nil ? said : to?.text ?? said
+        if let to, to.expert == nil, to.text.isEmpty, !said.isEmpty {
+            backToTess()
+            restRoomTalk()
+            lastAnswerSource = nil
+            return "I'm here"
+        }
+        if let to {
+            beginRoomTalk(said, to: to)
+            if let rises, to.expert != nil, roomTalk.site == .room {
+                askMove.rises(said, inset: rises, smallLine: Tessera.TessVoice.shared.foot.smallLine)
+            }
+        }
+        // Set only when this ask is the room's own; nil leaves a room that is still at an earlier one alone.
+        let talk = to?.expert == nil ? nil : roomTalk.turn
         #if DEBUG
             // `-askingClaudeDemo` (simulator only, for recordings): the line shows for 3 s as if a request had left,
             // through the same flag Core's willSend sets. Nothing is sent; no key is involved.
@@ -304,13 +360,78 @@ final class AppModel {
                 try? await Task.sleep(for: .seconds(3))
             }
         #endif
-        if let routed = routedWrite(phrase) {
+        // "Open coffee" goes to the thing he made, from any screen; anything else by that shape goes on as usual.
+        if let name = OpenByName.asked(phrase), let room = MadeRooms(engine: engine).named(name),
+           tessScreen.openMade?(room.id) == true
+        {
+            putAway(talk)
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return ""
+        }
+        // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
+        // Said to another room by name ("ask the Deck ..."), it goes there.
+        if to?.expert == nil, tessScreen.hear?(phrase) == true {
+            putAway(talk)
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return ""
+        }
+        if !phrase.isEmpty, let routed = routedWrite(phrase) {
+            putAway(talk)
+            lastAnswerSource = nil
             return routed
         } // Write anywhere (135 part 5)
-        let result = await runtime.tess.capture(phrase, context: captureContext())
-        isAskingClaude = false
+        var result = phrase.isEmpty ? TessCapture(records: [], line: "", source: .none)
+            : await runtime.tess.capture(phrase, context: captureContext())
+        // The phone's grammar and model understood nothing: a question or a free sentence goes to Tess herself.
+        if let live = tessLive, result.source == .none, result.records.isEmpty, result.asking == nil,
+           !result.isRefusal
+        {
+            if let to, to.expert != nil {
+                lastAnswerSource = .claude
+                facts.source = .claude
+                return await landRoom(to, turn: talk ?? roomTalk.turn, map: map, into: facts)
+            }
+            // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
+            // phone.
+            if let place, await !live.run.line.turn(place) {
+                return ""
+            }
+            commitCapture()
+            isAskingClaude = asksClaude
+            let answer = await live.ask(RoomAddress(expert: nil, text: phrase), frame: map?.frame)
+            result = TessCapture(records: answer.records, line: answer.line, source: .claude)
+            facts.take(answer)
+            tessScreen.answer(answer.shell, on: map)
+        }
+        // While an earlier ask is still with Claude, its line stays.
+        if place?.isRunning ?? true || tessLive?.run.line.places.contains(where: \.isRunning) != true {
+            isAskingClaude = false
+        }
+        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer. A room still at an
+        // earlier ask keeps its words.
+        putAway(talk)
+        lastAnswerSource = result.source
+        facts.source = result.source
         return land(result)
     }
+
+    /// A sentence said in a room he builds. The room shows that she is reading it, and its own Stop cancels this.
+    func tellRoom(_ sentence: String, room: String, picked: String?) async -> TessLive.RoomAnswer {
+        guard let live = tessLive else { return .init(result: .noAnswer) }
+        let ask = Task { await live.tell(sentence, room: room, picked: picked, now: AppClock.now) }
+        roomAsk = ask
+        defer { roomAsk = nil }
+        return await withTaskCancellationHandler { await ask.value } onCancel: { ask.cancel() }
+    }
+
+    /// The room's sentence in flight, so Cancel reaches it.
+    @ObservationIgnored private var roomAsk: Task<TessLive.RoomAnswer, Never>?
+
+    /// Who answered the last Ask: Claude, or the phone's own routes (the grammar, the on-device model; nil for a
+    /// routed write). Tess's sheet shows it as one small line under her reply.
+    private(set) var lastAnswerSource: TessCapture.Source?
 
     private var isDrainingWaiting = false
 
@@ -318,6 +439,15 @@ final class AppModel {
     var homeTessLayerActive = false
     /// The pixel doorway (sheets 206 and 211): one for the whole app, drawn over everything at the root.
     let doorway = Doorway()
+
+    /// The live Tess (`TessRun` behind the Door). Nil in a demo, where nothing leaves the phone.
+    @ObservationIgnored var tessLive: TessLive?
+    /// What Tess knows about the screen he is on, and how her view changes play on it (`TessScreenMap`).
+    @ObservationIgnored let tessScreen = TessScreen()
+    /// The room he is talking to, and what it is saying (sheet 407).
+    let roomTalk = RoomTalk()
+    /// His own words going to where they wait, and up again.
+    let askMove = AskMove()
 
     /// The open set-count ask ("2 × 10: 2 sets, or 2 kg?"), if the last phrase raised one.
     var pendingSetAsk: TessSetCountAsk? {
@@ -329,6 +459,24 @@ final class AppModel {
         guard let engine = runtime.tess as? TessCaptureEngine else { return "" }
         let result = engine.answer(choice, context: captureContext())
         return land(result)
+    }
+
+    /// "80 for 8?", when "848" was heard in a workout: nothing is saved until he answers.
+    var pendingHeardSet: TessHeardSetAsk? {
+        (runtime.tess as? TessCaptureEngine)?.pendingHeardSet
+    }
+
+    /// A tap on one of its sets: lands like a capture and returns Tess's line.
+    func answer(_ option: TessHeardSetAsk.Option) -> String {
+        guard let engine = runtime.tess as? TessCaptureEngine else { return "" }
+        return land(engine.answer(option, context: captureContext()))
+    }
+
+    /// Everything the newest capture changed, drying or just kept.
+    var newestCapture: [OpRecord] {
+        let records = pendingCapture.map { pendingCaptures + [$0] } ?? lastCaptures + [lastCapture].compactMap(\.self)
+        var seen = Set<UUID>()
+        return records.filter { seen.insert($0.id).inserted }
     }
 
     /// LOG or NOT NOW on the dated-lift ask: lands like a capture and returns Tess's line.
@@ -346,6 +494,12 @@ final class AppModel {
         lastKeepsWords = result.keepsWords
         let pending = result.records.filter { $0.state == .pending }
         if let first = pending.first {
+            // Two answers can land within the drying time: the first one's changes are kept, never left drying.
+            // The same sentence sent twice brings the same changes, which stay drying and can be swiped away.
+            if let earlier = pendingCapture, !pending.contains(where: { $0.id == earlier.id }) {
+                commitCapture()
+            }
+            landed(pending)
             pendingCaptures = pending
             pendingCapture = first
             let id = first.id
@@ -413,6 +567,23 @@ final class AppModel {
         lastCaptureID = nil
         session?.refreshAfterExternalWrite()
         touch()
+    }
+
+    /// Undo for everything a talk changed, whether it is still drying or already kept. Returns what couldn't be taken
+    /// back whole.
+    func takeBack(all records: [OpRecord]) -> [OpRecord] {
+        let ids = Set(records.map(\.id))
+        let left = engine.takeBack(all: records)
+        // The ghosts and the bar's own Undo let go of them; both skip what is already undone.
+        if let pendingCapture, ids.contains(pendingCapture.id) {
+            discardCapture()
+        }
+        if let lastCapture, ids.contains(lastCapture.id) {
+            undoLastCapture()
+        }
+        session?.refreshAfterExternalWrite()
+        touch()
+        return left
     }
 
     /// Tess's one-liners from the last tidy (e.g. a workout wrapped up overnight).
@@ -779,14 +950,21 @@ extension AppModel {
         guard let last = read.last else { return }
         // The first-send notice wins and is never dropped; else a lone phrase keeps its own line, and two or more
         // read together get a count.
-        let line = read.first(where: \.isNotice)?.line ?? (read.count == 1 ? last.line : "Offline, \(read.count) read.")
+        let line = read.first(where: \.isNotice)?.line ?? (read.count == 1 ? last.line : "Offline, \(read.count) read")
         // One landing for the lot, so every drained ghost stays pending together and is seen.
         _ = land(TessCapture(records: read.flatMap(\.records), line: line, source: .claude))
     }
 
-    /// Cancel under "Asking Claude.": Core stops the call and the capture ends with "Cancelled.".
+    /// Cancel under "Asking Claude.": Core stops the call and the capture ends with "Cancelled".
     func cancelAskingClaude() {
+        if let roomAsk {
+            // The room stops itself when it is on screen; if he has left it, the ask still ends here.
+            _ = tessScreen.hear?("stop")
+            roomAsk.cancel()
+            return
+        }
         claudeFlags.cancelAsking()
+        stopAsk()
     }
 }
 
@@ -796,8 +974,10 @@ extension AppModel {
     /// Whether the question is due now. Key presence is a Bool only: the key's text is read by the Keychain call and
     /// dropped here, never kept, logged or written. Never in a demo or on a throwaway store.
     func refreshKeyQuestion(keys: any TessKeychain = SystemKeychain()) {
+        let present = keys.read() != nil
+        claudeKeyPresent = present
         keyQuestionDue = !Self.isDemo && settingsAreReal
-            && SettingsStore(engine: engine).claudeQuestionDue(keyPresent: keys.read() != nil)
+            && SettingsStore(engine: engine).claudeQuestionDue(keyPresent: present)
     }
 
     /// His answer: Yes or No writes one op and returns its receipt; Later (nil) writes nothing and quiets Now for
@@ -842,7 +1022,7 @@ extension AppModel {
             return job
         }
         let job = ClaudeHomeDone(keys: SystemKeychain(), ledger: TessUsageLedger(store: store, classes: classes),
-                                 cacheURL: Self.isDemo ? nil : ClaudeHomeDone.defaultCacheURL)
+                                 cacheURL: Self.isDemo || isSample ? nil : ClaudeHomeDone.defaultCacheURL)
         {
             [weak self] in self?.asksClaude ?? false
         }
@@ -857,5 +1037,33 @@ extension AppModel {
         else { return nil }
         let label = HomeDonePack.dayLabel(finish: ended, calendar: homeDone.calendar)
         return await homeDone.words(for: line, dayLabel: label, store: store)
+    }
+}
+
+/// "Tess asks Claude", kept out of the class body.
+extension AppModel {
+    /// "Tess asks Claude", for misses, Plan my day, Home's done words and day names: the one settings field (On
+    /// unless he chose Off), never on a throwaway store and never in a demo (`isDemo`: -demo, -resetDemo, -theme,
+    /// -fakeClaudeKey). Sample data is the stamped test world and may ask Claude (Kaushik, Oct 24): it follows his own
+    /// stored choice, read from his model and never written.
+    var asksClaude: Bool {
+        guard !Self.isDemo else { return false }
+        let source = isSample ? (claudeOwner ?? self) : self
+        guard source.settingsAreReal || source.isSample || TestStoreGate.allowsClaude(source.store)
+        else { return false }
+        return SettingsStore(engine: source.engine).read().sendsMissesToClaude
+    }
+}
+
+/// The process table and ghost lookups, kept out of the class body.
+extension AppModel {
+    /// What's running (Core's process table): the running process is Now; suspended ones form Home's ledger.
+    var processes: ProcessTable {
+        _ = revision
+        return ProcessTable(engine: engine)
+    }
+
+    func isGhost(_ objectID: UUID) -> Bool {
+        pendingCaptures.contains { $0.objectIDs.contains(objectID) }
     }
 }

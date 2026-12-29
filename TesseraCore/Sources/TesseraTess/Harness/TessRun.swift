@@ -59,9 +59,29 @@ public final class TessRun {
         var passed: Set<String> = []
     }
 
+    /// Which lines of an ask this run wrote to the conversation, so whoever shows the ask saves only the rest. A run
+    /// that failed saves the question and not the phone's line; a key-shaped ask saves neither.
+    final class SavedTurns: @unchecked Sendable {
+        var kept = Set<TessConversation.Role>()
+        /// He stopped it, or what he said next did: Claude had no part in its ending.
+        var wasStopped = false
+    }
+
+    /// What an ask and every expert it asked have changed so far, in order, noted the moment each change is made: a
+    /// stop
+    /// takes back all of it, also what an expert hasn't reported yet.
+    final class RunChanges {
+        var made: [UUID] = []
+        /// What the experts wrote down of this ask. It goes with the changes, so none of them remembers one that isn't
+        /// there.
+        var episodes: [ObjectRecord] = []
+    }
+
     private final class Active: @unchecked Sendable {
         let id = UUID()
         let text: String
+        /// Who it was said to: the same words to someone else are a new ask.
+        let to: String
         let startedAt: Date
         var task: Task<Void, Never>?
         var buffer: [TessRunEvent] = []
@@ -69,9 +89,12 @@ public final class TessRun {
         var done = false
         /// A full stop held back from the live words: shown only if more words follow it (ShownLine).
         var heldStop = false
+        let saved = SavedTurns()
+        let changes = RunChanges()
 
-        init(text: String, startedAt: Date) {
+        init(text: String, to: String, startedAt: Date) {
             self.text = text
+            self.to = to
             self.startedAt = startedAt
         }
     }
@@ -81,7 +104,28 @@ public final class TessRun {
     /// How many more beliefs `remember` may keep in this run; nil is no limit beyond the phrase's ghost budget. The
     /// 4 am reflection sets it (at most five a night).
     public var remembersLeft: Int?
+    /// The room experts he can talk to directly, by agent name (direct-talk.md): the Deck first.
+    public var directAgents: Set<String> = [AgentSpec.training.name]
+    /// The conversation with an expert in progress, and who the last answer came from when it wasn't Tess.
+    var sitting: RoomSitting?
+    var talkingTo: String?
+    /// Set on an expert's run when it passed the ask to Tess.
+    private(set) var handedOver = false
+    /// The last reply's message exactly as the API sent it, for a sitting to go on from.
+    private(set) var lastWords: [BrainContent] = []
     private var current: Active?
+    /// Everything he said that isn't finished, in order.
+    public let line: AskLine
+    /// The work of an ask that was stopped: the next one starts once it has really ended, so no two share what a run
+    /// keeps.
+    private var stopping: Task<Void, Never>?
+    /// An ask is with the phone's model or Claude right now.
+    public var isAsking: Bool {
+        current.map { !$0.done } ?? false
+    }
+
+    /// The changes of the ask in flight; an expert's run shares those of the ask it works for.
+    var changes: RunChanges?
     /// The memory slice for the run in flight, built on its first recall or path read.
     private var memory: (runID: UUID, index: MemoryIndex)?
     /// His past as a pyramid (`zoom`); nil builds it from his store. A test or the eval world sets its own.
@@ -90,12 +134,28 @@ public final class TessRun {
     public var pyramidRouter: @MainActor () -> PyramidRouter = { PyramidRouter() }
     /// The gists written at night for the pyramid's nodes; none until the host keeps them.
     public var pyramidGists: @MainActor () -> PyramidGists = { PyramidGists() }
+    /// Her own past runs as leaves of the pyramid.
+    public var pyramidRuns: @MainActor () -> [PyramidLeaf] = { [] }
+    /// The tool paths that answered a job before, as one pack line (`ProcedureBook.hint`).
+    public var procedureHint: @MainActor (_ job: String) -> String? = { _ in nil }
+    /// Told when a run that asked a brain has ended and its reply is out; not for a cancelled one.
+    public var onRunEnd: (@MainActor (TessRunEnd) async -> Void)?
+    /// The last node `zoom` opened in the run in flight.
+    private var zoomed: (runID: UUID, path: String)?
     /// The pyramid built from his store, kept until the store changes or the day turns.
     private var pyramidCache: (revision: Int, day: Date, pyramid: MemoryPyramid)?
     private var tries: LookTries?
     /// The rehearsal for the run in flight: one per ask, so its three tries are the ask's. Dropped when the run ends,
     /// with its copy of his store.
     private(set) var rehearsal: (runID: UUID, rehearsal: Rehearsal, slow: Bool)?
+    /// What the run in flight has read (input-hygiene H4): once a page is in it, a call that teaches (`remember`, a
+    /// notebook write) is refused. Dropped when the run ends.
+    private(set) var reading: (runID: UUID, read: RunProvenance)?
+    /// What the last finished loop had read, so whoever asked for it (`ask_agent`, the 4 am reflection) knows whether
+    /// its words came after a page.
+    private(set) var lastRead: RunProvenance?
+    /// What the run that asked this room had read (`ask_agent`): a room asked after a page starts from it.
+    var inherited: RunProvenance?
     /// The time one rehearsal try may take (`Rehearsal.seconds`); a test sets it lower.
     var rehearsalSeconds = Rehearsal.seconds
     /// What she hears when a rehearsal ran out of time, and on every write after it in the same ask.
@@ -107,13 +167,29 @@ public final class TessRun {
     private var lastWarm: [BrainID: Date] = [:]
 
     public init(door: Door, engine: ActionEngine, conversation: TessConversation, trace: RunTrace? = nil,
-                runs: TessRunStore = TessRunStore())
+                runs: TessRunStore = TessRunStore(), line: AskLine = AskLine())
     {
         self.door = door
         self.engine = engine
         self.conversation = conversation
         self.trace = trace ?? door.trace
         self.runs = runs
+        self.line = line
+    }
+
+    /// What the ask just started writes to the conversation; it fills as the run goes.
+    var savedTurns: SavedTurns {
+        current?.saved ?? SavedTurns()
+    }
+
+    /// Writes one turn of the ask in flight. A run that was stopped or replaced marks nothing: its line isn't shown.
+    func keep(_ role: TessConversation.Role, _ text: String, about: [ObjectRecord], at date: Date,
+              speaker: String? = nil)
+    {
+        _ = conversation.append(role: role, text: text, about: about, at: date, speaker: speaker)
+        if !Task.isCancelled {
+            current?.saved.kept.insert(role)
+        }
     }
 
     // MARK: Ask
@@ -124,6 +200,17 @@ public final class TessRun {
         var screen: String?
         var frame: TessFrame?
         var pick: ToolPicker.Pick?
+        /// The room expert it is said to; nil is Tess.
+        var expert: AgentSpec?
+    }
+
+    /// Says something to a room's expert (`address(_:frame:)`), who answers as itself. If it passes the ask on, Tess
+    /// answers in the same stream.
+    public func ask(_ text: String, to expert: AgentSpec, frame: TessFrame? = nil,
+                    about: [ObjectRecord] = []) -> AsyncStream<TessRunEvent>
+    {
+        let shown = frame.map { $0.aboutIDs.compactMap { engine.store.object(id: $0) }.filter { !$0.isDeleted } }
+        return start(text, about: shown ?? about, context: Context(frame: frame, expert: expert))
     }
 
     /// Starts a run from the frame (where he is). The picker chooses the calls and the rung; a short command about the
@@ -141,26 +228,105 @@ public final class TessRun {
     }
 
     private func start(_ text: String, about: [ObjectRecord], context: Context) -> AsyncStream<TessRunEvent> {
-        if let active = current, !active.done, active.text == text,
+        let to = context.expert?.name ?? agent.name
+        if let active = current, !active.done, active.text == text, active.to == to,
            now().timeIntervalSince(active.startedAt) < Self.sameAskWindow
         {
             return subscribe(active)
         }
         if let old = current, !old.done {
-            old.task?.cancel()
-            old.done = true
-            for continuation in old.subscribers.values {
-                continuation.finish()
-            }
-            old.subscribers = [:]
+            // The app lines its asks up (`AskLine`), so this is for whoever doesn't.
+            replace { Self.replacedLine(old.text, whole: $0) }
         }
-        let active = Active(text: text, startedAt: now())
+        let active = Active(text: text, to: to, startedAt: now())
         current = active
         let stream = subscribe(active)
+        let before = stopping
+        stopping = nil
         active.task = Task { [weak self] in
+            await before?.value
             await self?.execute(active, about: about, context: context)
         }
         return stream
+    }
+
+    /// Stops the run in flight (Cancel under "Asking Claude."): its work is cancelled and the host hears "Cancelled".
+    /// Every change it had made, and every one its experts had made, is taken back: he has seen none of them land.
+    /// Returns whether all of it could be, or nil when it had changed nothing.
+    @discardableResult
+    public func cancel() -> Bool? {
+        guard let active = current, !active.done else { return nil }
+        active.saved.wasStopped = true
+        active.task?.cancel()
+        stopping = active.task
+        let whole = takeBack(active)
+        if let whole {
+            emit(.tookBack(whole: whole), active)
+        }
+        emit(.failed(Self.stoppedLine(whole)), active)
+        return whole
+    }
+
+    /// Stops the ask in flight because of what he said next. Never without a word: whoever shows it says that it wasn't
+    /// finished, and by its own words. False when there is none.
+    @discardableResult
+    func replace(line: (_ whole: Bool?) -> String) -> Bool {
+        guard let old = current, !old.done else { return false }
+        old.saved.wasStopped = true
+        old.task?.cancel()
+        stopping = old.task
+        let whole = takeBack(old)
+        if let whole {
+            emit(.tookBack(whole: whole), old)
+        }
+        emit(.replaced, old)
+        emit(.failed(line(whole)), old)
+        return true
+    }
+
+    static func short(_ text: String) -> String {
+        let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.count > 40 ? words.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : words
+    }
+
+    /// What he hears of an ask that another one stopped.
+    public static func replacedLine(_ text: String, whole: Bool?) -> String {
+        "Didn't finish “\(short(text))”" + (whole == false ? ", and not all of it could be taken back"
+            : ", say it again if you still want it")
+    }
+
+    static func stoppedLine(_ whole: Bool?) -> String {
+        switch whole {
+        case nil: "Cancelled"
+        case true?: "Cancelled, nothing was changed"
+        case false?: "Cancelled, but not all of it could be taken back"
+        }
+    }
+
+    /// Nothing more is written after the cancel (`runTool` checks it), so this is all there will be.
+    private func takeBack(_ active: Active) -> Bool? {
+        let changes = active.changes
+        guard !changes.made.isEmpty else { return nil }
+        let ids = Set(changes.made)
+        let records = Dictionary(engine.store.context.all(OpRecord.self).filter { ids.contains($0.id) }
+            .map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let left = engine.takeBack(all: changes.made.compactMap { records[$0] })
+        for episode in changes.episodes {
+            engine.store.context.delete(episode)
+        }
+        if !changes.episodes.isEmpty {
+            engine.store.save()
+            engine.store.context.scrubLog()
+        }
+        changes.made = []
+        changes.episodes = []
+        return left.isEmpty
+    }
+
+    /// A change this run just made: noted for a stop, then told to whoever listens.
+    func made(_ id: UUID, sink: (TessRunEvent) -> Void) {
+        changes?.made.append(id)
+        sink(.ghost(id))
     }
 
     private func subscribe(_ active: Active) -> AsyncStream<TessRunEvent> {
@@ -309,10 +475,25 @@ public final class TessRun {
         if let pyramidCache, pyramidCache.revision == store.revision, pyramidCache.day == day {
             return pyramidCache.pyramid
         }
-        let leaves = MemoryPyramid.leaves(store: store, classes: engine.classes, now: now())
+        let leaves = MemoryPyramid.leaves(store: store, classes: engine.classes, now: now()) + pyramidRuns()
         let built = MemoryPyramid(leaves: leaves, calendar: calendar)
         pyramidCache = (store.revision, day, built)
         return built
+    }
+
+    /// What a room read before reporting back: the asking run has read it too.
+    func alsoRead(_ other: RunProvenance) {
+        reading?.read.read(other)
+    }
+
+    /// Drops the kept pyramid: her run leaves changed, which the store's revision doesn't see.
+    func forgetPyramid() {
+        pyramidCache = nil
+    }
+
+    /// Waits for the run in flight and what follows its reply.
+    func settle() async {
+        await current?.task?.value
     }
 
     /// The agent's memory slice for this run (M2), built once per run so recall's paths stay the same across rounds.
@@ -355,6 +536,9 @@ public final class TessRun {
             // it goes to Claude under lab only.
             fragments.append(PackFragment("Today: \(digest)", taint: .deviceOnly))
         }
+        if ask != nil, let told = toldLine() {
+            fragments.append(told)
+        }
         for (index, object) in about.enumerated() where !object.isDeleted {
             let handle = "o\(index + 1)"
             handles[handle] = object.id
@@ -382,6 +566,10 @@ public final class TessRun {
             fragments.append(PackFragment(TessZoomTool.line(for: ask, pyramid: pyramid(), router: pyramidRouter(),
                                                             policy: door.policy(), now: now(), calendar: calendar)))
         }
+        if withTools, ask != nil, let hint = procedureHint("tess-turn") {
+            // Tool names and counts only, so it is safe under either policy.
+            fragments.append(PackFragment(hint))
+        }
         if let reason = pick?.rehearse, specs.contains(where: { $0.name == RehearseFlags.tool }) {
             // Only when the phone has the rehearsal: a line about a tool she wasn't given would mislead her.
             fragments.append(PackFragment(RehearseFlags.line(reason, count: pick?.count)))
@@ -391,7 +579,7 @@ public final class TessRun {
     }
 
     private func history() -> [BrainMessage] {
-        conversation.forClaude(asksClaude: door.asksClaude()).map {
+        conversation.forClaude(asksClaude: door.asksClaude(), everything: door.policy() == .lab).map {
             BrainMessage($0.role == .user ? .user : .assistant, text: $0.text)
         }
     }
@@ -399,17 +587,42 @@ public final class TessRun {
     // MARK: Execute
 
     private func execute(_ active: Active, about: [ObjectRecord], context: Context) async {
+        guard !Task.isCancelled else { return }
         emit(.waiting, active)
+        changes = active.changes
         let text = active.text
         // A key-shaped ask goes nowhere: no Door call, no stored turn.
         if looksLikeClaudeKey(text) {
             return emit(.failed(Self.keyLine), active)
         }
+        var context = context
+        if let expert = context.expert {
+            emit(.speaking(TessSpeaker(expert)), active)
+            let end = await talk(to: expert, text, about: about, context: context) { [weak self] event in
+                self?.emit(event, active)
+            }
+            switch end {
+            case let .reply(reply): return emit(.finished(reply), active)
+            case let .phone(line):
+                if !Task.isCancelled {
+                    emit(.failed(line), active)
+                }
+                return
+            case .handed:
+                emit(.speaking(.tess), active)
+                if let frame = context.frame {
+                    context.pick = ToolPicker.pick(text, frame: frame, agent: agent,
+                                                   looks: SettingsStore(engine: engine).read().looks)
+                }
+            }
+        }
+        talkingTo = nil
         // A bound call runs with no model at all: the frame filled every input.
         if let bound = context.pick?.bound {
-            _ = conversation.append(role: .user, text: text, about: about, at: now())
+            keep(.user, text, about: about, at: now())
             let line = await runBound(bound, frame: context.frame, active: active)
-            _ = conversation.append(role: .tess, text: line.reply, about: about, at: now())
+            guard !Task.isCancelled else { return }
+            keep(.tess, line.reply, about: about, at: now())
             return emit(line.failed ? .failed(line.reply) : .finished(line.reply), active)
         }
         let claudeOn = flagOn() && door.asksClaude()
@@ -419,7 +632,7 @@ public final class TessRun {
         let pack = pack(about: about, screen: context.screen, withTools: claudeOn, frame: context.frame,
                         pick: context.pick, ask: text)
         let messages = history() + [BrainMessage(.user, text: text)]
-        _ = conversation.append(role: .user, text: text, about: about, at: now())
+        keep(.user, text, about: about, at: now())
         var state = TessRunState(startedAt: now(), askText: text, aboutIDs: about.map(\.id), messages: messages)
         runs.save(state, now: now())
         let outcome = await rounds(&state, plan: plan, pack: pack, runID: state.id) { [weak self] event in
@@ -438,6 +651,18 @@ public final class TessRun {
         } else if case let .phone(line) = outcome, !Task.isCancelled {
             emit(.failed(line), active)
         }
+        await ended(state, ask: text, outcome: outcome)
+    }
+
+    private func ended(_ state: TessRunState, ask: String, outcome: Outcome) async {
+        let opened = zoomed.flatMap { $0.runID == state.id ? $0.path : nil }
+        guard !Task.isCancelled, let onRunEnd else { return }
+        var answered = false
+        if case .reply = outcome {
+            answered = true
+        }
+        await onRunEnd(TessRunEnd(runID: state.id, ask: ask, reading: state.reading ?? .unknown, answered: answered,
+                                  zoomed: opened))
     }
 
     enum Outcome {
@@ -450,7 +675,7 @@ public final class TessRun {
         case let .reply(reply):
             state.status = .finished
             // Her reply is a stored turn, naming what the ask was about; a failed run stores nothing.
-            _ = conversation.append(role: .tess, text: reply, about: about, at: now())
+            keep(.tess, reply, about: about, at: now())
         case .phone:
             state.status = .failed
         }
@@ -462,12 +687,33 @@ public final class TessRun {
     {
         var budget = TessTools.maxRecordsPerPhrase
         var pauses = 0
+        var refused = RefusedCalls()
+        // The pack, and on a resume every block the earlier rounds were sent: a page read before the phone was
+        // interrupted still counts.
+        var read = RunProvenance(fragments: pack.fragments)
+        if let inherited {
+            read.read(inherited)
+        }
+        read.read(blocks: state.messages.filter { $0.role == .assistant }.flatMap { message in
+            message.content.compactMap { piece -> Data? in
+                if case let .raw(block) = piece { block } else { nil }
+            }
+        })
+        if let kept = state.reading {
+            read.read(kept)
+        }
+        reading = (runID, read)
+        state.reading = RunDigest.Reading(read)
         defer {
-            // The copy of his store and the tries live only as long as the ask.
+            // The copy of his store, the tries and what the run read live only as long as the ask.
             rehearsal = nil
             tries = nil
+            lastRead = reading?.read
+            reading = nil
         }
         while state.round <= Self.maxRounds {
+            // Stopped between rounds (an expert was at work): Claude isn't asked again.
+            guard !Task.isCancelled else { return .phone("") }
             let request = BrainRequest(system: pack.system, messages: state.messages, tools: pack.tools,
                                        toolChoice: pack.tools.isEmpty ? .auto : plan.toolChoice,
                                        maxTokens: plan.maxTokens, effort: plan.effort, cacheAfter: pack.cacheAfter,
@@ -510,6 +756,10 @@ public final class TessRun {
                                                    onDevice: plan.ladder == [.appleOnDevice], budget: &budget,
                                                    runID: runID, sink: sink)
                         results[id] = result
+                        if refused.note(tool: name, input: input, round: state.round, failed: result.isError) {
+                            sink(.refused(refused.names))
+                        }
+                        keepReading(&state)
                         state.doneToolIDs.append(id)
                         state.toolResults[id] = result.text
                         runs.save(state, now: now())
@@ -517,6 +767,12 @@ public final class TessRun {
                         failure = outcome
                     case let .assistant(blocks):
                         roundBlocks = blocks
+                        // A web search or fetch result is a page read. The calls that teach wait for the whole reply,
+                        // so they are judged after it.
+                        reading?.read.read(blocks: blocks)
+                        if let read = reading?.read {
+                            state.reading = RunDigest.Reading(read)
+                        }
                     case let .done(_, stop: reason):
                         stop = reason
                     case .status:
@@ -539,9 +795,16 @@ public final class TessRun {
                                            sink: sink)
                 }
                 results[use.id] = result
+                if refused.note(tool: use.name, input: use.input, round: state.round, failed: result.isError) {
+                    sink(.refused(refused.names))
+                }
+                keepReading(&state)
                 state.doneToolIDs.append(use.id)
                 state.toolResults[use.id] = result.text
                 runs.save(state, now: now())
+            }
+            if handedOver {
+                return .phone("")
             }
             if let failure, uses.isEmpty {
                 return .phone(Self.line(for: failure, onlyDevice: plan.ladder == [.appleOnDevice]))
@@ -562,6 +825,7 @@ public final class TessRun {
                 continue
             }
             if uses.isEmpty {
+                lastWords = assistantContent
                 return state.words.isEmpty ? .phone(Self.noAnswer) : .reply(state.words)
             }
             if state.round == Self.maxRounds {
@@ -570,13 +834,29 @@ public final class TessRun {
             // All tool results go back together in one user message.
             state.messages.append(BrainMessage(.assistant, assistantContent))
             state.messages.append(BrainMessage(.user, uses.map { use in
-                let result = results[use.id] ?? ("Nothing ran.", true)
+                let result = results[use.id] ?? ("Nothing ran", true)
                 return .toolResult(id: use.id, content: result.text, isError: result.isError)
             }))
             state.round += 1
             runs.save(state, now: now())
         }
         return .phone(Self.tooManySteps)
+    }
+
+    /// What the run has read by now, onto its checkpoint: a tool may have brought a page in.
+    private func keepReading(_ state: inout TessRunState) {
+        if let read = reading?.read {
+            state.reading = RunDigest.Reading(read)
+        }
+    }
+
+    /// The titles and steps of recipes whose words came from a web page: a tool result that names one holds a page's
+    /// words (input-hygiene H4).
+    private func webRecipeWords() -> [String] {
+        let book = RecipeBook(store: engine.store, classes: engine.classes)
+        return book.recipes()
+            .filter { !$0.isDeleted && engine.store.value("fromWeb", of: $0) == .bool(true) }
+            .flatMap { [$0.title] + book.steps(of: $0).map(\.text) }
     }
 
     static func claudeModel(for id: BrainID) -> ClaudeBrain.Model? {
@@ -593,7 +873,7 @@ public final class TessRun {
             return cannotThink
         }
         switch outcome {
-        case .refused: return "I can't help with that one."
+        case .refused: return "I can't help with that one"
         case .notAllowed: return cannotThink
         default: return noAnswer
         }
@@ -609,6 +889,8 @@ public final class TessRun {
                  schemas: [String: Data] = [:], onDevice: Bool, budget: inout Int, runID: UUID,
                  sink: (TessRunEvent) -> Void) async -> (text: String, isError: Bool)
     {
+        // He stopped it: what it had changed is already taken back, so nothing may be written after that.
+        guard !Task.isCancelled else { return (Self.notRun, true) }
         let started = ContinuousClock.now
         var result: (text: String, isError: Bool)
         // Only a call this turn was offered can run, whatever name the model returns; and while money stays off
@@ -620,9 +902,12 @@ public final class TessRun {
         let misfit = schemas[name].flatMap { ToolInputCheck.problem(input, schema: $0) }
         switch name {
         case _ where !offered.contains(name) || (deviceOnly && !onDevice):
-            result = ("That isn't a call I can make here.", true)
+            result = ("That isn't a call I can make here", true)
         case _ where misfit != nil:
             result = (misfit ?? "", true)
+        case _ where reading?.runID == runID && reading?.read.allows(name, input: input) == false:
+            // After a page, she may still write rows he keeps or not, but nothing a page said may teach her about him.
+            result = (RunProvenance.refusal, true)
         case TessOpenTool.name:
             // A path (from recall) resolves through the agent's slice; a pack handle needs no index.
             let isPath = ((try? JSONSerialization.jsonObject(with: input)) as? [String: Any])?["handle"]
@@ -636,6 +921,11 @@ public final class TessRun {
             // His past, read only: the node shows what the Door's policy lets it.
             result = TessZoomTool.run(arguments: input, pyramid: pyramid(), policy: door.policy(),
                                       gists: pyramidGists())
+            let args = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
+            if !result.isError, let path = args?["path"] as? String {
+                let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+                zoomed = (runID, trimmed.hasSuffix("/") ? String(trimmed.dropLast()) : trimmed)
+            }
         case Self.askAgent:
             // Tess asks her rooms; each runs as itself, in parallel, and its writes land as ghost rows.
             let answer = await askAgents(input, handles: handles, onDevice: onDevice)
@@ -643,13 +933,16 @@ public final class TessRun {
                 sink(.ghost(ghost))
             }
             result = (answer.text, answer.isError)
+        case Self.handToTess:
+            handedOver = true
+            result = ("Tess has it", false)
         case AgentNotebook.name:
             // Its own notebook only: the scope's folder, the policy's pages.
             result = AgentNotebook(engine: engine, scope: MemoryScope(agent, policy: door.policy()), now: now())
                 .run(arguments: input)
         case _ where TessRecallTools.names.contains(name):
             if name == TessRecallTools.remember, budget <= 0 || (remembersLeft.map { $0 <= 0 } ?? false) {
-                result = (budget <= 0 ? TessTools.capLine : "That's enough for tonight.", true)
+                result = (budget <= 0 ? TessTools.capLine : "That's enough for tonight", true)
                 break
             }
             let answer = TessRecallTools.run(name, arguments: input, index: memoryIndex(for: runID), engine: engine,
@@ -659,7 +952,7 @@ public final class TessRun {
                 remembersLeft = left - answer.ghosts.count
             }
             for ghost in answer.ghosts {
-                sink(.ghost(ghost))
+                made(ghost, sink: sink)
             }
             result = (answer.text, answer.isError)
         case RehearseFlags.tool:
@@ -685,26 +978,31 @@ public final class TessRun {
                 break
             }
             sink(.shell(ShellIntent(call: name, object: object, arguments: strings)))
-            result = ("Shown.", false)
+            result = ("Shown", false)
         case _ where rehearsal?.runID == runID && rehearsal?.slow == true && !ToolPicker.runAtOnce.contains(name):
             // A rehearsal that ran out of time proved nothing: she asks him instead of writing unrehearsed.
             result = (Self.slowRehearsal, true)
         default:
             do {
+                let read = reading.flatMap { $0.runID == runID ? $0.read : nil }
                 let records = try TessTools.run(name, arguments: input, engine: engine, pending: true, now: now(),
-                                                calendar: calendar, budget: budget)
+                                                calendar: calendar, budget: budget,
+                                                fromWeb: read?.hasUntrusted ?? false)
                 budget -= records.count
                 for record in records {
-                    sink(.ghost(record.id))
+                    made(record.id, sink: sink)
                 }
-                result = ("Done: \(records.count) waiting for approval.", false)
+                result = ("Done: \(records.count) waiting for approval", false)
             } catch let answer as TessToolAnswer {
                 result = (answer.line, false)
             } catch let error as TessToolError {
                 result = (error.description, true)
             } catch {
-                result = ("That didn't work.", true)
+                result = ("That didn't work", true)
             }
+        }
+        if reading?.runID == runID {
+            reading?.read.read(toolResult: result.text, pageWords: webRecipeWords())
         }
         await trace.record(TraceSpan(kind: .tool, name: name, at: now(), totalMs: LatencyBench.ms(.now - started),
                                      outcome: result.isError ? "error" : "works", runID: runID))
@@ -718,7 +1016,7 @@ public final class TessRun {
         guard let key = arguments["place"], let place = ElementPlace(rawValue: key),
               let change = LookWords.change(arguments), LookWords.isKnown(change, place: key)
         else {
-            return ("That place has no such look. Use one from its look line.", true)
+            return ("That place has no such look. Use one from its look line", true)
         }
         if tries?.runID == runID, tries?.passed.contains(Self.tryKey(key, change)) == true {
             return nil
@@ -761,7 +1059,13 @@ public final class TessRun {
         }
         let result = current.try(asked.calls, expecting: asked.expecting,
                                  scope: MemoryScope(agent, policy: door.policy()), onDevice: onDevice)
-        if result.failed.contains(where: { if case .overBudget = $0 { true } else { false } }) {
+        if result.failed.contains(where: {
+            if case .overBudget = $0 {
+                true
+            } else {
+                false
+            }
+        }) {
             // Nothing says the change is safe: no more tries, and no write for the rest of the ask.
             rehearsal = (runID, current, true)
             return (Self.slowRehearsal, true)
@@ -833,27 +1137,27 @@ public final class TessRun {
             let records = try TessTools.run(bound.call, arguments: data, engine: engine, pending: true, now: now(),
                                             calendar: calendar)
             for record in records {
-                emit(.ghost(record.id), active)
+                made(record.id) { emit($0, active) }
             }
-            let line = records.compactMap(\.receipt).first ?? records.first?.summary ?? "Done."
+            let line = records.compactMap(\.receipt).first ?? records.first?.summary ?? "Done"
             return (line, false)
         } catch let answer as TessToolAnswer {
             return (answer.line, false)
         } catch let error as TessToolError {
             return (Self.boundFailure(error.description), true)
         } catch {
-            return ("That didn't work.", true)
+            return ("That didn't work", true)
         }
     }
 
     static func shellLine(_ bound: ToolPicker.Bound) -> String {
         switch bound.call {
-        case "goBack": "Back."
-        case "openDoor": bound.arguments["door"].map { "Opening \($0)." } ?? "Opening it."
-        case "showWindow": bound.arguments["window"].map { "\($0)." } ?? "Done."
+        case "goBack": "Back"
+        case "openDoor": bound.arguments["door"].map { "Opening \($0)" } ?? "Opening it"
+        case "showWindow": bound.arguments["window"].map { "\($0)" } ?? "Done"
         case "setLook": lookLine(bound.arguments)
         case "showLooks": "Here are its looks"
-        default: bound.arguments["item"].map { "Opening \($0)." } ?? "Opening it."
+        default: bound.arguments["item"].map { "Opening \($0)" } ?? "Opening it"
         }
     }
 
@@ -869,7 +1173,7 @@ public final class TessRun {
     }
 
     static func boundFailure(_ text: String) -> String {
-        text.isEmpty ? "That didn't work." : "I couldn't do that: \(text)."
+        text.isEmpty ? "That didn't work" : "I couldn't do that: \(text)"
     }
 
     // MARK: Resume
@@ -881,12 +1185,7 @@ public final class TessRun {
     public func resumeInterrupted() async {
         for var state in runs.all(now: now()) where state.status == .running {
             // A run older than ten minutes is not picked up again: the moment has passed.
-            guard now().timeIntervalSince(state.startedAt) <= Self.resumeWindow else {
-                state.status = .dropped
-                runs.save(state, now: now())
-                continue
-            }
-            guard let last = state.messages.last else {
+            guard now().timeIntervalSince(state.startedAt) <= Self.resumeWindow, let last = state.messages.last else {
                 state.status = .dropped
                 runs.save(state, now: now())
                 continue
@@ -937,16 +1236,20 @@ public final class TessRun {
                         return .toolResult(id: id, content: page.text, isError: page.isError)
                     }
                     if name == TessOpenTool.name || name == "query" || name == TessZoomTool.name {
-                        return .toolResult(id: id, content: "The phone was interrupted before this ran.", isError: true)
+                        return .toolResult(id: id, content: "The phone was interrupted before this ran", isError: true)
                     }
                     return .toolResult(
                         id: id,
-                        content: "The phone was interrupted before this ran. Nothing was changed.",
+                        content: "The phone was interrupted before this ran. Nothing was changed",
                         isError: true
                     )
                 }))
                 state.round += 1
             }
+            // The pack is built again below and is not the one she was thinking about (the screen has gone). The API
+            // can
+            // refuse thinking whose context changed, so the run goes on from what was said and done, without it.
+            state.messages = state.messages.compactMap(\.withoutThinking)
             let claudeOn = flagOn() && door.asksClaude()
             let plan = claudeOn ? pickRung(state.askText) : RungPlan.deviceOnly
             let pack = pack(about: about, screen: nil, withTools: claudeOn)

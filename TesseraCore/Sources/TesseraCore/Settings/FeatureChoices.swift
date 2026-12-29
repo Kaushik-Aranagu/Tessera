@@ -34,20 +34,6 @@ public struct FeatureState: Equatable, Sendable {
 
 public enum FeatureChoices {
     public static let all: [FeatureChoice] = [
-        FeatureChoice(
-            id: "homeIs", sentence: "Home is",
-            options: [
-                .init(id: "mosaic", name: "Mosaic",
-                      flags: ["homeMosaic": true, "homeMosaicMoods": true, "homeMosaicMoments": true,
-                              "homeV2": false],
-                      values: [:]),
-                .init(id: "homeV2", name: "Home v2",
-                      flags: ["homeV2": true, "homeMosaic": false, "homeMosaicMoods": false,
-                              "homeMosaicMoments": false],
-                      values: [:]),
-            ],
-            defaultOption: "mosaic"
-        ),
         // The reading layout is folded in: the three turns come with the refit type sizes, Today keeps today's.
         FeatureChoice(
             id: "pagesTurnBy", sentence: "Pages turn by",

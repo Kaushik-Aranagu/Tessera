@@ -255,14 +255,14 @@ public final class ClaudeHomeDone {
                   "model": Self.model, "max_tokens": Self.maxTokens, "system": Self.instructions,
                   "tools": [[
                       "name": "proposeLines",
-                      "description": "The context line and the SO FAR detail for each Home item.",
+                      "description": "The context line and the SO FAR detail for each Home item",
                       "strict": true, "input_schema": schema,
                   ]],
                   // Sonnet 5.5 refuses a forced tool (scripts/ai/home_lines_eval.py:637-640); a reply with no tool
                   // lands as C1 and keeps the rules line.
                   "tool_choice": ["type": "auto"],
                   "messages": [["role": "user", "content": facts]],
-              ] as [String: Any]) else { throw ClaudeTessModel.Failure.other }
+              ] as [String: Any], options: [.sortedKeys]) else { throw ClaudeTessModel.Failure.other }
         http.httpBody = body
         let data: Data
         let response: URLResponse

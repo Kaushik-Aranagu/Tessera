@@ -102,8 +102,18 @@ struct TessRunTests {
 
     @Test func twoReadsReturnInOneToolResultMessage() async throws {
         let haiku = ScriptedBrain(.haiku, rounds: [
-            [use("t1", "query", #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#),
-             use("t2", "query", #"{"from":["notes"],"during":{"range":"today","field":null},"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#)],
+            [
+                use(
+                    "t1",
+                    "query",
+                    #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+                ),
+                use(
+                    "t2",
+                    "query",
+                    #"{"from":["notes"],"during":{"range":"today","field":null},"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+                ),
+            ],
             [.text("Two answers.")],
         ])
         let r = try rig([.haiku: haiku])
@@ -120,6 +130,55 @@ struct TessRunTests {
         }
         #expect(lastMessage.role == .user && results == ["t1", "t2"])
         #expect(haiku.streamCount == 2)
+    }
+
+    /// The API ties her thinking to everything before it: what one round sent, the next must send unchanged.
+    @Test func aToolRoundSendsWhatWasSentBeforeUnchanged() async throws {
+        let read = #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+        let haiku = ScriptedBrain(.haiku, rounds: [
+            [use("t1", "query", read)], [use("t2", "query", read)], [.text("None.")],
+        ])
+        let r = try rig([.haiku: haiku])
+        _ = await collect(r.run.ask("how many tasks", screen: "Tasks"))
+        let sent = haiku.requestsSeen
+        #expect(sent.count == 3)
+        let first = Door.requestText(sent[0])
+        #expect(first.contains { $0.contains("On screen: Tasks") })
+        for (earlier, later) in zip(sent, sent.dropFirst()) {
+            #expect(Array(later.messages.prefix(earlier.messages.count)) == earlier.messages)
+            #expect(later.system == earlier.system && later.tools == earlier.tools)
+        }
+    }
+
+    @Test func aResumedRunLeavesOutTheThinkingItsNewPackWouldBreak() async throws {
+        let haiku = ScriptedBrain(.haiku, rounds: [[.text("Three.")]])
+        let r = try rig([.haiku: haiku])
+        let thinking = Data(#"{"type":"thinking","thinking":"","signature":"abc"}"#.utf8)
+        let call = Data(#"{"type":"tool_use","id":"r1","name":"query","input":{}}"#.utf8)
+        var state = TessRunState(startedAt: .now, askText: "how many tasks", aboutIDs: [], messages: [
+            BrainMessage(.user, text: "how many tasks"),
+            BrainMessage(.assistant, [.raw(thinking), .raw(call)]),
+            BrainMessage(.user, [.toolResult(id: "r1", content: "3 tasks.", isError: false)]),
+        ])
+        state.doneToolIDs = ["r1"]
+        TessRunStore(url: r.url).save(state)
+        await r.run.resumeInterrupted()
+        let sent = try #require(haiku.requestsSeen.first)
+        #expect(sent.messages.count == 3 && sent.messages[1].content == [.raw(call)])
+        #expect(sent.messages[2].content == [.toolResult(id: "r1", content: "3 tasks.", isError: false)])
+    }
+
+    /// He told her his weight, then asks about it: the earlier line reaches Claude whole.
+    @Test func whatHeSaidAboutHisBodyGoesWithTheNextAsk() async throws {
+        let haiku = ScriptedBrain(.haiku, rounds: [[.text("82 kg.")]])
+        let r = try rig([.haiku: haiku])
+        _ = r.conversation.append(role: .user, text: "I weighed 82 kg this morning")
+        // This suite runs the old walls; his Oct 27 rule is what this test is about.
+        await ClaudeSees.$everything.withValue(true) {
+            _ = await collect(r.run.ask("how many sets today"))
+        }
+        let sent = try #require(haiku.requestsSeen.first)
+        #expect(sent.messages.first == BrainMessage(.user, text: "I weighed 82 kg this morning"))
     }
 
     @Test func twoWritesRunInOrderAndEachLeavesAGhost() async throws {
@@ -202,7 +261,11 @@ struct TessRunTests {
     }
 
     @Test func anEleventhRoundIsNeverSentAndThePhoneLineComesBack() async throws {
-        let call = [use("t", "query", #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#)]
+        let call = [use(
+            "t",
+            "query",
+            #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+        )]
         let haiku = ScriptedBrain(.haiku, rounds: Array(repeating: call, count: 12) + [[.text("never")]])
         let r = try rig([.haiku: haiku])
         let events = await collect(r.run.ask("keep looking"))
@@ -237,7 +300,14 @@ struct TessRunTests {
         let use = Data(#"{"type":"tool_use","id":"t1","name":"query","input":{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}}"#
             .utf8)
         let haiku = ScriptedBrain(.haiku, rounds: [
-            [.assistant([thinking, use]), self.use("t1", "query", #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#)],
+            [
+                .assistant([thinking, use]),
+                self.use(
+                    "t1",
+                    "query",
+                    #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+                ),
+            ],
             [.text("Three.")],
         ])
         let r = try rig([.haiku: haiku])
@@ -286,7 +356,8 @@ struct TessRunTests {
     @Test func aRunOlderThanTenMinutesIsDroppedNotResumed() async throws {
         let haiku = ScriptedBrain(.haiku, rounds: [[.text("never")]])
         let r = try rig([.haiku: haiku])
-        let input = Data(#"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#.utf8)
+        let input = Data(#"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+            .utf8)
         var state = TessRunState(startedAt: Date().addingTimeInterval(-11 * 60), askText: "how many", aboutIDs: [],
                                  messages: [BrainMessage(.user, text: "how many"),
                                             BrainMessage(
@@ -361,7 +432,8 @@ struct TessRunTests {
         let haiku = ScriptedBrain(.haiku, rounds: [[.text("Sorry about that.")]])
         let r = try rig([.haiku: haiku])
         let write = Data(#"{"title":"Call mom","startsAt":null,"about":[]}"#.utf8)
-        let read = Data(#"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#.utf8)
+        let read = Data(#"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+            .utf8)
         var state = TessRunState(startedAt: .now, askText: "do it", aboutIDs: [], messages: [
             BrainMessage(.user, text: "do it"),
             BrainMessage(.assistant, [.toolUse(id: "r1", name: "query", input: read),
@@ -401,7 +473,11 @@ struct TessRunTests {
 
     @Test func everySpanOfARunCarriesItsRunIDAndNoSpanHoldsTheAsk() async throws {
         let haiku = ScriptedBrain(.haiku, rounds: [
-            [use("t1", "query", #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#)], [.text("Fine.")],
+            [use(
+                "t1",
+                "query",
+                #"{"from":["tasks"],"during":null,"where":[],"group":null,"agg":{"kind":"count","field":null},"sort":null,"limit":null}"#
+            )], [.text("Fine.")],
         ])
         let r = try rig([.haiku: haiku])
         let secret = "zebra-lantern-question"
@@ -430,9 +506,10 @@ struct TessRunTests {
         let second = r.run.ask("something else entirely")
         let events = await collect(second)
         #expect(events.last == .finished("first") || events.last == .finished("second"))
-        // The cancelled run's streams end without a terminal event.
+        // Whoever waits on the old one hears that it wasn't finished.
         let old = await collect(first), alsoOld = await collect(joined)
-        #expect(!old.contains { $0.isTerminal } && !alsoOld.contains { $0.isTerminal })
+        let line = "Didn't finish “how many tasks”, say it again if you still want it"
+        #expect(old.last == .failed(line) && alsoOld.last == .failed(line) && old.contains(.replaced))
     }
 
     // MARK: Gates

@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 
@@ -596,6 +597,10 @@ enum Theme {
         static let house = Animation.spring(Spring(duration: 0.42, bounce: 0.12))
         /// A list snapping to a row under the finger (sheet 220): about 0.35 s, no overshoot.
         static let firm = Animation.spring(Spring(duration: 0.35, bounce: 0))
+        /// A form switch (sheets 292, 293): a shared name travels from its place in one form to its place in the next.
+        static let travel = Animation.smooth(duration: 0.52)
+        /// What does not travel (values, second lines, joiners) fades in over 260 ms while the names move.
+        static let fadeIn = Animation.easeOut(duration: 0.26)
         /// Direct manipulation: drags, swipes, toggles under the finger.
         static let snappy = Animation.snappy(duration: 0.25)
         /// Ink drying: the colour of a moment fading back to rest, 1.1 s on the house curve after 0.4 s. Nil under
@@ -625,16 +630,41 @@ extension Color {
     }
 
     init(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) {
-        self.init(uiColor: UIColor { traits in
-            let isDark = traits.userInterfaceStyle == .dark
-            let hex = isDark ? dark : light
-            return UIColor(
-                red: CGFloat((hex >> 16) & 0xFF) / 255,
-                green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255,
-                alpha: isDark ? darkAlpha : lightAlpha
-            )
-        })
+        self.init(uiColor: DynamicColors.color(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha))
+    }
+}
+
+/// One `UIColor` for each pair of hexes. Two dynamic colors made separately are never equal, even from the same hexes,
+/// so
+/// a computed theme color read twice looked like a change: a screen that reads one inside `RoomContent.screen` made the
+/// shell redraw without end. With one instance a pair, the same hexes always compare equal.
+private enum DynamicColors {
+    private struct Key: Hashable {
+        let light: UInt32, dark: UInt32
+        let lightAlpha: CGFloat, darkAlpha: CGFloat
+    }
+
+    private static let made = OSAllocatedUnfairLock<[Key: UIColor]>(uncheckedState: [:])
+
+    static func color(light: UInt32, dark: UInt32, lightAlpha: CGFloat, darkAlpha: CGFloat) -> UIColor {
+        let key = Key(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha)
+        return made.withLockUnchecked { colors in
+            if let color = colors[key] {
+                return color
+            }
+            let color = UIColor { traits in
+                let isDark = traits.userInterfaceStyle == .dark
+                let hex = isDark ? dark : light
+                return UIColor(
+                    red: CGFloat((hex >> 16) & 0xFF) / 255,
+                    green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255,
+                    alpha: isDark ? darkAlpha : lightAlpha
+                )
+            }
+            colors[key] = color
+            return color
+        }
     }
 }
 

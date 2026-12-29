@@ -15,7 +15,7 @@ public extension ObjectStore {
     /// An in-memory copy of this store that nothing observes and nothing writes back from (`TesseraContext.fork`).
     @MainActor
     func fork() throws -> ObjectStore {
-        ObjectStore(context: try context.fork())
+        try ObjectStore(context: context.fork())
     }
 
     /// Seeds the built-in classes, the exercise library and the starter plan if needed. Call once at launch.
@@ -81,13 +81,43 @@ public extension ObjectStore {
         return classDef
     }
 
-    /// Removes a user class nothing uses yet (undo of a new subclass). False for a built-in class, or one with
-    /// subclasses or objects.
+    /// Whether a user class can go: not built in, no subclasses, nothing pointing at it, and no objects but
+    /// already deleted ones that `canMove` says can find their way back.
+    internal func canDeleteClass(_ classDef: ClassDef, canMove: ([ObjectRecord]) -> Bool = \.isEmpty) -> Bool {
+        let objects = Array(classDef.objects ?? [])
+        return classDef.systemKey == nil && (classDef.subclasses ?? []).isEmpty
+            && (classDef.incomingLinks ?? []).isEmpty && objects.allSatisfy(\.isDeleted) && canMove(objects)
+    }
+
+    /// Removes a user class nothing uses yet (undo of a new subclass). False when it can't go. Its deleted objects
+    /// move up to the parent class, so what they hold stays behind the parent's privacy rules.
     @discardableResult
-    func deleteClass(_ classDef: ClassDef) -> Bool {
-        guard classDef.systemKey == nil, (classDef.subclasses ?? []).isEmpty, (classDef.objects ?? []).isEmpty,
-              (classDef.incomingLinks ?? []).isEmpty else { return false }
+    internal func deleteClass(_ classDef: ClassDef, canMove: ([ObjectRecord]) -> Bool = \.isEmpty) -> Bool {
+        guard canDeleteClass(classDef, canMove: canMove) else { return false }
+        for object in Array(classDef.objects ?? []) {
+            object.classDef = classDef.parent
+        }
         context.delete(classDef)
+        invalidateCaches()
+        return true
+    }
+
+    internal func addField(_ field: FieldDef, to classDef: ClassDef) {
+        field.owner = classDef
+        context.insert(field)
+        invalidateCaches()
+    }
+
+    /// Removes a field from a user class. False when a live object holds a value or link in it, or a subclass
+    /// changes its default.
+    internal func deleteField(_ field: FieldDef) -> Bool {
+        guard let owner = field.owner, owner.systemKey == nil,
+              !context.all(FieldDef.self).contains(where: { $0.overridesFieldID == field.id }),
+              !objects(of: owner).contains(where: {
+                  $0.values[field.id] != nil || !ownLinkTargets(fieldID: field.id, of: $0).isEmpty
+              })
+        else { return false }
+        context.delete(field)
         invalidateCaches()
         return true
     }

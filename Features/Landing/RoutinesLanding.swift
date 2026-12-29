@@ -360,11 +360,16 @@ enum RoutinesStarter {
             if running.routineID == item.id {
                 pickUp(model: model)
             } else {
-                TessVoice.shared.say("\(running.name) is running.")
+                TessVoice.shared.say("\(running.name) is running")
             }
             return false
         }
-        guard model.session == nil, model.canStart(item.record),
+        // A routine with no exercises has nothing to run: it is tended for today.
+        guard model.canStart(item.record) else {
+            WatchActions.water(item.id, name: item.name, model: model)
+            return false
+        }
+        guard model.session == nil,
               let result = try? model.engine.perform(StartRoutine(routine: item.id, time: AppClock.now), by: .user)
         else { return false }
         let workout = result.output
@@ -377,7 +382,7 @@ enum RoutinesStarter {
                 Task { @MainActor in TessVoice.shared.say(Receipt.takenBack(name)) }
             } else if model.session?.workout.id == workout.id {
                 // A set is logged (or the undo would not fully apply): the run stays.
-                Task { @MainActor in TessVoice.shared.say("\(name) has a set in, so it stays.") }
+                Task { @MainActor in TessVoice.shared.say("\(name) has a set in, so it stays") }
             }
         })
         return true
@@ -428,9 +433,11 @@ struct RoutineDetailSheet: View {
                     .accessibilityAddTraits(.isHeader)
                 if let usual = item.usual {
                     Text("Usually starts \(RoutinesLandingWords.clock(usual.startMinuteOfDay))")
-                    Text("Usually \(HouseTime.minutes(usual.lengthMinutes))")
+                    if let length = usual.lengthMinutes {
+                        Text("Usually \(HouseTime.minutes(length))")
+                    }
                 } else {
-                    Text("Usual start and length show after 7 runs.")
+                    Text("Usual start and length show after 7 runs")
                         .foregroundStyle(Theme.Colors.inkSecondary)
                 }
                 if !item.isPrivate {

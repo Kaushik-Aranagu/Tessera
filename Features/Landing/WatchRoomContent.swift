@@ -1,0 +1,489 @@
+import SwiftUI
+import TesseraCore
+
+/// The Watch (Routines) as content for the standing shell (sheet 283 v5): level 0 is the landing, the same content as
+/// `RoutinesWoodlandLandingPage` (both read `Facts`, the one source); level 1 is a grove's door page, the Door title
+/// and a Page of its routines. The woodland is a scene keystone ("watch.woods") the host draws, so it is untouched
+/// when a door opens. Private routines read "Private routine" everywhere. Pure: no views, no store reads.
+struct WatchRoomContent: RoomContent {
+    static let room = "watch"
+    static let accent = Color(light: 0x8E4A78, dark: 0xD59AC4)
+    /// Wine, for a thirsty tree (241 "needs care"): 9A2541 / EE8E9C.
+    static let wine = Color(light: 0x9A2541, dark: 0xEE8E9C)
+
+    /// Everything the Watch says, read once from the store; the scaffold landing and the shell both use it.
+    struct Begin: Equatable {
+        let id: UUID
+        let name: String
+    }
+
+    struct Facts: Equatable {
+        var woodland = RoutinesWoodlandFacts(trees: [])
+        var entries: [WatchWords.Entry] = []
+        var doors: [DialDoor] = []
+        var widget: [WidgetItem] = []
+        /// What the pages say about each routine.
+        var items: [WatchPages.Item] = []
+        /// Each door's ranked page.
+        var pages: [String: WatchPages.Door] = [:]
+        var paused = false
+        var now = Date.now
+        /// The tree named in the caption (the host's first tap); nil at rest.
+        var selected: UUID?
+        /// The routine Begin starts (sheet 329): the named tree's if it has steps, else the first that has. Nil when
+        /// none has steps or Routine mode is off.
+        var begin: Begin?
+
+        var trees: [WoodlandTree] {
+            woodland.trees
+        }
+
+        /// The order each door's rows stand in now.
+        var rowOrder: [String: [UUID]] {
+            pages.mapValues { $0.rows.compactMap { UUID(uuidString: $0.id) } }
+        }
+
+        /// The routine Begin starts: the named tree's if it has steps, else the first that does.
+        @MainActor
+        static func beginTarget(model: AppModel, trees: [WoodlandTree], selected: UUID?) -> Begin? {
+            let book = RoutineSteps(store: model.store, classes: model.classes)
+            let ordered = trees.filter { $0.id == selected } + trees.filter { $0.id != selected }
+            for tree in ordered {
+                guard !tree.isPrivate, let routine = model.store.object(id: tree.id),
+                      !book.steps(of: routine).isEmpty else { continue }
+                return Begin(id: tree.id, name: tree.name)
+            }
+            return nil
+        }
+
+        /// The two needs lines for one part of the day.
+        func needs(_ time: WatchTime) -> [String] {
+            WatchWords.needs(time, entries)
+        }
+
+        /// The caption: the tapped tree's name and state, else how to touch the woodland.
+        var caption: [String] {
+            trees.first { $0.id == selected }.map { RoutinesWoodlandFacts.caption(for: $0, selected: true) }
+                ?? WatchWords.restCaption(hasTrees: !trees.isEmpty)
+        }
+
+        /// What the foot's Water waters (the named tree, the thirstiest, the first due).
+        var waterTarget: WoodlandTree? {
+            WatchWords.waterTarget(woodland, selected: selected)
+        }
+
+        /// The foot as data (283 v3): Plant a routine; across, Water the target and Pause (or Resume) today.
+        var steps: [ShellStep] {
+            var steps = [ShellStep(id: "plant", verb: "Plant", object: "a routine")]
+            if let begin {
+                steps.append(ShellStep(id: "begin", verb: "Begin", object: begin.name, hold: true))
+            }
+            if let target = waterTarget {
+                steps.append(ShellStep(id: "water", verb: "Water", object: target.name))
+            }
+            steps.append(ShellStep(id: "pause", verb: paused ? "Resume" : "Pause", object: "today"))
+            return steps
+        }
+
+        /// What the pages say about each routine, read once.
+        @MainActor
+        static func items(_ woodland: RoutinesWoodlandFacts, front: RoutinesFront, model: AppModel,
+                          now: Date) -> [WatchPages.Item]
+        {
+            let book = RestBook(store: model.store, classes: model.classes)
+            return front.items.map { item in
+                let tree = woodland.trees.first { $0.id == item.id }
+                let pause = book.pause(of: item.id, on: now)
+                return WatchPages.Item(
+                    id: item.id, name: item.name, isPrivate: item.isPrivate,
+                    grove: model.store.value("grove", of: item.record)?.stringValue ?? "body",
+                    daily: item.daily, weekdays: item.weekdays, minute: item.usual?.startMinuteOfDay,
+                    length: item.usual?.lengthMinutes,
+                    lastRun: item.lastRun, doneAt: item.doneAt,
+                    dueToday: tree?.dueToday ?? false,
+                    thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
+                    pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now },
+                    days: item.runDays, stage: tree?.stageWords ?? ""
+                )
+            }
+        }
+
+        /// The dial's doors in their meaning colours: Across the lake slate, the groves plum.
+        static func doors(_ woodland: RoutinesWoodlandFacts, scheme: ColorScheme) -> [DialDoor] {
+            let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
+            return woodland.doors.filter { WatchPages.doorIDs.contains($0.id) }.map { door in
+                let color: Color = switch door.id {
+                case "lake": slate
+                default: WatchRoomContent.accent
+                }
+                return DialDoor(id: door.id, name: door.name, count: door.count > 0 ? "\(door.count)" : nil,
+                                color: color, lines: door.lines)
+            }
+        }
+
+        /// The Watch's facts from the store (the same reads the scaffold landing made).
+        @MainActor
+        static func load(model: AppModel, scheme: ColorScheme, selected: UUID? = nil,
+                         held: [String: [UUID]] = [:]) -> Self
+        {
+            let now = AppClock.now
+            let front = RoutinesFront(model: model, now: now)
+            let today = TesseraDay().today(now)
+            let woodland = RoutinesWoodlandFacts(front: front, notNow: RoutinesNotNow.ids(on: today))
+            var facts = Self()
+            facts.woodland = woodland
+            facts.doors = doors(woodland, scheme: scheme)
+            let items = items(woodland, front: front, model: model, now: now)
+            facts.items = items
+            let landing = WatchPages.landing(items, accent: WatchRoomContent.accent, wine: WatchRoomContent.wine)
+            facts.entries = landing.entries
+            facts.widget = landing.widget.isEmpty ? WatchWords.widget(woodland, wine: WatchRoomContent.wine)
+                : landing.widget
+            facts.doors = facts.doors.map { door in
+                guard door.id == "today" else { return door }
+                var door = door
+                door.count = landing.count > 0 ? "\(landing.count)" : nil
+                door.lines = landing.lines
+                return door
+            }
+            facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
+                ($0, WatchPages.page($0, items: items, now: now, held: held[$0] ?? []))
+            })
+            facts.paused = WatchPause.isPaused(on: today)
+            facts.now = now
+            facts.selected = selected
+            facts.begin = Tier1b
+                .routineModeIsOn ? beginTarget(model: model, trees: woodland.trees, selected: selected) : nil
+            return facts
+        }
+    }
+
+    let facts: Facts
+
+    func screen(for route: ShellRoute, state: RoomState) -> Screen {
+        switch route.level {
+        case 0: landing(state)
+        case 1: door(route.door ?? "today")
+        default: item(route.item ?? "", in: route.door ?? "today")
+        }
+    }
+
+    // MARK: Level 0
+
+    private func landing(_ state: RoomState) -> Screen {
+        let time = WatchTime(rawValue: state.switcherIndex) ?? .evening
+        let widget = facts.widget
+        let item = widget.indices.contains(state.widgetIndex) ? widget[state.widgetIndex] : widget.first
+        let doors = facts.doors
+        let focused = doors.isEmpty ? nil : doors[((state.dialFocus % doors.count) + doors.count) % doors.count]
+        return Screen(layout: .landing, slots: [
+            .title: title,
+            .navWord: SlotContent(id: "watch.nav.bridge", kind: .text, payload: .navWord("Bridge")),
+            .switcher: SlotContent(id: "watch.switcher", kind: .switcher,
+                                   payload: .switcher(across: WatchTime.allCases.map(\.word), vertical: [])),
+            .needs: SlotContent(id: ContentID("watch.needs.\(time.rawValue)"), kind: .text,
+                                payload: .lines(facts.needs(time))),
+            .keystone: keystone,
+            .caption: caption,
+            .widget: widget.isEmpty ? nil : SlotContent(id: "watch.widget", kind: .widget, payload: .widget(widget)),
+            .glyph: item.map { SlotContent(id: ContentID("watch.glyph.\($0.id)"), kind: .glyph,
+                                           payload: .glyph($0, color: $0.bigColor ?? Self.accent)) },
+            .dial: doors.isEmpty ? nil : SlotContent(id: "watch.dial", kind: .dial, payload: .dial(doors)),
+            .doorSummary: focused.flatMap { door in
+                door.label == nil && door.lines.isEmpty ? nil
+                    : SlotContent(id: ContentID("watch.summary.\(door.id)"), kind: .summary, payload: .summary(door))
+            },
+            .actionWord: action,
+            .tess: nil,
+        ])
+    }
+
+    // MARK: Level 1
+
+    private func door(_ id: String) -> Screen {
+        let doors = facts.doors
+        let index = doors.firstIndex { $0.id == id }
+        let door = index.map { doors[$0] }
+        let page = facts.pages[id]
+        let name = door?.name ?? "Today"
+        let color = door?.color ?? Self.accent
+        func neighbour(_ step: Int) -> ShellRoute? {
+            guard let index, doors.count > 1 else { return nil }
+            return .door(Self.room, doors[(index + step + doors.count) % doors.count].id)
+        }
+        let title = PageTitle(name: name, line: page?.line ?? "Nothing planted here yet",
+                              previous: neighbour(-1), next: neighbour(1))
+        return Screen(layout: .door, slots: [
+            .title: self.title,
+            .navWord: SlotContent(id: "watch.nav.doors", kind: .text, payload: .navWord("Doors")),
+            .doorTitle: SlotContent(id: ContentID("watch.door.\(id).title"), kind: .text, payload: .pageTitle(title)),
+            .keystone: keystone,
+            .caption: doorCaption(id),
+            .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .rows,
+                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
+                                                               empty: "Nothing planted here yet", swipes: true))),
+            .actionWord: doorAction(id, name),
+            .tess: nil,
+        ])
+    }
+
+    // MARK: Level 2
+
+    private func item(_ itemID: String, in id: String) -> Screen {
+        let rows = facts.pages[id]?.rows ?? []
+        let item = facts.items.first { $0.id.uuidString == itemID }
+        let index = rows.firstIndex { $0.id == itemID }
+        func neighbour(_ step: Int) -> ShellRoute? {
+            guard let index else { return nil }
+            var next = index
+            for _ in rows {
+                next = (next + step + rows.count) % rows.count
+                // A private routine has no page of its own here.
+                if !rows[next].isPrivate {
+                    break
+                }
+            }
+            return next == index ? nil : .item(Self.room, id, rows[next].id)
+        }
+        let title = PageTitle(name: item?.name ?? "Nothing here", line: item.map(WatchPages.place) ?? "",
+                              previous: neighbour(-1), next: neighbour(1), isItem: true)
+        let doorName = facts.doors.first { $0.id == id }?.name ?? "Today"
+        let data = item.map {
+            WatchPages.itemPage($0, accent: Self.accent, now: facts.now)
+        }
+        return Screen(layout: .door, slots: [
+            .title: self.title,
+            .navWord: SlotContent(id: "watch.nav.door", kind: .text, payload: .navWord(doorName)),
+            .doorTitle: SlotContent(id: ContentID("watch.item.\(itemID).title"), kind: .text,
+                                    payload: .pageTitle(title)),
+            .keystone: keystone,
+            .caption: doorCaption(id),
+            .page: data.map {
+                SlotContent(id: ContentID("watch.item.\(itemID).page"), kind: .rows, payload: .item($0))
+            },
+            .actionWord: item.map {
+                SlotContent(id: "watch.action", kind: .action,
+                            payload: .action(WatchPages.steps($0), accent: Self.accent))
+            },
+            .tess: nil,
+        ])
+    }
+
+    /// A tapped tree still names itself in the caption, then the door's own words come back.
+    private func doorCaption(_ id: String) -> SlotContent {
+        guard facts.selected == nil else { return caption }
+        return SlotContent(id: ContentID("watch.caption.door.\(id)"), kind: .text,
+                           payload: .lines([WatchPages.caption(id)]))
+    }
+
+    private func doorAction(_ id: String, _ name: String) -> SlotContent {
+        let steps = [ShellStep(id: "plant", verb: "Plant", object: WatchPages.planted(id)),
+                     ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
+        return SlotContent(id: "watch.action", kind: .action, payload: .action(steps, accent: Self.accent))
+    }
+
+    // MARK: Shared by both levels (same ids: the woodland, title, caption and foot are not touched)
+
+    private var title: SlotContent {
+        SlotContent(id: "watch.title", kind: .text, payload: .title("Watch", accent: Self.accent))
+    }
+
+    private var keystone: SlotContent {
+        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your woodland"))
+    }
+
+    /// The caption's id follows the tapped tree, so naming a tree plays the caption's own move.
+    private var caption: SlotContent {
+        SlotContent(id: ContentID("watch.caption.\(facts.selected?.uuidString ?? "rest")"), kind: .text,
+                    payload: .lines(facts.caption))
+    }
+
+    private var action: SlotContent {
+        SlotContent(id: "watch.action", kind: .action, payload: .action(facts.steps, accent: Self.accent))
+    }
+}
+
+/// The Watch's foot actions, shared by the scaffold landing and the shell host. Water tends the routine for today;
+/// Pause is a day marker on this phone only.
+@MainActor
+enum WatchActions {
+    /// "Plant" plants a routine with its rhythm and grove, outside the training plan; returns the new routine's id.
+    static func plant(_ draft: String, door: String? = nil, model: AppModel) -> UUID? {
+        let title = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return nil }
+        if looksLikeClaudeKey(title) {
+            TessVoice.shared.say(claudeKeyLine)
+            return nil
+        }
+        // A grove door plants into that grove, Across the lake plants weekly; elsewhere the name picks the grove.
+        let grove = door.flatMap { ["body", "mind", "home"].contains($0) ? $0 : nil }
+        let plant = PlantRoutine(name: title, cadence: door == "lake" ? "week" : nil, grove: grove)
+        guard let made = try? model.engine.perform(plant, by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return nil
+        }
+        model.touch()
+        TessVoice.shared.say(plant.receipt(in: model.store, output: made.output) ?? "Planted",
+                             undo: made.record, holds: .seconds(10))
+        return made.output.id
+    }
+
+    /// Water: the routine is done for today, once, with a 10 s Undo. A second time changes nothing and says so.
+    static func water(_ id: UUID, name: String, model: AppModel) {
+        guard let result = try? model.engine.perform(TendRoutine(routine: id, at: AppClock.now), by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        guard result.output else {
+            TessVoice.shared.say("\(name) is done for today")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say("\(name), watered", undo: result.record, holds: .seconds(10))
+    }
+
+    /// Pause (or resume) today, on this phone only, with a take-back.
+    static func togglePause(model: AppModel) {
+        let day = TesseraDay().today(AppClock.now)
+        let was = WatchPause.isPaused(on: day)
+        WatchPause.set(!was, on: day)
+        model.touch()
+        TessVoice.shared.say(was ? "Watch back on for today" : "Watch paused for today. Nothing is marked missed",
+                             takeBack: { [model] in
+                                 WatchPause.set(was, on: day)
+                                 model.touch()
+                             })
+    }
+
+    /// The woodland's hour, for its light.
+    static func hour(_ now: Date) -> Double {
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: now)
+        return Double(parts.hour ?? 12) + Double(parts.minute ?? 0) / 60
+    }
+}
+
+/// The Watch opened through the standing shell (`-shellRoom watch` on the simulator). The woodland is drawn through
+/// `shellScene`; a first tap on a tree names it in the caption, a second opens it; holding waters it. Doors push their
+/// grove's page, back pops (restoring every place).
+struct WatchShellHost: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var navigator = ShellNavigator(root: .landing(WatchRoomContent.room))
+    @State private var selected: UUID?
+    @State private var waterRequest: WoodlandWaterRequest?
+    @State private var opened: Opened?
+    @State private var planting = false
+    @State private var draft = ""
+    @State private var handOver = WatchHandOver.Moment(kind: .bird, at: Date())
+    @State private var routineCover: Opened?
+    /// The open door's rows stay put until he opens a door again.
+    @State private var held: [String: [UUID]] = [:]
+
+    private struct Opened: Identifiable {
+        let id: UUID
+    }
+
+    var body: some View {
+        let _ = model.revision
+        let facts = WatchRoomContent.Facts.load(model: model, scheme: scheme, selected: selected, held: held)
+        ShellView(room: WatchRoomContent(facts: facts), navigator: navigator, accent: WatchRoomContent.accent,
+                  act: { handle($0, facts) })
+            .environment(\.shellScene) { _ in AnyView(woods(facts)) }
+            // The woods span the phone (402 pt) in the shell too, as on the scaffold page.
+            .environment(\.keystoneBleeds, true)
+            .environment(\.doorSummaryStyle, .grow)
+            .environment(\.shellGlyphRoom, .watch)
+            .overlay { WatchHandOver(moment: handOver) }
+            .onAppear {
+                navigator.state.switcherIndex = WatchTime.current(AppClock.now).rawValue
+                handOver = .init(kind: .bird, at: Date())
+            }
+            .onChange(of: navigator.state.widgetIndex) { _, index in
+                handOver = .init(kind: index == 0 ? .bird : .petals, at: Date())
+            }
+            // The object page covers the room: the woods wait while it is up.
+            .liveScope(opened == nil && routineCover == nil)
+            .fullScreenCover(item: $routineCover) { RoutineModePage(routineID: $0.id) }
+            .sheet(item: $opened) { item in
+                NavigationStack { ObjectPage(route: .object(item.id)) }
+            }
+            .alert("Plant a routine", isPresented: $planting) {
+                TextField("Name", text: $draft)
+                Button("Plant") {
+                    if let id = WatchActions.plant(draft, model: model) {
+                        opened = Opened(id: id)
+                    }
+                    draft = ""
+                }
+                Button("Cancel", role: .cancel) {}
+            }
+        #if DEBUG
+            .task { await walkForStills() }
+        #endif
+    }
+
+    private func woods(_ facts: WatchRoomContent.Facts) -> some View {
+        RoutinesWoodlandScene(trees: facts.trees, selected: selected, hour: WatchActions.hour(facts.now), tap: { id in
+            if selected == id {
+                opened = Opened(id: id)
+            } else {
+                withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) { selected = id }
+            }
+        }, water: { id in
+            WatchActions.water(id, name: facts.trees.first { $0.id == id }?.name ?? "It", model: model)
+        }, waterRequest: waterRequest)
+            .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height)
+    }
+
+    #if DEBUG
+        /// `-shellDoor today` (simulator only, LaunchFlags): opens that grove 2 s after launch; `-shellBack` comes
+        /// back.
+        private func walkForStills() async {
+            guard let door = LaunchFlags.value(after: "-shellDoor") else { return }
+            try? await Task.sleep(for: .seconds(2))
+            navigator.push(.door(WatchRoomContent.room, door))
+            guard LaunchFlags.has("-shellBack") else { return }
+            try? await Task.sleep(for: .seconds(3))
+            navigator.pop()
+        }
+    #endif
+
+    private func handle(_ intent: ShellIntent, _ facts: WatchRoomContent.Facts) {
+        if case .openDoor = intent {
+            held = [:]
+        } else if held.isEmpty, navigator.route.level > 0 {
+            held = facts.rowOrder
+        }
+        switch intent {
+        case .done, .notNow:
+            break
+        case .back:
+            navigator.pop()
+        case let .openDoor(id):
+            navigator.push(.door(WatchRoomContent.room, id))
+        case let .openItem(id):
+            if id.hasPrefix("swiped:"), let uuid = UUID(uuidString: String(id.dropFirst("swiped:".count))) {
+                WatchActions.water(uuid, name: facts.trees.first { $0.id == uuid }?.name ?? "It", model: model)
+            } else if let uuid = UUID(uuidString: id) {
+                opened = Opened(id: uuid)
+            } else {
+                navigator.push(.door(WatchRoomContent.room, "today"))
+            }
+        case .action("water"):
+            if let target = facts.waterTarget {
+                waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
+                WatchActions.water(target.id, name: target.name, model: model)
+            }
+        case .action("begin"):
+            if let begin = facts.begin {
+                routineCover = Opened(id: begin.id)
+            }
+        case .action("pause"):
+            WatchActions.togglePause(model: model)
+        case .action:
+            draft = ""
+            planting = true
+        }
+    }
+}

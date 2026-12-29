@@ -35,6 +35,58 @@ struct MemoryPyramidTests {
             == Double(world.workouts.filter { !$0.isDeleted && !$0.isPrivate }.reduce(0) { $0 + $1.sets.count }))
     }
 
+    /// The routine and recipe a month came back to, counted from the world itself.
+    @Test(arguments: [DoorPolicy.lab, .strict])
+    func aMonthNamesWhatWasDoneMost(policy: DoorPolicy) {
+        let pyramid = build()
+        var named = 0
+        for node in pyramid.nodes.values where node.level == .month {
+            let parts = node.path.split(separator: "/").compactMap { Int($0) }
+            func isIn(_ date: Date) -> Bool {
+                calendar.component(.year, from: date) == parts[0] && calendar.component(.month, from: date) == parts[1]
+            }
+            let routines = world.workouts.filter { !$0.isDeleted && !$0.isPrivate && isIn($0.start) }.map(\.routine)
+            let recipes = world.cooks.filter { isIn($0.day) }.map(\.recipe)
+            let text = pyramid.zoom(node.path, policy: policy).text
+            for (label, all) in [("Routine done most", routines), ("Recipe cooked most", recipes)] {
+                let counts = Dictionary(grouping: all) { $0 }.mapValues(\.count)
+                let best = counts.values.max() ?? 0
+                let leaders = counts.filter { $0.value == best }.keys.sorted()
+                if best > 1, leaders.count == 1 {
+                    #expect(text.contains("\(label): \(leaders[0]), \(best) times"), "\(node.path)")
+                    named += 1
+                } else if best < 2 || leaders.count > 3 {
+                    #expect(!text.contains(label), "\(node.path)")
+                }
+            }
+        }
+        #expect(named > 10)
+        // A day lists its things word for word instead.
+        #expect(!pyramid.zoom("/time/2026/10/01", policy: policy).text.contains("done most"))
+    }
+
+    @Test func aTieNamesUpToThreeAndAPrivateThingIsNeverNamed() {
+        func leaf(_ day: Int, _ name: String, _ taint: Taint = .claudeSafe) -> PyramidLeaf {
+            PyramidLeaf(id: "w\(day)", at: EvalWorld.at(2026, 10, day, 18), kind: "workout", text: name, taint: taint,
+                        name: name)
+        }
+        let two = build([
+            leaf(1, "Push"),
+            leaf(2, "Pull"),
+            leaf(3, "Push"),
+            leaf(4, "Pull"),
+            leaf(5, "Rehab", .deviceOnly),
+            leaf(6, "Rehab", .deviceOnly),
+            leaf(7, "Rehab", .deviceOnly),
+        ])
+        for policy in [DoorPolicy.lab, .strict] {
+            #expect(two.zoom("/time/2026/10", policy: policy).text
+                .contains("Routine done most: Pull and Push, 2 times each"))
+        }
+        let once = build([leaf(1, "Push"), leaf(2, "Pull")])
+        #expect(!once.zoom("/time/2026/10", policy: .lab).text.contains("done most"))
+    }
+
     @Test func whatMustNeverCountNeverBecomesALeaf() throws {
         let leaves = world.pyramidLeaves()
         let deleted = try #require(world.workouts.firstIndex { $0.isDeleted })

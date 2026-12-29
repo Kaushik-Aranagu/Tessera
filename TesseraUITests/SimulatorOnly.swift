@@ -6,11 +6,11 @@ class SimulatorOnlyTestCase: XCTestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
         #if !targetEnvironment(simulator)
-            throw XCTSkip("UI tests run on the simulator only, never on a phone with real data.")
+            throw XCTSkip("UI tests run on the simulator only, never on a phone with real data")
         #endif
     }
 
-    /// From Review (`-openLink review`), opens Settings by its word at the foot of the week.
+    /// From Review (`-review`), opens Settings by its word at the foot of the week.
     func openSettings(_ app: XCUIApplication) {
         let settings = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Settings")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 15), "Settings word on Review")

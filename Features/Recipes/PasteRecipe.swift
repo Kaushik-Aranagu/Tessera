@@ -31,6 +31,9 @@ struct PasteRecipe: View {
     @State private var readingLink = false
     /// The next change to the box is the link reader's, not his, so its line stays up.
     @State private var fromLink = false
+    /// The box's words were read from a web page, not typed by him, until the box is emptied. The recipe is saved
+    /// marked as web text, so Tess treats it as a page and not as his own words.
+    @State private var textFromWeb = false
     /// The shelf's links, read when the page shows and after each read.
     @State private var waitingLinks: [URL] = []
 
@@ -107,7 +110,7 @@ struct PasteRecipe: View {
                         .padding(.horizontal, -5)
                         .overlay(alignment: .topLeading) {
                             if text.isEmpty {
-                                Text("Ingredients, then the method. Any shape is fine.")
+                                Text("Ingredients, then the method. Any shape is fine")
                                     .textRole(.body)
                                     .foregroundStyle(Theme.Colors.inkSecondary)
                                     .padding(.top, Theme.Spacing.xl + 8)
@@ -166,6 +169,9 @@ struct PasteRecipe: View {
             }
         }
         .onChange(of: text) { old, new in
+            if new.isEmpty {
+                textFromWeb = false
+            }
             // A link with a name or password in it is refused whole: never read, kept, saved or printed back (#810).
             // The same inside a longer paste: a recipe holding one is never painted or saveable (Kitchen on #821).
             if RecipePasteLink.isSecretLink(new) || PasteCopy.hasSecretLink(new) {
@@ -288,6 +294,7 @@ struct PasteRecipe: View {
                     corrections = [:]
                     // Only a real change fires onChange; an unchanged box would leave the flag set.
                     fromLink = recipe != text
+                    textFromWeb = true
                     text = recipe
                 } else if outcome.kept {
                     reading = false
@@ -317,7 +324,8 @@ struct PasteRecipe: View {
 
     private func save() {
         let outcome = PasteCopy.save(text, corrections: corrections, engine: model.engine, store: model.store,
-                                     classes: model.classes, missLog: CaptureMissLog.beside(model.store))
+                                     classes: model.classes, missLog: CaptureMissLog.beside(model.store),
+                                     fromWeb: textFromWeb)
         let result: (output: ObjectRecord, record: OpRecord)
         switch outcome {
         case let .saved(recipe, record):
@@ -565,14 +573,16 @@ enum PasteCopy {
     /// paste for week one, unless it holds a secret word, money, a body fact or a password link.
     @MainActor
     static func save(_ text: String, corrections: [Int: String], engine: ActionEngine, store: ObjectStore,
-                     classes: [SystemCatalog.Key: ClassDef], missLog: CaptureMissLog?) -> SaveOutcome
+                     classes: [SystemCatalog.Key: ClassDef], missLog: CaptureMissLog?,
+                     fromWeb: Bool = false) -> SaveOutcome
     {
         if let line = duplicateLine(text, store: store, classes: classes) {
             return .duplicate(line)
         }
         do {
             let done = try engine.perform(
-                CreateRecipe(text: text, corrections: corrections.isEmpty ? nil : corrections), by: .user
+                CreateRecipe(text: text, corrections: corrections.isEmpty ? nil : corrections, fromWeb: fromWeb),
+                by: .user
             )
             return .saved(done.output, done.record)
         } catch let ActionError.invalidArguments(_, reason) where isDuplicate(reason) {
@@ -597,7 +607,7 @@ enum PasteCopy {
     }
 
     /// The duplicate line's tail, one constant for building and reading it (QA on #865); Core's #854 says the same.
-    static let alreadyOnRecipes = " is already on Recipes."
+    static let alreadyOnRecipes = " is already on Recipes"
 
     /// "Weeknight dal is already on Recipes." / "Private recipe is already on Recipes."
     static func duplicate(_ name: String) -> String {
@@ -646,12 +656,12 @@ enum PasteCopy {
                          lines: [(line: String, kind: RecipeParser.LineKind)]) -> String
     {
         if link {
-            return "A link. Tap Read it and I'll read the page."
+            return "A link. Tap Read it and I'll read the page"
         }
-        return reading && read ? tess(lines) : "Paste a recipe and I'll read it."
+        return reading && read ? tess(lines) : "Paste a recipe and I'll read it"
     }
 
-    static let didntSave = "Didn't save that. Try again."
+    static let didntSave = "Didn't save that. Try again"
 
     /// Save is drawn only when the parser found something to keep: an ingredient or a step (G54).
     static func canSave(_ lines: [(line: String, kind: RecipeParser.LineKind)]) -> Bool {
@@ -694,7 +704,7 @@ enum PasteCopy {
             default: break
             }
         }
-        guard ingredients > 0 else { return "I couldn't find ingredients. Tap a line to mark one." }
+        guard ingredients > 0 else { return "I couldn't find ingredients. Tap a line to mark one" }
         func count(_ value: Int, _ one: String) -> String {
             "\(SpokenTime.number(value)) \(value == 1 ? one : one + "s")"
         }
@@ -703,7 +713,7 @@ enum PasteCopy {
             parts.append(count(timers, "timer"))
         }
         let sentence = parts.joined(separator: ", ")
-        return sentence.prefix(1).uppercased() + sentence.dropFirst() + "."
+        return sentence.prefix(1).uppercased() + sentence.dropFirst()
     }
 
     static func kindName(_ kind: RecipeParser.LineKind) -> String {

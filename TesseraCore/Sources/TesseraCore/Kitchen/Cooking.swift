@@ -68,7 +68,7 @@ public struct CookLog {
             calendar.dateComponents([.year, .month], from: day.day(of: $0.at)) == month
         }
         let name = ObjectPrivacy.isPrivateRecipe(recipe, in: store) ? ObjectPrivacy.recipeLabel : recipe.title
-        return "\(name), \(Self.ordinal(thisMonth)) time this month."
+        return "\(name), \(Self.ordinal(thisMonth)) time this month"
     }
 
     /// "first" to "ninth", then "10th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st".
@@ -125,7 +125,7 @@ public struct StartCooking: EngineAction {
                                                     ])
 
     /// The refusal line while a workout is running (gap hunt G56, Product 8:16): the Cook key never suspends one.
-    public static let workoutRunningLine = "Workout running."
+    public static let workoutRunningLine = "Workout running"
     /// The `ActionError.invalidArguments` reason of that refusal.
     public static let workoutRunningReason = workoutRunningLine
 
@@ -300,16 +300,22 @@ public struct FinishCooking: EngineAction {
     public var cook: UUID
     public var note: String?
     public var time: Date?
+    /// A cook session adds one load for all its dishes itself, so it finishes each dish without one (absent: adds).
+    var skipsLoad: Bool?
 
-    public init(cook: UUID, note: String? = nil, time: Date? = nil) {
+    public init(cook: UUID, note: String? = nil, time: Date? = nil, addsLoad: Bool = true) {
         self.cook = cook
         self.note = note
         self.time = time
+        skipsLoad = addsLoad ? nil : true
     }
 
     public func apply(_ transaction: inout Transaction) throws {
         let cook = try transaction.object(cook, is: .cook)
         let end = time ?? .now
+        if skipsLoad != true {
+            try Sink.addCookLoad(for: [cook], source: cook, at: end, in: &transaction)
+        }
         try transaction.set("cookedAt", to: .date(end), on: cook)
         if let note, !note.isEmpty {
             try transaction.set("note", to: .text(note), on: cook)
@@ -354,9 +360,9 @@ public struct FinishCooking: EngineAction {
         guard let object = store.object(id: cook) else { return nil }
         let recipe = store.linkedObjects("recipe", of: object).first ?? object
         if ObjectPrivacy.isPrivateRecipeTitle(recipe.title, lastWeightKg: BodyWeight.lastKg(in: store)) {
-            return "\(ObjectPrivacy.recipeLabel) done."
+            return "\(ObjectPrivacy.recipeLabel) done"
         }
-        return "\(object.title), done."
+        return "\(object.title), done"
     }
 }
 

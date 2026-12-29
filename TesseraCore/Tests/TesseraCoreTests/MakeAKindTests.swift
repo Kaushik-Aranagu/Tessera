@@ -116,18 +116,18 @@ struct MakeAKindTests {
         ])
         let textKinds = own.dropLast().map(\.kind)
         #expect(textKinds == [.text, .text] && own.last?.kind == .ref)
-        #expect(result.record.summary == "Kind made" && result.record.receipt == "Landlord, made.")
-        #expect(result.record.ops.count == 1 || result.record.ops
-            .allSatisfy {
-                if case .createClass = $0 {
-                    true
-                } else {
-                    false
-                }
-            })
+        #expect(result.record.summary == "Kind made" && result.record.receipt == "Landlord, made")
+        let ids = own.map(\.id)
+        #expect(result.record.ops.count == 4, "the class and its three fields")
         engine.undo(result.record)
         #expect(store.classDef(id: kind.id) == nil)
         #expect(store.context.all(FieldDef.self).allSatisfy { $0.owner?.id != kind.id })
+        // Redo brings the kind back whole, with the same field ids.
+        #expect(engine.redo(result.record) == .applied)
+        let back = try #require(store.classDef(id: kind.id))
+        let fields = (back.ownFields ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        #expect(fields.map(\.key) == ["phone", "dueDate", "sourceNote"] && fields.map(\.id) == ids)
+        #expect(fields.last?.targetClassID == engine.classes[.note]?.id)
     }
 
     @Test func makeKindRefusesBadInput() throws {
@@ -202,7 +202,7 @@ struct MakeAKindTests {
         let result = try engine.perform(
             KeepAllNotes(notes: [first.id, second.id, hidden.id, gone.id, first.id], kind: kind.id), by: .user
         )
-        #expect(result.output == 2 && result.record.receipt == "2 kept.")
+        #expect(result.output == 2 && result.record.receipt == "2 kept")
         #expect(store.objects(of: kind).count == 2)
         #expect(!store.objects(of: kind).contains { $0.title.contains("Secret") })
         #expect(throws: ActionError.self) { try engine.perform(

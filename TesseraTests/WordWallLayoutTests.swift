@@ -32,9 +32,9 @@ struct WordWallLayoutTests {
     @Test func noTwoBricksOverlap() {
         let bricks = WordWallLayout.pack(words: words(["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]),
                                          size: CGSize(width: 354, height: 220), advance: advance)
-        for (i, a) in bricks.enumerated() {
-            for b in bricks[(i + 1)...] {
-                #expect(!a.frame.insetBy(dx: 0.1, dy: 0.1).intersects(b.frame.insetBy(dx: 0.1, dy: 0.1)))
+        for (index, one) in bricks.enumerated() {
+            for other in bricks[(index + 1)...] {
+                #expect(!one.frame.insetBy(dx: 0.1, dy: 0.1).intersects(other.frame.insetBy(dx: 0.1, dy: 0.1)))
             }
         }
     }
@@ -59,5 +59,44 @@ struct WordWallLayoutTests {
 
     @Test func emptyWallIsEmpty() {
         #expect(WordWallLayout.pack(words: [], size: CGSize(width: 354, height: 220), advance: advance).isEmpty)
+    }
+}
+
+struct WordWallFewTests {
+    private func advance(_ text: String) -> CGFloat {
+        CGFloat(text.count) * 0.62
+    }
+
+    private let size = CGSize(width: 354, height: 182)
+
+    private func pack(_ titles: [String]) -> [WallBrick] {
+        let words = titles.enumerated().map {
+            WallWord(id: "w\($0.offset)", text: $0.element, weight: 1 - Double($0.offset) * 0.1, once: true,
+                     areas: ["Training", "Home"], firstLine: "Heavy third set today and slept badly")
+        }
+        return WordWallLayout.pack(words: words, size: size, advance: advance)
+    }
+
+    @Test(arguments: [["Weekend"], ["Weekend", "Apartment"],
+                      ["Weekend", "Apartment", "Bench Press felt heavy on the third set", "Sleep is training too"]])
+    func eachTitleOnceWholeInsideTheBandAndNeverOverlapping(_ titles: [String]) {
+        let bricks = pack(titles)
+        for (index, title) in titles.enumerated() {
+            let lines = bricks.filter { $0.wordID == "w\(index)" && $0.id.contains("#") && !isFiller($0, titles) }
+            #expect(lines.map(\.text).joined(separator: " ").contains(title))
+        }
+        for brick in bricks {
+            #expect(brick.fontSize >= WordWallLayout.minimumSize - 0.01)
+            #expect(brick.frame.maxX <= size.width + 0.5 && brick.frame.maxY <= size.height + 0.5)
+        }
+        for (index, one) in bricks.enumerated() {
+            for other in bricks[(index + 1)...] {
+                #expect(!one.frame.insetBy(dx: 0.1, dy: 0.1).intersects(other.frame.insetBy(dx: 0.1, dy: 0.1)))
+            }
+        }
+    }
+
+    private func isFiller(_ brick: WallBrick, _ titles: [String]) -> Bool {
+        brick.isHidden && !titles.contains { $0.contains(brick.text) }
     }
 }

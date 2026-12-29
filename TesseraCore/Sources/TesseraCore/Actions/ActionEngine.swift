@@ -19,6 +19,8 @@ public final class ActionEngine {
         /// Some ops were skipped because the data changed since; the rest were applied.
         case partial(skipped: [Op])
         case nothingToDo
+        /// The change holds a step a newer Tessera wrote. Nothing was changed, and its state is as it was.
+        case unreadable
     }
 
     public let store: ObjectStore
@@ -58,6 +60,9 @@ public final class ActionEngine {
         do {
             output = try action.apply(&transaction)
         } catch {
+            // Not in the log yet, so the way back is told here: a class it made goes with what it held.
+            unlogged = transaction.ops
+            defer { unlogged = [] }
             _ = replay(transaction.ops.reversed().map(\.inverse), guarded: false)
             throw error
         }
@@ -108,6 +113,8 @@ public final class ActionEngine {
     }
 
     private var observers: [@MainActor (OpRecord) -> Void] = []
+    /// What a failed action did, while it is being taken back.
+    private var unlogged: [Op] = []
 
     private func notify(_ record: OpRecord) {
         for observer in observers {
@@ -130,9 +137,12 @@ public final class ActionEngine {
         return undo(record)
     }
 
-    /// Commits every preview older than the grace period. Call it from a timer or on the next interaction.
+    /// Commits every preview older than the grace period, except a room patch that widens reach (it waits for Allow).
+    /// Call it from a timer or on the next interaction.
     public func commitExpired(now: Date = .now) {
-        for record in pendingRecords() where now.timeIntervalSince(record.createdAt) >= pendingGracePeriod {
+        for record in pendingRecords()
+            where now.timeIntervalSince(record.createdAt) >= pendingGracePeriod && !RoomReach.holds(record, in: store)
+        {
             record.state = .committed
             notify(record)
         }
@@ -155,6 +165,7 @@ public final class ActionEngine {
     @discardableResult
     public func undo(_ record: OpRecord) -> ReplayOutcome {
         guard record.state != .undone else { return .nothingToDo }
+        guard record.isReadable else { return .unreadable }
         let outcome = replay(record.ops.reversed().map(\.inverse), guarded: true)
         record.state = .undone
         return outcome
@@ -163,6 +174,7 @@ public final class ActionEngine {
     @discardableResult
     public func redo(_ record: OpRecord) -> ReplayOutcome {
         guard record.state == .undone else { return .nothingToDo }
+        guard record.isReadable else { return .unreadable }
         let outcome = replay(record.ops, guarded: true)
         record.state = .committed
         return outcome
@@ -181,8 +193,8 @@ public final class ActionEngine {
                 && (action == nil || record.action == action)
         }
         guard let record = history(limit: 200).first(where: match) else { return nil }
-        undo(record)
-        return record
+        // Nothing older goes in its place: that would take back something he didn't mean.
+        return undo(record) == .unreadable ? nil : record
     }
 
     /// A set taken back by `takeBackLatestSet()`: the record that undid it and its number in its exercise.
@@ -256,15 +268,23 @@ public final class ActionEngine {
 
     private func replay(_ ops: [Op], guarded: Bool) -> ReplayOutcome {
         var skipped: [Op] = []
-        for operation in ops where !apply(operation, guarded: guarded) {
+        let removed = Set(ops.compactMap { op -> UUID? in
+            if case let .deleteClass(classID, _, _, _, _) = op {
+                classID
+            } else {
+                nil
+            }
+        })
+        for operation in ops where !apply(operation, guarded: guarded, removedClasses: removed) {
             skipped.append(operation)
         }
         return skipped.isEmpty ? .applied : .partial(skipped: skipped)
     }
 
     /// Applies one op. When guarded, only if the current state still matches the op's "before".
-    private func apply(_ operation: Op, guarded: Bool) -> Bool {
-        // Classes are not objects: the two class ops are applied here.
+    /// `removedClasses` are the classes this replay takes away: their fields go only when they do.
+    private func apply(_ operation: Op, guarded: Bool, removedClasses: Set<UUID>) -> Bool {
+        // Classes and fields are not objects: their ops are applied here.
         switch operation {
         case let .createClass(classID, parent, name, symbol, color):
             guard store.classDef(id: classID) == nil else { return !guarded }
@@ -273,7 +293,47 @@ public final class ActionEngine {
             return true
         case let .deleteClass(classID, _, _, _, _):
             guard let classDef = store.classDef(id: classID) else { return !guarded }
-            return store.deleteClass(classDef)
+            return store.deleteClass(classDef, canMove: canFindTheirWayBack)
+        case let .createField(classID, shape):
+            guard store.context.fields[shape.id] == nil else { return !guarded }
+            guard let classDef = store.classDef(id: classID) else { return false }
+            let field = shape.makeField()
+            // A rename he hasn't taken back outlives an undo and redo of the class.
+            field.name = lastRename(of: shape.id, in: classID) ?? field.name
+            // So do the choices added since.
+            for choice in choicesAdded(to: shape.id, in: classID) where !field.enumOptions.contains(choice) {
+                field.enumOptions.append(choice)
+            }
+            store.addField(field, to: classDef)
+            return true
+        case let .deleteField(classID, shape):
+            guard let field = store.context.fields[shape.id] else { return !guarded }
+            if removedClasses.contains(classID), let classDef = store.classDef(id: classID),
+               !store.canDeleteClass(classDef, canMove: canFindTheirWayBack)
+            {
+                return false
+            }
+            return store.deleteField(field)
+        case let .renameField(_, fieldID, old, new):
+            guard let field = store.context.fields[fieldID], !guarded || field.name == old else { return false }
+            field.name = new
+            store.invalidateCaches()
+            return true
+        case let .addChoice(_, fieldID, choice):
+            guard let field = store.context.fields[fieldID] else { return false }
+            if !field.enumOptions.contains(choice) {
+                field.enumOptions.append(choice)
+                store.invalidateCaches()
+            }
+            return true
+        case let .removeChoice(_, fieldID, choice):
+            guard let field = store.context.fields[fieldID] else { return !guarded }
+            // Something else he has says this word, so the field goes on holding it.
+            if !isChosen(choice, in: fieldID) {
+                field.enumOptions.removeAll { $0 == choice }
+                store.invalidateCaches()
+            }
+            return true
         default:
             break
         }
@@ -307,7 +367,7 @@ public final class ActionEngine {
                 return false
             }
             store.setLinksRaw(fieldID: field, on: object, to: new)
-        case .createClass, .deleteClass:
+        case .createClass, .deleteClass, .createField, .deleteField, .renameField, .addChoice, .removeChoice:
             return false
         }
         return true
@@ -318,8 +378,109 @@ public final class ActionEngine {
         if deleted {
             store.softDelete(object)
         } else {
+            guard returnToClass(object) else { return false }
             store.restore(object)
+            returnChoices(of: object)
         }
         return true
+    }
+
+    // MARK: Objects of a class that was undone
+
+    /// The class each object was made in, from the op log.
+    private func madeIn(_ ids: Set<UUID>) -> [UUID: UUID] {
+        var found: [UUID: UUID] = [:]
+        for record in store.context.operations.values where record.objectIDs.contains(where: ids.contains) {
+            for case let .create(object, classID, _, _) in record.ops where ids.contains(object) {
+                found[object] = classID
+            }
+        }
+        for case let .create(object, classID, _, _) in unlogged where ids.contains(object) {
+            found[object] = classID
+        }
+        return found
+    }
+
+    /// Deleted objects may outlive their class only when the log says which class to put them back in.
+    private func canFindTheirWayBack(_ objects: [ObjectRecord]) -> Bool {
+        guard !objects.isEmpty else { return true }
+        let made = madeIn(Set(objects.map(\.id)))
+        return objects.allSatisfy { made[$0.id] != nil && made[$0.id] == $0.classDef?.id }
+    }
+
+    /// Before an object comes back: it and what is inside it return to the class they were made in, if undoing that
+    /// class moved them up. False while that class is still undone; it has to come back first.
+    private func returnToClass(_ object: ObjectRecord) -> Bool {
+        var family = [object]
+        var index = 0
+        while index < family.count {
+            family.append(contentsOf: Array(family[index].children ?? []))
+            index += 1
+        }
+        let made = madeIn(Set(family.map(\.id)))
+        var moves: [(ObjectRecord, ClassDef)] = []
+        for item in family {
+            guard let home = made[item.id], home != item.classDef?.id else { continue }
+            if let classDef = store.classDef(id: home) {
+                moves.append((item, classDef))
+            } else if isUndone(classID: home) {
+                return false
+            }
+        }
+        for (item, classDef) in moves {
+            item.classDef = classDef
+        }
+        return true
+    }
+
+    private func lastRename(of fieldID: UUID, in classID: UUID) -> String? {
+        store.context.operations.values.filter { $0.state != .undone && $0.objectIDs.contains(classID) }
+            .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+            .flatMap(\.ops).reduce(nil) { name, op in
+                if case let .renameField(_, renamed, _, new) = op, renamed == fieldID {
+                    new
+                } else {
+                    name
+                }
+            }
+    }
+
+    /// The words added to a choice field that he hasn't taken back, oldest first.
+    private func choicesAdded(to fieldID: UUID, in classID: UUID) -> [String] {
+        store.context.operations.values.filter { $0.state != .undone && $0.objectIDs.contains(classID) }
+            .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
+            .flatMap(\.ops).compactMap { op in
+                if case let .addChoice(_, field, choice) = op, field == fieldID {
+                    choice
+                } else {
+                    nil
+                }
+            }
+    }
+
+    /// A word taken out of a kind's choices while only a deleted thing held it comes back with that thing.
+    private func returnChoices(of object: ObjectRecord) {
+        guard !object.isDeleted else { return }
+        for (id, value) in object.values.storage {
+            guard case let .choice(word) = value, !word.isEmpty, let field = store.context.fields[id],
+                  field.kind == .choice, let owner = field.owner, owner.systemKey == nil,
+                  !field.enumOptions.contains(word) else { continue }
+            field.enumOptions.append(word)
+            store.invalidateCaches()
+        }
+        for child in Array(object.children ?? []) {
+            returnChoices(of: child)
+        }
+    }
+
+    /// Whether a live object holds this choice.
+    private func isChosen(_ choice: String, in fieldID: UUID) -> Bool {
+        store.context.objects.values.contains { !$0.isDeleted && $0.values[fieldID] == .choice(choice) }
+    }
+
+    private func isUndone(classID: UUID) -> Bool {
+        store.context.operations.values.contains { record in
+            record.state == .undone && record.objectIDs.contains(classID)
+        }
     }
 }

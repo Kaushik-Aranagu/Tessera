@@ -2,7 +2,7 @@ import Foundation
 import TesseraCore
 
 /// What may go to Claude (harness H1b).
-public enum Taint: Sendable, Equatable {
+public enum Taint: Sendable, Equatable, Codable {
     /// Fine for Claude under either policy.
     case claudeSafe
     /// Health, body, calendar, calories, money or a private thing: on the phone (or the Mac) only under `strict`.
@@ -31,7 +31,7 @@ public struct PackFragment: Sendable, Equatable {
 
 /// Lab mode (Kaushik's call, Oct 23) is on his own phone: Claude may see health, body, calendar, calories and money,
 /// never the key. Strict is today's walls. The flag `tessLabPolicy` picks it and ships On.
-public enum DoorPolicy: Sendable, Equatable {
+public enum DoorPolicy: Sendable, Equatable, Codable {
     case lab, strict
 
     /// The fragments a rung may carry: lab sends everything to Claude, strict keeps `deviceOnly` off Claude rungs.

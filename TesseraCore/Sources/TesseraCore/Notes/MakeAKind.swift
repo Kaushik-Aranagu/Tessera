@@ -144,25 +144,12 @@ public struct MakeKind: EngineAction {
         let thing = try transaction.classDef(.thing)
         let classDef = transaction.createClass(name: name, parent: thing, symbolName: thing.symbolName,
                                                colorRole: thing.colorRole)
-        var taken = Set(ClassResolver.effectiveFields(of: classDef).map(\.key))
-        for (index, field) in names.enumerated() {
-            var key = KindRules.key(for: field)
-            var suffix = 2
-            while taken.contains(key) {
-                key = KindRules.key(for: field) + String(suffix)
-                suffix += 1
-            }
-            taken.insert(key)
-            let def = FieldDef(name: field, key: key, kind: .text, sortIndex: index)
-            def.owner = classDef
-            store.context.insert(def)
+        for field in names {
+            try transaction.createField(field, kind: .text, on: classDef)
         }
         // Additive, outside the 6-field limit: where an object kept from a note points back to it.
-        let source = FieldDef(name: "Source note", key: KindRules.sourceNoteKey, kind: .ref, sortIndex: names.count)
-        source.targetClassID = try transaction.classDef(.note).id
-        source.owner = classDef
-        store.context.insert(source)
-        store.invalidateCaches()
+        try transaction.createField("Source note", kind: .ref, on: classDef, key: KindRules.sourceNoteKey,
+                                    target: transaction.classDef(.note))
         return classDef
     }
 
@@ -176,7 +163,7 @@ public struct MakeKind: EngineAction {
     }
 
     public func receipt(in store: ObjectStore, output kind: ClassDef) -> String? {
-        KindRules.isWalled(kind.name, in: store) ? "Private kind" : "\(kind.name), made."
+        KindRules.isWalled(kind.name, in: store) ? "Private kind" : "\(kind.name), made"
     }
 }
 
@@ -221,8 +208,12 @@ public struct KeepNoteAsObject: EngineAction {
         if let field = KindRules.firstTextField(of: classDef, in: store) {
             try transaction.set(field, to: .text(text), on: object)
         }
-        // The object points at its note; the note is never edited. A kind made before `sourceNote` existed has no
-        // such field, and then nothing is linked at all (the object is still made).
+        // The object points at its note; the note is never edited. A kind of his with no field for that gets one, because
+        // a note kept in a private kind has the same words and stays out of the copies with it (`PrivateKinds`).
+        if ClassResolver.field(KindRules.sourceNoteKey, of: classDef) == nil, TrackedKind.isHis(classDef) {
+            try transaction.createField("Source note", kind: .ref, on: classDef, key: KindRules.sourceNoteKey,
+                                        target: transaction.classDef(.note))
+        }
         if ClassResolver.field(KindRules.sourceNoteKey, of: classDef) != nil {
             try transaction.setLinks(KindRules.sourceNoteKey, on: object, to: [record])
         }
@@ -238,8 +229,8 @@ public struct KeepNoteAsObject: EngineAction {
     }
 
     public func receipt(in store: ObjectStore, output object: ObjectRecord) -> String? {
-        guard let name = object.classDef?.name, !KindRules.isWalled(name, in: store) else { return "Kept." }
-        return "Kept as \(name)."
+        guard let name = object.classDef?.name, !KindRules.isWalled(name, in: store) else { return "Kept" }
+        return "Kept as \(name)"
     }
 }
 
@@ -287,7 +278,7 @@ public struct KeepAllNotes: EngineAction {
     }
 
     public func receipt(in _: ObjectStore, output kept: Int) -> String? {
-        "\(kept) kept."
+        "\(kept) kept"
     }
 }
 

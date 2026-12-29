@@ -4,7 +4,7 @@ import TesseraCore
 /// What the Routines landing says (248 v2, landing contract): the woodland's plants, the state line forms (longest
 /// first, for `FitLine`), the caption under the scene, the two update rows and the doors' facts. Read from
 /// `RoutinesFront`, which already masks private routines as "Private routine".
-struct RoutinesWoodlandFacts {
+struct RoutinesWoodlandFacts: Equatable {
     /// One update row in the brief: the routine and its sentence, with the name set apart (600).
     struct Update: Equatable, Identifiable {
         enum Kind: Equatable { case next, care }
@@ -38,7 +38,9 @@ struct RoutinesWoodlandFacts {
     ]
 
     @MainActor
-    init(front: RoutinesFront, notNow: Set<UUID> = [], calendar: Calendar = .current) {
+    init(front: RoutinesFront, notNow: Set<UUID> = [], calendar: Calendar = .current,
+         defaults: UserDefaults = .standard)
+    {
         let today = TesseraDay(calendar: calendar).today(front.now)
         let all: [WoodlandTree] = front.items.map { item in
             WoodlandTree(
@@ -54,18 +56,19 @@ struct RoutinesWoodlandFacts {
                     && !item.weekdays.contains(calendar.component(.weekday, from: today))
             )
         }
-        self.init(trees: all, front: front, notNow: notNow)
+        let kept = WoodlandDayOrder.load(defaults)
+        let order = WoodlandDayOrder.next(kept: kept, trees: all, day: today)
+        if order != kept {
+            order.save(defaults)
+        }
+        self.init(trees: all, front: front, notNow: notNow, order: order)
     }
 
     /// The pure part, for tests: plants already read.
-    init(trees all: [WoodlandTree], front: RoutinesFront? = nil, notNow: Set<UUID> = []) {
-        // Today's and the ones needing care stand in front; then the oldest. At most 12 in the wide view.
-        let ordered = all.sorted { lhs, rhs in
-            let left = Self.rank(lhs), right = Self.rank(rhs)
-            return left != right ? left < right :
-                (lhs.days != rhs.days ? lhs.days > rhs.days : lhs.id.uuidString < rhs.id.uuidString)
-        }
-        trees = Array(ordered.prefix(WoodlandLayout.capacity))
+    init(trees all: [WoodlandTree], front: RoutinesFront? = nil, notNow: Set<UUID> = [],
+         order: WoodlandDayOrder? = nil)
+    {
+        trees = (order ?? .next(kept: nil, trees: all, day: .distantPast)).stand(all)
         stateLine = Self.stateLine(all)
         var updates: [Update] = []
         let next = front.flatMap { front in
@@ -103,7 +106,7 @@ struct RoutinesWoodlandFacts {
 
     /// "3 done today, 8 to tend, 2 need a little care." then shorter; never "N of M".
     static func stateLine(_ all: [WoodlandTree]) -> [String] {
-        guard !all.isEmpty else { return ["Quiet day. Plant the first one."] + ["Quiet day."] }
+        guard !all.isEmpty else { return ["Quiet day. Plant the first one"] + ["Quiet day"] }
         let done = all.filter(\.doneToday).count
         let care = all.filter { $0.health.isWithering || $0.health.isBare }.count
         let tend = all.filter { !$0.doneToday && !$0.health.isWithering && !$0.health.isBare }.count
@@ -122,10 +125,10 @@ struct RoutinesWoodlandFacts {
             short.append("\(care) need care")
         }
         if long.isEmpty {
-            return ["Quiet day."]
+            return ["Quiet day"]
         }
         let first = short.first ?? "Quiet day"
-        return [long.joined(separator: ", ") + ".", short.joined(separator: ", ") + ".", first + "."]
+        return [long.joined(separator: ", "), short.joined(separator: ", "), first]
     }
 
     /// The door's up to three state lines ("3 to tend", "1 needs a little care", "1 to begin again").
@@ -158,16 +161,16 @@ struct RoutinesWoodlandFacts {
 
     /// The caption under the scene: the tapped plant, or the oldest one; longest form first.
     static func caption(for tree: WoodlandTree?, selected: Bool) -> [String] {
-        guard let tree else { return ["Plant a routine and it grows here."] + ["Nothing planted yet."] }
+        guard let tree else { return ["Plant a routine and it grows here"] + ["Nothing planted yet"] }
         let days = "\(tree.days) \(tree.days == 1 ? "day" : "days")"
         let state = tree.stateWords.map { ", \($0)" } ?? ""
         if selected {
-            return ["\(tree.name), \(tree.stageWords), \(days)\(state). Tap again to open.",
-                    "\(tree.name), \(tree.stageWords)\(state).", "\(tree.name), \(tree.stageWords).", tree.name]
+            return ["\(tree.name), \(tree.stageWords), \(days)\(state). Tap again to open",
+                    "\(tree.name), \(tree.stageWords)\(state)", "\(tree.name), \(tree.stageWords)", tree.name]
         }
         return [
-            "\(tree.name) is the oldest, a \(tree.stageWords) at \(days).",
-            "\(tree.name), \(tree.stageWords), \(days).",
+            "\(tree.name) is the oldest, a \(tree.stageWords) at \(days)",
+            "\(tree.name), \(tree.stageWords), \(days)",
             tree.name,
         ]
     }
@@ -175,16 +178,6 @@ struct RoutinesWoodlandFacts {
     /// The oldest healthy plant, for the caption at rest.
     var oldest: WoodlandTree? {
         trees.max { $0.days < $1.days }
-    }
-
-    private static func rank(_ tree: WoodlandTree) -> Int {
-        if tree.dueToday, !tree.doneToday {
-            return 0
-        }
-        if tree.health.isWithering || tree.health.isBare {
-            return 1
-        }
-        return 2
     }
 
     private static func urgency(_ tree: WoodlandTree) -> Int {

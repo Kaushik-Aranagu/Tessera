@@ -37,6 +37,8 @@ public enum TessTools {
         let now: Date
         /// His calendar: a time with no zone ("2026-10-21T15:00:00") is read in it, never as UTC (QA T1).
         let calendar: Calendar
+        /// The run has read a web page, so a recipe it saves is the page's words.
+        var fromWeb = false
 
         var store: ObjectStore {
             engine.store
@@ -52,7 +54,8 @@ public enum TessTools {
          createRecipe, query, startShop, cookTogether, setServeTime, checkListItem, startWorkout, startCooking,
          logSpend,
          pinNote, rainAlert, restDay, tendRoutine,
-         plantRoutine, pauseRoutine, rehearse]
+         plantRoutine, pauseRoutine, addDishes, washDishes, rehearse, patchRoom,
+         startTracking, logThing, changeKeeps]
     }
 
     /// The tools that write (every tool but the reads and rehearse), by name: a nonisolated list the request builder
@@ -61,6 +64,8 @@ public enum TessTools {
         "logSet", "createTask", "completeTask", "rescheduleTask", "addGroceries", "addToList", "createList",
         "createNote", "createRecipe", "startShop", "cookTogether", "setServeTime", "checkListItem", "startWorkout",
         "startCooking", "logSpend", "pinNote", "rainAlert", "restDay", "tendRoutine", "plantRoutine", "pauseRoutine",
+        "patchRoom", "addDishes", "washDishes", "startTracking", "logThing",
+        "changeKeeps",
     ]
 
     /// The tools Claude may be given: money too while `ClaudeSees.moneyWrites` is on. Never the rehearsal, which is
@@ -80,13 +85,13 @@ public enum TessTools {
     public static let maxRecordsPerPhrase = 10
 
     /// What a tool call answers once a phrase is at its cap.
-    static let capLine = "Error: that is enough for one phrase."
+    static let capLine = "Error: that is enough for one phrase"
 
     /// `budget`: how many more ghosts this phrase may leave (QA on #666). A list of lines or items is cut to it before
     /// the tool runs, and anything past it is taken back after, on both the on-device and the Claude path.
     public static func run(_ name: String, arguments: Data, engine: ActionEngine, pending: Bool = true,
                            now: Date = .now, calendar: Calendar = .current,
-                           budget: Int = maxRecordsPerPhrase) throws -> [OpRecord]
+                           budget: Int = maxRecordsPerPhrase, fromWeb: Bool = false) throws -> [OpRecord]
     {
         guard let tool = tool(named: name) else { throw TessToolError("no tool called \(name)") }
         guard budget > 0 else { throw TessToolError(capLine) }
@@ -98,7 +103,8 @@ public enum TessTools {
                 object[key] = Array(list.prefix(budget))
             }
         }
-        var records = try runChecked(tool, object, engine: engine, pending: pending, now: now, calendar: calendar)
+        var records = try runChecked(tool, object, engine: engine, pending: pending, now: now, calendar: calendar,
+                                     fromWeb: fromWeb)
         if records.count > budget {
             for record in records[budget...].reversed() {
                 if record.state == .pending {
@@ -113,10 +119,10 @@ public enum TessTools {
     }
 
     private static func runChecked(_ tool: Tool, _ object: [String: Any], engine: ActionEngine, pending: Bool,
-                                   now: Date, calendar: Calendar) throws -> [OpRecord]
+                                   now: Date, calendar: Calendar, fromWeb: Bool) throws -> [OpRecord]
     {
         let call = Call(engine: engine, grammar: TessGrammar(store: engine.store, classes: engine.classes),
-                        pending: pending, now: now, calendar: calendar)
+                        pending: pending, now: now, calendar: calendar, fromWeb: fromWeb)
         // A tool that fails part-way takes back what it already did, so no half-done ghost is left behind.
         let mark = engine.history(limit: 1).first?.id
         do {
@@ -138,7 +144,7 @@ public enum TessTools {
             if let line = TakeRest.refusalLine(error) {
                 throw TessToolError(line)
             }
-            throw (error as? TessToolError) ?? TessToolError("That didn't work.")
+            throw (error as? TessToolError) ?? TessToolError("That didn't work")
         }
     }
 
@@ -167,7 +173,7 @@ public enum TessTools {
             guard let exercise = call.grammar.resolveExercise(name) else {
                 throw TessToolError("no exercise called \(name)")
             }
-            let unit = MassUnit(parsing: args["unit"] as? String ?? "kg") ?? .kilograms
+            let unit = MassUnit(parsing: args["unit"] as? String ?? TessUnits.symbol) ?? TessUnits.weight
             return try [call.perform(LogExercise(exercise: exercise.id, weight: args.number("weight"),
                                                  reps: args.number("reps"), sets: Int(args.number("sets")),
                                                  unit: unit))]
@@ -275,7 +281,7 @@ public enum TessTools {
                  ]))),
                  ("steps", .array(.string("One step"))),
              ])) { args, call in
-            try [call.perform(CreateRecipe(text: TessTools.recipeText(args)))]
+            try [call.perform(CreateRecipe(text: TessTools.recipeText(args), fromWeb: call.fromWeb))]
         }
     }
 
@@ -526,7 +532,7 @@ public enum ListLookup {
 /// The line for a name that matches two lists (G40), for the app to say the same words.
 public enum ListLookupLine {
     public static func moreThanOne(_ name: String) -> String {
-        "More than one list like \(name)."
+        "More than one list like \(name)"
     }
 }
 

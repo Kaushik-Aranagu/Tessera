@@ -56,7 +56,7 @@ struct WatchLandingTests {
                        WatchWords.Entry(name: "Swim", minute: 19 * 60, done: false, due: false)]
         let evening = WatchWords.needs(.evening, entries)
         #expect(evening[0].hasPrefix("Walk"))
-        #expect(evening[1] == "2 to tend, 1 done")
+        #expect(evening[1] == "2 this evening, 1 done")
         #expect(WatchWords.needs(.morning, entries) == ["Nothing this morning", "A quiet morning"])
         #expect(WatchWords.needs(.night, entries)[0].hasPrefix("Read"))
         for line in WatchWords.needs(.evening, entries) {
@@ -80,7 +80,7 @@ struct WatchLandingTests {
     @Test func emptyWoodlandIsAQuietDay() {
         let items = WatchWords.widget(RoutinesWoodlandFacts(trees: []), wine: .red)
         #expect(items.map(\.big) == ["Quiet day"])
-        #expect(WatchWords.restCaption(hasTrees: false).last == "Nothing planted yet.")
+        #expect(WatchWords.restCaption(hasTrees: false).last == "Nothing planted yet")
     }
 
     @Test func privateRoutinesStayPrivateInTheWidget() {

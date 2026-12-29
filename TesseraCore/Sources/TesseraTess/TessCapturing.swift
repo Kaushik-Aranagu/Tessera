@@ -63,6 +63,8 @@ public struct TessCapture {
         case setCount(TessSetCountAsk)
         /// "Bench 80 × 8 for Monday?": answered by `TessCaptureEngine.answer(_:context:)` (LOG or NOT NOW) or said.
         case datedLift(TessDatedLiftAsk)
+        /// "80 for 8?", when "848" was heard: answered by `TessCaptureEngine.answer(_:context:)` or said.
+        case heardSet(TessHeardSetAsk)
     }
 
     /// A refusal that is its own answer ("Dal is already on Recipes."): the phrase never goes to the miss log.

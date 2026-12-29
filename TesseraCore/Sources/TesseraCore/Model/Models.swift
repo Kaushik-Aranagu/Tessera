@@ -392,6 +392,7 @@ public final class ObjectLink: TesseraModel, AttachableModel {
             guard oldValue !== from else { return }
             oldValue?.outgoingLinks.remove(self)
             from?.outgoingLinks.append(self)
+            context?.noteLabelObject(oldValue)
             didChange()
         }
     }
@@ -402,6 +403,7 @@ public final class ObjectLink: TesseraModel, AttachableModel {
             guard oldValue !== toObject else { return }
             oldValue?.incomingLinks.remove(self)
             toObject?.incomingLinks.append(self)
+            context?.noteLabelObject(oldValue)
             didChange()
         }
     }
@@ -583,6 +585,12 @@ public final class OpRecord: TesseraModel, AttachableModel {
 
     public var ops: [Op] {
         opsData.flatMap { try? JSONDecoder().decode([Op].self, from: $0) } ?? []
+    }
+
+    /// False when this build doesn't know one of the change's steps (a newer Tessera wrote it): `ops` is empty then,
+    /// though the change did something.
+    public var isReadable: Bool {
+        opsData.map { (try? JSONDecoder().decode([Op].self, from: $0)) != nil } ?? true
     }
 }
 

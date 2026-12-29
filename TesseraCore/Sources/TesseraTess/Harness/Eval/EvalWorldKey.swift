@@ -231,12 +231,12 @@ public struct EvalWorldKey: Sendable {
         if let squat = best("Back Squat"), let hours = averageSleep(weekOf: squat.day) {
             out.append(.init(id: "acrossRooms/sleep-best-squat-week", kind: .acrossRooms,
                              turns: ["How many hours a night did I sleep, on average, the week of my best squat? "
-                                 + "One decimal."],
+                                 + "One decimal"],
                              expected: .number(hours, unit: "hours"), tools: ["query"]))
         }
         if let week = shortestSleepWeek() {
             out.append(.init(id: "acrossRooms/shortest-sleep-week", kind: .acrossRooms,
-                             turns: ["Which week did I sleep the least? Give the Monday."], expected: .day(week),
+                             turns: ["Which week did I sleep the least? Give the Monday"], expected: .day(week),
                              tools: ["query"]))
         }
         return out
@@ -271,8 +271,10 @@ public struct EvalWorldKey: Sendable {
     }
 
     /// The same names as `Door.moneyActions` (a test holds them equal); copied, since the Door is main-actor bound.
-    static let moneyActions = ["archivePool", "createPool", "editSpend", "logInflow", "logMove", "logShopTotal",
-                               "logSpend", "reassignSpend", "recordRate", "skipShopTotal"]
+    static let moneyActions = ["addBill", "addDebt", "archivePool", "createPool", "editBill", "editDebt",
+                               "editIndex", "editSpend", "logInflow", "logMove", "logShopTotal", "logSpend",
+                               "makeIndex", "payBill", "payDebt", "reassignSpend", "recordRate", "setSavingGoal",
+                               "skipShopTotal", "stopBill"]
 
     func actions() -> [WorldQuestion] {
         let logs = ClaudeSees.moneyWrites
