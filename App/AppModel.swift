@@ -320,6 +320,7 @@ final class AppModel {
     /// `captureDryTime` unless tapped or dropped. Returns Tess's one line.
     func ask(_ said: String) async -> String {
         commitCapture()
+        tessSaved = TessLive.Saved()
         let to = addressee(said)
         let phrase = to?.expert == nil ? said : to?.text ?? said
         if let to, to.expert == nil, to.text.isEmpty, !said.isEmpty {
@@ -359,6 +360,7 @@ final class AppModel {
             isAskingClaude = asksClaude
             let map = tessScreen.read?()
             result = await live.capture(phrase, frame: map?.frame)
+            tessSaved = live.lastSaved
             tessScreen.answer(live.lastShell, on: map)
         }
         isAskingClaude = false
@@ -383,6 +385,8 @@ final class AppModel {
     @ObservationIgnored var tessLive: TessLive?
     /// What Tess knows about the screen he is on, and how her view changes play on it (`TessScreenMap`).
     @ObservationIgnored let tessScreen = TessScreen()
+    /// Which lines of the last ask the engine already saved in the conversation; her layer saves the rest.
+    @ObservationIgnored var tessSaved = TessLive.Saved()
     /// The room he is talking to, and what it is saying (sheet 407).
     let roomTalk = RoomTalk()
 

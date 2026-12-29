@@ -90,6 +90,7 @@ extension AppModel {
                 talk.receive(event)
             }
         }
+        tessSaved = answer.saved
         guard talk.turn == turn else {
             // He put the words away before they ended: the answer stands, and nobody says it again.
             guard answer.failed else {

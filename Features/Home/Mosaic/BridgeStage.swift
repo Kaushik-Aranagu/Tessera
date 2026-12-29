@@ -473,7 +473,8 @@ final class BridgeStage {
         // The room's last answer joins the lines above, and what he says now goes under it.
         tessModel.keep(talk)
         model.closeRoomTalk()
-        tessModel.hear(text, stored: !toRoom)
+        let asked = Date()
+        tessModel.hear(text, at: asked, stored: false)
         Task {
             let line = await model.ask(text)
             if toRoom {
@@ -484,12 +485,11 @@ final class BridgeStage {
                     }
                     return
                 }
-                tessModel.store(text)
             }
-            tessModel.say(line.isEmpty ? "Got it" : line, names: [],
-                          answeredBy: TessLayerModel.AnswerSource(model.lastAnswerSource,
-                                                                  keyPresent: model.claudeKeyPresent,
-                                                                  failure: model.claudeFailure))
+            tessModel.answer(line.isEmpty ? "Got it" : line, to: text, at: asked, saved: model.tessSaved,
+                             by: TessLayerModel.AnswerSource(model.lastAnswerSource,
+                                                             keyPresent: model.claudeKeyPresent,
+                                                             failure: model.claudeFailure))
             tessModel.offer(["That's all"])
         }
     }

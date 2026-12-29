@@ -20,6 +20,20 @@ public final class TessLive {
         public var speaker: TessSpeaker = .tess
         /// Why, when it failed because of Claude (the key, the network, the cap); nil for anything else.
         public var failure: ClaudeFailure?
+        /// Which of its two lines the run saved in the conversation (`TessRun` is the one that saves an ask).
+        public var saved = Saved()
+    }
+
+    /// What is already in the conversation after an ask: the question, and the line that answered it. Whoever shows
+    /// the ask saves only what is missing here.
+    public struct Saved: Equatable, Sendable {
+        public var question = false
+        public var reply = false
+
+        public init(question: Bool = false, reply: Bool = false) {
+            self.question = question
+            self.reply = reply
+        }
     }
 
     public let run: TessRun
@@ -32,6 +46,8 @@ public final class TessLive {
     public private(set) var lastFailure: ClaudeFailure?
     /// The view changes the last ask called for (open this, go back); the host's navigator plays them.
     public private(set) var lastShell: [ShellIntent] = []
+    /// What the last ask saved in the conversation.
+    public private(set) var lastSaved = Saved()
 
     /// - keys: where the Claude key lives (`SystemKeychain` in the app, a fake in tests).
     /// - asksClaude: the one switch "Tess asks Claude", read at every call.
@@ -88,6 +104,8 @@ public final class TessLive {
     private func collect(_ events: AsyncStream<TessRunEvent>,
                          onEvent: (TessRunEvent) -> Void = { _ in }) async -> Answer
     {
+        // The ask just started is still the run's current one here; a later ask gets its own.
+        let turns = run.savedTurns
         var answer = Answer()
         var ghosts: [UUID] = []
         for await event in events {
@@ -106,6 +124,8 @@ public final class TessLive {
         if answer.failed {
             answer.failure = await failure()
         }
+        answer.saved = Saved(question: turns.kept.contains(.user), reply: turns.kept.contains(.tess))
+        lastSaved = answer.saved
         lastFailure = answer.failure
         lastShell = answer.shell
         let wanted = Set(ghosts)

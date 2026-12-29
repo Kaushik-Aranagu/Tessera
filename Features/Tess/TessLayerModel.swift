@@ -154,8 +154,8 @@ final class TessLayerModel {
 
     // MARK: Turns
 
-    /// What he said (typed, picked or spoken): stored filtered, shown as he said it. Said to a room it is only shown:
-    /// the engine keeps that exchange itself, with who answered.
+    /// What he said (typed, picked or spoken): shown as he said it. A line that is asked goes unstored: `answer` saves
+    /// it once it is known whether the engine did.
     func hear(_ text: String, about: [ObjectRecord] = [], at date: Date = .now, stored: Bool = true) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
@@ -166,9 +166,13 @@ final class TessLayerModel {
         lastTurnAt = date
     }
 
-    /// A line said to a room that the phone read itself (a set, a task): no room took it, so it is kept here after all.
-    func store(_ text: String, at date: Date = .now) {
-        conversation?.append(role: .user, text: text, at: date)
+    /// The answer to something he said here. The engine saves an ask that reached it; only the lines it didn't save
+    /// (the phone's grammar answered, or the run failed) are saved from here, so none is stored twice.
+    func answer(_ line: String, to asked: String, at date: Date, saved: TessLive.Saved, by source: AnswerSource?) {
+        if !saved.question {
+            conversation?.append(role: .user, text: asked, at: date)
+        }
+        say(line, names: [], answeredBy: source, stored: !saved.reply)
     }
 
     /// The room's last answer becomes an earlier line, before the next thing he says.
@@ -184,9 +188,9 @@ final class TessLayerModel {
 
     /// One line of hers: stored, shown with its words arriving, and the earlier mention of a name in it brightens.
     func say(_ text: String, names: [String], about: [ObjectRecord] = [], at date: Date = .now,
-             answeredBy: AnswerSource? = nil)
+             answeredBy: AnswerSource? = nil, stored: Bool = true)
     {
-        let row = conversation?.append(role: .tess, text: text, about: about, at: date)
+        let row = stored ? conversation?.append(role: .tess, text: text, about: about, at: date) : nil
         let line = Line(id: row?.id ?? UUID(), role: .tess, text: text, date: date, names: names,
                         answeredBy: answeredBy)
         let earlier = lines.map(\.text)

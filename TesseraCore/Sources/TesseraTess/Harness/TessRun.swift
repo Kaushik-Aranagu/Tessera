@@ -59,6 +59,12 @@ public final class TessRun {
         var passed: Set<String> = []
     }
 
+    /// Which lines of an ask this run wrote to the conversation, so whoever shows the ask saves only the rest. A run
+    /// that failed saves the question and not the phone's line; a key-shaped ask saves neither.
+    final class SavedTurns: @unchecked Sendable {
+        var kept = Set<TessConversation.Role>()
+    }
+
     private final class Active: @unchecked Sendable {
         let id = UUID()
         let text: String
@@ -71,6 +77,7 @@ public final class TessRun {
         var done = false
         /// A full stop held back from the live words: shown only if more words follow it (ShownLine).
         var heldStop = false
+        let saved = SavedTurns()
 
         init(text: String, to: String, startedAt: Date) {
             self.text = text
@@ -142,6 +149,21 @@ public final class TessRun {
         self.conversation = conversation
         self.trace = trace ?? door.trace
         self.runs = runs
+    }
+
+    /// What the ask just started writes to the conversation; it fills as the run goes.
+    var savedTurns: SavedTurns {
+        current?.saved ?? SavedTurns()
+    }
+
+    /// Writes one turn of the ask in flight. A run that was stopped or replaced marks nothing: its line isn't shown.
+    func keep(_ role: TessConversation.Role, _ text: String, about: [ObjectRecord], at date: Date,
+              speaker: String? = nil)
+    {
+        _ = conversation.append(role: role, text: text, about: about, at: date, speaker: speaker)
+        if !Task.isCancelled {
+            current?.saved.kept.insert(role)
+        }
     }
 
     // MARK: Ask
@@ -499,9 +521,9 @@ public final class TessRun {
         talkingTo = nil
         // A bound call runs with no model at all: the frame filled every input.
         if let bound = context.pick?.bound {
-            _ = conversation.append(role: .user, text: text, about: about, at: now())
+            keep(.user, text, about: about, at: now())
             let line = await runBound(bound, frame: context.frame, active: active)
-            _ = conversation.append(role: .tess, text: line.reply, about: about, at: now())
+            keep(.tess, line.reply, about: about, at: now())
             return emit(line.failed ? .failed(line.reply) : .finished(line.reply), active)
         }
         let claudeOn = flagOn() && door.asksClaude()
@@ -511,7 +533,7 @@ public final class TessRun {
         let pack = pack(about: about, screen: context.screen, withTools: claudeOn, frame: context.frame,
                         pick: context.pick, ask: text)
         let messages = history() + [BrainMessage(.user, text: text)]
-        _ = conversation.append(role: .user, text: text, about: about, at: now())
+        keep(.user, text, about: about, at: now())
         var state = TessRunState(startedAt: now(), askText: text, aboutIDs: about.map(\.id), messages: messages)
         runs.save(state, now: now())
         let outcome = await rounds(&state, plan: plan, pack: pack, runID: state.id) { [weak self] event in
@@ -554,7 +576,7 @@ public final class TessRun {
         case let .reply(reply):
             state.status = .finished
             // Her reply is a stored turn, naming what the ask was about; a failed run stores nothing.
-            _ = conversation.append(role: .tess, text: reply, about: about, at: now())
+            keep(.tess, reply, about: about, at: now())
         case .phone:
             state.status = .failed
         }
@@ -1114,7 +1136,8 @@ public final class TessRun {
                 }))
                 state.round += 1
             }
-            // The pack is built again below and is not the one she was thinking about (the screen has gone). The API can
+            // The pack is built again below and is not the one she was thinking about (the screen has gone). The API
+            // can
             // refuse thinking whose context changed, so the run goes on from what was said and done, without it.
             state.messages = state.messages.compactMap(\.withoutThinking)
             let claudeOn = flagOn() && door.asksClaude()

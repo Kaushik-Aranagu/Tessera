@@ -145,7 +145,7 @@ extension TessRun {
             talkingTo = nil
             return .handed
         }
-        _ = conversation.append(role: .user, text: text, about: about, at: askedAt)
+        keep(.user, text, about: about, at: askedAt)
         guard case let .reply(reply) = outcome else {
             if case let .phone(line) = outcome {
                 return .phone(line)
@@ -154,7 +154,7 @@ extension TessRun {
         }
 
         let at = now()
-        _ = conversation.append(role: .tess, text: reply, about: about, at: at, speaker: spec.name)
+        keep(.tess, reply, about: about, at: at, speaker: spec.name)
         // As with a report to Tess: an answer made after a page is not kept, or the next talk would start from it.
         if child.lastRead?.hasUntrusted != true {
             AgentEpisodes(engine: engine).append(agent: spec.name, ask: text, report: reply, about: about,
