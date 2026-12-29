@@ -24,7 +24,7 @@ public struct SetPrefill: Hashable, Sendable {
 public extension TrainingLedger {
     /// Set 1 when there is a weight he picked or a last time to go on, else nil. A pick wins whether it is more or less
     /// than last time; a plan's target only when it was raised past last time's heaviest; else last time's set 1.
-    internal func opening(target: Double?, reps: Int?, picks: [Double], last: [LoggedSet]) -> SetPrefill? {
+    internal func openingSet(target: Double?, reps: Int?, picks: [Double], last: [LoggedSet]) -> SetPrefill? {
         let first = last.first
         if let target, picks.contains(where: { abs($0 - target) < 0.001 })
             || last.map(\.weight).max().map({ target > $0 + 0.001 }) == true
@@ -65,7 +65,7 @@ public extension TrainingLedger {
             store.linkedObjects("slot", of: entry).first.flatMap { nextWeight(of: $0, excludingWorkout: workoutID) },
             store.number("pickedWeight", of: entry),
         ]
-        if let opening = opening(
+        if let opening = openingSet(
             target: targetWeight,
             reps: targetReps,
             picks: picks.compactMap(\.self),

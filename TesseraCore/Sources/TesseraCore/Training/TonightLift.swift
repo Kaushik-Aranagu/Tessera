@@ -50,8 +50,12 @@ public extension TrainingLedger {
                 let target = nextTarget(for: exercise, slot: item)
                 // As `StartRoutine` would lay it out: last time's set 1 may be lighter than its heaviest.
                 let weight = target.weight ?? store.startingWeight(for: exercise)
-                planned = opening(target: weight, reps: target.reps, picks: [nextWeight(of: item)].compactMap(\.self),
-                                  last: sessions(of: exercise).first?.sets ?? [])?.weight ?? weight
+                planned = openingSet(
+                    target: weight,
+                    reps: target.reps,
+                    picks: [nextWeight(of: item)].compactMap(\.self),
+                    last: sessions(of: exercise).first?.sets ?? []
+                )?.weight ?? weight
                 sets = store.number("sets", of: item)
                 reps = target.reps
             }
