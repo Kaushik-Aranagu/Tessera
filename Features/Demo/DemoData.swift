@@ -120,8 +120,15 @@ enum DemoData {
                                                    spentAt: now.addingTimeInterval(-daysAgo * 86400)), by: .system)
         }
         life.seed()
-        for body in SampleText.notes {
-            _ = try? model.engine.perform(CreateNote(body: body), by: .system)
+        // Written across the last few days, so the Log does not show every note at one time. Newest last.
+        for (body, hours) in zip(SampleText.notes, [70.0, 26, 3, 0.2]) {
+            let written = try? model.engine.perform(CreateNote(body: body), by: .system)
+            let title = body.prefix { $0 != "\n" }
+            let note = written.flatMap { _ in
+                NoteList(store: model.store, classes: model.classes).recent(limit: 20)
+                    .first { $0.title == String(title) }
+            }
+            note?.updatedAt = AppClock.now.addingTimeInterval(-hours * 3600)
         }
         seedKitchen(model)
         model.store.save()

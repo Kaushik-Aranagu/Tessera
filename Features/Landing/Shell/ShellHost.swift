@@ -240,6 +240,7 @@ struct RootShellHost: View {
             .onDisappear {
                 model.tessScreen.read = nil
                 model.tessScreen.play = nil
+                model.tessScreen.dismiss = nil
                 model.tessScreen.hear = nil
                 model.tessScreen.openMade = nil
             }
@@ -404,6 +405,7 @@ struct RootShellHost: View {
             return driver.hear(sentence)
         }
         model.tessScreen.openMade = { id in !ShellTess.isCovered(model) && openMade(id) }
+        model.tessScreen.dismiss = { drivers[navigator.route.room]?.handle(.back, navigator: navigator) ?? false }
     }
 
     private func handle(_ intent: ShellIntent) {

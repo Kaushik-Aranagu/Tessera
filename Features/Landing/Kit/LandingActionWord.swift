@@ -135,6 +135,8 @@ struct LandingActionWord: View {
 
     /// The foot's slot height (220 x 64 on the 402 x 874 frame).
     static let slot: CGFloat = 64
+    /// What the gap above the slot can take.
+    static let spare: CGFloat = 40
 
     /// Verb over object fits the slot from its top at regular sizes; at large sizes the two stack upward from the
     /// slot's bottom instead, so they keep their own lines and never run off the screen's foot.
@@ -161,9 +163,9 @@ struct LandingActionWord: View {
             }
             .frame(height: verbHeight, alignment: .leading)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { foot.act($0, by: owner) }
-            // At sizes where verb and object outgrow the slot, the verb stands alone (VoiceOver still reads both), so
-            // the foot never rises into the doors above it.
-            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot {
+            // The object stays through the first large sizes (the pair stacks up from the slot's foot). Past those the
+            // verb stands alone (VoiceOver still reads both), so the foot never rises into the doors above it.
+            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot + Self.spare {
                 Text(step.object)
                     .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
                     .foregroundStyle(Theme.Colors.inkSecondary)

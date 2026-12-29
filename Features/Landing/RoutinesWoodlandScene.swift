@@ -51,8 +51,10 @@ struct RoutinesWoodlandScene: View {
     }
 
     var body: some View {
-        let places = WoodlandLayout.places(count: trees.count)
-        let families = WoodlandLayout.families(for: places)
+        let fallback = WoodlandLayout.places(count: trees.count)
+        let places = trees.enumerated().map { $1.spot ?? fallback[$0] }
+        let worn = WoodlandLayout.families(for: places)
+        let families = trees.enumerated().map { $1.family ?? worn[$0] }
         let still = reduceMotion || ProcessInfo.processInfo.isLowPowerModeEnabled
         let light = WoodlandLight.at(hour: hour)
         LiveClock(LiveFeatures.watchWoodland, minimumInterval: 1 / 30, paused: still) { timeline in

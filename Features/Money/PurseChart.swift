@@ -182,7 +182,9 @@ struct PurseIndexView: View {
         .frame(height: Self.header, alignment: .topLeading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipped()
-        .tesseraAnimation(Theme.Motion.firm, value: category * 100 + index)
+        // The old words go before the new ones come: the two never print over each other.
+        .contentTransition(.identity)
+        .transaction { $0.animation = nil }
     }
 
     /// The day axis under the chart: "1 Oct", 8, 15, 22, 29, placed on their days.

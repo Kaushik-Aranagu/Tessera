@@ -72,6 +72,12 @@ enum AppsListRows {
     /// into the Log (sheet 280), so it has no row of its own; To do stays until Tasks has another door.
     static let order: [AppSummaryApp?] = [.notes, nil, .training, .kitchen, .routines, .money, .tasks]
 
+    /// The focus fact's forms, longest first. An edit keeps its time: "edited at" goes before the time does.
+    static func forms(_ summary: String) -> [String] {
+        let timed = summary.components(separatedBy: ", edited at ")
+        return timed.count == 2 ? [summary, "\(timed[0]), \(timed[1])"] : FitLine.cuts(summary)
+    }
+
     static func make(_ lines: [AppSummaryLine], weather: String = "", engine: ActionEngine? = nil) -> [Row] {
         var rows: [Row] = order.map { app in
             guard let app else { return Row(app: .tasks, summary: weather, opens: nil, extra: .lookout) }
@@ -321,7 +327,7 @@ struct AppsListSlot: View {
             // ink 2, cut on whole words.
             ZStack(alignment: .leading) {
                 if isMiddle, !row.summary.isEmpty {
-                    FitLine(forms: FitLine.cuts(row.summary), size: 15, color: Theme.Colors.inkSecondary)
+                    FitLine(forms: AppsListRows.forms(row.summary), size: 15, color: Theme.Colors.inkSecondary)
                         .frame(width: 192, alignment: .leading)
                         .id(row.id)
                         .transition(.offset(y: reduceMotion ? 0 : 6))

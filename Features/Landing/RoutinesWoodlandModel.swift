@@ -90,6 +90,9 @@ struct WoodlandTree: Identifiable, Equatable, Sendable {
     var steps = 0
     /// A planned rest today (a fixed-days routine off today): a lamp hangs in the tree and it keeps its leaves.
     var restToday = false
+    /// Where it stands today and the colour it wears (`WoodlandDayOrder`).
+    var spot: WoodlandPlace?
+    var family: WoodlandFamily?
 
     var health: WoodlandHealth {
         WoodlandHealth(marks: marks)
@@ -245,6 +248,12 @@ enum WoodlandLayout {
         ]
         let chosen = count <= 4 ? small : Array(wide.prefix(min(count, capacity)))
         return chosen.map { WoodlandPlace(x: $0[0], base: $0[1], scale: $0[2]) }
+    }
+
+    /// Every place a day that began with `base` trees can use: the day's own, then the back ones for new plantings.
+    static func spots(base: Int) -> [WoodlandPlace] {
+        let wide = places(count: capacity)
+        return base > 4 ? wide : places(count: base) + wide.suffix(capacity - 8)
     }
 
     /// Neighbouring plants never share a colour family; blue only at the outer edges.

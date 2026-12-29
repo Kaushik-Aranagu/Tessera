@@ -65,7 +65,12 @@ final class GalleyRoomDriver: ShellRoomDriver {
         case .done, .notNow:
             break
         case .back:
-            return false
+            // A page over the room goes first, so "go back" leaves it rather than moving the room underneath.
+            guard isCovered else { return false }
+            link = nil
+            recipe = nil
+            cookCover = nil
+            shopping = false
         case let .openDoor(id):
             navigator.push(.door(room, id))
         case let .openItem(id):
@@ -77,7 +82,8 @@ final class GalleyRoomDriver: ShellRoomDriver {
     }
 
     /// The landing opens the old pages; a door row opens its item page; "more" opens the door's full page.
-    private func open(_ id: String, navigator: ShellNavigator) {
+    private func open(_ tapped: String, navigator: ShellNavigator) {
+        let id = GalleyPages.target(tapped)
         let route = navigator.route
         let door = route.door ?? "tonight"
         if id.hasPrefix("ticket:") {

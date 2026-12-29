@@ -175,6 +175,8 @@ struct FootWords: View {
                     .accessibilityHint(isFolded ? text : "")
                     .undoDries(id: text)
                     .padding(.top, -FootWordsSpot.tuck)
+                    // Gone at once, so "taken back" is never drawn over a fading Undo.
+                    .transition(.identity)
             }
         }
         // Reads only once it is measured, so it never shows in a place it then leaves.
@@ -223,6 +225,7 @@ struct FootWords: View {
         .foregroundStyle(Theme.Colors.tess)
         // One sentence at a time: a cross-fade printed two over each other.
         .contentTransition(.identity)
+        .transition(.identity)
         .accessibilityLabel(text)
     }
 
