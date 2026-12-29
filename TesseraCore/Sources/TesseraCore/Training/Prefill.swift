@@ -46,6 +46,11 @@ public extension TrainingLedger {
             return SetPrefill(weight: targetWeight, reps: targetReps ?? Int(previousTime?.reps.rounded() ?? 8),
                               source: .target)
         }
+        // The same for one picked on the workout itself; an exercise swapped in since has its own target.
+        if let targetWeight, let picked = store.number("pickedWeight", of: entry), abs(picked - targetWeight) < 0.001 {
+            return SetPrefill(weight: targetWeight, reps: targetReps ?? Int(previousTime?.reps.rounded() ?? 8),
+                              source: .target)
+        }
         // Set 1 with history: the plan's target wins when progression raised the weight, so the dial opens at the new
         // weight rather than last time's.
         if index == 0, let targetWeight, let top = lastTime.map(\.weight).max(), targetWeight > top + 0.001 {

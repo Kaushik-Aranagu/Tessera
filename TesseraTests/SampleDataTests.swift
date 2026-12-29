@@ -48,7 +48,7 @@ struct SampleDataTests {
         #expect(plan.indices().allSatisfy { ($0.usual ?? 0) > 0 })
         // Money in comes on the 1st, so from then on the month has a close, and it stays above zero.
         if let closing = plan.closing() {
-            #expect(closing.closesAt > 0 && closing.forecast.first == closing.stillYours)
+            #expect(closing.closesAt > 0 && closing.forecast.last == closing.closesAt)
         }
     }
 

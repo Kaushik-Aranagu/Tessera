@@ -133,6 +133,39 @@ struct MoneyPlanTests {
         #expect(closing.forecast == [3650, 3640, 3630, 3620, 3610, 2150, 2140])
     }
 
+    /// Every day of the month: the line joins up, and its end is "Closes at" to the last digit.
+    @Test func theLineAlwaysEndsWhereTheMonthCloses() throws {
+        #expect(plan().line() == nil)
+        let checking = try engine.perform(CreatePool(name: "Checking"), by: .user).output
+        try spend("20", "lunch", at(10, 1))
+        try engine.perform(LogInflow(amount: "4000", pool: checking.id, at: at(10, 2)), by: .user)
+        try engine.perform(AddBill(name: "Rent", amount: "1450", day: 30, from: at(10, 1)), by: .user)
+        try engine.perform(AddBill(name: "Phone", amount: "47.10", day: 31, from: at(10, 1)), by: .user)
+        try engine.perform(AddBill(name: "Gym", amount: "33.33", day: 5, from: at(10, 1)), by: .user)
+        for day in [3, 7, 13, 19, 28] {
+            try spend("71.37", "groceries", at(10, day))
+        }
+        // Half past midnight still belongs to the 13th.
+        try spend("10", "taxi", at(10, 14, 0))
+        for day in 2 ... 31 {
+            let plan = plan(at(10, day, 13))
+            let closing = try #require(plan.closing())
+            let line = try #require(plan.line())
+            #expect(line.end == closing.closesAt && line.days.last?.value == line.end, "day \(day)")
+            #expect(line.days.map(\.day) == Array(2 ... 31) && line.today == day, "day \(day)")
+            #expect(line.days.filter { !$0.isForecast }.count == (day == 31 ? 29 : day - 1), "day \(day)")
+            let now = try #require(line.days.first { $0.day == day })
+            #expect(now.value == closing.stillYours - (day == 31 ? closing.billsLeft : 0), "day \(day)")
+            #expect(line.drops.allSatisfy { $0.day == ($0.name == "Gym" ? max(5, min(day + 1, 31)) : $0.day) })
+        }
+        let late = try #require(plan(at(10, 31, 13)).line())
+        #expect(late.days.first?.value == 3980 && late.days.last?.value == 4000 - 20 - 10 - 71.37 * 5 - 1530.43)
+        #expect(late.days.first { $0.day == 13 }?.value == Decimal(string: "3755.89"))
+        #expect(late.drops.map(\.day) == [31, 31, 31])
+        let early = try #require(plan(at(10, 2, 13)).line())
+        #expect(early.drops.map(\.name) == ["Gym", "Rent", "Phone"] && early.drops.map(\.day) == [5, 30, 31])
+    }
+
     // MARK: Saving
 
     @Test func aGoalKnowsItsShareAndWhetherItIsOnPlan() throws {
