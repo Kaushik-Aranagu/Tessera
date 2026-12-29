@@ -1,6 +1,7 @@
 import Foundation
 @testable import Tessera
 import TesseraCore
+import TesseraTess
 import Testing
 
 @MainActor
@@ -81,5 +82,55 @@ struct CaptureTests {
         #expect(session.setRows(of: entry).count == before + 2)
         model.undoLastCapture()
         #expect(session.setRows(of: entry).count == before)
+    }
+
+    /// He says a set with no workout going, taps the next one, then takes the first back in Recent changes.
+    @Test func undoingTheSaidSetKeepsTheWorkoutAndTheTappedSet() async throws {
+        let fresh = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        _ = await fresh.ask("log bench 80x8")
+        let said = try #require(fresh.pendingCapture)
+        fresh.commitCapture()
+        let session = try #require(fresh.session)
+        let entry = try #require(session.currentEntry)
+        session.weight = 85
+        session.logSet(source: .dial)
+        try #require(session.setRows(of: entry).count == 2 && session.restEndsAt != nil)
+        #expect(UndoLog.undo(said.id, engine: fresh.engine) == .putBack(line: "Put back"))
+        session.refreshAfterExternalWrite()
+        #expect(!session.workout.isDeleted && fresh.session === session)
+        #expect(session.setRows(of: entry).map(\.weight) == [85])
+    }
+
+    /// The rest timer writes the workout's place after every set; that never blocks its Undo.
+    @Test func aSetIsTakenBackInRecentChangesWhileItsRestRuns() throws {
+        let workout = try #require(model.tonightWorkout())
+        model.startWorkout(workout)
+        let session = try #require(model.session)
+        let entry = try #require(session.currentEntry)
+        let before = session.setRows(of: entry).count
+        session.logSet(source: .dial)
+        try #require(session.restEndsAt != nil)
+        let record = try #require(session.undoable?.record)
+        #expect(UndoLog.undo(record.id, engine: model.engine) == .putBack(line: "Put back"))
+        session.refreshAfterExternalWrite()
+        #expect(session.setRows(of: entry).count == before && !workout.isDeleted)
+    }
+
+    /// Tess starts a workout; once a set is in, Undo of the start keeps both and doesn't say it was taken back.
+    @Test(arguments: [true, false]) func aStartWithASetInItStays(dried: Bool) throws {
+        let fresh = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        let routine = try #require(fresh.object(SystemCatalog.stableID("starter.routine.pushA")))
+        let started = try fresh.engine.perform(StartRoutine(routine: routine.id), by: .tess, pending: true)
+        _ = fresh.land(TessCapture(records: [started.record], line: "", source: .claude))
+        if dried {
+            fresh.commitCapture()
+        }
+        let entry = try #require(started.output.orderedChildren.first)
+        try fresh.engine.perform(LogSet(entry: entry.id, weight: 80, reps: 8), by: .user)
+        #expect(!(dried ? fresh.undoLastCapture() : fresh.discardCapture()))
+        #expect(started.record.state == .committed && !started.output.isDeleted)
+        #expect(entry.orderedChildren.contains { !$0.isDeleted })
     }
 }

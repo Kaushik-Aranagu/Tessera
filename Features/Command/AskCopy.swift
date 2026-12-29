@@ -9,6 +9,9 @@ enum UndoCopy {
         let thing = receipt[..<comma.lowerBound].trimmingCharacters(in: .whitespaces)
         return thing.isEmpty ? "Taken back" : "\(thing), taken back"
     }
+
+    /// A workout's start can't be taken back once a set is logged in it: the set would go too.
+    static let stays = "It has a set in now, so it stays"
 }
 
 /// The Ask slot's rule for a capture's UNDO (Kitchen hunt 26; QA on #995): it takes back only the capture its own reply

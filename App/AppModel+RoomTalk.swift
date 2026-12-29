@@ -166,6 +166,10 @@ extension AppModel {
                 }
                 touch()
             }
+            guard records.allSatisfy({ $0.state == .undone }) else {
+                Tessera.TessVoice.shared.say(UndoCopy.stays)
+                return
+            }
             Tessera.TessVoice.shared.say(speaker.isTess ? "Taken back" : who + "taken back")
         })
     }

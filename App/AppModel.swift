@@ -501,22 +501,30 @@ final class AppModel {
         }
     }
 
-    /// Swipe the ghost away: nothing is written.
-    func discardCapture() {
-        guard let record = pendingCapture else { return }
+    /// Swipe the ghost away: nothing is written. False when part of it stays: a workout's start with a set in it.
+    @discardableResult
+    func discardCapture() -> Bool {
+        guard let record = pendingCapture else { return true }
+        let all = pendingCaptures + [record]
         for other in pendingCaptures.reversed() where other.id != record.id {
             _ = try? engine.discard(other)
         }
         pendingCaptures = []
         _ = try? engine.discard(record)
+        for kept in all where kept.state == .pending {
+            try? engine.commit(kept)
+        }
         pendingCapture = nil
         pendingCaptureID = nil
         touch()
+        return all.allSatisfy { $0.state == .undone }
     }
 
-    /// Undo in the Ask Tess bar, through the op log.
-    func undoLastCapture() {
-        guard let record = lastCapture else { return }
+    /// Undo in the Ask Tess bar, through the op log. False when part of it stays: a workout's start with a set in it.
+    @discardableResult
+    func undoLastCapture() -> Bool {
+        guard let record = lastCapture else { return true }
+        let all = lastCaptures + [record]
         for other in lastCaptures.reversed() where other.id != record.id {
             engine.undo(other)
         }
@@ -526,6 +534,7 @@ final class AppModel {
         lastCaptureID = nil
         session?.refreshAfterExternalWrite()
         touch()
+        return all.allSatisfy { $0.state == .undone }
     }
 
     /// Tess's one-liners from the last tidy (e.g. a workout wrapped up overnight).
