@@ -109,6 +109,10 @@ extension WorkoutModeState {
         }
         var state = WorkoutModeState(title: session.shownTitle, unit: unit, startedAt: session.startedAt, lifts: lifts)
         state.isPrivate = session.isPrivate
+        // Left and opened again in the middle of a rest: the same rest goes on.
+        if let end = session.restEndsAt, let entry = session.currentEntry {
+            state.resumeRest(endsAt: end, total: session.restTotal, liftID: entry.id.uuidString, at: AppClock.now)
+        }
         return state
     }
 }

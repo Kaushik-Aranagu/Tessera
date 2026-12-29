@@ -519,4 +519,46 @@ struct WorkoutRestRelaunchTests {
         #expect(relaunched.restEndsAt == nil)
         #expect(relaunched.phase() == .set)
     }
+
+    // MARK: Said in the workout (sheet 413)
+
+    /// A lift left out by saying so is done with, and Undo brings exactly those sets back.
+    @Test func aLiftLeftOutComesBackWithUndo() throws {
+        let (model, session) = try startedSession()
+        let entry = try #require(session.entries.last)
+        let target = session.targetSets(of: entry)
+        #expect(target > 0 && !session.isFinished(entry))
+        let before = model.engine.history(limit: 200).count
+        #expect(session.skipSets(of: entry.id) == target)
+        #expect(session.isFinished(entry))
+        #expect(session.skipSets(of: entry.id) == 0, "nothing is left to leave out")
+        session.takeBackSkip(target, of: entry.id)
+        #expect(!session.isFinished(entry))
+        #expect(session.skipSets(1, of: entry.id) == 1)
+        #expect(model.engine.history(limit: 200).count == before, "leaving out writes no set")
+    }
+
+    /// The rest he sees is the rest the lock screen counts.
+    @Test func theRestFollowsTheScreen() throws {
+        let (_, session) = try startedSession()
+        session.logSet()
+        let end = AppClock.now.addingTimeInterval(200)
+        session.matchRest(endsAt: end, total: 210)
+        #expect(session.restEndsAt == end && session.restTotal == 210)
+        session.matchRest(endsAt: nil, total: 0)
+        #expect(session.restEndsAt == nil)
+    }
+
+    /// Undo of the set that also finished the workout takes both back.
+    @Test func undoOfTheLastSetOpensTheWorkoutAgain() throws {
+        let (_, session) = try startedSession()
+        let entry = try #require(session.currentEntry)
+        session.logSet()
+        #expect(session.setRows(of: entry).count == 1)
+        session.finish(withSet: true)
+        #expect(session.finishedAt != nil && session.canTakeBackFinish())
+        session.takeBackFinish()
+        #expect(session.finishedAt == nil)
+        #expect(session.setRows(of: entry).isEmpty)
+    }
 }

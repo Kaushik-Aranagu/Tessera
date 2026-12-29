@@ -26,7 +26,7 @@
     @MainActor
     enum RoomTalkWalk {
         static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
-            guard let scene = LaunchFlags.value(after: "-talkWalk") else { return }
+            guard let scene = LaunchFlags.value(after: "-talkWalk"), !scene.hasPrefix("workout") else { return }
             let talk = model.roomTalk
             talk.isStill = UIAccessibility.isReduceMotionEnabled
             await wait(3)
