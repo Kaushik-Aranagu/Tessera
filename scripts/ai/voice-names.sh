@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 out="${1:?a folder for the sound and results}"
 mkdir -p "$out"
 cp scripts/ai/voice-names.json "$out/lines.json"
-for pair in Samantha:US Daniel:GB Rishi:IN; do
+for pair in Samantha:US Aman:IN Rishi:IN; do
     voice="${pair%%:*}"
     folder="$out/$voice-${pair##*:}"
     say -v '?' | grep -q "^$voice " || { echo "no voice $voice here, skipped"; continue; }
