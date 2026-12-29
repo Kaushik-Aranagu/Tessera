@@ -356,6 +356,7 @@ final class AppModel {
         // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
         // Said to another room by name ("ask the Deck ..."), it goes there.
         if to?.expert == nil, tessScreen.hear?(phrase) == true {
+            roomTalk.close()
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""

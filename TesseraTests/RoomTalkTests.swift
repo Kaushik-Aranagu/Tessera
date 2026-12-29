@@ -76,6 +76,18 @@ struct RoomTalkTests {
         #expect(talk.followWord == nil)
     }
 
+    @Test func aRoomHeMadeKeepsHisPlainWords() {
+        let made = MadeRooms.Room.route(UUID())
+        #expect(RoomTalk.hearsItself(made) && RoomTalk.hearsItself("chart"))
+        #expect(!RoomTalk.hearsItself("deck") && !RoomTalk.hearsItself("bridge"))
+        let talk = talk(site: .layer)
+        talk.room = made
+        talk.ask("how is bench", to: deck, site: .layer)
+        talk.receive(.finished("Better"))
+        talk.close()
+        #expect(talk.followWord == nil, "the next thing he says is the room's, so no word may say it is the Deck's")
+    }
+
     @Test func imHereListensAgainOnlyWhenHeSpoke() throws {
         let opening = try #require(RoomAddress.parse("talk to the Deck", experts: [.training]))
         let talk = RoomTalk()

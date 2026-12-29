@@ -115,10 +115,16 @@ final class RoomTalk {
         tessWords.joined(separator: " ")
     }
 
+    /// The Chart room and the rooms made there take his plain words themselves ("two flat whites"), so another room
+    /// only hears him there when he says its name, however recently they talked.
+    static func hearsItself(_ room: String) -> Bool {
+        room == DocumentRoom.room || room.hasPrefix(MadeRooms.Room.prefix)
+    }
+
     /// The word that rests beside Tess while the next thing he says still goes to that room. In the room itself its
     /// title is that word already.
     var followWord: String? {
-        guard phase == .rest, let followed, followed.room == room,
+        guard phase == .rest, let followed, followed.room == room, !Self.hearsItself(room),
               followed.title.lowercased() != room else { return nil }
         return followed.title
     }

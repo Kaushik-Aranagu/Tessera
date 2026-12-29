@@ -13,7 +13,12 @@ extension AppModel {
 
     /// Who `phrase` is said to, from where he is.
     func addressee(_ phrase: String) -> RoomAddress? {
-        tessLive?.address(phrase, frame: tessScreen.read?()?.frame)
+        guard let live = tessLive else { return nil }
+        let frame = tessScreen.read?()?.frame
+        if let frame, RoomTalk.hearsItself(frame.room) {
+            return RoomAddress.parse(phrase, experts: live.run.experts)
+        }
+        return live.address(phrase, frame: frame)
     }
 
     /// Where a room would answer `phrase`: on its own page, or in Tess's layer. Nil when it is said to Tess.

@@ -169,11 +169,37 @@ struct RootShellHost: View {
         navigator.route.room == BridgeRoomContent.room
     }
 
+    /// In three parts: the page, what it follows, and its long-running work. One chain was too long to type-check.
     var body: some View {
+        following
+            .task(id: scheme) {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                await SlateStore.shared.warm(dark: scheme == .dark)
+            }
+            // Rooms that read the clock (Lookout's sky) refresh each minute.
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60 - Double(Calendar.current.component(.second, from: .now))))
+                    minute += 1
+                }
+            }
+        #if DEBUG
+            .task {
+                NotesDemo.seedIfRequested(model)
+                await ShellStills.walkRoot(navigator)
+            }
+            .task { await ShellTess.walkIfRequested(model, enter: enter) }
+            .task { await RoomTalkWalk.playIfRequested(model, stage: stage, enter: enter) }
+        #endif
+    }
+
+    @ViewBuilder
+    private var page: some View {
         let _ = model.revision
         let _ = cache.tick
         let route = navigator.route
-        let driver = self.driver(route.room)
+        let driver = driver(route.room)
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
@@ -201,6 +227,10 @@ struct RootShellHost: View {
                     driver.presenter()
                 }
             }
+    }
+
+    private var following: some View {
+        page
             .onAppear {
                 wire()
                 wireTess()
@@ -232,10 +262,10 @@ struct RootShellHost: View {
                 }
             }
             // From Bridge, or from the Chart room into a thing he made and back.
-            .onChange(of: route.room) { left, room in
-                (self.driver(left) as? ChartRoomDriver)?.chart.leave()
+            .onChange(of: navigator.route.room) { left, room in
+                (driver(left) as? ChartRoomDriver)?.chart.leave()
                 if room != BridgeRoomContent.room {
-                    self.driver(room)?.entered(navigator: navigator)
+                    driver(room)?.entered(navigator: navigator)
                 }
             }
             // Back from another app: settings, files and the calendar may have moved without the model knowing.
@@ -244,26 +274,6 @@ struct RootShellHost: View {
                     cache.invalidate(navigator.route.room)
                 }
             }
-            .task(id: scheme) {
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                await SlateStore.shared.warm(dark: scheme == .dark)
-            }
-            // Rooms that read the clock (Lookout's sky) refresh each minute.
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(60 - Double(Calendar.current.component(.second, from: .now))))
-                    minute += 1
-                }
-            }
-        #if DEBUG
-            .task {
-                NotesDemo.seedIfRequested(model)
-                await ShellStills.walkRoot(navigator)
-            }
-            .task { await ShellTess.walkIfRequested(model, enter: enter) }
-            .task { await RoomTalkWalk.playIfRequested(model, stage: stage, enter: enter) }
-        #endif
     }
 
     private func driver(_ room: String) -> (any ShellRoomDriver)? {
@@ -283,7 +293,7 @@ struct RootShellHost: View {
         // Only the room on screen loads its facts: every room's facts on every frame is far too slow (the Settings
         // privacy scan alone), and the shell only ever asks for the current route.
         let current = navigator.route.room
-        if let driver = self.driver(current) {
+        if let driver = driver(current) {
             flips[current] = driver.flip
             if let chart = driver as? ChartRoomDriver {
                 // A room he made reads only the page that is open, so what it shows follows the route: never kept.
@@ -389,7 +399,7 @@ struct RootShellHost: View {
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
         model.tessScreen.hear = { sentence in
-            guard !onBridge, !ShellTess.isCovered(model), let driver = self.driver(navigator.route.room)
+            guard !onBridge, !ShellTess.isCovered(model), let driver = driver(navigator.route.room)
             else { return false }
             return driver.hear(sentence)
         }
@@ -405,7 +415,7 @@ struct RootShellHost: View {
             }
             return
         }
-        if let driver = self.driver(navigator.route.room), driver.handle(intent, navigator: navigator) {
+        if let driver = driver(navigator.route.room), driver.handle(intent, navigator: navigator) {
             // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
             cache.invalidate(driver.room)
             return
