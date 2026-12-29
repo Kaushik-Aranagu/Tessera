@@ -19,9 +19,12 @@ final class GalleyRoomDriver: ShellRoomDriver {
     var recipe: KitchenCookCover?
     var cookCover: KitchenCookCover?
     var shopping = false
+    /// The tickets on the rail (sheet 407). It lives here, so loading the room again never restarts it.
+    @ObservationIgnored let rail = TicketRail()
     @ObservationIgnored private var facts: GalleyRoomContent.Facts?
     @ObservationIgnored private var front: KitchenFront?
     @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private weak var navigator: ShellNavigator?
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
         galleyContent(model: model, scheme: scheme)
@@ -36,15 +39,74 @@ final class GalleyRoomDriver: ShellRoomDriver {
         return GalleyRoomContent(facts: facts)
     }
 
-    func scene(_ key: String) -> AnyView? {
-        guard key == GalleyRoomContent.sceneKey, let facts else { return nil }
-        return AnyView(GalleyRail(tickets: facts.pass.tickets) { [weak self] in self?.go($0) })
+    var keystoneLine: String? {
+        rail.line
     }
 
-    func overlay(navigator _: ShellNavigator) -> AnyView {
-        guard let facts else { return AnyView(EmptyView()) }
-        return AnyView(KeystoneHandover(kind: .galleyTicket,
-                                        from: KitchenLandingPage.firstTicketCentre(facts.pass.tickets)))
+    func scene(_ key: String) -> AnyView? {
+        guard key == GalleyRoomContent.sceneKey, let facts else { return nil }
+        rail.tear = { [weak self] in self?.tear($0) ?? false }
+        rail.open = { [weak self] in self?.open($0) }
+        return AnyView(TicketRailKeystone(rail: rail, facts: facts.rail)
+            .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
+    }
+
+    func overlay(navigator: ShellNavigator) -> AnyView {
+        self.navigator = navigator
+        return AnyView(EmptyView())
+    }
+
+    /// What a ticket stands for.
+    private func open(_ ticket: RailFacts.Ticket) {
+        switch ticket.kind {
+        case let .meal(id): go(id.map { .recipe($0) } ?? .recipes)
+        case .toGet: go(.groceries)
+        case .leftover: go(.pantry)
+        case .dishes: navigator?.push(.item(room, "tonight", "sink"))
+        }
+    }
+
+    /// Torn off: cooked, bought, eaten or washed, with one Undo for all of it. False leaves the ticket to open.
+    private func tear(_ ticket: RailFacts.Ticket) -> Bool {
+        guard let model else { return false }
+        var records: [OpRecord] = []
+        func run(_ action: some EngineAction) -> Bool {
+            guard let result = try? model.engine.perform(action, by: .user) else { return false }
+            records.append(result.record)
+            return true
+        }
+        let done: Bool
+        let said: String
+        switch ticket.kind {
+        case let .meal(recipe):
+            guard let recipe,
+                  let cook = try? model.engine.perform(StartCooking(recipe: recipe, time: AppClock.now), by: .user)
+            else { return false }
+            records.append(cook.record)
+            done = run(FinishCooking(cook: cook.output.id, time: AppClock.now))
+            said = "\(ticket.name), cooked"
+        case let .toGet(items):
+            done = items.allSatisfy { run(CheckListItem(item: $0, time: AppClock.now)) }
+            said = "\(items.count) \(items.count == 1 ? "thing" : "things"), got"
+        case let .leftover(id):
+            done = run(FinishLeftover(leftover: id, at: AppClock.now))
+            said = "\(ticket.name), eaten"
+        case .dishes:
+            done = run(WashDishes(at: AppClock.now))
+            said = "Washed"
+        }
+        guard done else {
+            // Half done is undone, newest first, so nothing is left changed.
+            for record in records.reversed() {
+                _ = model.engine.undo(record)
+            }
+            model.touch()
+            TessVoice.shared.say("Didn't save that. Try again")
+            return false
+        }
+        model.touch()
+        TessVoice.shared.say(said, taking: records, in: model, holds: .seconds(10))
+        return true
     }
 
     private func go(_ opens: GalleyTicket.Opens) {
@@ -87,7 +149,7 @@ final class GalleyRoomDriver: ShellRoomDriver {
         let route = navigator.route
         let door = route.door ?? "tonight"
         if id.hasPrefix("ticket:") {
-            facts?.pass.tickets.first { id == "ticket:\($0.id)" }.map { go($0.opens) }
+            facts?.rail.tickets.first { id == "ticket:\($0.id)" }.map { open($0) }
         } else if let swiped = id.hasPrefix("swiped:") ? String(id.dropFirst("swiped:".count)) : nil {
             if let item = GalleyPages.uuid(swiped, kind: "toget") {
                 gotIt(item)
@@ -168,7 +230,7 @@ final class GalleyRoomDriver: ShellRoomDriver {
     var tessHook: TessRoomHook {
         let meal = front?.tonight
         let cooking = front?.cooking
-        let tickets = facts?.pass.tickets ?? []
+        let tickets = facts?.rail.tickets ?? []
         return TessRoomHook(
             shown: { id, _ in
                 switch id {
@@ -179,10 +241,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
             },
             keystone: tickets.map { ticket in
                 var recipe: UUID?
-                if case let .recipe(id) = ticket.opens {
+                if case let .meal(id) = ticket.kind {
                     recipe = id
                 }
-                return TessShown(id: "ticket:\(ticket.id)", object: recipe, name: ticket.title, kind: "ticket")
+                return TessShown(id: "ticket:\(ticket.id)", object: recipe, name: ticket.name, kind: "ticket")
             }
         )
     }

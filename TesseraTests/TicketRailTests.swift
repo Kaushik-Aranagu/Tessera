@@ -1,0 +1,89 @@
+import Foundation
+@testable import Tessera
+import Testing
+
+/// The Galley's rail (sheet 407): what each ticket says, and what widening, opening and tearing off do.
+@MainActor
+struct TicketRailTests {
+    private func facts() -> RailFacts {
+        var facts = RailFacts()
+        facts.tickets = [
+            RailFacts.meal(recipe: UUID(), title: "Tacos", isPrivate: false, start: "6:05 pm", ingredients: ["Limes"]),
+            RailFacts.toGet([(UUID(), "Limes"), (UUID(), "Feta")]),
+            RailFacts.dishes(waiting: 7, since: "lunch", minutes: 10),
+        ].compactMap(\.self)
+        return facts
+    }
+
+    private func rail() -> TicketRail {
+        let rail = TicketRail()
+        rail.show(facts())
+        for _ in 0 ..< 600 {
+            _ = rail.step(1.0 / 120, calm: false)
+        }
+        return rail
+    }
+
+    private func tap(_ rail: TicketRail, _ index: Int) {
+        rail.down(CGPoint(x: rail.places()[index].middle, y: 80))
+        rail.up(tapped: true)
+    }
+
+    private func pullDown(_ rail: TicketRail, _ index: Int) {
+        let x = rail.places()[index].middle
+        rail.down(CGPoint(x: x, y: 40))
+        rail.move(CGPoint(x: x, y: 130), at: 0)
+        rail.up(tapped: false)
+    }
+
+    @Test func emptyTicketsAreLeftOutAndAPrivateMealKeepsItsWords() {
+        #expect(RailFacts.toGet([]) == nil)
+        #expect(RailFacts.dishes(waiting: 0, since: nil, minutes: 5) == nil)
+        let hidden = RailFacts.meal(recipe: UUID(), title: "Private recipe", isPrivate: true, start: "6:05 pm",
+                                    ingredients: ["Secret"])
+        #expect(hidden.lines.isEmpty)
+        #expect(!hidden.tears)
+        #expect(RailFacts.lines(["1", "2", "3", "4", "5", "6"]) == ["1", "2", "3", "4", "3 more"])
+    }
+
+    @Test func aTapWidensANarrowTicketAndOpensAWideOne() {
+        let rail = rail()
+        var opened: [String] = []
+        rail.open = { opened.append($0.id) }
+        tap(rail, 1)
+        #expect(rail.focus == 1)
+        #expect(opened.isEmpty)
+        #expect(rail.line == "To get on the way home")
+        tap(rail, 1)
+        #expect(opened == ["toget"])
+    }
+
+    @Test func pullingDownTearsATicketOffButNeverTheLast() {
+        let rail = rail()
+        var torn: [String] = []
+        rail.tear = { torn.append($0.id)
+            return true
+        }
+        pullDown(rail, 0)
+        pullDown(rail, 0)
+        pullDown(rail, 0)
+        #expect(torn == ["dinner", "toget"])
+        #expect(rail.hung.map(\.id) == ["sink"])
+        rail.show(facts())
+        #expect(rail.hung.map(\.id) == ["dinner", "toget", "sink"])
+    }
+
+    @Test func aTicketThatCannotBeMarkedDoneOpensInstead() {
+        let rail = rail()
+        var opened: [String] = []
+        rail.tear = { _ in false }
+        rail.open = { opened.append($0.id) }
+        pullDown(rail, 0)
+        #expect(opened == ["dinner"])
+        #expect(rail.hung.count == 3)
+    }
+
+    @Test func itStopsWhenNothingMoves() {
+        #expect(rail().step(1.0 / 120, calm: false) == .still)
+    }
+}
