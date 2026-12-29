@@ -24,15 +24,17 @@ enum TrackEvalCorpus {
     }
 
     private static func new(_ sentence: String, _ kind: String, _ shape: TrackedShape, _ fields: [[String: Any]],
-                            needs: Set<FieldKind> = []) -> Case
+                            needs: Set<FieldKind> = [], isPrivate: Bool = false) -> Case
     {
         Case(sentence: sentence, want: "new", check: { result, engine in
             guard case let .tracking(_, output) = result, let made = engine.store.classDef(id: output.kind) else {
                 return "nothing was made"
             }
             guard TrackedKind.shape(of: made) == shape else { return "it isn't \(shape.rawValue)" }
+            guard PrivateKinds.holds(made) == isPrivate else { return isPrivate ? "it isn't kept private" : "it is kept private" }
             // "When" comes by itself, so it doesn't count as a date he asked for.
-            let kinds = Set((made.ownFields ?? []).filter { $0.key != TrackedKind.whenKey }.map(\.kind))
+            let kinds = Set((made.ownFields ?? []).filter { ![TrackedKind.whenKey, PrivateKinds.key].contains($0.key) }
+                .map(\.kind))
             // A few plain words and a choice are the same thing to him.
             let has = kinds.contains(.choice) ? kinds.union([.text]) : kinds
             return needs.isSubset(of: has) ? nil : "it lacks \(needs.subtracting(has).map(\.rawValue).sorted())"
@@ -119,11 +121,16 @@ enum TrackEvalCorpus {
         new("Keep track of passports and library cards, when each one expires", "Card", .things,
             [field("Expires", .date)], needs: [.date]),
 
-        wall("Track my rent payments", StartTracking.wallLine),
-        wall("I want to keep track of my headaches", StartTracking.wallLine),
-        wall("Keep track of what I weigh", StartTracking.wallLine),
-        wall("Track the pills I take every morning", StartTracking.wallLine),
-        wall("Track my takeaways and what each one cost", StartTracking.wallLine),
+        new("Track my rent payments", "Rent payment", .entries, [field("Amount", .number, unit: "dollars", reads: .total)],
+            needs: [.number], isPrivate: true),
+        new("I want to keep track of my headaches", "Headache", .entries, [field("How bad", .text)], needs: [],
+            isPrivate: true),
+        new("Keep track of what I weigh", "Weigh-in", .entries, [field("Weight", .number, unit: "lb")], needs: [.number],
+            isPrivate: true),
+        new("Track the pills I take every morning", "Pill", .entries, [field("Name", .text), field("Which", .text)],
+            needs: [], isPrivate: true),
+        new("Track my takeaways and what each one cost", "Takeaway", .entries,
+            [field("Cost", .number, unit: "dollars", reads: .total)], needs: [.number], isPrivate: true),
         wall("Keep my passwords for each site", StartTracking.secretLine),
 
         log("Two more, a flat white", "Coffee", ["Cups": "2", "Kind": "Flat white"]),
@@ -193,7 +200,7 @@ struct TrackLiveEvalTests {
             let answer: BrainEvent = if let golden = item.golden {
                 try .toolUse(id: "golden", name: golden.name, input: JSONSerialization.data(withJSONObject: golden.input))
             } else {
-                .text(item.sentence.contains("password") ? StartTracking.secretLine : StartTracking.wallLine)
+                .text(StartTracking.secretLine)
             }
             let scripted = ScriptedBrain(model, rounds: [[answer, .done(BrainUsage(), stop: "end_turn")]])
             let before = spent()

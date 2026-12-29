@@ -17,6 +17,13 @@ public struct StartTracking: EngineAction {
         public let found: [FoundWord]
         /// He named more details than one thing keeps: the ones left out.
         public let left: [String]
+        /// It holds money or something about his body, so it stays in its own room on this phone.
+        public let isPrivate: Bool
+
+        /// "Coffee, made".
+        public var say: String {
+            isPrivate ? "\(title), made and kept off Home" : "\(title), made"
+        }
     }
 
     /// A word of his and the place in the room it became.
@@ -76,14 +83,14 @@ public struct StartTracking: EngineAction {
     @MainActor
     private func make(_ transaction: inout Transaction) throws -> Output {
         let store = transaction.store
-        let name = try Self.name(kind, in: store)
+        let name = try Self.name(kind)
         let shownTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let roomTitle = try shownTitle.isEmpty ? name : Self.name(shownTitle, in: store)
+        let roomTitle = try shownTitle.isEmpty ? name : Self.name(shownTitle)
         if let taken = store.allClasses().first(where: { TrackedKind.singular($0.name) == TrackedKind.singular(name) }) {
             throw TrackRefusal(line: TrackedKind.isHis(taken) ? "\(taken.name) is already here, so add to it instead"
                 : "Tessera already keeps \(roomTitle.lowercased())")
         }
-        let (checked, left) = try Self.checked(fields, shape: shape, in: store)
+        let (checked, left) = try Self.checked(fields, shape: shape)
         guard first.count <= Self.maxFirst else {
             throw TrackRefusal(line: "That's more than \(Self.maxFirst) at once")
         }
@@ -98,11 +105,17 @@ public struct StartTracking: EngineAction {
                                                   unit: field.unit, options: field.options)
             made.append((field, def.key))
         }
+        let isPrivate = [name, roomTitle].contains { TrackedKind.isWalled($0, in: store) }
+            || sentence.map(TrackedKind.saysMoneyOrBody) ?? false
+            || checked.contains { TrackedKind.isPrivate($0.0, in: store) }
+        if isPrivate {
+            try PrivateKinds.mark(classDef, in: &transaction)
+        }
         let entries = try first.map { try TrackedKind.add($0, to: classDef, in: &transaction).id }
 
         let landed = try starter(classDef, title: roomTitle, fields: made, in: &transaction)
         return Output(kind: classDef.id, room: landed.id, roomName: landed.name, title: roomTitle, entries: entries,
-                      found: found(made), left: left)
+                      found: found(made), left: left, isPrivate: isPrivate)
     }
 
     /// Only words he really said fly, each once, and only as whole words.
@@ -126,26 +139,23 @@ public struct StartTracking: EngineAction {
 
     static let maxFirst = 20
 
-    /// A name he said, tidied; refused when it is a secret, money or a body fact, or too long to be a title.
+    /// A name he said, tidied; refused when it is a secret or too long to be a title.
     @MainActor
-    private static func name(_ said: String, in store: ObjectStore) throws -> String {
+    private static func name(_ said: String) throws -> String {
         let name = KindRules.capitalized(said.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !name.isEmpty else { throw TrackRefusal(line: "It needs a name") }
         guard name.count <= TrackedKind.maxNameLength, !name.contains("."), !name.lowercased().contains(" where ")
         else { throw TrackRefusal(line: "That name is too long, or has a mark a name can't hold") }
         guard !TrackedKind.isSecret(name) else { throw TrackRefusal(line: secretLine) }
-        guard !TrackedKind.isWalled(name, in: store) else { throw TrackRefusal(line: wallLine) }
         return name
     }
 
-    /// Money, body facts and secrets have their own rooms and their own rules about where they may go. A kind he makes
-    /// can't carry those yet, so it is refused rather than kept with fewer walls.
-    public static let wallLine = "I can't keep track of money or health this way yet"
+    /// A secret is never a kind, a detail or a value. Money and body things are kept, privately (`PrivateKinds`).
     public static let secretLine = "I can't keep that here"
 
     /// His fields with their keys, checked. The object's own name is never a field, and a moment always has its when.
     @MainActor
-    static func checked(_ fields: [TrackedField], shape: TrackedShape, in store: ObjectStore) throws
+    static func checked(_ fields: [TrackedField], shape: TrackedShape) throws
         -> (kept: [(TrackedField, String)], left: [String])
     {
         var out: [(TrackedField, String)] = []
@@ -159,7 +169,6 @@ public struct StartTracking: EngineAction {
                 throw TrackRefusal(line: "Each thing to note needs a short name")
             }
             guard !TrackedKind.isSecret(field.name) else { throw TrackRefusal(line: secretLine) }
-            guard !TrackedKind.isWalled(field.name, in: store) else { throw TrackRefusal(line: wallLine) }
             guard TrackedKind.fieldKinds.contains(field.kind) else {
                 throw TrackRefusal(line: "\(field.name) can be words, a number, yes or no, a date or a choice")
             }
@@ -168,6 +177,7 @@ public struct StartTracking: EngineAction {
                 field.unit = nil
             }
             field.options = try options(of: field)
+            guard !field.options.contains(where: TrackedKind.isSecret) else { throw TrackRefusal(line: secretLine) }
             if field.kind != .number {
                 field.reads = .none
             }
@@ -244,12 +254,13 @@ public struct StartTracking: EngineAction {
         "Started tracking"
     }
 
-    public func summary(in _: ObjectStore, output: Output) -> String {
-        RoomHistory.note(room: output.roomName, sentence: sentence ?? "\(output.title), made")
+    public func summary(in store: ObjectStore, output: Output) -> String {
+        RoomHistory.note(room: output.roomName, sentence: sentence ?? "\(output.title), made", in: store)
     }
 
+    /// Kept with the record, so a private one says nothing of his; the room shows `Output.say`.
     public func receipt(in _: ObjectStore, output: Output) -> String? {
-        "\(output.title), made"
+        output.isPrivate ? nil : output.say
     }
 }
 
@@ -259,6 +270,8 @@ public struct LogThing: EngineAction {
         public let object: UUID
         public let kind: UUID
         public let isNew: Bool
+        /// "Fern, updated", for the room he is in.
+        public let say: String
     }
 
     public static let descriptor = ActionDescriptor(
@@ -299,10 +312,18 @@ public struct LogThing: EngineAction {
         if TrackedKind.shape(of: classDef) == .things, let object = try existing(of: classDef, in: store) {
             guard !values.isEmpty else { throw TrackRefusal(line: "\(object.title) is already here") }
             try TrackedKind.write(values, on: object, of: classDef, in: &transaction)
-            return Output(object: object.id, kind: classDef.id, isNew: false)
+            return Output(object: object.id, kind: classDef.id, isNew: false, say: "\(shown(object, store)), updated")
         }
         let object = try TrackedKind.add(TrackedEntry(title: thing, values: values), to: classDef, in: &transaction)
-        return Output(object: object.id, kind: classDef.id, isNew: true)
+        return Output(object: object.id, kind: classDef.id, isNew: true, say: "\(shown(object, store)), added")
+    }
+
+    /// In its own room a private kind's thing goes by its name; anything else private by its label.
+    @MainActor
+    private func shown(_ object: ObjectRecord, _ store: ObjectStore) -> String {
+        PrivateKinds.holds(object) ? object.title
+            : ObjectPrivacy.shownLabel(of: object, in: store, classes: PrivateWords.systemClasses(in: store.context))
+            ?? object.title
     }
 
     /// The one thing he means: its whole name, else the only one whose name has every word he said ("the fern").
@@ -330,9 +351,7 @@ public struct LogThing: EngineAction {
     }
 
     public func receipt(in store: ObjectStore, output: Output) -> String? {
-        guard let object = store.object(id: output.object) else { return nil }
-        let name = ObjectPrivacy.shownLabel(of: object, in: store, classes: PrivateWords.systemClasses(in: store.context))
-            ?? object.title
-        return output.isNew ? "\(name), added" : "\(name), updated"
+        // Kept with the record, so a private one says nothing of his; the room shows `Output.say`.
+        store.object(id: output.object).flatMap { PrivateKinds.holds($0) ? nil : output.say }
     }
 }

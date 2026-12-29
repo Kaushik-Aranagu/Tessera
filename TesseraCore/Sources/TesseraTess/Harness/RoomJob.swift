@@ -41,8 +41,10 @@ public enum RoomJob {
     call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.
     - A question, or something you can't tell: answer in one short sentence and call nothing.
-    Never make a kind for money, health, workouts, recipes, groceries, tasks, notes or routines: the app has a room for \
-    each, so say which one. For money or health, answer with exactly this and nothing else: \(StartTracking.wallLine)
+    Never make a kind for workouts, recipes, groceries, tasks, notes or routines: the app has a room for each, so say \
+    which one. Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name \
+    them plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with \
+    exactly this and nothing else: \(StartTracking.secretLine)
     For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the kit and \
     the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
     call patchRoom with the part he named so it can be queued. Lines have no full stop at the end. Never write money.
@@ -59,7 +61,7 @@ public enum RoomJob {
     /// The class catalog: his own classes by name, their fields and kinds, and the names of what is in them.
     static func classCatalog(_ store: ObjectStore) -> String {
         store.allClasses().filter { $0.systemKey == nil }.sorted { $0.name < $1.name }.map { classDef in
-            let fields = ClassResolver.effectiveFields(of: classDef).map { field in
+            let fields = TrackedKind.details(of: classDef).map { field in
                 let more = field.kind == .choice ? ": " + field.enumOptions.joined(separator: " or ")
                     : field.unit.map { ", \($0)" } ?? ""
                 return "\(field.key) (\(field.kind.rawValue)\(more))"
@@ -290,8 +292,7 @@ public enum RoomJob {
             return .done(.noAnswer)
         }
         let refused = Result.refused(RoomRefusal(line: line, receipt: "Nothing changed"), queued: nil)
-        // A wall is his answer. Sent back, she could leave out the part he asked for and never say so.
-        return [StartTracking.wallLine, StartTracking.secretLine].contains(line) ? .done(refused)
-            : .retry(line, else: refused)
+        // A secret refused is his answer. Sent back, she could leave out the part he asked for and never say so.
+        return line == StartTracking.secretLine ? .done(refused) : .retry(line, else: refused)
     }
 }

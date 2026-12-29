@@ -275,14 +275,16 @@ struct StartTrackingTests {
         #expect(refusal(again) == "Coffee is already here, so add to it instead")
         #expect(refusal(StartTracking(kind: "Recipe", title: "Recipes", shape: .things, fields: []))
             == "Tessera already keeps recipes")
-        for walled in ["Salary", "Bills", "Headaches", "Body weight"] {
-            #expect(refusal(StartTracking(kind: walled, title: walled, shape: .entries, fields: []))
-                == StartTracking.wallLine, "\(walled)")
+        for secret in ["Password", "Door code", "PIN", "Wifi passcode", "SSN"] {
+            #expect(refusal(StartTracking(kind: secret, title: secret, shape: .things, fields: []))
+                == StartTracking.secretLine, "\(secret)")
+            #expect(refusal(StartTracking(kind: "Site", title: "Sites", shape: .things,
+                                          fields: [TrackedField(name: secret, kind: .text)])) == StartTracking.secretLine)
         }
-        #expect(refusal(StartTracking(kind: "Password", title: "Passwords", shape: .things, fields: []))
+        #expect(refusal(StartTracking(kind: "Site", title: "Sites", shape: .things,
+                                      fields: [TrackedField(name: "Note", kind: .text)],
+                                      first: [TrackedEntry(title: "Bank", values: ["Note": "password is hunter2"])]))
             == StartTracking.secretLine)
-        #expect(refusal(StartTracking(kind: "Film", title: "Films", shape: .things,
-                                      fields: [TrackedField(name: "Price", kind: .number)])) == StartTracking.wallLine)
         #expect(!TrackedKind.isWalled("Balance board", in: store) && !TrackedKind.isWalled("Mood", in: store))
         #expect(refusal(StartTracking(kind: "Mood", title: "Moods", shape: .entries,
                                       fields: [TrackedField(name: "Feeling", kind: .choice, options: ["Good"])])) != nil)
@@ -451,15 +453,15 @@ struct TrackingJobTests {
         }
     }
 
-    @Test func aWallIsHisAnswerAndIsNeverSentBackToBeWorkedAround() async {
-        let priced = Self.coffee.replacingOccurrences(of: #""name":"Cups""#, with: #""name":"Price""#)
-            .replacingOccurrences(of: #""field":"Cups""#, with: #""field":"Price""#)
-        let (result, brain) = await run("Track my coffee and what it costs", [[use("1", "startTracking", priced)]])
+    @Test func aSecretIsRefusedOutrightAndIsNeverSentBackToBeWorkedAround() async {
+        let coded = Self.coffee.replacingOccurrences(of: #""name":"Cups""#, with: #""name":"Password""#)
+            .replacingOccurrences(of: #""field":"Cups""#, with: #""field":"Password""#)
+        let (result, brain) = await run("Track my logins", [[use("1", "startTracking", coded)]])
         guard case let .refused(refusal, _) = result else {
             Issue.record("\(result)")
             return
         }
-        #expect(refusal.line == StartTracking.wallLine && brain.requestsSeen.count == 1)
+        #expect(refusal.line == StartTracking.secretLine && brain.requestsSeen.count == 1)
     }
 
     @Test func aSentenceChangesWhatItKeepsAndIsInTheRoomsHistory() async throws {

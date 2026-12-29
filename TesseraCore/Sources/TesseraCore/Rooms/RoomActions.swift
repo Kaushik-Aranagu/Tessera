@@ -96,12 +96,12 @@ public struct PatchRoom: EngineAction {
         }
     }
 
-    public func summary(in _: ObjectStore) -> String {
-        RoomHistory.note(room: patch.room, sentence: sentence ?? patch.say)
+    public func summary(in store: ObjectStore) -> String {
+        RoomHistory.note(room: patch.room, sentence: sentence ?? patch.say, in: store)
     }
 
-    public func receipt(in _: ObjectStore, output: Output) -> String? {
-        output.say
+    public func receipt(in store: ObjectStore, output: Output) -> String? {
+        PrivateKinds.isPrivate(roomNamed: patch.room, in: store) ? nil : output.say
     }
 
     public func receipt(in _: ObjectStore) -> String? {

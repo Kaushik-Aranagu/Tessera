@@ -289,7 +289,12 @@ public struct ChangeKeeps: EngineAction {
         }
         var part = lead
         // Checked as a thing's fields, so a date he adds is never taken for when it happened.
-        let (checked, left) = try StartTracking.checked(add, shape: .things, in: store)
+        let (checked, left) = try StartTracking.checked(add, shape: .things)
+        // Said of what he adds or renames, never of what he takes out.
+        var turnsPrivate = !(add.isEmpty && rename.isEmpty) && (sentence.map(TrackedKind.saysMoneyOrBody) ?? false)
+            || checked.contains { TrackedKind.isPrivate($0.0, in: store) }
+            || rename.contains { TrackedKind.isWalled($0.name, in: store) }
+        turnsPrivate = turnsPrivate && !PrivateKinds.holds(classDef)
         for (field, key) in checked {
             if let has = Self.sameField(as: field.name, of: classDef) {
                 // One he took out comes back with what it held.
@@ -308,9 +313,10 @@ public struct ChangeKeeps: EngineAction {
             }
         }
         guard !said.isEmpty else { throw TrackRefusal(line: "Say what to add, rename or take out") }
-        let kept = ClassResolver.effectiveFields(of: classDef).filter {
-            TrackedKind.fieldKinds.contains($0.kind) && $0.key != TrackedKind.whenKey && !taken.contains($0.key)
+        if turnsPrivate {
+            try PrivateKinds.mark(classDef, in: &transaction)
         }
+        let kept = TrackedKind.details(of: classDef).filter { $0.key != TrackedKind.whenKey && !taken.contains($0.key) }
         guard left.isEmpty, kept.count <= TrackedKind.maxFields || add.isEmpty && back.isEmpty else {
             throw TrackRefusal(line: "\(classDef.name) keeps \(TrackedKind.maxFields) things at most, take one out first")
         }
@@ -318,7 +324,10 @@ public struct ChangeKeeps: EngineAction {
         var after = before
         after.parts = before.parts.map { $0.id == part.id ? part : $0 }
         try PatchRoom.write(after, over: before, on: room, in: &transaction)
-        return Output(kind: classDef.id, roomName: room.title, say: said.count == 1 ? said[0] : "\(classDef.name), changed")
+        let say = said.count == 1 ? said[0] : "\(classDef.name), changed"
+        // What he has kept so far leaves Home with it, so it says so.
+        return Output(kind: classDef.id, roomName: room.title,
+                      say: turnsPrivate ? "\(say), and \(classDef.name.lowercased()) is off Home now" : say)
     }
 
     /// The new name is held to the same words as a new field's.
@@ -332,7 +341,6 @@ public struct ChangeKeeps: EngineAction {
               !["name", "title"].contains(name.lowercased())
         else { throw TrackRefusal(line: "\(field.name) needs a short name of its own") }
         guard !TrackedKind.isSecret(name) else { throw TrackRefusal(line: StartTracking.secretLine) }
-        guard !TrackedKind.isWalled(name, in: transaction.store) else { throw TrackRefusal(line: StartTracking.wallLine) }
         guard name != field.name else { throw TrackRefusal(line: "It's called \(name.lowercased()) already") }
         guard let own = (classDef.ownFields ?? []).first(where: { $0.key == field.key }) else {
             throw TrackRefusal(line: "\(field.name) can't be renamed")
@@ -378,11 +386,11 @@ public struct ChangeKeeps: EngineAction {
         "Changed what a kind keeps"
     }
 
-    public func summary(in _: ObjectStore, output: Output) -> String {
-        RoomHistory.note(room: output.roomName, sentence: sentence ?? output.say)
+    public func summary(in store: ObjectStore, output: Output) -> String {
+        RoomHistory.note(room: output.roomName, sentence: sentence ?? output.say, in: store)
     }
 
-    public func receipt(in _: ObjectStore, output: Output) -> String? {
-        output.say
+    public func receipt(in store: ObjectStore, output: Output) -> String? {
+        store.classDef(id: output.kind).map(PrivateKinds.holds) == true ? nil : output.say
     }
 }

@@ -60,7 +60,7 @@ struct TrackedReader {
 
     /// Everything it keeps, what he took out included.
     var allFields: [ResolvedField] {
-        ClassResolver.effectiveFields(of: classDef).filter { TrackedKind.fieldKinds.contains($0.kind) }
+        TrackedKind.details(of: classDef)
     }
 
     /// What the room shows of it.

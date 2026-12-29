@@ -282,9 +282,9 @@ struct ChartTellTests {
         room.putDown()
         #expect(room.typed == nil && room.renaming == nil && room.kept == nil && unit() == "cups")
         room.typeName(of: "cups")
-        room.typed = "price"
+        room.typed = "password"
         room.go()
-        #expect(room.note?.line == StartTracking.wallLine && unit() == "cups")
+        #expect(room.note?.line == StartTracking.secretLine && unit() == "cups")
         room.typeName(of: "cups")
         room.typed = "mugs"
         room.go()

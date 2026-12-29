@@ -68,26 +68,51 @@ public enum TrackedKind {
     nonisolated static let maxNameLength = 40
     nonisolated static let maxTextLength = 500
     /// Keys a room's words already use ("{count}", "{top}"), and the name every object has.
-    static let roomWords: Set<String> = ["count", "top", "title"]
+    static let roomWords: Set<String> = ["count", "top", "title", PrivateKinds.key]
 
     /// Words that name money or a body fact on their own, with no amount beside them ("Rent", "Headaches"). The usual
-    /// walls read a phrase with a number in it; a kind's name has none, so a new kind is held to the bare word.
+    /// walls read a phrase with a number in it; a kind's name has none, so a new kind is held to the bare word. One of
+    /// these makes a kind private (`PrivateKinds`).
     static let walledWords: Set<String> = PrivateFacts.moneyWords.union(TessMemoryScreen.healthWords)
         .subtracting(["tip", "balance", "checking", "pound", "pounds", "rs", "buck", "tight"])
         .union(["money", "bill", "income", "expense", "spending", "debt", "loan", "mortgage", "budget", "wage",
                 "payment", "tax", "fee", "medicine", "medication", "meds", "pill", "dose", "symptom", "headache",
-                "migraine", "period", "glucose", "calorie", "health", "therapy", "therapist", "doctor"])
+                "migraine", "period", "glucose", "calorie", "health", "therapy", "therapist", "doctor", "purchase",
+                "deposit", "insulin", "inhaler", "cholesterol", "asthma", "allergy", "vitamin", "bp", "mg", "mmhg"])
         .reduce(into: []) { $0.insert(singular($1)) }
 
-    /// A bare "Password" is a name no phrase wall reads as a secret.
+    /// A name that asks for a secret. Refused everywhere: a bare "Password" is one no phrase wall reads as a secret.
     static func isSecret(_ name: String) -> Bool {
-        name.split { !$0.isLetter }.contains { ["password", "passcode", "passphrase"].contains(singular(String($0))) }
+        let bare: Set<String> = ["password", "passcode", "passphrase", "ssn", "cvv"]
+        return name.split { !$0.isLetter }.contains { bare.contains(singular(String($0))) }
+            || !Wall.judge(name, lastWeightKg: nil).isDisjoint(with: [.secret, .key])
+    }
+
+    /// What he said for one thing gives a secret away ("door code 4417"), or looks like a key.
+    static func holdsSecret(_ words: String) -> Bool {
+        SecretWords.isSecretListLine(words) || looksLikeClaudeKey(words)
     }
 
     /// Whether a kind or a field by this name would hold money, a body fact or a secret.
     static func isWalled(_ name: String, in store: ObjectStore) -> Bool {
-        KindRules.isWalled(name, in: store) || name.split { !$0.isLetter && !$0.isNumber }
-            .contains { walledWords.contains(singular(String($0))) }
+        KindRules.isWalled(name, in: store) || saysMoneyOrBody(name)
+    }
+
+    /// One of the bare words, in a name or in the sentence he said it in.
+    static func saysMoneyOrBody(_ text: String) -> Bool {
+        text.unicodeScalars.contains { $0.properties.generalCategory == .currencySymbol }
+            || text.split { !$0.isLetter && !$0.isNumber }.contains { walledWords.contains(singular(String($0))) }
+    }
+
+    /// Whether a field makes its kind private: its name, its unit or one of its choices.
+    static func isPrivate(_ field: TrackedField, in store: ObjectStore) -> Bool {
+        ([field.name] + field.options).contains { isWalled($0, in: store) }
+            || field.unit.map { saysMoneyOrBody($0) || Locale.commonISOCurrencyCodes.contains($0.uppercased()) } ?? false
+    }
+
+    /// The things a kind keeps, as he sees them: never the mark that keeps it private.
+    public static func details(of classDef: ClassDef) -> [ResolvedField] {
+        ClassResolver.effectiveFields(of: classDef).filter { fieldKinds.contains($0.kind) && $0.key != PrivateKinds.key }
     }
 
     /// The kinds he made himself: a class of his own under Thing (or under another of his own).
@@ -138,7 +163,7 @@ public enum TrackedKind {
     /// A field he named, by its name or key, in any case.
     static func field(_ name: String, of classDef: ClassDef) -> ResolvedField? {
         let key = KindRules.key(for: name).lowercased()
-        let fields = ClassResolver.effectiveFields(of: classDef).filter { fieldKinds.contains($0.kind) }
+        let fields = details(of: classDef)
         return fields.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }
             ?? fields.first { $0.key.lowercased() == key }
     }
@@ -151,6 +176,7 @@ public enum TrackedKind {
         guard !text.isEmpty else { return nil }
         switch field.kind {
         case .text:
+            guard !holdsSecret(text) else { throw TrackRefusal(line: StartTracking.secretLine) }
             guard text.count <= maxTextLength else {
                 throw TrackRefusal(line: "\(field.name) holds \(maxTextLength) characters")
             }
@@ -218,8 +244,7 @@ public enum TrackedKind {
     {
         for (name, words) in values.sorted(by: { $0.key < $1.key }) {
             guard let field = field(name, of: classDef) else {
-                let names = ClassResolver.effectiveFields(of: classDef).filter { fieldKinds.contains($0.kind) }
-                    .map(\.name).joined(separator: ", ")
+                let names = details(of: classDef).map(\.name).joined(separator: ", ")
                 throw TrackRefusal(line: "\(classDef.name) has no field called \(name), it has \(names)")
             }
             let value = try value(words, for: field, now: transaction.now, calendar: transaction.calendar)
@@ -237,6 +262,7 @@ public enum TrackedKind {
             throw TrackRefusal(line: "Which \(classDef.name.lowercased())? It needs a name")
         }
         guard title.count <= RoomKit.maxText else { throw TrackRefusal(line: "A name holds \(RoomKit.maxText) characters") }
+        guard !holdsSecret(title) else { throw TrackRefusal(line: StartTracking.secretLine) }
         let object = transaction.create(classDef, title: title.isEmpty ? classDef.name : KindRules.capitalized(title))
         try write(entry.values, on: object, of: classDef, in: &transaction)
         if shape == .entries, transaction.store.value(whenKey, of: object)?.dateValue == nil {
