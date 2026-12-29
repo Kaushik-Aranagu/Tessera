@@ -59,9 +59,9 @@ enum WatchPages {
 
     static func caption(_ door: String) -> String {
         switch door {
-        case "body": "Each tree is one routine"
-        case "mind": "Thirsty trees lean, they never wither"
-        default: "Hold a tree to water it"
+        case "body": "Each flower is one routine"
+        case "mind": "Thirsty flowers droop, they never die"
+        default: MeadowFacts.hint
         }
     }
 
