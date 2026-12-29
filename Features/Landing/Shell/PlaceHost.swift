@@ -39,12 +39,11 @@ private struct PlaceRenderer: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shellGlyphRoom) private var glyphRoom
-    @Environment(\.roomTalk) private var talk
 
     var body: some View {
         switch content.payload {
         case let .title(text, accent):
-            roomTitle(text, accent)
+            RoomTitle(text: text, accent: accent)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .frame(width: size.width, height: size.height, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -130,16 +129,6 @@ private struct PlaceRenderer: View {
         }
     }
 
-    /// The room's name. While the room listens or speaks its letters are its voice (sheet 407), in the same place.
-    @ViewBuilder
-    private func roomTitle(_ text: String, _ accent: Color) -> some View {
-        if let talk, talk.shows(in: text) {
-            RoomVoice(word: text, phase: talk.phase, talk: talk, size: 40, color: accent)
-        } else {
-            FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
-        }
-    }
-
     /// Needs: two 15/24 lines, the first 600 ink (hidden at accessibility sizes, as on the scaffold). The caption: one
     /// 15 pt ink 2 line on how to touch the keystone.
     @ViewBuilder
@@ -195,6 +184,33 @@ private struct PlaceRenderer: View {
         }
         return LandingFootAction(word: first.verb, object: first.object, hold: first.hold, hint: first.object,
                                  alternates: Array(alternates)) { act(.action(first.id)) }
+    }
+}
+
+/// The room's name. While the room listens or speaks its letters are its voice (sheet 407), in the same place and at
+/// the size the name is drawn at rest, which its place holds back at large text sizes.
+private struct RoomTitle: View {
+    let text: String
+    let accent: Color
+
+    @Environment(\.roomTalk) private var talk
+    @State private var width: CGFloat?
+
+    var body: some View {
+        let speaking = talk.flatMap { $0.shows(in: text) ? $0 : nil }
+        FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .opacity(speaking == nil ? 1 : 0)
+            // One word is there at a time: they never fade through each other.
+            .animation(nil, value: speaking == nil)
+            .accessibilityHidden(speaking != nil)
+            .overlay(alignment: .leading) {
+                if let speaking {
+                    RoomVoice(word: text, phase: speaking.phase, talk: speaking, size: 40, color: accent, fits: width)
+                        .fixedSize()
+                        .transition(.identity)
+                }
+            }
     }
 }
 

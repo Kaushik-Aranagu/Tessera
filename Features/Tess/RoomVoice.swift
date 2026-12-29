@@ -114,6 +114,9 @@ struct RoomVoice: View {
     let talk: RoomTalk
     let size: CGFloat
     let color: Color
+    /// The width the same word has at rest where this one stands (the room's title may be drawn smaller than its size
+    /// to fit its place); the letters take exactly that size. Nil draws at `size`.
+    var fits: CGFloat?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -125,7 +128,7 @@ struct RoomVoice: View {
     private static let bleed: CGFloat = 6
 
     var body: some View {
-        let points = RoomVoiceFont.scaled(size, typeSize)
+        let points = Self.points(word, size: RoomVoiceFont.scaled(size, typeSize), fits: fits)
         let letters = word.map { String($0) }
         let boxes = letters.map { letter in
             (letter as NSString).size(withAttributes: [
@@ -164,6 +167,19 @@ struct RoomVoice: View {
         }
         .accessibilityElement()
         .accessibilityLabel(word)
+    }
+
+    static func width(_ word: String, points: CGFloat) -> CGFloat {
+        let font = RoomVoiceFont.font(size: points, weight: RoomVoiceWeights.rest)
+        return word.reduce(0) { $0 + (String($1) as NSString).size(withAttributes: [.font: font]).width }
+    }
+
+    /// `size`, taken down so the word is as wide as it is at rest.
+    static func points(_ word: String, size: CGFloat, fits: CGFloat?) -> CGFloat {
+        guard let fits, fits > 0 else { return size }
+        let natural = width(word, points: size)
+        guard natural > fits else { return size }
+        return size * fits / natural
     }
 
     private func drawing(_ letters: [String], _ boxes: [CGFloat], _ points: CGFloat,

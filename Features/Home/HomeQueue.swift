@@ -47,10 +47,11 @@ final class TessVoice {
         }
     }
 
-    /// The time a long line needs, at 0.35 s a word and at most 15 s; nil when its usual time is enough (4 s, or the
+    /// The time a long line needs, at 0.35 s a word and at most a minute; nil when its usual time is enough (4 s, or
+    /// the
     /// 10 s of a line with something to take back, which is never made shorter).
     static func reading(_ text: String, undo: Bool = false) -> Duration? {
-        let seconds = min(15, Double(text.split(separator: " ").count) * 0.35)
+        let seconds = min(60, Double(text.split(separator: " ").count) * 0.35)
         return seconds > (undo ? 10 : 4) ? .seconds(seconds) : nil
     }
 
