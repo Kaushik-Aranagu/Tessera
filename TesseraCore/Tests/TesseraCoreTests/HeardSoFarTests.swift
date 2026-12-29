@@ -60,4 +60,19 @@ struct HeardSoFarTests {
         #expect(shown.weight == base.engine.store.number("weight", of: set))
         #expect(shown.reps == base.engine.store.number("reps", of: set))
     }
+
+    /// What he leaves out is what the board shows, the first set included; a number that could be either is asked
+    /// about.
+    @Test(arguments: [
+        ("just six", "80 x 6"), ("six", "80 x 6"), ("6 reps", "80 x 6"), ("85 kg", "85 x 8"), ("80", nil),
+        ("80 for 7", "80 x 7"),
+    ] as [(String, String?)])
+    func theBoardFillsInTheRest(words: String, logged: String?) async throws {
+        let entry = try base.entry("Bench Press", last: nil)
+        var context = base.context(entry)
+        context.planned = TessHeardSoFar(weight: 80, reps: 8)
+        let capture = await base.tess.capture(words, context: context)
+        #expect(base.sets(entry) == (logged.map { [$0] } ?? []))
+        #expect(!capture.line.isEmpty)
+    }
 }

@@ -24,6 +24,26 @@ public extension TessCaptureEngine {
 }
 
 extension TessGrammar {
+    /// A set with one part said, the other from the board. A bare number that could be the weight is still asked about.
+    func parseWithPlan(_ phrase: String, entry: ObjectRecord, planned: TessHeardSoFar) -> Parse? {
+        let text = Self.normalize(TessSpoken.numbers(phrase))
+        if let weight = planned.weight, let match = text.firstMatch(of: /^(just |only )?(\d+)( reps?)?(?: only)?$/),
+           let reps = Double(match.2).flatMap(Self.countable)
+        {
+            let dial = store.linkedClass("exercise", of: entry).map { store.weightDial(for: $0) }
+            guard match.1 != nil || match.3 != nil || weight == 0 || !nearLastWeight(reps, last: weight, dial: dial)
+            else { return nil }
+            return .set(entry: entry, weight: weight, reps: reps, kind: .working, phrase: .full, unit: TessUnits.weight)
+        }
+        if let reps = planned.reps, let match = text.firstMatch(of: /^(\d+(?:\.\d+)?) ?(kg|kilos?|lb|pounds?)$/),
+           let weight = Double(match.1), let unit = MassUnit(parsing: String(match.2))
+        {
+            return snap(.set(entry: entry, weight: unit.toKilograms(weight), reps: reps, kind: .working, phrase: .full,
+                             unit: unit), entry: entry)
+        }
+        return nil
+    }
+
     func heardSoFar(_ words: String, entry: ObjectRecord, context: TessContext) -> TessHeardSoFar {
         let text = Self.normalize(TessSpoken.numbers(words)).replacing(/^(?: log | logged | did) /, with: "")
         // "just 6", "8 reps": the reps alone.
@@ -37,6 +57,7 @@ extension TessGrammar {
             let unit = match.2.flatMap { MassUnit(parsing: String($0)) }
             let isSaid = unit != nil || match.3 != nil
             return TessHeardSoFar(weight: weightSoFar(number, unit: unit ?? TessUnits.weight, isSaid: isSaid,
+                                                      planned: context.planned?.weight,
                                                       entry: entry))
         }
         guard case let .set(focus, weight, reps, _, _, _, _, _)? = parse(TessSpoken.numbers(words), context: context),
@@ -46,10 +67,12 @@ extension TessGrammar {
 
     /// A number he has said as the weight, on the kit. One said alone counts only near the weight he is on: "8" may be
     /// the reps, or the start of "80".
-    private func weightSoFar(_ number: Double, unit: MassUnit, isSaid: Bool, entry: ObjectRecord) -> Double? {
+    private func weightSoFar(_ number: Double, unit: MassUnit, isSaid: Bool, planned: Double?,
+                             entry: ObjectRecord) -> Double?
+    {
         let kilograms = unit.toKilograms(number)
         let dial = store.linkedClass("exercise", of: entry).map { store.weightDial(for: $0) }
-        guard let on = lastSet(in: entry)?.weight ?? store.number("targetWeight", of: entry) else {
+        guard let on = planned ?? lastSet(in: entry)?.weight ?? store.number("targetWeight", of: entry) else {
             return isSaid ? onKit(kilograms, unit: unit, dial: dial) : nil
         }
         guard isSaid || nearLastWeight(kilograms, last: on, dial: dial) else { return nil }
