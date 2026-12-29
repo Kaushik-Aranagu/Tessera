@@ -57,6 +57,10 @@ struct TesseraApp: App {
             AppDependencyManager.shared.add(dependency: runtime)
         }
         health = HealthExporter(engine: model.engine)
+        // A change cut off while it was drying (the app was closed inside its 2 s) settles now, so Undo and the day
+        // have it.
+        // Only here: nothing is being asked yet, and what waits for Allow stays waiting.
+        model.engine.commitExpired(now: .distantFuture)
     }
 
     var body: some Scene {
