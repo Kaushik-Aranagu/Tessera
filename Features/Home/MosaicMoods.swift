@@ -1,7 +1,7 @@
 import Foundation
 import TesseraCore
 
-// The departure mosaic (Design 200, behind homeMosaicMoods, default Off): the same grid in nine
+// The departure mosaic (Design 200, behind homeMosaicMoods, default On): the same grid in nine
 // moods, each a field of flat tiles and a little moving light, and five ways one mood becomes another. Pure, so a
 // mood's colours and a transition's timing are tested without drawing. Core's `MosaicMoodPicker` chooses the mood.
 
@@ -425,7 +425,7 @@ enum MosaicMoodField {
     }
 }
 
-/// Settings › Review › "Mosaic moods" (default Off), the one switch sheet 200 shares with the departure board on the
+/// Settings › Review › "Mosaic moods" (default On), the one switch sheet 200 shares with the departure board on the
 /// three lines (Builder B's #1304 defines the row).
 enum MosaicMoodsSwitch {
     nonisolated static let choiceID = "homeMosaicMoods"

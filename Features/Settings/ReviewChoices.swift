@@ -162,11 +162,11 @@ final class ReviewChoices {
                says: ["Off": "The mosaic keeps to its mood",
                       "On": "Now and then the mosaic shows snow, a word about what is next, Tess, or a finished tile. Needs Mosaic moods"],
                readiness: .live),
-        Choice(id: "homeAppsList", name: "Apps list", values: ["Off", "On"], defaultValue: "Off",
+        Choice(id: "homeAppsList", name: "Apps list", values: ["Off", "On"], defaultValue: "On",
                says: ["Off": "No apps list under Next", "On": "Your apps list under Next on the Mosaic Home"],
                readiness: .live),
         // Sheet 200: the three lines as a departure board.
-        Choice(id: "homeMosaicMoods", name: "Mosaic moods", values: ["Off", "On"], defaultValue: "Off",
+        Choice(id: "homeMosaicMoods", name: "Mosaic moods", values: ["Off", "On"], defaultValue: "On",
                says: ["Off": "The three lines change at once",
                       "On": "When the day turns, each letter clicks forward to its new word"],
                readiness: .live),

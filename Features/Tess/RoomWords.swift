@@ -394,6 +394,7 @@ struct RoomPassFlight: View {
     let to: CGPoint
 
     @State private var gone = false
+    @State private var isClear = false
 
     var body: some View {
         Text(flight.text)
@@ -402,13 +403,19 @@ struct RoomPassFlight: View {
             .lineLimit(1)
             .frame(width: flight.from.width, alignment: .leading)
             .scaleEffect(gone ? 0.18 : 1, anchor: .leading)
+            // It shows once it has left the line it copies.
+            .opacity(isClear ? 1 : 0)
+            .tesseraAnimation(.easeOut(duration: 0.06).delay(0.06), value: isClear)
             .opacity(gone ? 0 : 1)
             .tesseraAnimation(.easeIn(duration: RoomTalk.flightSeconds), value: gone)
             .offset(x: gone ? to.x - flight.from.width * 0.09 : flight.from.minX)
             .tesseraAnimation(.timingCurve(0.6, 0, 0.75, 0.6, duration: RoomTalk.flightSeconds), value: gone)
             .offset(y: gone ? to.y - 10 : flight.from.minY)
             .tesseraAnimation(.timingCurve(0.3, 0.1, 0.35, 1, duration: RoomTalk.flightSeconds), value: gone)
-            .onAppear { gone = true }
+            .onAppear {
+                gone = true
+                isClear = true
+            }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
