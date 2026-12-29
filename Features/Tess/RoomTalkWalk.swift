@@ -22,6 +22,7 @@
     /// - homehand: the same, passed to Tess
     /// - burst, burststop, homeburst, homeagain, homeagainundo: two things said quickly (`AskLineWalk`)
     /// - homedone, homeundo, backundo: a change's line with Undo beside her on Home (`UndoWalk`)
+    /// - heardset, heardsettap, homeheardset: "848" heard in a workout, and "80 for 8?" (`HeardSetWalk`)
     @MainActor
     enum RoomTalkWalk {
         static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
@@ -30,6 +31,9 @@
             talk.isStill = UIAccessibility.isReduceMotionEnabled
             await wait(3)
             let home = scene.hasPrefix("home")
+            if scene.contains("heardset") {
+                HeardSetWalk.lift(model)
+            }
             if home {
                 // Her layer opens once Home has its facts, later than 3 s on a busy Mac.
                 for _ in 0 ..< 40 where !stage.layerOn {
@@ -47,6 +51,9 @@
                                             on: model.tessScreen.read?())
                     await wait(2.5)
                 }
+            }
+            if scene.contains("heardset") {
+                return await HeardSetWalk.shared.play(scene, stage: stage)
             }
             if UndoWalk.plays(scene) {
                 return await UndoWalk.play(scene, model, stage: stage)
@@ -111,7 +118,8 @@
                                                      "Overhead Press", "Lat Pulldown"] : ["Bench Press", "Back Squat"],
                                   note: scene == "several", model)
                 _ = model.land(TessCapture(records: done, line: "", source: .claude))
-                model.sayChange(done, refused: scene == "several" ? ["zercher squat"] : [], by: TessSpeaker(.training))
+                let deck = TessSpeaker(agent: AgentSpec.training.name, title: AgentSpec.training.title)
+                model.sayChange(done, refused: scene == "several" ? ["zercher squat"] : [], by: deck)
             case "leave":
                 await wait(1.4)
                 Task { await answer(

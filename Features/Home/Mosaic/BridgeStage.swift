@@ -81,6 +81,8 @@ final class BridgeStage {
     private(set) var tessLeaving = false
     let tessModel = TessLayerModel()
     let listener = SpeechListener()
+    /// What he told her in the layer changed: its line and Undo stand beside her once the layer has closed.
+    @ObservationIgnored private var changed: (line: String, records: [OpRecord], isHers: Bool, at: Date)?
     var tessHolding = false
     var tessVoice = 0.0
     var tessHeardAt: Date?
@@ -484,10 +486,33 @@ final class BridgeStage {
         if model?.roomTalk.isInLayer == true {
             model?.closeRoomTalk()
         }
+        sayChanged()
+    }
+
+    /// Undo can't be read under her open layer, so its 10 s start when that has gone.
+    private func sayChanged() {
+        guard let model, let made = changed, !tessOpen else { return }
+        changed = nil
+        guard Date().timeIntervalSince(made.at) < 60, made.records.contains(where: { $0.state != .undone }) else {
+            return
+        }
+        if made.isHers {
+            // An answer can be long; the line says only what was changed.
+            model.sayChange(made.records, refused: [], by: .tess)
+        } else {
+            TessVoice.shared.say(made.line, taking: made.records, in: model)
+        }
     }
 
     /// What she says to a reply he picked (the phone's own answers; nothing leaves the phone here).
     func tessAnswer(_ reply: String) -> String? {
+        if let model, let option = model.pendingHeardSet?.options.first(where: { $0.words == reply }) {
+            let asked = Date()
+            let line = model.answer(option)
+            keepChange(line, since: asked, isHers: false)
+            tessModel.offer(["That's all"])
+            return line.isEmpty ? nil : line
+        }
         switch reply {
         case "Show me": "Here it is"
         default: "Okay"
@@ -532,6 +557,7 @@ final class BridgeStage {
                 self?.tessModel.hear(text, at: asked, stored: false)
             }
             guard !answer.isQuiet else { return }
+            keepChange(answer.line, since: asked, isHers: answer.toRoom || answer.source == .claude)
             if answer.toRoom {
                 // The room said its own (or he stopped it, or closed the layer): its words are on screen already.
                 guard !talk.isInLayer, !answer.line.isEmpty else {
@@ -544,8 +570,31 @@ final class BridgeStage {
             tessModel.answer(answer.line.isEmpty ? "Got it" : answer.line, to: text, at: asked, saved: answer.saved,
                              by: TessLayerModel.AnswerSource(answer.source, keyPresent: model.claudeKeyPresent,
                                                              failure: answer.failure))
-            tessModel.offer(["That's all"])
+            offerReplies(after: answer.line)
         }
+    }
+
+    /// "80 for 8?" is answered by a tap on the set, for as long as a "yes" would do. Otherwise there is only the end.
+    private func offerReplies(after line: String) {
+        guard let ask = model?.pendingHeardSet, ask.line == line else {
+            tessModel.offer(["That's all"])
+            return
+        }
+        let words = ask.options.map(\.words)
+        tessModel.offer(words)
+        Task {
+            try? await Task.sleep(for: HeardSetWords.stays)
+            if tessModel.replies == words {
+                tessModel.offer(["That's all"])
+            }
+        }
+    }
+
+    /// What was changed by something he said at `asked`, if anything was.
+    private func keepChange(_ line: String, since asked: Date, isHers: Bool) {
+        guard let records = model?.newestCapture.filter({ $0.createdAt >= asked }), !records.isEmpty else { return }
+        changed = (line, records, isHers, Date())
+        sayChanged()
     }
 
     // MARK: Coming and going
