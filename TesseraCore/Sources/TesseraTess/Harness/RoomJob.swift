@@ -224,7 +224,8 @@ public enum RoomJob {
             // He stopped it while she was thinking: nothing is written, whatever came back.
             guard !Task.isCancelled else { return .noAnswer }
             let text = ShownLine.unstopped(answer.text, between: ", ")
-            answer.calls = merged(answer.calls, after: held)
+            let both = merged(answer.calls, after: held)
+            answer.calls = both.calls
             guard !answer.calls.isEmpty else {
                 // Too long would be cut off part way through, so she says it once more, shorter.
                 let isFalse = claimsWhatIsNotKept(text, in: engine.store)
@@ -255,6 +256,9 @@ public enum RoomJob {
             }
             if isUnlogged, !asked.changes.isEmpty {
                 asked.unread.append(nothingLogged)
+            }
+            if both.isShort {
+                asked.unread.append(leftOut)
             }
             let step: Step
             if asked.changes.isEmpty, asked.unread.isEmpty, !asked.cant.isEmpty {
