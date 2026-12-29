@@ -40,6 +40,19 @@ private struct RisingWord: View {
 
 /// Sheet 407's curves.
 enum RoomMotion {
+    /// How long the masthead's own words take to leave, and the room's words when they go: neither is ever written over
+    /// the other, in either direction.
+    static let mastheadLeaves = 0.18
+    static let wordsLeave = 0.2
+
+    /// The masthead stepping out for the room's words, or back once they are gone.
+    static func masthead(away: Bool, reduceMotion: Bool) -> Animation {
+        if away {
+            return reduceMotion ? MotionPolicy.reducedMotionFade : .easeIn(duration: mastheadLeaves)
+        }
+        return (reduceMotion ? MotionPolicy.reducedMotionFade : settle(0.32)).delay(wordsLeave)
+    }
+
     static func settle(_ seconds: Double) -> Animation {
         .timingCurve(0.2, 0.8, 0.2, 1, duration: seconds)
     }
@@ -83,6 +96,9 @@ private struct MastheadLines: View {
     @ScaledMetric(relativeTo: .body) private var hisLine: CGFloat = 20
     @ScaledMetric(relativeTo: .body) private var itsLine: CGFloat = 26
     @State private var tall: CGFloat = 0
+    /// How far he has rolled the words back down, and where that drag began.
+    @State private var pulled: CGFloat = 0
+    @State private var pullStart: CGFloat?
 
     var body: some View {
         GeometryReader { proxy in
@@ -95,18 +111,44 @@ private struct MastheadLines: View {
                     .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: close)
+                    .gesture(roll, isEnabled: overflow > 0 && talk.phase != .listening)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(spoken)
                     .accessibilityHint("Puts the words away")
                     .accessibilityAddTraits(.isButton)
                     .accessibilityIdentifier("roomTalk.words")
                     .offset(x: Self.place.minX + (proxy.size.width - 402) / 2, y: Self.place.minY * scale)
-                    .transition(.asymmetric(insertion: .opacity,
-                                            removal: .offset(y: reduceMotion ? 0 : -6).combined(with: .opacity)))
+                    // The page's own words are out before the first of these is written in their place.
+                    .transition(.asymmetric(insertion: .opacity
+                            .animation(.easeOut(duration: 0.08).delay(RoomMotion.mastheadLeaves)),
+                        removal: .offset(y: reduceMotion ? 0 : -6).combined(with: .opacity)))
             }
         }
         .ignoresSafeArea()
-        .tesseraAnimation(.easeOut(duration: 0.2), value: talk.shows(in: talk.title))
+        .onChange(of: talk.words) { pulled = 0 }
+        .tesseraAnimation(.easeOut(duration: RoomMotion.wordsLeave), value: talk.shows(in: talk.title))
+    }
+
+    /// What has rolled out of the top.
+    private var overflow: CGFloat {
+        max(0, tall - Self.place.height)
+    }
+
+    /// A long answer rolls back down under his finger, a whole line at a time, so every word can be read.
+    private var roll: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                let start = pullStart ?? pulled
+                pullStart = start
+                pulled = min(max(start + value.translation.height, 0), overflow)
+            }
+            .onEnded { _ in
+                pullStart = nil
+                talk.keepReading()
+                withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) {
+                    pulled = min((pulled / itsLine).rounded() * itsLine, overflow)
+                }
+            }
     }
 
     private var lines: some View {
@@ -144,7 +186,7 @@ private struct MastheadLines: View {
         .frame(width: Self.place.width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
-        .offset(y: -max(0, tall - Self.place.height))
+        .offset(y: pulled - overflow)
         .tesseraAnimation(RoomMotion.settle(0.24), value: tall)
         .tesseraAnimation(RoomMotion.settle(0.3), value: talk.phase == .listening)
     }
@@ -182,7 +224,7 @@ struct MastheadSteps: ViewModifier {
             .opacity(away ? 0 : 1)
             .allowsHitTesting(!away)
             .accessibilityHidden(away)
-            .tesseraAnimation(away ? .easeIn(duration: 0.18) : RoomMotion.settle(0.32), value: away)
+            .animation(RoomMotion.masthead(away: away, reduceMotion: reduceMotion), value: away)
             .onChange(of: talking) { _, now in
                 if now {
                     steppedOut = shown

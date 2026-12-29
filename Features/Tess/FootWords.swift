@@ -24,6 +24,12 @@ enum FootWordsSpot: Equatable {
     static let undoWidth: CGFloat = 60
     static let foldedHeight: CGFloat = 40
 
+    /// The most a long answer takes, in whole lines: from her foot up to the room's picture, which stays in sight.
+    static func tallest(line: CGFloat, undo: Bool) -> CGFloat {
+        let room = 430 - (undo ? undoHeight - tuck : 0)
+        return max(1, (room / max(line, 1)).rounded(.down)) * line
+    }
+
     /// `widths` are the forms' one-line widths, longest first; `beside` the room next to the action word; `row` the
     /// room across the whole foot; `height` one line's height.
     static func choose(widths: [CGFloat], undo: Bool, beside: CGFloat, row: CGFloat, height: CGFloat) -> Self {
@@ -137,7 +143,6 @@ struct FootWords: View {
     /// He touched a longer answer with nothing to take back: it goes, and the action word is back.
     let dismiss: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sizes: [String: CGSize] = [:]
     /// The long answer he touched away: only its Undo stays, for the rest of its time.
@@ -172,7 +177,7 @@ struct FootWords: View {
                 // Undo keeps its place under the line that was there.
                 Color.clear.frame(width: 1, height: height)
             } else {
-                words(forms, spot: spot, height: height)
+                words(forms, spot: spot, height: height, line: line)
             }
             if let undo {
                 Button("Undo", action: undo)
@@ -212,7 +217,9 @@ struct FootWords: View {
         withTesseraAnimation(reduceMotion: reduceMotion) { folded = text }
     }
 
-    private func words(_ forms: [String], spot: FootWordsSpot, height: CGFloat) -> some View {
+    private func words(_ forms: [String], spot: FootWordsSpot, height: CGFloat,
+                       line: CGFloat) -> some View
+    {
         Group {
             switch spot {
             case let .beside(form):
@@ -221,10 +228,15 @@ struct FootWords: View {
             case let .above(form):
                 Text(forms[form]).lineLimit(1).fixedSize()
             case .long:
-                Text(text)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(typeSize.isAccessibilitySize ? 5 : 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Whole at every size: as many lines as it needs, and past the room under the picture it scrolls.
+                AsTallAs(most: FootWordsSpot.tallest(line: line, undo: undo != nil)) {
+                    ViewThatFits(in: .vertical) {
+                        long
+                        ScrollView { long }
+                            .scrollIndicatorsFlash(onAppear: true)
+                            .scrollBounceBehavior(.basedOnSize)
+                    }
+                }
             }
         }
         .font(Theme.voice)
@@ -234,6 +246,13 @@ struct FootWords: View {
         .contentTransition(.identity)
         .transition(.identity)
         .accessibilityLabel(text)
+    }
+
+    private var long: some View {
+        Text(text)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Every form on one line, unseen, for its width at this text size.
@@ -247,5 +266,18 @@ struct FootWords: View {
         }
         .hidden()
         .accessibilityHidden(true)
+    }
+}
+
+/// As tall as its content needs, up to `most`, whatever room it is offered.
+private struct AsTallAs: Layout {
+    let most: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: most)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: most))
     }
 }

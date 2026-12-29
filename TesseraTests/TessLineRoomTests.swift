@@ -104,9 +104,27 @@ struct TessLineRoomTests {
     @Test func aLongLineStaysLongEnoughToRead() {
         #expect(TessVoice.reading("Logged") == nil)
         #expect(TessVoice.reading(Array(repeating: "word", count: 20).joined(separator: " ")) == .seconds(7))
-        #expect(TessVoice.reading(Array(repeating: "word", count: 200).joined(separator: " ")) == .seconds(15))
+        #expect(TessVoice.reading(Array(repeating: "word", count: 200).joined(separator: " ")) == .seconds(60))
         // A line with an Undo keeps its 10 s, however short it is to read.
         #expect(TessVoice.reading(Array(repeating: "word", count: 20).joined(separator: " "), undo: true) == nil)
+    }
+
+    @Test func aLongAnswerTakesWholeLinesAndStaysUnderThePicture() {
+        for line in [26, 34, 62] as [CGFloat] {
+            for undo in [false, true] {
+                let tall = FootWordsSpot.tallest(line: line, undo: undo)
+                #expect(tall >= line * 5 && tall <= 430)
+                #expect(abs((tall / line).rounded() * line - tall) < 0.01)
+            }
+        }
+    }
+
+    @Test func theSpeakingTitleKeepsTheSizeItHadAtRest() {
+        let natural = RoomVoice.width("Deck", points: 74)
+        let points = RoomVoice.points("Deck", size: 74, fits: natural * 0.55)
+        #expect(abs(RoomVoice.width("Deck", points: points) - natural * 0.55) < 1)
+        #expect(RoomVoice.points("Deck", size: 40, fits: nil) == 40)
+        #expect(RoomVoice.points("Deck", size: 40, fits: 500) == 40, "never larger than its size")
     }
 
     @Test func undoAloneStillFitsBesideTheActionWord() {
