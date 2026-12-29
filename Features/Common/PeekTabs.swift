@@ -137,20 +137,17 @@ struct PeekTabs<Content: View>: View {
     }
 
     /// A page that stays put while a side swipe steps the tab. The swipe runs alongside the scroll, so a vertical drag
-    /// from a row still scrolls Settings (Design on #1184).
+    /// from a row still scrolls Settings (Design on #1184). No sideways scroller here: one that always bounces keeps
+    /// the vertical drag too, and Settings stood still.
     private func inPlace(_ page: some View) -> some View {
-        ScrollView(.horizontal) {
-            page
-                .containerRelativeFrame(.horizontal)
-                .contentShape(Rectangle())
-        }
-        .scrollBounceBehavior(.always, axes: .horizontal)
-        .scrollIndicators(.hidden)
-        .pageSwipe { next in step(next ? 1 : -1) }
-        // The zoomed cover Review sits in closes on a pan in any direction; while pages turn in place, a side swipe
-        // is the tab's, so the cover closes by its Close word (#1184).
-        .interactiveDismissDisabled()
-        .accessibilityElement(children: .contain)
+        page
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .pageSwipe { next in step(next ? 1 : -1) }
+            // The zoomed cover Review sits in closes on a pan in any direction; while pages turn in place, a side swipe
+            // is the tab's, so the cover closes by its Close word (#1184).
+            .interactiveDismissDisabled()
+            .accessibilityElement(children: .contain)
     }
 
     private var slidingPages: some View {

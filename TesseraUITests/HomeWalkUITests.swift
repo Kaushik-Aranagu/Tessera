@@ -39,6 +39,16 @@ final class HomeWalkUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(element(app, "mode.doneTotal").waitForExistence(timeout: 10), "Hold to finish finishes it")
         sleep(3)
         snap(app, "finished")
+        // The first finished workout on a fresh simulator asks for Apple Health, over the Done page.
+        for owner in [app, XCUIApplication(bundleIdentifier: "com.apple.HealthPrivacyService")] {
+            let no = owner.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'"))
+                .firstMatch
+            if no.waitForExistence(timeout: 4) {
+                no.tap()
+                sleep(2)
+                break
+            }
+        }
         // On Done the verb is Close.
         verb.tap()
         sleep(4)
