@@ -18,7 +18,7 @@ public enum ActionRegistry {
         AddRecipeToGroceries.descriptor, RemoveRecipeFromGroceries.descriptor, AddGroceries.descriptor,
         CreateRecipe.descriptor, EditRecipe.descriptor,
         CreateList.descriptor, CopyList.descriptor, AddListItem.descriptor, CheckListItem.descriptor,
-        MoveListItem.descriptor,
+        CheckListItems.descriptor, MoveListItem.descriptor,
         RenameListSection.descriptor, ClearDoneItems.descriptor, SetListReusable.descriptor, ResetList.descriptor,
         StartListRun.descriptor, FinishListRun.descriptor, PutAwayListRun.descriptor,
         SetListPickOne.descriptor, AcceptPick.descriptor,
@@ -103,6 +103,7 @@ public enum ActionRegistry {
         CreateList.descriptor.name: { try decode(CreateList.self, CreateList.descriptor.name, $0) },
         CopyList.descriptor.name: { try decode(CopyList.self, CopyList.descriptor.name, $0) },
         AddListItem.descriptor.name: { try decode(AddListItem.self, AddListItem.descriptor.name, $0) },
+        CheckListItems.descriptor.name: { try decode(CheckListItems.self, CheckListItems.descriptor.name, $0) },
         CheckListItem.descriptor.name: { try decode(CheckListItem.self, CheckListItem.descriptor.name, $0) },
         MoveListItem.descriptor.name: { try decode(MoveListItem.self, MoveListItem.descriptor.name, $0) },
         RenameListSection.descriptor

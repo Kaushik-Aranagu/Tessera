@@ -150,7 +150,8 @@ public enum DayStory {
 
     /// Actions with their own fold rule (the rest are workout, own-line or dropped).
     static let folded: Set = ["startCooking", "finishCooking", "startShop", "finishShop", "createTask", "addGroceries",
-                              "addRecipeToGroceries", "addListItem", "setTaskDone", "checkListItem", "createNote",
+                              "addRecipeToGroceries", "addListItem", "setTaskDone", "checkListItem",
+                              "checkListItems", "createNote",
                               "logSpend",
                               "setBookPage", "finishBook"]
 
@@ -344,7 +345,7 @@ public enum DayStory {
                     doneToday[$0] == true && !counted.contains($0) && lookup.kind(of: $0) == "task"
                 }
                 add(&dones, at: record.createdAt, objects: done, titles: done.compactMap(lookup.title))
-            case "checkListItem":
+            case "checkListItem", "checkListItems":
                 guard onDay(record.createdAt, zone: zone(of: record)), valueSet(record, "isDone") == .bool(true)
                 else { continue }
                 for item in record.objectIDs where lookup.kind(of: item) == "listItem" {

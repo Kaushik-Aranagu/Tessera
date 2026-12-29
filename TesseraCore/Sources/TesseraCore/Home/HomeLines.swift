@@ -532,7 +532,7 @@ public struct HomeFacts {
         let title = store.displayTitle(of: subject)
         let classes = engine.classes
         if let workout = classes[.workout], store.isSubclass(classDef, ofClassID: workout.id) {
-            let progress = WorkoutProgress(of: subject, store: store)
+            let progress = WorkoutProgress(of: subject, ledger: TrainingLedger(store: store, classes: classes))
             let sets = subject.orderedChildren.reduce(0) { total, entry in
                 total + entry.orderedChildren.count { !$0.isDeleted && store.number("reps", of: $0) != nil }
             }
