@@ -42,8 +42,10 @@ final class MosaicFaceUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(face.label.hasPrefix("Gallery"), "Only the gallery is in the stack")
         sleep(2)
         face.tap()
-        let title = app.staticTexts["Today"]
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "A tap on the face opened Today")
+        // Home's one thing can say Today too, so the room is known by the face being covered.
+        let covered = expectation(for: NSPredicate(format: "isHittable == false"), evaluatedWith: face)
+        wait(for: [covered], timeout: 10)
+        XCTAssertTrue(app.staticTexts["Today"].exists, "A tap on the face opened Today")
     }
 
     /// A short slow wiggle on the face turns nothing and opens nothing.
@@ -57,7 +59,7 @@ final class MosaicFaceUITests: SimulatorOnlyTestCase {
                    thenHoldForDuration: 0)
         sleep(1)
         XCTAssertTrue(face.label.hasPrefix("Gallery"), "A wiggle did not turn the face")
-        XCTAssertFalse(app.staticTexts["Today"].exists, "A wiggle did not open the room")
+        XCTAssertTrue(face.isHittable, "A wiggle did not open the room")
     }
 
     /// A swipe left on the face past 35% of its width turns it to the next face; a swipe right turns it back.
@@ -80,6 +82,6 @@ final class MosaicFaceUITests: SimulatorOnlyTestCase {
         let gallery = NSPredicate(format: "label BEGINSWITH %@", "Gallery")
         expectation(for: gallery, evaluatedWith: face)
         waitForExpectations(timeout: 10)
-        XCTAssertFalse(app.staticTexts["Today"].exists, "A swipe never opens the room")
+        XCTAssertTrue(face.isHittable, "A swipe never opens the room")
     }
 }
