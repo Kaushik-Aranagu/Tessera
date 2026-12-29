@@ -45,7 +45,8 @@ struct WorkoutUndoTests {
         let workout = try #require(workouts.first)
         let set = try #require(record.objectIDs
             .first { store.object(id: $0)?.classDef?.id == engine.classes[.set]?.id })
-        var point = WorkoutProgress(of: workout, ledger: TrainingLedger(store: store, classes: engine.classes)).resumePoint
+        var point = WorkoutProgress(of: workout, ledger: TrainingLedger(store: store, classes: engine.classes))
+            .resumePoint
         point.extras = ["restEndsAt": "800000000.0", "restTotal": "120.0", "restAfterSet": set.uuidString]
         try store.set("resumePoint", to: point.encoded.map(FieldValue.text), on: process.object)
     }
