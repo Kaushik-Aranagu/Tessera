@@ -20,11 +20,11 @@ enum PursePages {
 
     nonisolated static func caption(_ door: String) -> String {
         switch door {
-        case "this month": "Across for a category, up and down for an index"
-        case "kinds": "Each index line is one kind"
-        case "saving": "Savings rise as their own index"
-        case "investing": "The index line is the portfolio"
-        case "debts": "Debts fall as their own index"
+        case "this month": PurseLineFacts.hint
+        case "kinds": "Open a kind to see its days"
+        case "saving": "What you have put by"
+        case "investing": "What your money is in"
+        case "debts": "What you owe, and when it's due"
         default: "Make one with Tess"
         }
     }
