@@ -91,6 +91,17 @@ enum AppsListRows {
         return rows
     }
 
+    /// The Watch row leaves out the workout the Deck row already names.
+    @MainActor
+    static func nameOnce(_ rows: inout [Row], part: HomeSentence.RoutinesPart, name: String?) {
+        guard let name, part.facts.top.step == nil,
+              let watch = rows.firstIndex(where: { $0.app == .routines && $0.extra == nil }),
+              RoutinesOnce.names(rows[watch].summary, name),
+              rows.contains(where: { $0.app == .training && $0.summary.hasPrefix(name) }) else { return }
+        let next = RoutinesOnce.other(than: name, lines: part.facts.lines)
+        rows[watch] = Row(app: .routines, summary: next.isEmpty ? quiet : next, opens: rows[watch].opens)
+    }
+
     /// A fact that fits one short line: cut at a word edge, never with an ellipsis.
     static func fit(_ text: String, limit: Int = 38) -> String {
         guard text.count > limit else { return text }
@@ -251,10 +262,15 @@ struct AppsListSlot: View {
             let now = AppClock.now
             await PrivateWarmUp.wait(for: model.store)
             guard !Task.isCancelled else { return }
-            rows = AppsListRows.make(AppSummaryLines.lines(
+            let part = RoutinesPartCache.part(model: model, now: now)
+            var made = AppsListRows.make(AppSummaryLines.lines(
                 engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: now),
-                routines: RoutinesPartCache.part(model: model, now: now), now: now
+                routines: part, now: now
             ))
+            AppsListRows.nameOnce(&made, part: part, name: RoutinesOnce.trainingName(
+                engine: model.engine, plan: model.plan, now: now
+            ))
+            rows = made
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Apps")

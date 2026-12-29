@@ -135,22 +135,14 @@ struct RoutinesFront {
 
     // MARK: Today
 
-    /// In a fixed-days plan the routine pinned to today's weekday; on a rolling plan the one that comes next. Either
-    /// way, nothing he has already run today.
+    /// Core's one answer for what is due today (a routine in his plan only when the plan gives it to today), less
+    /// what he has already run.
     @MainActor
     private static func todayIDs(model: AppModel, items: [Item], now: Date, calendar: Calendar) -> [UUID] {
-        guard let plan = model.plan else { return [] }
-        var ids: [UUID] = []
-        if PlanSchedule.mode(of: plan, store: model.store) == .fixed, PlanSchedule.hasFixedDays(
-            plan,
-            store: model.store
-        ) {
-            let weekday = calendar.component(.weekday, from: now)
-            ids = items.filter { $0.weekdays.contains(weekday) }.map(\.id)
-        } else if let next = model.ledger.nextRoutine(in: plan, now: now, calendar: calendar) {
-            ids = [next.id]
+        let ledger = TrainingLedger(store: model.store, classes: model.classes), plan = model.plan
+        let left = items.filter {
+            $0.doneAt == nil && ledger.isDueToday($0.record, plan: plan, now: now, calendar: calendar)
         }
-        let left = items.filter { ids.contains($0.id) && $0.doneAt == nil }
         return left.sorted { ($0.usual?.startMinuteOfDay ?? 1440) < ($1.usual?.startMinuteOfDay ?? 1440) }.map(\.id)
     }
 

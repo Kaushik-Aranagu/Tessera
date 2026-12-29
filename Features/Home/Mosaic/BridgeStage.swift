@@ -150,10 +150,13 @@ final class BridgeStage {
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
         updateFaces(backdrop: backdrop, read: read, at: at)
         thingIndex = min(thingIndex, max(things.count - 1, 0))
-        dayClauses = HomeMosaic.firstThree(HomeSentence.compose(HomeSentence.inputs(
+        var day = HomeSentence.inputs(
             engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: at),
             routines: routinesPart, now: at
-        )))
+        )
+        RoutinesOnce.apply(&day, name: RoutinesOnce.trainingName(engine: model.engine, plan: model.plan, now: at),
+                           part: routinesPart)
+        dayClauses = HomeMosaic.firstThree(HomeSentence.compose(day))
         guard HomeMosaic.moodsIsOn else {
             pick = nil
             // The plain 199 mosaic still needs the day's facts.
