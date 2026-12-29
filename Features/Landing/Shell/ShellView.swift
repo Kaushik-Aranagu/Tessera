@@ -203,13 +203,15 @@ struct ShellView<Room: RoomContent>: View {
         changing = true
         driver = Task { @MainActor in
             let clock = ContinuousClock()
-            let start = clock.now
+            var start = clock.now
             await Task.yield()
             guard !Task.isCancelled else { return }
             if reduceMotion {
-                playReduced(screen)
+                guard let shownAt = await playReduced(plan, clock: clock) else { return }
+                start = shownAt
             } else if crossing {
-                guard await playRoomChange(plan, clock: clock, start: start) else { return }
+                guard let left = await playRoomChange(plan, clock: clock) else { return }
+                start = left
             } else if plan.oldLayout == plan.newLayout {
                 // Same layout: every place plays its own move; the delays live in each place's transition.
                 withTesseraAnimation(Theme.Motion.house, reduceMotion: false) { shown = navigatorTarget.slots }
@@ -226,32 +228,45 @@ struct ShellView<Room: RoomContent>: View {
         }
     }
 
-    /// Reduce Motion: every place cross-fades in 150 ms; merges and splits jump to the end frame.
-    private func playReduced(_ screen: Screen) {
-        var jump = Transaction()
-        jump.disablesAnimations = true
-        withTransaction(jump) {
-            layout = screen.layout
+    /// Reduce Motion: every place cross-fades in 150 ms. When the places move too, the old words fade first, so they
+    /// are never seen jumping to the new page's frames. Returns when the new words began to show, nil when a newer
+    /// change took over.
+    private func playReduced(_ plan: ShellPlan, clock: ContinuousClock) async -> ContinuousClock.Instant? {
+        if plan.oldLayout != plan.newLayout {
+            withTesseraAnimation(reduceMotion: true) { shown = [:] }
+            guard await leave(ShellTiming.reducedFade, clock: clock) != nil else { return nil }
+            var jump = Transaction()
+            jump.disablesAnimations = true
+            withTransaction(jump) { layout = plan.newLayout }
         }
-        withTesseraAnimation(reduceMotion: true) { shown = screen.slots }
+        withTesseraAnimation(reduceMotion: true) { shown = navigatorTarget.slots }
+        return clock.now
+    }
+
+    /// Waits until what was just told to leave has been on its way for `seconds`. The first frame of a room can take
+    /// a while to make, and nothing fades until it is up, so the wait starts there and not at the tap. Returns when
+    /// it started, nil when a newer change took over.
+    private func leave(_ seconds: Double, clock: ContinuousClock) async -> ContinuousClock.Instant? {
+        try? await clock.sleep(for: .milliseconds(16))
+        let start = clock.now
+        try? await clock.sleep(until: start + .seconds(seconds))
+        return Task.isCancelled ? nil : start
     }
 
     /// From one room to another (Bridge is a room too): the old room's words are gone before the new room's arrive, so
     /// two pages never show through each other. Only the keystone turns across the change, tile by tile in its own
-    /// place. The places jump to their new frames while they are empty. False when a newer change took over.
-    private func playRoomChange(_ plan: ShellPlan, clock: ContinuousClock,
-                                start: ContinuousClock.Instant) async -> Bool
-    {
+    /// place. The places jump to their new frames while they are empty. Returns when the old words began to leave, nil
+    /// when a newer change took over.
+    private func playRoomChange(_ plan: ShellPlan, clock: ContinuousClock) async -> ContinuousClock.Instant? {
         withTesseraAnimation(.easeOut(duration: ShellTiming.contentOut), reduceMotion: false) {
             shown = plan.flip == nil ? [:] : [.keystone: navigatorTarget[.keystone]].compactMapValues(\.self)
         }
-        try? await clock.sleep(until: start + .seconds(ShellTiming.roomArrive))
-        guard !Task.isCancelled else { return false }
+        guard let start = await leave(ShellTiming.roomArrive, clock: clock) else { return nil }
         var jump = Transaction()
         jump.disablesAnimations = true
         withTransaction(jump) { layout = plan.newLayout }
         withTesseraAnimation(Theme.Motion.house, reduceMotion: false) { shown = navigatorTarget.slots }
-        return true
+        return start
     }
 
     /// A merge or a split. False when a newer change took over.
