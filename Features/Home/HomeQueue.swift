@@ -94,7 +94,8 @@ final class TessVoice {
             _ = model.engine.undo(record)
         }
         note.takeBack?()
-        model.touch()
+        // An Undo puts back what was there and nothing else: it never sets off the naming of training days.
+        model.touch(naming: false)
         // UNDO says what it took back, thing first: "Tacos, taken back." (K36.2, Product 10:55). A take-back closure
         // speaks its own line. The new line takes the old one's place; clearing first left both on screen for a
         // moment.

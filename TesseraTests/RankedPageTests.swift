@@ -107,6 +107,20 @@ struct RankedPageTests {
         #expect(DeckSets.lines(last: [], today: [], planned: 3).isEmpty)
     }
 
+    @Test func tonightsWeightRunsThroughTheSets() {
+        let last = [DeckSets.Entry(weight: 80, reps: 8), DeckSets.Entry(weight: 80, reps: 7),
+                    DeckSets.Entry(weight: 77.5, reps: 6)]
+        let lines = DeckSets.lines(last: last, today: [], planned: 3, tonight: DeckSets.Entry(weight: 85, reps: 5))
+        #expect(lines.dropFirst().map(\.weight) == Array(repeating: DeckSets.weightText(85).number, count: 3))
+        #expect(lines.dropFirst().map(\.reps) == ["5", "7", "6"])
+        #expect(DeckSets.startObject(lines).contains(DeckSets.weightText(85).number))
+        // The same weight as last time leaves the page as it was, and so does a set already logged.
+        #expect(DeckSets.lines(last: last, today: [], planned: 3, tonight: last[0])
+            == DeckSets.lines(last: last, today: [], planned: 3))
+        #expect(DeckSets.lines(last: last, today: [last[0]], planned: 3, tonight: DeckSets.Entry(weight: 85, reps: 5))
+            == DeckSets.lines(last: last, today: [last[0]], planned: 3))
+    }
+
     @Test func bodyweightSetsReadBW() {
         let lines = DeckSets.lines(last: [DeckSets.Entry(weight: 0, reps: 12)], today: [], planned: 1)
         #expect(lines.map(\.weight) == ["Body"])

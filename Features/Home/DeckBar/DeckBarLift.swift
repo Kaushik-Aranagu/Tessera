@@ -94,9 +94,9 @@ enum DeckBarWords {
         return "\(number(abs(change))) \(unit.symbol) \(change > 0 ? "more" : "less") than last time"
     }
 
-    /// "Bench Press is 190 lb tonight": the line that carries the Undo.
+    /// "Bench Press, 190 lb": the line that carries the Undo, short enough to stand in one line beside it.
     static func changed(_ name: String, to weight: Double, unit: MassUnit) -> String {
-        "\(name) is \(number(weight)) \(unit.symbol) tonight"
+        "\(name), \(number(weight)) \(unit.symbol)"
     }
 
     static func spoken(_ lift: DeckBarLift, weight: Double, load: DeckBarLift.Load?) -> String {

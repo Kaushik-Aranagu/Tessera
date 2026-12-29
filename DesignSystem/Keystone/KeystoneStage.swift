@@ -8,9 +8,12 @@ struct KeystoneStage: View {
     let accent: Color
     /// How far it draws past the slot on each side. The slot keeps its frame and its touches.
     var bleed = EdgeInsets()
+    /// False where the screen around it takes the touches, plays the haptics and writes the words, and drives the
+    /// piece itself (the live workout).
+    var standsAlone = true
 
     var body: some View {
-        KeystoneStageBody(piece: piece, accent: accent, bleed: bleed)
+        KeystoneStageBody(piece: piece, accent: accent, bleed: bleed, standsAlone: standsAlone)
             .liveRegion(feature)
             .keystoneBleed(bleed)
     }
@@ -20,6 +23,7 @@ private struct KeystoneStageBody: View {
     let piece: any KeystonePiece
     let accent: Color
     let bleed: EdgeInsets
+    let standsAlone: Bool
 
     @Environment(\.isLive) private var live
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -39,13 +43,15 @@ private struct KeystoneStageBody: View {
     var body: some View {
         KeystoneCanvas(piece: piece, clock: clock, bleed: bleed,
                        look: KeystoneLook(dark: scheme == .dark, accent: accent,
-                                          words: min(max(words, 0.9), Self.largestWords)))
+                                          words: min(max(words, 0.9), Self.largestWords),
+                                          reach: bleed.leading, hasWords: standsAlone))
             // The slot never grows, so its large number doesn't either; the small words use `look.words`.
             .dynamicTypeSize(.large)
             .accessibilityHidden(true)
             .contentShape(Rectangle())
             .gesture(touch)
-            .tesseraFeedback(piece.cue)
+            .allowsHitTesting(standsAlone)
+            .tesseraFeedback(standsAlone ? piece.cue : HapticCue())
             .onAppear {
                 clock.run(piece)
                 piece.arrive()

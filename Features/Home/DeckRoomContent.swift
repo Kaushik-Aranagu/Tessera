@@ -365,7 +365,8 @@ struct DeckActions {
             TessVoice.shared.say("Didn't save that. Try again")
             return false
         }
-        model.touch()
+        // The lifts are the same, so the day keeps its name.
+        model.touch(naming: false)
         TessVoice.shared.say(DeckBarWords.changed(lift.name, to: weight, unit: lift.unit), undo: result.record,
                              holds: .seconds(10))
         return true
@@ -416,7 +417,7 @@ extension DeckRoomContent.Facts {
                     tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) },
                     tessLine: DeckPages.tessLine(model: model, wall: wall, now: AppClock.now),
                     place: TrainingPlace.current(),
-                    bar: DeckBarFacts.load(model: model, day: wall.day, now: AppClock.now))
+                    bar: DeckBarFacts.load(model: model, wall: wall, now: AppClock.now))
     }
 
     /// Each door's page: Today's lifts, the week's days, the library's lifts, the bests and the plan's routines.

@@ -20,6 +20,10 @@ struct KeystoneLook {
     var paper = Theme.Colors.paper
     /// How much larger than drawn its small words are (his text size, held to what the slot takes).
     var words: CGFloat = 1
+    /// How far past the slot, on each side, the drawing is seen.
+    var reach: CGFloat = 24
+    /// False where the screen around it writes the numbers and names itself.
+    var hasWords = true
 }
 
 /// The contract every room's centerpiece keeps (docs/design/centerpieces/README.md, sheet 407). A piece is a class

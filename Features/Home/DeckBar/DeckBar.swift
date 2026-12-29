@@ -40,6 +40,20 @@ final class DeckBar: KeystonePiece {
     @ObservationIgnored private var restSeconds = 0.0
     @ObservationIgnored private var saving: Task<Void, Never>?
 
+    /// A weight another screen has put on the bar, and what is on one side for it (`put`). Never saved.
+    private var held: Held?
+    /// How far his voice bends the bar now.
+    @ObservationIgnored private var leaning = 0.0
+    /// The last step was under Reduce Motion.
+    @ObservationIgnored private var isCalm = false
+    @ObservationIgnored private let rollsIn: Bool
+
+    private struct Held: Equatable {
+        var lift: UUID
+        var weight: Double
+        var side: [Double]
+    }
+
     private struct Drag {
         var start: CGPoint
         var last: CGPoint
@@ -58,11 +72,20 @@ final class DeckBar: KeystonePiece {
     /// At rest this long, a new weight is saved.
     static let saveAfter = 0.35
 
+    /// `rollsIn: false` is there at once: the bar that carries on from the Deck's into the workout.
+    init(rollsIn: Bool = true) {
+        self.rollsIn = rollsIn
+        arrival = rollsIn ? 0 : 1
+    }
+
     var lift: DeckBarLift? {
         facts.lifts.indices.contains(index) ? facts.lifts[index] : nil
     }
 
     func load(of lift: DeckBarLift) -> DeckBarLift.Load? {
+        if let held, held.lift == lift.id {
+            return DeckBarLift.Load(weight: held.weight, side: held.side)
+        }
         let place = picked[lift.id] ?? lift.planned.map(lift.index(nearest:)) ?? 0
         return lift.loads.indices.contains(place) ? lift.loads[place] : nil
     }
@@ -71,6 +94,9 @@ final class DeckBar: KeystonePiece {
     func weight(of lift: DeckBarLift) -> Double {
         if lift.kind == .body {
             return Double(lift.reps)
+        }
+        if let held, held.lift == lift.id {
+            return held.weight
         }
         if picked[lift.id] == nil, let planned = lift.planned {
             return planned
@@ -84,8 +110,11 @@ final class DeckBar: KeystonePiece {
               most > light else { return 0 }
         return min(max((number.value - light) / (most - light), 0), 1.1)
     }
+}
 
-    // MARK: Facts
+// MARK: - Facts
+
+extension DeckBar {
 
     /// New facts from the room, and the lift whose page is open. What he sees now stays unless it is what changed.
     func show(_ next: DeckBarFacts, focus lifted: UUID?) {
@@ -101,7 +130,16 @@ final class DeckBar: KeystonePiece {
             }
             picked = picked.filter { id, _ in next.lifts.contains { $0.id == id } }
             index = next.lifts.firstIndex { $0.id == current } ?? 0
+            let isNext = !rollsIn && shownLift != nil && shownLift != lift?.id
             settleOn(animated: shownLift != nil && shownLift == lift?.id)
+            if isNext {
+                // In the workout the next lift comes in from the right.
+                comeIn(from: 300)
+            }
+            if line != nil, let lift, lift.id == current, lift.kind != .body {
+                // Taken back or changed elsewhere: the caption says the weight that is on the bar now.
+                line = DeckBarWords.against(weight(of: lift), last: lift.last, unit: lift.unit)
+            }
         }
         if lifted != focus {
             focus = lifted
@@ -156,8 +194,11 @@ final class DeckBar: KeystonePiece {
         }
     }
 
-    // MARK: Changing it
+}
 
+// MARK: - Changing it
+
+extension DeckBar {
     /// Puts the lift's `place`th weight on. Returns false at the end of what he can load.
     @discardableResult
     private func pick(_ place: Int) -> Bool {
@@ -191,14 +232,9 @@ final class DeckBar: KeystonePiece {
         // Around the ends, "next" still comes from the right.
         let forward = place > index
         index = place
-        slide.value = forward ? 300 : -300
-        slide.target = 0
-        slide.speed = 0
         plates = []
         settleOn(animated: false)
-        for place in plates.indices {
-            plates[place].slide.value = 70 + Double(place) * 34
-        }
+        comeIn(from: forward ? 300 : -300)
         bend.speed -= 14 + 24 * heft
         if let lift, lift.kind != .body {
             line = DeckBarWords.against(weight(of: lift), last: lift.last, unit: lift.unit)
@@ -206,6 +242,16 @@ final class DeckBar: KeystonePiece {
             line = nil
         }
         cue.play(.selection)
+    }
+
+    /// The bar starts out to one side, its plates still out on the sleeves.
+    private func comeIn(from side: Double) {
+        slide.value = side
+        slide.target = 0
+        slide.speed = 0
+        for place in plates.indices {
+            plates[place].slide.value = 70 + Double(place) * 34
+        }
     }
 
     /// Across: 1 is the next lift, -1 the one before. The last one leads back to the first.
@@ -235,8 +281,40 @@ final class DeckBar: KeystonePiece {
         wake?()
     }
 
-    // MARK: Touch
+    /// Another screen says what is on the bar (sheet 413, the workout): the plates slide and the bar gives. Nothing
+    /// is saved, nothing is felt, and it works once the workout has started. `side` is one side's plates; without it,
+    /// those of the nearest weight he can load.
+    func put(_ weight: Double, side: [Double]? = nil) {
+        guard let lift, lift.kind != .body else { return }
+        let before = self.weight(of: lift)
+        let nearest = lift.loads.isEmpty ? [] : lift.loads[lift.index(nearest: weight)].side
+        let next = Held(lift: lift.id, weight: weight, side: side ?? nearest)
+        guard next != held else { return }
+        held = next
+        number.target = weight
+        rack(next.side)
+        if abs(weight - before) > 0.01 {
+            bend.speed -= 8 + 20 * heft
+        }
+        wake?()
+    }
 
+    /// His voice, 0 to 1: the bar bends a little with it. 0 lets it go. Nothing under Reduce Motion.
+    func lean(_ amount: Double) {
+        let next = isCalm ? 0 : min(max(amount, 0), 1) * Self.voiceBend
+        // Too small a change to see isn't worth a drawing.
+        guard next != leaning, next == 0 || abs(next - leaning) > 0.2 else { return }
+        leaning = next
+        wake?()
+    }
+
+    /// The most his voice bends the bar, in points.
+    private static let voiceBend = 5.0
+}
+
+// MARK: - Touch
+
+extension DeckBar {
     func down(_ point: CGPoint) {
         drag = Drag(start: point, last: point)
         restSeconds = 0
@@ -329,9 +407,18 @@ final class DeckBar: KeystonePiece {
         }
     }
 
-    // MARK: Motion
+}
 
+// MARK: - Motion
+
+extension DeckBar {
     func arrive() {
+        guard rollsIn else {
+            arrival = 1
+            rest()
+            plates.removeAll { $0.isGone }
+            return
+        }
         arrival = 0
         quiet()
         spread()
@@ -347,13 +434,15 @@ final class DeckBar: KeystonePiece {
 
     func step(_ seconds: Double, calm: Bool) -> KeystoneMotion {
         if calm {
+            isCalm = true
+            leaning = 0
             arrival = 1
             number.settle()
-            bend.value = drag == nil ? 0 : bend.value
-            bend.settle()
             if drag == nil {
+                bend.target = 0
                 slide.target = 0
             }
+            bend.settle()
             slide.settle()
             for place in plates.indices {
                 plates[place].slide.settle()
@@ -365,10 +454,11 @@ final class DeckBar: KeystonePiece {
             }
             return .still
         }
+        isCalm = false
         arrival = min(arrival + seconds / Self.arrivalSeconds, 1)
         number.step(seconds)
         if drag == nil {
-            bend.target = 0
+            bend.target = leaning
         }
         bend.step(seconds)
         slide.step(seconds)

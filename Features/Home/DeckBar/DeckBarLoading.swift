@@ -1,12 +1,12 @@
 import Foundation
 import TesseraCore
 
-// Where the bar's facts come from: Core's `tonightLifts`, for the workout or routine the Today page is about.
+// Where the bar's facts come from: tonight's lifts as the rest of the Deck reads them (`TrainingWallFacts.tonight`).
 
 @MainActor
 extension DeckBarFacts {
-    static func load(model: AppModel, day: TrainingDay, now: Date, unit: MassUnit = Format.unit) -> DeckBarFacts {
-        switch day {
+    static func load(model: AppModel, wall: TrainingWallFacts, now: Date) -> DeckBarFacts {
+        switch wall.day {
         case let .done(name, next):
             return DeckBarFacts(title: "\(name) done", detail: next.map { "\($0) is next" } ?? "")
         case let .rest(next, _):
@@ -14,13 +14,13 @@ extension DeckBarFacts {
         case .nothing:
             return DeckBarFacts(title: "No plan yet", detail: "Pick a routine to load the bar")
         case let .ready(name, _, _), let .running(name, _):
-            guard name != ObjectPrivacy.routineLabel, let source = DeckPages.todaySource(model: model, now: now)
-            else { return DeckBarFacts(title: name) }
+            guard !wall.tonight.isEmpty else { return DeckBarFacts(title: name) }
             // Once a set could be logged, the weight belongs to the workout's own screen.
-            let isStarted = model.session != nil || model.store.value("startedAt", of: source)?.dateValue != nil
-            let lifts = model.ledger.tonightLifts(of: source, unit: unit)
-                .map { DeckBarLift($0, unit: unit, canChange: !isStarted) }
-            return lifts.isEmpty ? DeckBarFacts(title: name) : DeckBarFacts(lifts: lifts)
+            let source = DeckPages.todaySource(model: model, now: now)
+            let isStarted = model.session != nil
+                || source.flatMap { model.store.value("startedAt", of: $0)?.dateValue } != nil
+            let lifts = wall.tonight.map { DeckBarLift($0, unit: Format.unit, canChange: !isStarted) }
+            return DeckBarFacts(lifts: lifts)
         }
     }
 }

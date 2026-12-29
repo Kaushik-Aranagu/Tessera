@@ -68,22 +68,26 @@ struct DeckBarArt {
         let left = 1 - Self.eased(bar.arrival)
         page.translateBy(x: bar.slide.value - left * 420, y: 0)
         page.opacity = min(bar.arrival * 3, 1)
+        let ends = Self.middle + look.reach + 14
         guard let lift = bar.lift else {
-            rod(in: page, sag: bar.bend.value)
+            rod(in: page, sag: bar.bend.value, half: ends)
+            guard look.hasWords else { return }
             words(in: page, name: bar.facts.title, under: bar.facts.detail, middle: Self.line)
             return
         }
         let sag = sag(lift.kind)
         switch lift.kind {
         case .bar:
-            rod(in: page, sag: sag)
+            // Past the collar the sleeve takes over.
+            rod(in: page, sag: sag, half: Self.collar + 6)
             for side in [-1.0, 1.0] {
                 sleeve(in: page, side: side, sag: sag, pounds: lift.unit == .pounds)
             }
         case .dumbbell: dumbbell(in: page)
         case .stack: stacks(in: page)
-        case .body: rod(in: page, sag: sag)
+        case .body: rod(in: page, sag: sag, half: ends)
         }
+        guard look.hasWords else { return }
         let middle = height(at: Self.middle, sag: sag)
         numeral(in: page, lift: lift, baseline: middle - 20)
         words(in: page, name: lift.name, under: DeckBarWords.under(lift, weight: bar.weight(of: lift),
@@ -105,12 +109,13 @@ struct DeckBarArt {
         Self.line + sag * pow(abs(x - Self.middle) / Self.middle, 2.1) - sag * 0.22
     }
 
-    private func rod(in context: GraphicsContext, sag: CGFloat) {
+    /// The bar itself, `half` its length each way from the middle.
+    private func rod(in context: GraphicsContext, sag: CGFloat, half: CGFloat) {
         func path(_ down: CGFloat) -> Path {
             Path { path in
-                let ends = (from: -Self.reach - 14, to: Self.middle * 2 + Self.reach + 14)
-                path.move(to: CGPoint(x: ends.from, y: height(at: ends.from, sag: sag) + down))
-                for x in stride(from: ends.from + 10, through: ends.to, by: 10) {
+                let from = Self.middle - half
+                path.move(to: CGPoint(x: from, y: height(at: from, sag: sag) + down))
+                for x in stride(from: from + half / 28, through: Self.middle + half + 0.1, by: half / 28) {
                     path.addLine(to: CGPoint(x: x, y: height(at: x, sag: sag) + down))
                 }
             }
@@ -138,11 +143,13 @@ struct DeckBarArt {
         var context = page
         context.translateBy(x: x, y: height(at: x, sag: sag))
         context.rotate(by: .radians(side * sag * 0.0052))
+        // The sleeve always runs off the edge.
+        let length = max(130, Self.middle + look.reach - Self.collar + 14)
         func fill(_ rect: CGRect, _ color: Color) {
             context.fill(Path(rect), with: .color(color))
         }
-        fill(CGRect(x: side > 0 ? 0 : -130, y: -5.5, width: 130, height: 11), steel.body)
-        fill(CGRect(x: side > 0 ? 0 : -130, y: -3.6, width: 130, height: 2), steel.light)
+        fill(CGRect(x: side > 0 ? 0 : -length, y: -5.5, width: length, height: 11), steel.body)
+        fill(CGRect(x: side > 0 ? 0 : -length, y: -3.6, width: length, height: 2), steel.light)
         fill(CGRect(x: side > 0 ? -5 : -3, y: -11, width: 8, height: 22), steel.body)
         fill(CGRect(x: side > 0 ? -5 : -3, y: -11, width: 2, height: 22), steel.light)
         var next: CGFloat = 4

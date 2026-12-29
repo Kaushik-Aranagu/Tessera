@@ -37,15 +37,18 @@ Springs below are stiffness / damping at mass 1.
 - Tap: the lift's page. On a lift's page the bar turns to that lift. Once the workout has started the weight can't be dragged.
 - The blackboard stays as the workout screen. The slot-to-full-screen move (330) now starts from the bar.
 
-### In the live workout (sheet 413, not built)
+### In the live workout (sheet 413)
 
-`KeystonePiece` and `KeystoneClock` serve the workout as they are. These additions are needed, and none changes what the Deck does:
+`Features/Home/DeckBar/DeckBarOnSlate.swift` draws the same bar on the slate, without its number and words. The workout screen owns its own `DeckBar(rollsIn: false)`, because a piece has one clock and can't stand in two stages.
 
-- **Its own `DeckBar`.** The workout screen owns a second one, opened on the same lift and weight. A piece has one clock, so one bar can't stand in two stages at once. The opening move is the new bar starting at the slot's place and size while the Deck's is covered.
-- **Driven from outside.** `DeckBar.put(_ weight:)` slides the plates and never queues a save: the screen saves the set, and `PickTonightWeight` is only for the Deck. It works after the start, when `canChange` is false. A weight his plates can't make shows the nearest plates.
-- **`DeckBar.lean(_:)`**, 0 to 1, for the bend with his voice. The clock runs only while he is speaking or the bar is settling.
-- **A stage that doesn't take touches.** The 402 x 380 area, the 14 pt rule and the weight drag belong to the screen. `KeystoneStage` gets a `touches` switch, off there.
-- **Bar only.** `DeckBarArt` leaves out the number, the name and the plates line, which the slate writes itself. It draws with the dark look's plate colors on the slate in every look, at 0.7.
+- `show(DeckBarFacts(lifts: [lift]), focus: nil)`: the lift he is on. The next one comes in from the right.
+- `put(_ weight:, side:)`: the weight as soon as it is known. It is never saved by the bar and plays no haptic. Without `side`, the plates of the nearest weight he can load.
+- `lean(_:)`: his voice, 0 to 1. 0 lets go. Nothing under Reduce Motion.
+- `act()`: a set landed.
+- `size` is 0.7, and can be animated. At 1, with the bar's line at y 288 on the screen, it lies on the Deck's own bar: the start of the opening move.
+- `KeystoneStage(standsAlone: false)` is what turns off touches, haptics and words. Another room's piece can use it the same way.
+
+**One weight.** The bar, the doors, the opening line and the Deck's pages all read tonight's weights from `TrainingWallFacts.tonight`.
 
 ## Watch: the meadow (replaces the woodland)
 

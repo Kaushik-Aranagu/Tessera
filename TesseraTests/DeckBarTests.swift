@@ -153,7 +153,9 @@ struct DeckBarTests {
         bar.show(DeckBarFacts(lifts: [Self.bench(190)]), focus: nil)
         #expect(Self.settle(bar) == 1, "nothing moves when the room loads again")
         #expect(try bar.weight(of: #require(bar.lift)) == 190)
+        #expect(bar.line == "5 lb more than last time")
         bar.show(DeckBarFacts(lifts: [Self.bench()]), focus: nil)
+        #expect(bar.line == "Same as last time", "the caption goes back with the weight")
         #expect(Self.settle(bar) > 1)
         #expect(try bar.weight(of: #require(bar.lift)) == 185)
         #expect(bar.plates.map(\.size) == [45, 25])
@@ -232,6 +234,97 @@ struct DeckBarTests {
         #expect(spring.isResting())
     }
 
+    // MARK: In the workout (sheet 413)
+
+    static func onSlate(_ lift: DeckBarLift) -> DeckBar {
+        let bar = DeckBar(rollsIn: false)
+        bar.show(DeckBarFacts(lifts: [lift]), focus: nil)
+        bar.arrive()
+        return bar
+    }
+
+    @Test func theWorkoutsBarIsThereAtOnce() {
+        let bar = Self.onSlate(Self.bench(canChange: false))
+        #expect(bar.arrival == 1 && bar.number.value == 185 && bar.slide.value == 0)
+        #expect(bar.plates.allSatisfy { $0.slide.value == 0 })
+        #expect(bar.step(1.0 / 60, calm: false) == .still, "nothing moves until he speaks")
+    }
+
+    @Test func aWeightPutOnSlidesAndIsNeverSaved() {
+        let bar = Self.onSlate(Self.bench(canChange: false))
+        var saved = 0
+        bar.save = { _, _ in
+            saved += 1
+            return true
+        }
+        let felt = bar.cue
+        bar.put(225)
+        #expect(bar.step(1.0 / 60, calm: false) == .moving)
+        Self.settle(bar)
+        #expect(bar.plates.map(\.size) == [45, 45])
+        #expect(bar.number.value == 225)
+        bar.put(186.5, side: [45, 25])
+        Self.settle(bar)
+        #expect(bar.number.value == 186.5, "the weight he said, with the plates the screen worked out")
+        #expect(bar.plates.map(\.size) == [45, 25])
+        bar.put(186.5, side: [45, 25])
+        #expect(Self.settle(bar) == 1, "the same again moves nothing")
+        bar.flush()
+        #expect(saved == 0 && bar.cue == felt)
+    }
+
+    @Test func theNextLiftComesInFromTheRight() {
+        let bar = Self.onSlate(Self.bench())
+        bar.put(225)
+        Self.settle(bar)
+        bar.show(DeckBarFacts(lifts: [Self.press]), focus: nil)
+        #expect(bar.slide.value > 0 && bar.weight(of: Self.press) == 95)
+        Self.settle(bar)
+        #expect(bar.plates.map(\.size) == [25])
+    }
+
+    @Test func hisVoiceBendsItAndLetsGo() {
+        let bar = Self.onSlate(Self.bench())
+        bar.lean(1)
+        Self.settle(bar)
+        #expect(abs(bar.bend.value - 5) < 0.1)
+        #expect(bar.step(1.0 / 60, calm: false) == .still, "a steady voice costs nothing")
+        bar.lean(0)
+        Self.settle(bar)
+        #expect(abs(bar.bend.value) < 0.1)
+        _ = bar.step(0, calm: true)
+        bar.lean(1)
+        #expect(bar.step(0, calm: true) == .still && bar.bend.value == 0)
+    }
+
+    @Test func aBendUnderReduceMotionLetsGo() {
+        let bar = Self.bar([Self.pullUps])
+        Self.drag(bar, y: 60, lift: false)
+        _ = bar.step(0, calm: true)
+        #expect(bar.bend.value != 0)
+        bar.up(tapped: false)
+        _ = bar.step(0, calm: true)
+        #expect(bar.bend.value == 0)
+    }
+
+    /// At rest the clock is off: no frame is drawn, so the bar costs nothing.
+    @Test func theClockStopsAtRest() async throws {
+        let bar = DeckBar()
+        bar.show(DeckBarFacts(lifts: [Self.bench()]), focus: nil)
+        let clock = KeystoneClock()
+        clock.run(bar)
+        bar.arrive()
+        clock.follow(live: true, calm: false)
+        #expect(clock.isRunning)
+        for _ in 0 ..< 60 where clock.isRunning {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!clock.isRunning)
+        let drawn = clock.frame
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(clock.frame == drawn && drawn > 1)
+    }
+
     /// The real path: Core's lifts in, his pick saved, the workout opens at it, Undo puts the plan back.
     @Test func aPickReachesThePlanAndUndoTakesItBack() throws {
         let container = TesseraSchema.makeContainer(inMemory: true)
@@ -248,6 +341,10 @@ struct DeckBarTests {
         #expect(DeckActions(model: model) { _ in }.pick(lift, weight: heavier))
         let picked = try #require(lifts().first { $0.id == lift.id }?.planned)
         #expect(abs(picked - heavier) < 0.6)
+        // Every other place on the Deck reads the same weight.
+        let wall = TrainingWallFacts.load(model)
+        let opening = wall.opening(lift.exercise)
+        #expect(opening == nil || abs((opening ?? 0) - MassUnit.pounds.toKilograms(heavier)) < 0.3)
         let undo = try #require(TessVoice.shared.note?.undo)
         #expect(TessVoice.shared.note?.text == DeckBarWords.changed(lift.name, to: heavier, unit: .pounds))
         _ = model.engine.undo(undo)
@@ -260,6 +357,6 @@ struct DeckBarTests {
             DeckBarWords.changed("Bench", to: 82.5, unit: .kilograms),
         ]
         #expect(lines.allSatisfy { !$0.hasSuffix(".") })
-        #expect(DeckBarWords.changed("Bench", to: 82.5, unit: .kilograms) == "Bench is 82.5 kg tonight")
+        #expect(DeckBarWords.changed("Bench", to: 82.5, unit: .kilograms) == "Bench, 82.5 kg")
     }
 }
