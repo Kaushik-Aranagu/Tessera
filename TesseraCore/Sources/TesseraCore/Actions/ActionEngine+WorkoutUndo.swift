@@ -52,7 +52,7 @@ extension ActionEngine {
     func keepPlace(in process: UUID) {
         guard let object = store.object(id: process), !object.isDeleted, let workout = workout(of: process),
               let open = ProcessTable(engine: self).process(for: workout), open.object.id == process else { return }
-        let progress = WorkoutProgress(of: workout, store: store)
+        let progress = WorkoutProgress(of: workout, ledger: TrainingLedger(store: store, classes: classes))
         var point = progress.resumePoint
         let extras = open.resumePoint?.extras ?? [:]
         if extras.values.compactMap(UUID.init(uuidString:)).allSatisfy({ store.object(id: $0)?.isDeleted == false }) {
