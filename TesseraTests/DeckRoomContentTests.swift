@@ -306,9 +306,9 @@ struct DeckRoomContentTests {
             else { return nil }
             return lines.first
         }
-        #expect(caption(.door("deck", "today")) == "The board keeps what you chalk on it")
-        #expect(caption(.door("deck", "bests")) == "Bests are written in gold")
-        #expect(caption(.door("deck", "plan")) == "Drag on the board to write")
+        #expect(caption(.door("deck", "today")) == "Slide across the bar for the next lift")
+        #expect(caption(.door("deck", "bests")) == "Each best is the most you have lifted")
+        #expect(caption(.door("deck", "plan")) == "A weight picked on the bar is for next time only")
         #expect(caption(Self.benchRoute) == caption(.door("deck", "today")))
         let door = content.screen(for: .door("deck", "today"), state: RoomState())
         let week = content.screen(for: .door("deck", "week"), state: RoomState())

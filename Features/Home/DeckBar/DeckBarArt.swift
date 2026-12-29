@@ -226,11 +226,10 @@ struct DeckBarArt {
     /// there.
     private func numeral(in page: GraphicsContext, lift: DeckBarLift, baseline: CGFloat) {
         let target = bar.weight(of: lift)
-        let text: String
-        if lift.kind == .body || abs(bar.number.value - target) < 1 {
-            text = DeckBarWords.number(target)
+        let text: String = if lift.kind == .body || abs(bar.number.value - target) < 1 {
+            DeckBarWords.number(target)
         } else {
-            text = DeckBarWords.number(lift.loads[lift.index(nearest: bar.number.value)].weight)
+            DeckBarWords.number(lift.loads[lift.index(nearest: bar.number.value)].weight)
         }
         let unit = lift.kind == .body ? (lift.reps == 1 ? "rep" : "reps") : lift.unit.symbol
         let small = page.resolve(Text(unit).font(.custom("Figtree", fixedSize: 22))

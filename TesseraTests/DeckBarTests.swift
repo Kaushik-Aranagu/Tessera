@@ -76,12 +76,14 @@ struct DeckBarTests {
         #expect(bar.plates.filter { !$0.isGone }.map(\.size) == [45, 25, 5])
     }
 
-    @Test func aSmallTouchChangesNothing() {
+    @Test func aSmallTouchChangesNothing() throws {
         let bar = Self.bar([Self.bench(176.5)])
-        #expect(bar.weight(of: bar.lift!) == 176.5)
-        #expect(DeckBarWords.under(bar.lift!, weight: 176.5, load: bar.load(of: bar.lift!)) == "175 on the bar")
+        #expect(try bar.weight(of: #require(bar.lift)) == 176.5)
+        #expect(try DeckBarWords
+            .under(#require(bar.lift), weight: 176.5, load: bar.load(of: #require(bar.lift))) ==
+            "175 on the bar")
         Self.drag(bar, y: -20)
-        #expect(bar.weight(of: bar.lift!) == 176.5)
+        #expect(try bar.weight(of: #require(bar.lift)) == 176.5)
         #expect(bar.line == nil)
     }
 
@@ -142,7 +144,7 @@ struct DeckBarTests {
         #expect(bar.plates.map(\.size) == [45, 25])
     }
 
-    @Test func savedFactsKeepTheBarStillAndUndoTakesItBack() {
+    @Test func savedFactsKeepTheBarStillAndUndoTakesItBack() throws {
         let bar = Self.bar([Self.bench()])
         bar.save = { _, _ in true }
         Self.drag(bar, y: -28)
@@ -150,10 +152,10 @@ struct DeckBarTests {
         bar.flush()
         bar.show(DeckBarFacts(lifts: [Self.bench(190)]), focus: nil)
         #expect(Self.settle(bar) == 1, "nothing moves when the room loads again")
-        #expect(bar.weight(of: bar.lift!) == 190)
+        #expect(try bar.weight(of: #require(bar.lift)) == 190)
         bar.show(DeckBarFacts(lifts: [Self.bench()]), focus: nil)
         #expect(Self.settle(bar) > 1)
-        #expect(bar.weight(of: bar.lift!) == 185)
+        #expect(try bar.weight(of: #require(bar.lift)) == 185)
         #expect(bar.plates.map(\.size) == [45, 25])
     }
 
@@ -185,7 +187,7 @@ struct DeckBarTests {
         #expect(bar.lift?.name == "Bench")
     }
 
-    @Test func aWorkoutUnderWayOnlyBends() {
+    @Test func aWorkoutUnderWayOnlyBends() throws {
         let bar = Self.bar([Self.bench(canChange: false)])
         var saved = 0
         bar.save = { _, _ in
@@ -193,19 +195,19 @@ struct DeckBarTests {
             return true
         }
         Self.drag(bar, y: -80)
-        #expect(bar.weight(of: bar.lift!) == 185)
+        #expect(try bar.weight(of: #require(bar.lift)) == 185)
         Self.settle(bar)
         bar.flush()
         #expect(saved == 0)
     }
 
-    @Test func theEndsStop() {
+    @Test func theEndsStop() throws {
         let bar = Self.bar([Self.bench(45)])
         Self.drag(bar, y: 120)
-        #expect(bar.weight(of: bar.lift!) == 45)
+        #expect(try bar.weight(of: #require(bar.lift)) == 45)
         #expect(bar.cue.haptic == .bound)
         Self.drag(bar, y: -2000)
-        #expect(bar.weight(of: bar.lift!) == 405)
+        #expect(try bar.weight(of: #require(bar.lift)) == 405)
     }
 
     @Test func reduceMotionIsStillAfterOneStep() {
