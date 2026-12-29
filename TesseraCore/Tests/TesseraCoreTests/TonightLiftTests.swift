@@ -63,6 +63,7 @@ struct TonightLiftTests {
         // A weight lifted in pounds comes back as it was lifted.
         try train(MassUnit.pounds.toKilograms(185))
         #expect(ledger.tonightLifts(of: pushA, unit: .pounds)[0].last == 185)
+        #expect(ledger.tonightLifts(of: pushA, unit: .pounds)[0].lastOpening == 185)
     }
 
     /// Last time went 60, 80, 80: the workout opens at 60, so the bar says 60, on the routine and on the workout.
@@ -73,10 +74,11 @@ struct TonightLiftTests {
         }
         try engine.perform(FinishWorkout(workout: first.id), by: .user)
         let onRoutine = ledger.tonightLifts(of: pushA, unit: .kilograms)
-        #expect(onRoutine[0].planned == 60 && onRoutine[0].last == 80)
+        #expect(onRoutine[0].planned == 60 && onRoutine[0].last == 80 && onRoutine[0].lastOpening == 60)
         let workout = try engine.perform(StartRoutine(routine: pushA.id), by: .user).output
         let onWorkout = ledger.tonightLifts(of: workout, unit: .kilograms)
         #expect(onWorkout.map(\.planned) == onRoutine.map(\.planned))
+        #expect(onWorkout.map(\.lastOpening) == onRoutine.map(\.lastOpening) && onWorkout[1].lastOpening == nil)
         for (lift, entry) in zip(onWorkout, workout.orderedChildren) {
             #expect(lift.planned == ledger.prefill(for: entry).weight, "\(lift.name)")
         }

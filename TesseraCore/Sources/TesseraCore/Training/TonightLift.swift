@@ -11,6 +11,8 @@ public struct TonightLift: Identifiable, Equatable, Sendable {
     public let planned: Double?
     /// The heaviest weight last time; nil the first time.
     public let last: Double?
+    /// Set 1 last time, on a weight that can be loaded, to set beside `planned`; nil the first time.
+    public let lastOpening: Double?
     public let sets: Int
     public let reps: Int
     /// Every weight that can be loaded, ascending.
@@ -39,6 +41,7 @@ public extension TrainingLedger {
         return source.orderedChildren.compactMap { item in
             guard !item.isDeleted, let exercise = store.linkedClass("exercise", of: item),
                   !ObjectPrivacy.isPrivateWord(exercise.name, in: store) else { return nil }
+            let lastSets = sessions(of: exercise, excludingWorkout: isWorkout ? source.id : nil).first?.sets ?? []
             let planned: Double?
             let sets: Double?
             let reps: Int
@@ -54,13 +57,11 @@ public extension TrainingLedger {
                     target: weight,
                     reps: target.reps,
                     picks: [nextWeight(of: item)].compactMap(\.self),
-                    last: sessions(of: exercise).first?.sets ?? []
+                    last: lastSets
                 )?.weight ?? weight
                 sets = store.number("sets", of: item)
                 reps = target.reps
             }
-            let last = sessions(of: exercise, excludingWorkout: isWorkout ? source.id : nil).first?
-                .sets.map(\.weight).max()
             let own = store.loadProfile(for: exercise)
             let profile = store.loadProfile(for: exercise, unit: unit)
             let plateLoad = profile as? PlateLoad
@@ -77,10 +78,12 @@ public extension TrainingLedger {
                 }
                 return unit.fromKilograms(kilograms)
             }
+            let dial = store.weightDial(for: exercise)
+            let opened = { (kilograms: Double) in shown(unit == .pounds ? kilograms : dial.snap(kilograms)) }
             return TonightLift(
                 id: item.id, exercise: exercise.id, name: exercise.name, equipment: store.equipmentKind(of: exercise),
-                planned: planned.map { shown(unit == .pounds ? $0 : store.weightDial(for: exercise).snap($0)) },
-                last: last.map(shown),
+                planned: planned.map(opened),
+                last: lastSets.map(\.weight).max().map(shown), lastOpening: lastSets.first.map { opened($0.weight) },
                 sets: Int(sets ?? 3), reps: reps, loads: loads, bar: plateLoad?.bar,
                 plates: plateLoad.map { Set($0.plates).sorted(by: >) } ?? [], plateLoad: plateLoad
             )
@@ -88,9 +91,8 @@ public extension TrainingLedger {
     }
 }
 
-/// Picks tonight's weight for one lift, on the routine's slot or on a workout not started yet. The first set opens at
-/// it
-/// even when it is less than last time.
+/// Picks tonight's weight for one lift, on the routine's slot or on a workout not started yet. The first set opens
+/// at it even when it is less than last time.
 public struct PickTonightWeight: EngineAction {
     public static let descriptor = ActionDescriptor(
         name: "pickTonightWeight", summary: "Pick tonight's weight for a lift",
