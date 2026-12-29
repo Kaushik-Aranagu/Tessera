@@ -148,7 +148,7 @@ public enum RoomJob {
         context.append("He said: \(sentence)")
         let specs = toolNames.compactMap(TessTools.tool(named:)).compactMap { tool in
             (try? JSONSerialization.data(withJSONObject: tool.input.json)).map {
-                ToolSpec(name: tool.name, description: tool.description, schema: $0, strict: true)
+                ToolSpec(name: tool.name, description: tool.description, schema: $0, strict: !looseNames.contains(tool.name))
             }
         }
         return BrainRequest(system: [TextBlock(instructions)],
@@ -194,7 +194,7 @@ public enum RoomJob {
     static func patch(from input: Data) -> RoomPatch? {
         guard let object = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any],
               let room = object["room"] as? String, let say = object["say"] as? String,
-              let steps = try? (object["ops"] as? [[String: Any]] ?? []).map(TessTools.roomStep) else { return nil }
+              !say.allSatisfy(\.isWhitespace), let steps = try? TessTools.roomSteps(object["ops"]) else { return nil }
         return RoomPatch(room: room, say: say, ops: steps)
     }
 
@@ -255,7 +255,7 @@ public enum RoomJob {
             switch step {
             case let .done(result): return result
             case let .retry(reason, result):
-                let line = asked.isOneSort ? advice(reason, for: asked.changes, in: engine.store) : reason
+                let line = asked.isOneSort || asked.changes.isEmpty ? advice(reason, for: asked.changes, in: engine.store) : reason
                 last = result
                 if case let .refused(refusal, _) = result {
                     owed = (asked.count, refusal.line)
@@ -352,16 +352,18 @@ public enum RoomJob {
     }
 
     /// The part of a sentence none of the other calls can do. Only this job knows it, so it isn't one of Tess's tools.
-    /// Not strict: Claude compiles all strict tools into one grammar, and with this one too it refuses every sentence
-    /// ("The compiled grammar is too large"). So what it holds is checked here (`part`).
     static let cantDo = "cantDo"
+    /// The two sent without strict. Claude compiles the tools into one grammar, and with this many strict it refuses
+    /// every sentence ("The compiled grammar is too large"); leaving only cantDo loose was still too much. So what these
+    /// two hold is checked here: `part`, and `TessTools.roomSteps`.
+    static let looseNames: Set<String> = ["patchRoom", cantDo]
     private static var cantDoSpec: ToolSpec? {
         let input = TessSchema.object([
             ("part", .string("What you can't do, as words after I can't, to him: remind you at four")),
         ])
         return (try? JSONSerialization.data(withJSONObject: input.json)).map {
             ToolSpec(name: cantDo, description: "Tell him one part of his sentence can't be done here, next to the calls "
-                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: false)
+                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: !looseNames.contains(cantDo))
         }
     }
 
@@ -377,6 +379,8 @@ public enum RoomJob {
         return words.isEmpty || words.count > maxSaid - 8 ? "do all of that" : words
     }
 
+    static let unreadRoom = "I couldn't work out that room change"
+
     /// What a call asks for, or the line that says why it can't be read.
     private static func change(from call: Call, sentence: String, room: String) throws -> SaidTogether.Change {
         switch call.name {
@@ -384,7 +388,7 @@ public enum RoomJob {
         case "changeKeeps": return try .keep(TessTools.changeKeepsAction(arguments(call), sentence: sentence))
         case "logThing": return try .log(TessTools.logThingAction(arguments(call), sentence: sentence))
         default:
-            guard var patch = patch(from: call.input) else { throw TessToolError("I couldn't work out that room change") }
+            guard var patch = patch(from: call.input) else { throw TessToolError(unreadRoom) }
             // The room he is in, whatever she called it: a slip in the name must never start another room.
             patch.room = room
             return .room(patch)
@@ -427,6 +431,10 @@ public enum RoomJob {
         if StartTracking.isNameTaken(line) {
             return line + ". He doesn't keep this yet, so call startTracking again with a kind named in his words that says "
                 + "which one it is, like Index card where Index is taken"
+        }
+        if line == unreadRoom {
+            return "That room change couldn't be read, so nothing changed. Send patchRoom again with room, say and ops, "
+                + "where each of ops has an op and what it changes, all as text"
         }
         if LogThing.isNothingGiven(line) {
             let kinds = changes.compactMap { change -> String? in

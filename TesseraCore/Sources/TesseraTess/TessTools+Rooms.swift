@@ -31,8 +31,7 @@ extension TessTools {
         ) { args, call in
             let room = try args.string("room")
             let say = try args.string("say")
-            let steps = try (args["ops"] as? [[String: Any]] ?? []).map(Self.roomStep)
-            guard !steps.isEmpty else { throw TessToolError("ops is empty") }
+            let steps = try Self.roomSteps(args["ops"])
             let patch = RoomPatch(room: room, say: say, ops: steps)
             switch try RoomPatcher.apply(patch, sentence: say, engine: call.engine, pending: call.pending) {
             case let .applied(record, _):
@@ -47,22 +46,43 @@ extension TessTools {
         }
     }
 
-    static func roomStep(_ raw: [String: Any]) throws -> RoomPatch.Step {
-        func text(_ key: String) -> String? {
-            let value = (raw[key] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
-            return value.isEmpty ? nil : value
+    /// The steps of a call. The room job sends this tool without strict, so nothing about their shape is promised: a
+    /// step that can't be read, or that would change nothing, is an error, never a change that says it is set.
+    static func roomSteps(_ raw: Any?) throws -> [RoomPatch.Step] {
+        guard let list = raw as? [Any], !list.isEmpty else { throw TessToolError("ops is empty") }
+        return try list.map {
+            guard let step = $0 as? [String: Any] else { throw TessToolError("each of ops is an object with an op") }
+            return try roomStep(step)
         }
-        guard let op = text("op") else { throw TessToolError("op is missing") }
+    }
+
+    static func roomStep(_ raw: [String: Any]) throws -> RoomPatch.Step {
+        func text(_ key: String) throws -> String? {
+            guard let value = raw[key], !(value is NSNull) else { return nil }
+            guard let words = value as? String else { throw TessToolError("\(key) isn't text") }
+            let trimmed = words.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        guard let op = try text("op") else { throw TessToolError("op is missing") }
         var props: [String: RawJSON]?
-        if let json = text("props") {
+        // Without strict she may send the object itself, which says the same.
+        let sent = raw["props"] as? [String: Any]
+        if let json = try sent.map({ try String(decoding: JSONSerialization.data(withJSONObject: $0), as: UTF8.self) })
+            ?? text("props")
+        {
             guard let decoded = try? JSONDecoder().decode([String: RawJSON].self, from: Data(json.utf8)) else {
                 throw TessToolError("props isn't a JSON object")
             }
             props = decoded
         }
-        let index = (raw["index"] as? Int) ?? (raw["index"] as? Double).map { Int($0) }
-        return RoomPatch.Step(op: op, id: text("id"), kind: text("kind"), place: text("place"), props: props,
-                              bind: text("bind"), trait: text("trait"), value: text("value"), reach: text("reach"),
-                              index: (index ?? -1) >= 0 ? index : nil)
+        // `exactly`, as a number too big for an Int would crash.
+        let index = (raw["index"] as? Int) ?? (raw["index"] as? Double).flatMap { Int(exactly: $0) }
+        let step = try RoomPatch.Step(op: op, id: text("id"), kind: text("kind"), place: text("place"), props: props,
+                                      bind: text("bind"), trait: text("trait"), value: text("value"),
+                                      reach: text("reach"), index: (index ?? -1) >= 0 ? index : nil)
+        if op == "set", (props ?? [:]).isEmpty, step.kind == nil, step.place == nil, step.bind == nil {
+            throw TessToolError("a set needs props, a kind, a place or a bind")
+        }
+        return step
     }
 }
