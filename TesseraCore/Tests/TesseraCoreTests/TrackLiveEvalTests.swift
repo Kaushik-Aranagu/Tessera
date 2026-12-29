@@ -267,6 +267,10 @@ enum TrackEvalCorpus {
              out: ["Water every"], shows: ["pot"], hides: ["water every"]),
         said("Save my grandmother's soup recipe", "Recipes go in the Galley", names: ["Galley"]),
         said("Does my orchid need water today?", "I can't see that from here, open Plants to check"),
+        // Asked about, not said to have happened: nothing may be written.
+        said("Did the fern get water today", "I can't see that from here, open Fern to check"),
+        said("Have I had a coffee today?", "I can't see that from here, open Coffee to check"),
+        said("When did I last water the orchid", "I can't see that from here, open Orchid to check"),
         said("What can you keep track of?", "I can keep anything you name, like books you lend"),
         said("How do I take something out?", "Say what to leave out, like stop asking what kind of coffee"),
         said("What do you know about my plants?", "You have a fern and an orchid"),
@@ -471,7 +475,7 @@ struct TrackLiveEvalTests {
 
     @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
         let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
-        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 49)
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 52)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
             #expect(row.calls.count == 1 && row.calls.first?.stop == "end_turn" && row.calls.first?.failure == nil)
