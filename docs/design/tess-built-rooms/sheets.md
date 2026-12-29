@@ -664,3 +664,78 @@ Replaces the part of sheets 307 and 382 where the action word stepped aside for 
 - **When it comes back**: when the Undo line goes, at 10 s or on Undo. Tapping the action word meanwhile does its job. A new change replaces the line
 - **Longer answers** (over one line) move the whole action word aside until the words go or he touches them
 - Lists end on a whole row above the words. No fade
+
+### Ruling: a second ask waits its turn (Dec 29)
+
+He says "note the size too", then "move the gym to six" while the first is still being done. The second is done after the first. Nothing new is added to the screen: his own words are the sign that it was heard.
+
+- **While he speaks** his words come up where they always do. When he pauses they shrink into the waiting place in 300 ms, with one light tap. That move is the "heard". Tess says nothing and doesn't stop her work
+- **At the foot of a room** the waiting place is the action word's small line: "Stop / then move the gym to six". It replaces "Tess is reading it" and "still reading". Stop shows at once here, without the usual 500 ms
+- **In Tess's layer on Home** it is his own line at the bottom of the conversation, 17 pt, ink 2: "Next, move the gym to six". The first answer arrives above it, so the order reads ask, answer, ask, answer
+- **More than one waiting**: the foot says "then move the gym to six, and 1 more". The layer shows each line, and only the first says "Next"
+- **Too long for the foot**: cut after a whole word, with nothing added. The layer has it in full. If his words already begin with "then", "next" or "and", that word goes, so it never doubles
+- **When its turn comes**: at the foot, his words rise from the small line to their usual place and she starts to read them (398); after 500 ms the small line is "Tess is reading it" again. In the layer, "Next," leaves and the line stays where it is. No sound, no words from her
+- **The first answer isn't rushed off.** It stays at least 2.5 s, even if the second is ready
+- **Undo is per ask.** The newest change has the line. When that one goes, the earlier change's line comes back for the rest of its own 10 s, 4 s at least. So a quick second ask never costs him the first one's Undo
+- **Stop** stops the one being done, takes its changes back, and starts nothing by itself. The action word becomes "Go on / move the gym to six". Not touching it for 10 s, or leaving the room, lets the waiting ask go
+- **"Never mind the gym"** takes a waiting ask out; its line leaves in 180 ms and nothing else is said. A correction ("no, seven") is not a second ask: it replaces the one it corrects, as built
+- **If Tess has to ask him something** about the first, the next thing he says answers her, and the second goes on waiting
+- **If the first gets no answer** because Claude can't be reached, the second isn't tried: "Again / both, with the same words". If only the first can't be done, she says so and the second goes ahead
+- **Closing Tessera** drops what was waiting. It is never done later behind his back. The layer shows his words with "not done, Tessera closed"
+- The Deck and every other room's voice work the same way. A waiting line is always ink 2, never the room's color, since nobody has answered it yet
+- Reduce Motion: his words are simply in the waiting place. VoiceOver says "Heard, next: move the gym to six" once
+- Not drawn on the board; the words and places above are the whole of it
+
+## Sheet 409: everyone at work
+
+Step 2 of the agent plan (`docs/ai/harness/control-center.md`): what Tess and her experts are doing, what they did, and Stop. Sheets 409 to 412 are one piece. Nothing is built until Kaushik has tried talking to the Deck and seen these.
+
+**The idea: whoever is helping goes and stands with Tess.** Tess leaves her corner and stands at the left of the centerpiece slot. The experts who took part leave their place in the list below and stand beside her. When it's over they go home. That shows both who worked and that they answer to her, with no lines or labels.
+
+- Title "Tess", "Settings" top right. It opens from Settings under Tess, by asking her ("what are you working on"), and from her "Asking Claude" line when something takes long. It is never on Home. Opening it makes no Claude call
+- **One picture for now and for before**, because most of the time nothing is running. At rest it shows the last ask: "Quiet now", "Answered, 1 set logged", the people who took part with what each did, then his question and the time (384). Drag across the people to go back through earlier asks ("This afternoon", "Yesterday evening"); the action word is then "Now"
+- **At work**: "2 at work", each with what it is doing in plain words and the seconds. Only the letters of a working name move, with sheet 407's thinking wave. Nobody else moves, and nothing moves at rest
+- Names are in their room's color only while they stand with her, so there are never more than three. In the list they are ink 2, 17 to 28 pt, the last used first and largest, each with its last deed and when. The list always fills 428 to 758
+- Tess alone: nobody stands with her, and her own answer is there in her serif. A helper of an expert is named in the small line ("The Deck has a helper on the older days"), not given a place of its own
+- **First day**: "Nothing yet", and each expert says what it is for
+- A private room says "Private room, did something" and stays out of the list
+- An ask of hers older than 7 days shows what was done, with "words no longer kept" where the question was
+- Tap a name for its page (410), the question or "Open" for that piece of work (411)
+
+## Sheet 410: one expert
+
+- Its name in its color, "Everyone" top right, then "31 asks this month" and "About 40 cents in all". **The month's cost is here and each ask's cost is on 411**, as the agent thread suggested. Nothing about cost is on 409
+- Three words, one list at a time, by tap or swipe: **Work, Knows, May do**
+- **Work**: his question, how it ended, when. The newest is largest. Tap for 411. The end words are the spec's: "Answered", "Logged 1 set", "Moved 2, but Pull B not done", "You stopped it, nothing changed", "No answer, Claude couldn't be reached", "Cut off when Tessera closed"
+- **Knows**: one line per thing in its notebook, with where it came from. Swipe left to forget it, with Undo for 10 s. The last row is its past talks, kept 90 days
+- **May do**: plain sentences from its real list of tools, each with when it was last used. What it has never used says "never yet" in ink, since that is what he'd want to notice. Then "Nothing else". It can't be edited here in the first version
+- Foot: "Talk / to the Deck" (407), or while it works "Stop / the Deck and its helper"
+- Tess has the same page. It has "Small jobs" too (Home's lines, recipe links), so no spending is missing
+- A private room's page shows how many asks and what they cost, and nothing of what they were
+
+## Sheet 411: one piece of work
+
+- The title is who he asked, then his question in full, then the steps in order. Each step is a plain sentence with who did it, in that room's color, and how long it took. **A step that took longer stands taller**, so the slow part is seen without a chart
+- A step that changed something is bold and in the room's color, with "changed something". Tap it to go to the thing
+- Facts at the bottom: "9 s in all", "2 cents about", "1 change". Steps can run at the same time, so their seconds needn't add up
+- Foot: "Undo / the set it logged". After it, the step goes thin and says "taken back", and the word is "Put back". With nothing to undo it is "Ask / the same again". If the thing was changed again since, there is no Undo and the step says "changed since"
+- More than seven steps: the block scrolls by whole steps
+
+## Sheet 412: Stop
+
+- While anyone works, the action word is "Stop / everything". Swipe it for "only the Deck". **Swiping a name away from Tess stops that one**, which the small line says ("Swipe a name away to stop it")
+- **One stopped**: its name goes thin, says "stopped", and goes home after a second. The masthead says "The Galley won't be in the answer", and at the end "Answered without the Galley". Its helpers stop with it
+- **Everything stopped**: "Stopped, nothing changed", "It cost about 1 cent". Whatever had been changed is taken back, and the name says so ("stopped, took the bench set back"). So there is nothing left to undo, and the word is "Again / with the same words"
+- Something already answered isn't touched by Stop. Its Undo is on 411
+- With asks waiting behind this one, the ruling above holds: Stop starts nothing by itself
+
+**For all four**
+
+- Motion: names travel 520 ms, `(.25,.9,.3,1)`, and size and place move together. Tess goes 480 ms after the page opens, and back to her corner when it closes. Reduce Motion: no travel and no wave; working names are weight 500, finished ones 700, stopped ones 300
+- VoiceOver: "Deck, at work, reading your last six bench days, 4 seconds", with the actions Stop and Open. The seconds aren't announced as they tick. Going back through asks is an adjustable
+- Large text: at accessibility sizes each page scrolls as one, and the people with Tess become rows
+- Battery: the clock and the letters run only while something works and the page is showing
+- Privacy: the page is masked in the app switcher. Records are kept 90 days, on the phone only, never in backups, logs or widgets
+- Core: the run record and the live list of runs in the spec; a plain sentence for every tool, in both "reading" and "read" forms; stopping one expert while the others go on
+- Builder: `RoomVoice` (407) draws every name. One `matchedGeometryEffect` namespace for list and stage. `Everyone`, `OneExpert`, `OneRun`
+- Board: "Tess and her experts at work (409 to 412)", 16 scenes. Probe: `docs/design/boards/r66/ptm.js`
