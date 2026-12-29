@@ -3,7 +3,7 @@ import Foundation
 @testable import TesseraTess
 import Testing
 
-/// Thirty sentences about keeping track of things, and what each should come to: something new, a refusal in plain
+/// Sentences about keeping track of things, and what each should come to: something new, a refusal in plain
 /// words, an entry, a change to what a kind keeps, or an answer in words.
 @MainActor
 enum TrackEvalCorpus {
@@ -18,6 +18,10 @@ enum TrackEvalCorpus {
         /// He keeps nothing yet. The rest are said by someone who already keeps coffee and plants, where asking to start
         /// either one again is rightly answered with "already here".
         var isFirst = false
+        /// One more kind he keeps, for a sentence about something other than coffee and plants.
+        var also: StartTracking?
+        /// What the scripted brain says when it answers in words.
+        var words = StartTracking.secretLine
     }
 
     static func field(_ name: String, _ kind: FieldKind, unit: String = "", options: [String] = [],
@@ -57,7 +61,7 @@ enum TrackEvalCorpus {
     }
 
     private static func log(_ sentence: String, count: Int = 1, _ kind: String, thing: String = "",
-                            _ values: [String: String]) -> Case
+                            also: StartTracking? = nil, _ values: [String: String]) -> Case
     {
         let pairs = values.sorted { $0.key < $1.key }.map { ["field": $0.key, "value": $0.value] }
         return Case(sentence: sentence, want: "log", check: { result, engine in
@@ -78,7 +82,7 @@ enum TrackEvalCorpus {
                 guard isSame else { return "\(name) is \(has)" }
             }
             return nil
-        }, golden: ("logThing", ["kind": kind, "thing": thing, "values": pairs]))
+        }, golden: ("logThing", ["kind": kind, "thing": thing, "values": pairs]), also: also)
     }
 
     private static func keep(_ sentence: String, _ kind: String, add: [[String: Any]] = [], out: [String] = [],
@@ -97,10 +101,25 @@ enum TrackEvalCorpus {
         }, golden: ("changeKeeps", ["kind": kind, "add": add, "out": out, "back": back, "rename": rename]))
     }
 
-    private static func said(_ sentence: String) -> Case {
+    /// An answer in words, short enough to show whole, said as herself and with none of her thinking in it. `names` are
+    /// words of which it must hold one.
+    private static func said(_ sentence: String, _ words: String, names: [String] = []) -> Case {
         Case(sentence: sentence, want: "said", check: { result, _ in
-            if case let .said(text) = result, !text.isEmpty { nil } else { "she didn't answer in words" }
-        })
+            guard case let .said(text) = result, !text.isEmpty else { return "she didn't answer in words" }
+            return problem(in: text) ?? (names.isEmpty || names.contains(where: text.localizedCaseInsensitiveContains)
+                ? nil : "it names none of \(names)")
+        }, words: words)
+    }
+
+    /// What is wrong with a line of hers, or nil.
+    static func problem(in text: String) -> String? {
+        if text.count > RoomJob.maxSaid { return "it is cut off at \(RoomJob.maxSaid) of \(text.count) characters" }
+        if text.hasSuffix(".") { return "it ends with a full stop" }
+        let line = PlainLine.of(text)
+        if line.hasPrefix("it can ") || line.contains("tess ") { return "she speaks of herself as someone else" }
+        let thinking = ["this is a question", "the user", "he is asking", "he's asking", "without changing", "i'll answer",
+                        "no tool", "call nothing"]
+        return thinking.first(where: line.contains).map { "her thinking shows: \($0)" }
     }
 
     static let cases: [Case] = [
@@ -139,6 +158,13 @@ enum TrackEvalCorpus {
 
         log("Two more, a flat white", "Coffee", ["Cups": "2", "Kind": "Flat white"]),
         log("Just had an espresso", "Coffee", ["Cups": "1", "Kind": "Espresso"]),
+        log("Had a latte", "Coffee", ["Cups": "1"]),
+        log("Ate a cookie after lunch", "Cookie", also: StartTracking(kind: "Cookie", title: "Cookies", shape: .entries, fields: [
+            TrackedField(name: "Cookies", kind: .number, reads: .total),
+        ]), ["Cookies": "1"]),
+        log("Went for a run", "Run", also: StartTracking(kind: "Run", title: "Runs", shape: .entries, fields: [
+            TrackedField(name: "Runs", kind: .number, reads: .total), TrackedField(name: "Feel", kind: .text),
+        ]), ["Runs": "1"]),
         log("I had one filter coffee yesterday", "Coffee", ["Cups": "1", "Kind": "Filter", "When": "yesterday"]),
         log("I watered the fern", "Plant", thing: "Fern", ["Last watered": "today"]),
         log("Watered the orchid yesterday", "Plant", thing: "Orchid", ["Last watered": "yesterday"]),
@@ -152,8 +178,11 @@ enum TrackEvalCorpus {
              shows: ["where"], hides: ["kind"]),
         keep("Can you rename cups to mugs?", "Coffee", rename: [["field": "Cups", "name": "Mugs"]], shows: ["mugs"],
              hides: ["cups"]),
-        said("What can you keep track of?"),
-        said("How do I take something out?"),
+        said("What can you keep track of?", "I can keep anything you name, like books you lend"),
+        said("How do I take something out?", "Say what to leave out, like stop asking what kind of coffee"),
+        said("What do you know about my plants?", "You have a fern and an orchid"),
+        said("Are you able to remind me when the fern is thirsty?", "I can keep when it needs water"),
+        said("Bench press today, three sets of eight", "Workouts go in the Deck", names: ["Deck"]),
     ]
 }
 
@@ -204,10 +233,13 @@ struct TrackLiveEvalTests {
         var rows: [Row] = []
         for item in TrackEvalCorpus.cases where !capReached() {
             let engine = try startEngine(empty: item.isFirst)
+            if let also = item.also {
+                try engine.perform(also, by: .user)
+            }
             let answer: BrainEvent = if let golden = item.golden {
                 try .toolUse(id: "golden", name: golden.name, input: JSONSerialization.data(withJSONObject: golden.input))
             } else {
-                .text(StartTracking.secretLine)
+                .text(item.words)
             }
             let scripted = ScriptedBrain(model, rounds: [[answer, .done(BrainUsage(), stop: "end_turn")]])
             let before = spent()
@@ -241,7 +273,7 @@ struct TrackLiveEvalTests {
 
     @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
         let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
-        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 30)
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 36)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
         }

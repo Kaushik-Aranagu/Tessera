@@ -492,6 +492,16 @@ struct TrackingJobTests {
             Issue.record("\(said)")
             return
         }
+        // The room shows one short line with no full stop, so one that is too long is asked for once more.
+        let long = String(repeating: "Anything at all that you would like to keep ", count: 3)
+        let (short, asked) = await run("What can you keep?", [
+            [.text(long), .assistant([Data(#"{"type":"text","text":"long"}"#.utf8)])], [.text("Anything you name.")],
+        ])
+        guard case .said("Anything you name") = short else {
+            Issue.record("\(short)")
+            return
+        }
+        #expect(asked.requestsSeen.count == 2)
         let brain = ScriptedBrain(.haiku, rounds: [[use("1", "startTracking", Self.coffee),
                                                     .failed(.offline)]])
         let result = await RoomJob.run(sentence: "Track my coffee", room: "Chart room", brain: brain, engine: engine)
