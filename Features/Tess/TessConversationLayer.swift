@@ -250,6 +250,8 @@ struct TessConversationLayer: View {
             guard !Task.isCancelled else { return }
             withTesseraAnimation(.easeOut(duration: 0.16), reduceMotion: reduceMotion) { hasRoom = true }
         }
+        // Her name is the layer's own: without a container of its own every word in it would read "Tess".
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Tess")
     }

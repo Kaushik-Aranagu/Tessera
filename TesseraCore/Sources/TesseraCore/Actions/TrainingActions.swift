@@ -218,7 +218,8 @@ public struct StartWorkout: EngineAction {
         if transaction.store.value("startedAt", of: workout) == nil {
             try transaction.set("startedAt", to: .date(now), on: workout)
         }
-        let progress = WorkoutProgress(of: workout, store: transaction.store)
+        let progress = WorkoutProgress(of: workout, ledger: TrainingLedger(store: transaction.store,
+                                                                           classes: transaction.classes))
         _ = try StartProcess(subject: workout.id, ownerApp: "Workouts", nextStep: progress.nextStep,
                              resumePoint: progress.resumePoint, time: now).apply(&transaction)
     }

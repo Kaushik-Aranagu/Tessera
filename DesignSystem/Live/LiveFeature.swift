@@ -153,6 +153,14 @@ enum LiveFeatures {
                                            mode: .uiRead, cost: .frames(perSecond: 30))
     static let lookoutSky = LiveFeature(id: "keystone.lookout.sky", title: "Lookout glass", owner: .builderA,
                                         mode: .uiRead, cost: .frames(perSecond: 30))
+    static let purseLine = LiveFeature(id: "keystone.purse.line", title: "Purse line", owner: .builderB,
+                                       mode: .uiRead, cost: .still)
+    static let leaningWall = LiveFeature(id: "keystone.log.wall", title: "Log wall", owner: .builderB,
+                                         mode: .uiRead, cost: .still)
+    static let ticketRail = LiveFeature(id: "keystone.galley.tickets", title: "Galley tickets", owner: .builderB,
+                                        mode: .uiRead, cost: .still)
+    static let watchMeadow = LiveFeature(id: "keystone.watch.meadow", title: "Watch meadow", owner: .builderB,
+                                         mode: .uiRead, cost: .frames(perSecond: 30))
     static let mosaicHome = LiveFeature(id: "home.mosaic", title: "Bridge mosaic", owner: .builderB,
                                         mode: .uiRead, cost: .frames(perSecond: 30))
     static let landingGlyph = LiveFeature(id: "landing.glyph", title: "Landing glyph", owner: .builderA,
@@ -246,7 +254,9 @@ enum LiveFeatures {
                                           mode: .uiRead, cost: .frames(perSecond: 1))
 
     static let all: [LiveFeature] = [
-        deckChalk, deckBar, workoutBar, galleyRail, purseChart, watchWoodland, lookoutSky, mosaicHome, landingGlyph, tessSoul,
+        deckChalk, deckBar, workoutBar, galleyRail, purseChart, watchWoodland, watchMeadow, purseLine, ticketRail,
+        leaningWall,
+        lookoutSky, mosaicHome, landingGlyph, tessSoul,
         lookoutHandover, wallHandover, watchHandover, thinking,
         tessGlint, tessRoundRobin, processSeam, inkDrops, groundSky, driftWash, soulBreath, doorway, tessConversation,
         exerciseStrip, workoutSetMarks, swapPanel, weatherWords, cookClock, nowBreath, planBlock, routineClock,

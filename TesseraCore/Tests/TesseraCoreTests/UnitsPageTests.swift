@@ -61,7 +61,7 @@ struct UnitAwareLinesTests {
         try store.set("targetSets", to: .number(3), on: entry)
         try store.set("targetWeight", to: .mass(80), on: entry)
         try store.set("targetReps", to: .number(8), on: entry)
-        let progress = WorkoutProgress(of: workout, store: store)
+        let progress = WorkoutProgress(of: workout, ledger: TrainingLedger(store: store, classes: classes))
         #expect(progress.nextStep == "Bench Press, set 1: 80 kg × 8")
         #expect(progress.nextStep(unit: .kilograms) == progress.nextStep)
         #expect(progress.nextStep(unit: .pounds) == "Bench Press, set 1: 176.4 lb × 8")

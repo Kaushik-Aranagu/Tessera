@@ -99,7 +99,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .galley: [
                 "Switcher": "Tonight, Tomorrow, This week", "Keystone": "The pass: printed tickets on a rail",
-                "Caption": "Swipe a ticket up for its next page", "Widget": "Tacos, rice, the shop, dishes",
+                "Caption": "Slide along the rail, pull a ticket down when it is done", "Widget": "Tacos, rice, the shop, dishes",
                 "Dial": "Tonight, Pantry, Recipes, Groceries, Leftovers", "Action word": "Cook, Get, Wash",
             ]
         case .watch: [

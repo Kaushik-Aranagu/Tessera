@@ -3,10 +3,14 @@ import TesseraCore
 import TesseraTess
 
 /// "80 for 8?" beside Tess, when "848" was heard in a workout. Nothing is saved until he taps the set (or says yes),
-/// so each one is a large word for a tired hand.
+/// so each one is a large word for a tired hand. "No" stands after them, lighter and just as easy to hit.
 struct HeardSetWords: View {
     let ask: TessHeardSetAsk
     let answer: (TessHeardSetAsk.Option) -> Void
+    let decline: () -> Void
+
+    /// The word that saves nothing, here and among her replies on Home.
+    static let noWord = "No"
 
     /// Each word's touch area: as tall as a one-line Undo beside her may be, so nothing rises over y 780.
     static let touch = CGSize(width: 64, height: 52)
@@ -65,6 +69,14 @@ struct HeardSetWords: View {
                     }
                 }
             }
+            Button(action: decline) {
+                quiet(Self.noWord)
+                    .frame(minWidth: Self.touch.width, minHeight: Self.touch.height)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.valueWash)
+            .accessibilityHint("Saves nothing")
+            .accessibilityIdentifier("heardSet.no")
         }
     }
 
@@ -96,17 +108,20 @@ struct HeardSetWords: View {
 }
 
 #if DEBUG
-    /// `-talkWalk heardset|heardsettap|homeheardset`: what the microphone made of "eighty for eight", said for him in a
+    /// `-talkWalk heardset|heardsettap|heardsetno|homeheardset`: what the microphone made of "eighty for eight", said
+    /// for him in a
     /// demo workout, since a film can't speak.
     ///
     /// - heardset: in the Deck's bar; the question waits for a tap
     /// - heardsettap: the same, and the set is tapped after 4 s
+    /// - heardsetno: the same, and "No" is tapped after 4 s
     /// - homeheardset: in Tess's layer on Home; the set is one of the replies under her line
     @MainActor @Observable
     final class HeardSetWalk {
         static let shared = HeardSetWalk()
         var says: String?
         var taps = 0
+        var declines = 0
 
         /// A bench workout is under way, 80 kg for 8 so far, with its own screen put away.
         static func lift(_ model: AppModel) {
@@ -124,9 +139,13 @@ struct HeardSetWords: View {
         func play(_ scene: String, stage: BridgeStage) async {
             guard !scene.hasPrefix("home") else { return stage.tessHeard("848") }
             says = "848"
-            guard scene == "heardsettap" else { return }
+            guard scene != "heardset" else { return }
             try? await Task.sleep(for: .seconds(4))
-            taps += 1
+            if scene == "heardsetno" {
+                declines += 1
+            } else {
+                taps += 1
+            }
         }
     }
 #endif

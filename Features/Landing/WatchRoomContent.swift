@@ -28,6 +28,8 @@ struct WatchRoomContent: RoomContent {
         var pages: [String: WatchPages.Door] = [:]
         var paused = false
         var now = Date.now
+        /// The meadow's five, chosen once a day when the room loads.
+        var meadow = MeadowFacts()
         /// The tree named in the caption (the host's first tap); nil at rest.
         var selected: UUID?
         /// The routine Begin starts (sheet 329): the named tree's if it has steps, else the first that has. Nil when
@@ -154,6 +156,7 @@ struct WatchRoomContent: RoomContent {
             facts.selected = selected
             facts.begin = Tier1b
                 .routineModeIsOn ? beginTarget(model: model, trees: woodland.trees, selected: selected) : nil
+            facts.meadow = MeadowFacts(items: facts.items, now: facts.now)
             return facts
         }
     }
@@ -289,7 +292,7 @@ struct WatchRoomContent: RoomContent {
     }
 
     private var keystone: SlotContent {
-        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your woodland"))
+        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your meadow"))
     }
 
     /// The caption's id follows the tapped tree, so naming a tree plays the caption's own move.
@@ -329,17 +332,20 @@ enum WatchActions {
     }
 
     /// Water: the routine is done for today, once, with a 10 s Undo. A second time changes nothing and says so.
-    static func water(_ id: UUID, name: String, model: AppModel) {
+    /// False when nothing was saved.
+    @discardableResult
+    static func water(_ id: UUID, name: String, model: AppModel) -> Bool {
         guard let result = try? model.engine.perform(TendRoutine(routine: id, at: AppClock.now), by: .user) else {
             TessVoice.shared.say("Didn't save that. Try again")
-            return
+            return false
         }
         guard result.output else {
             TessVoice.shared.say("\(name) is done for today")
-            return
+            return false
         }
         model.touch()
         TessVoice.shared.say("\(name), watered", undo: result.record, holds: .seconds(10))
+        return true
     }
 
     /// Pause (or resume) today, on this phone only, with a take-back.

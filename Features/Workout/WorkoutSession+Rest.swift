@@ -38,7 +38,7 @@ extension WorkoutSession {
     /// Saves the current rest (or its absence) on the process, over a fresh resume point for the next set.
     func persistRest() {
         guard let process = ProcessTable(engine: model.engine).process(for: workout) else { return }
-        var point = WorkoutProgress(of: workout, store: model.store).resumePoint
+        var point = WorkoutProgress(of: workout, ledger: model.ledger).resumePoint
         if let restEndsAt, restTotal > 0 {
             point.extras[RestKey.endsAt] = String(restEndsAt.timeIntervalSinceReferenceDate)
             point.extras[RestKey.total] = String(restTotal)

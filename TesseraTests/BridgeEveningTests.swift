@@ -38,6 +38,13 @@ struct BridgeEveningTests {
         } while evening.isMoving && time < start + 20
     }
 
+    /// Waits for something that happens a moment later, however busy the other tests keep the main thread.
+    private func until(_ done: () -> Bool) async throws {
+        for _ in 0 ..< 400 where !done() {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+    }
+
     // MARK: Facts
 
     @Test func theHoursRunFromNowToTheNextMorning() {
@@ -102,7 +109,7 @@ struct BridgeEveningTests {
         #expect(evening.isPulling(), "the lift is not a tap")
         #expect(abs(evening.hour.target - evening.facts!.offset(4)) < 0.001, "it rests on the hour it names")
         #expect(evening.takes(-20), "and can be pulled back from there")
-        try await Task.sleep(for: .seconds(BridgeEvening.stay + 0.4))
+        try await until { !evening.isAway }
         #expect(!evening.isAway && evening.index == 0 && evening.hour.target == 0)
         rest(evening)
         #expect(evening.hour.value == 0 && !evening.isMoving, "at rest it costs no more than the mosaic did")
@@ -179,12 +186,12 @@ struct BridgeEveningTests {
         model.dragged(travel: -200)
         #expect(!model.evening.isAway && model.drag.isSliding)
         model.released(travel: -200, velocity: -300)
-        try await Task.sleep(for: .milliseconds(450))
+        try await until { model.current?.kind == .gallery }
         #expect(model.current?.kind == .gallery)
         // From another face both ways are still faces.
         model.dragged(travel: 200)
         model.released(travel: 200, velocity: 300)
-        try await Task.sleep(for: .milliseconds(450))
+        try await until { model.current?.kind == .evening }
         #expect(model.current?.kind == .evening)
     }
 

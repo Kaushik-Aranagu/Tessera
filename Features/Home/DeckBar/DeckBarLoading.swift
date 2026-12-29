@@ -31,7 +31,7 @@ extension DeckBarLift {
         let most = max(kind.most(unit), (lift.planned ?? 0) + (unit == .pounds ? 50 : 20))
         self.init(
             id: lift.id, exercise: lift.exercise, name: lift.name, kind: kind,
-            planned: kind == .body ? nil : lift.planned, last: lift.last,
+            planned: kind == .body ? nil : lift.planned, last: lift.lastOpening,
             sets: max(lift.sets, 1), reps: lift.reps,
             loads: kind == .body ? [] : lift.loads.filter { $0 > 0 && $0 <= most + 0.001 }.compactMap { weight in
                 guard kind == .bar else { return Load(weight: weight) }

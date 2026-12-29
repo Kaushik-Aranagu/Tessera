@@ -317,6 +317,16 @@ final class NotesRoomDriver: ShellRoomDriver {
     var adding: UUID?
     var privatePage = false
     var allPage = false
+    /// The wall (sheet 407). It lives here, so loading the room again never restarts it.
+    @ObservationIgnored let wall = LeaningWall()
+
+    var leaningWall: LeaningWall? {
+        wall
+    }
+
+    var keystoneLine: String? {
+        wall.line
+    }
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private var facts = NotesRoomContent.Facts()
 

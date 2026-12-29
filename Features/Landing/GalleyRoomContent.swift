@@ -17,6 +17,8 @@ struct GalleyRoomContent: RoomContent {
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = [[], [], []]
         var caption: String?
+        /// The tickets on the rail (sheet 407).
+        var rail = RailFacts()
         var widget: [WidgetItem] = []
         /// Cook's object: tonight's dish (short), or "Pick tonight's dish".
         var cookObject = "Pick tonight's dish"
@@ -245,7 +247,8 @@ extension GalleyRoomContent.Facts {
             .map { ObjectPrivacy.isPrivateWord($0.what, in: model.store) ? RecipeStock.privateItem : $0.what }
         facts.doors = doors(front, pass, leftovers: leftovers, scheme: scheme)
         facts.needs = (0 ..< GalleyRoomContent.switcher.count).map { needs(front, pass, window: $0) }
-        facts.caption = caption(pass)
+        facts.rail = RailFacts.load(model: model, dinner: dinner(model: model, front: front), now: AppClock.now)
+        facts.caption = facts.rail.tickets.isEmpty ? RailFacts.empty : RailFacts.hint
         facts.widget = widget(front, pass)
         if let meal = front.tonight {
             facts.cookObject = NotesLandingPage.short(meal.title)
@@ -254,6 +257,18 @@ extension GalleyRoomContent.Facts {
         facts.pages = GalleyPages.load(model: model, front: front, now: AppClock.now)
         facts.shopMode = Tier1b.shopModeIsOn
         return facts
+    }
+
+    @MainActor
+    static func dinner(model: AppModel, front: KitchenFront) -> GalleyPass.Dinner? {
+        front.tonight.map { meal in
+            let isPrivate = meal.title == "Private recipe"
+            let book = RecipeBook(store: model.store, classes: model.classes)
+            let lines = meal.recipe.flatMap { model.store.object(id: $0) }
+                .map { book.lines(of: $0).map(\.line.original) } ?? []
+            return GalleyPass.Dinner(recipe: meal.recipe, title: meal.title, isPrivate: isPrivate,
+                                     start: HouseTime.clock(meal.start), ingredients: lines)
+        }
     }
 
     @MainActor
@@ -270,23 +285,9 @@ extension GalleyRoomContent.Facts {
             }
             return nil
         }
-        let dinner = front.tonight.map { meal -> GalleyPass.Dinner in
-            let isPrivate = meal.title == "Private recipe"
-            let book = RecipeBook(store: model.store, classes: model.classes)
-            let lines = meal.recipe.flatMap { model.store.object(id: $0) }
-                .map { book.lines(of: $0).map(\.line.original) } ?? []
-            return GalleyPass.Dinner(recipe: meal.recipe, title: meal.title, isPrivate: isPrivate,
-                                     start: HouseTime.clock(meal.start), ingredients: lines)
-        }
+        let dinner = dinner(model: model, front: front)
         return GalleyPass.build(dinner: dinner, toGet: toGet, stock: stock, cookable: covered,
                                 cooking: front.cooking?.line)
-    }
-
-    static func caption(_ pass: GalleyPass) -> String? {
-        if pass.tickets.contains(where: { $0.pages.count > 1 }) {
-            return "Swipe a ticket up for its next page"
-        }
-        return pass.hidden > 0 ? "\(pass.hidden) private kept off the pass" : nil
     }
 
     /// Tonight, Pantry, Recipes, Groceries, Leftovers (contract v2 §12). Leftovers lists what was kept from a cook.

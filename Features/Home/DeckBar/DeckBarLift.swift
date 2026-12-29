@@ -27,7 +27,7 @@ struct DeckBarLift: Identifiable, Equatable {
     var name: String
     var kind: Kind
     var planned: Double?
-    /// The most he lifted last time; nil the first time.
+    /// His first set last time, which tonight's weight is told against; nil the first time.
     var last: Double?
     var sets: Int
     var reps: Int
