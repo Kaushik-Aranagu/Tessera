@@ -557,7 +557,7 @@ extension BottomChrome {
         if let site {
             showTalk(site)
         } else {
-            model.closeRoomTalk()
+            model.closeRoomTalk(forNext: true)
         }
         let isQuestion = site == nil && Self.answersOnThePhone(text)
         let answer = isQuestion ? CommandInterpreter(model: model).run(text) : await model.ask(text)
@@ -770,7 +770,7 @@ extension BottomChrome {
         refusal = nil
         voiceGhost = nil
         if hold, let room = model.expertHere() {
-            model.closeRoomTalk()
+            model.closeRoomTalk(forNext: true)
             model.roomTalk.isStill = reduceMotion
             model.roomTalk.listen(in: room.title)
         }

@@ -172,6 +172,8 @@ final class ScriptedBrain: Brain, @unchecked Sendable {
     var available = true
     /// Wait before the first event of every round.
     var delay: Duration = .zero
+    /// A round (counted from 1) that waits this long instead: a test stops the run in the middle of it.
+    var delays: [Int: Duration] = [:]
     private let lock = NSLock()
     private var rounds: [[BrainEvent]]
     private var requests: [BrainRequest] = []
@@ -199,11 +201,11 @@ final class ScriptedBrain: Brain, @unchecked Sendable {
     }
 
     func stream(_ request: BrainRequest) -> AsyncThrowingStream<BrainEvent, Error> {
-        let script: [BrainEvent] = lock.withLock {
+        let (script, round): ([BrainEvent], Int) = lock.withLock {
             requests.append(request)
-            return rounds.isEmpty ? [.text("ok")] : rounds.removeFirst()
+            return (rounds.isEmpty ? [.text("ok")] : rounds.removeFirst(), requests.count)
         }
-        let wait = delay
+        let wait = delays[round] ?? delay
         return AsyncThrowingStream { continuation in
             let work = Task {
                 try? await Task.sleep(for: wait)

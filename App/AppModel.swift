@@ -336,6 +336,7 @@ final class AppModel {
         if let to {
             beginRoomTalk(said, to: to)
         }
+        let talk = roomTalk.turn
         #if DEBUG
             // `-askingClaudeDemo` (simulator only, for recordings): the line shows for 3 s as if a request had left,
             // through the same flag Core's willSend sets. Nothing is sent; no key is involved.
@@ -374,7 +375,7 @@ final class AppModel {
         {
             if let to, to.expert != nil {
                 lastAnswerSource = .claude
-                return await landRoom(to)
+                return await landRoom(to, turn: talk)
             }
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
@@ -385,8 +386,11 @@ final class AppModel {
             tessScreen.answer(live.lastShell, on: map)
         }
         isAskingClaude = false
-        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer.
-        roomTalk.close()
+        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer. A room he has
+        // spoken to since keeps its talk.
+        if roomTalk.turn == talk {
+            roomTalk.close()
+        }
         lastAnswerSource = result.source
         return land(result)
     }
@@ -450,6 +454,11 @@ final class AppModel {
         lastKeepsWords = result.keepsWords
         let pending = result.records.filter { $0.state == .pending }
         if let first = pending.first {
+            // Two answers can land within the drying time: the first one's changes are kept, never left drying.
+            // The same sentence sent twice brings the same changes, which stay drying and can be swiped away.
+            if let earlier = pendingCapture, !pending.contains(where: { $0.id == earlier.id }) {
+                commitCapture()
+            }
             pendingCaptures = pending
             pendingCapture = first
             let id = first.id

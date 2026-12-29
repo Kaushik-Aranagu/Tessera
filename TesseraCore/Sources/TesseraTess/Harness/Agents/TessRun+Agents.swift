@@ -98,9 +98,10 @@ extension TessRun {
                 alsoRead(read)
             }
             // A report made after a page is not kept as the room's episode: its next run would start from it.
-            if !result.failed, asker?.hasUntrusted != true, result.read?.hasUntrusted != true {
-                episodes.append(agent: spec.name, ask: question, report: result.report, about: about,
-                                lab: policy == .lab, at: now())
+            if !Task.isCancelled, !result.failed, asker?.hasUntrusted != true, result.read?.hasUntrusted != true {
+                let kept = episodes.append(agent: spec.name, ask: question, report: result.report, about: about,
+                                           lab: policy == .lab, at: now())
+                kept.map { changes?.episodes.append($0) }
             }
         }
         return AgentAnswer(text: lines.joined(separator: "\n"), isError: results.allSatisfy(\.failed),
@@ -116,6 +117,7 @@ extension TessRun {
         child.calendar = calendar
         child.flagOn = flagOn
         child.inherited = read
+        child.changes = changes
         child.pyramidSource = pyramidSource
         child.pyramidRouter = pyramidRouter
         child.pyramidGists = pyramidGists

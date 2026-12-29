@@ -62,6 +62,9 @@ struct RoomTalkTests {
         #expect(talk.phase == .stopped && talk.turn != turn && talk.question == "how is bench")
         talk.receive(.finished("Too late"))
         #expect(talk.shown == "Stopped")
+        let changed = self.talk()
+        changed.stop(nothingChanged: true)
+        #expect(changed.shown == "Stopped, nothing changed")
     }
 
     @Test func theNextThingHeSaysStillGoesThereOnlyWhereHeWas() {
@@ -113,5 +116,24 @@ struct RoomTalkTests {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(talk.released == 5 && talk.phase == .said)
+    }
+
+    /// Two answers land within the drying time. The same sentence sent twice brings the same change: it goes on drying
+    /// and a swipe still drops it. Another sentence's change settles the first.
+    @Test(arguments: [true, false])
+    func aSecondLandingSettlesOnlyAnEarlierChange(same: Bool) throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        let made = try ["New grip on the bar", "New shoes"].flatMap { body in
+            try TessTools.run("createNote", arguments: JSONSerialization.data(withJSONObject: ["body": body]),
+                              engine: model.engine)
+        }
+        try #require(made.count == 2)
+        _ = model.land(TessCapture(records: [made[0]], line: "", source: .claude))
+        _ = model.land(TessCapture(records: [made[same ? 0 : 1]], line: "", source: .claude))
+        #expect(made[0].state == (same ? .pending : .committed) && made[1].state == .pending)
+        model.discardCapture()
+        #expect(made[same ? 0 : 1].state == .undone && model.pendingCapture == nil)
     }
 }

@@ -12,6 +12,11 @@ public final class TessLive {
     /// What an ask turned into: the ghost rows she made (pending, with Undo), her words, a view change the host plays.
     public struct Answer {
         public var records: [OpRecord] = []
+        /// It was stopped after it had changed something: whether all of that was taken back. Nil when it changed
+        /// nothing.
+        public var tookBack: Bool?
+        /// Another ask stopped it before it ended: `line` says so and has to be shown.
+        public var replaced = false
         public var line = ""
         public var shell: [ShellIntent] = []
         /// The run could not answer (no key, offline, over the cap): `line` is the phone-made line, never a raw error.
@@ -85,8 +90,10 @@ public final class TessLive {
         upkeep.attach(to: run)
     }
 
-    /// Stops the ask in flight; its answer comes back as "Cancelled".
-    public func cancel() {
+    /// Stops the ask in flight and takes back what it had changed; its answer comes back as "Cancelled". Returns
+    /// whether all of it could be taken back, or nil when it had changed nothing.
+    @discardableResult
+    public func cancel() -> Bool? {
         run.cancel()
     }
 
@@ -138,6 +145,8 @@ public final class TessLive {
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
+            case let .tookBack(whole): answer.tookBack = whole
+            case .replaced: answer.replaced = true
             case let .speaking(speaker): answer.speaker = speaker
             case let .finished(text): answer.line = text
             case let .failed(line):
@@ -154,7 +163,8 @@ public final class TessLive {
         lastFailure = answer.failure
         lastShell = answer.shell
         let wanted = Set(ghosts)
-        answer.records = engine.store.context.all(OpRecord.self).filter { wanted.contains($0.id) }
+        answer.records = engine.store.context.all(OpRecord.self)
+            .filter { wanted.contains($0.id) && $0.state != .undone }
             .sorted { $0.createdAt < $1.createdAt }
         return answer
     }
