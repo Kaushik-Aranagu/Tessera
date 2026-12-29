@@ -37,6 +37,16 @@ Springs below are stiffness / damping at mass 1.
 - Tap: the lift's page. On a lift's page the bar turns to that lift. Once the workout has started the weight can't be dragged.
 - The blackboard stays as the workout screen. The slot-to-full-screen move (330) now starts from the bar.
 
+### In the live workout (sheet 413, not built)
+
+`KeystonePiece` and `KeystoneClock` serve the workout as they are. These additions are needed, and none changes what the Deck does:
+
+- **Its own `DeckBar`.** The workout screen owns a second one, opened on the same lift and weight. A piece has one clock, so one bar can't stand in two stages at once. The opening move is the new bar starting at the slot's place and size while the Deck's is covered.
+- **Driven from outside.** `DeckBar.put(_ weight:)` slides the plates and never queues a save: the screen saves the set, and `PickTonightWeight` is only for the Deck. It works after the start, when `canChange` is false. A weight his plates can't make shows the nearest plates.
+- **`DeckBar.lean(_:)`**, 0 to 1, for the bend with his voice. The clock runs only while he is speaking or the bar is settling.
+- **A stage that doesn't take touches.** The 402 x 380 area, the 14 pt rule and the weight drag belong to the screen. `KeystoneStage` gets a `touches` switch, off there.
+- **Bar only.** `DeckBarArt` leaves out the number, the name and the plates line, which the slate writes itself. It draws with the dark look's plate colors on the slate in every look, at 0.7.
+
 ## Watch: the meadow (replaces the woodland)
 
 - 520 blades in four greens (four fills), rooted at y 152 to 165, melting into the page at the foot. No sky and no frame.
