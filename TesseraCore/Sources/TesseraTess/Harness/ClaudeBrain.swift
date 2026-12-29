@@ -196,7 +196,9 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
         } else if model == .haiku {
             body["thinking"] = ["type": "disabled"]
         }
-        let data = try JSONSerialization.data(withJSONObject: body)
+        // Sorted, so the same request is always the same bytes. A dictionary writes its keys in any order, and tools in
+        // another order are new tools to Claude: it compiles them again and can't use the cached start.
+        let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         guard !raws.isEmpty, var text = String(data: data, encoding: .utf8) else { return data }
         for (index, raw) in raws.enumerated() {
             text = text.replacingOccurrences(of: "\"\(token)\(index)__\"",
@@ -353,7 +355,7 @@ extension ClaudeBrain {
               as? [String: Any] else { return nil }
         body["max_tokens"] = nil
         body["stream"] = nil
-        guard let data = try? JSONSerialization.data(withJSONObject: body) else { return nil }
+        guard let data = try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys]) else { return nil }
         var http = URLRequest(url: url.deletingLastPathComponent().appendingPathComponent("messages/count_tokens"),
                               timeoutInterval: 10)
         http.httpMethod = "POST"
