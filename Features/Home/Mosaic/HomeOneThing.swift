@@ -283,11 +283,15 @@ struct HomeOneThing: View {
             .foregroundStyle(colour)
             .lineLimit(1)
             .textRenderer(StrikeRenderer(progress: strike, color: Theme.Colors.ink, lift: lift))
-        if thing.taskID != nil {
-            text.simultaneousGesture(hold(thing))
-        } else {
-            Button { open(thing) } label: { text }.buttonStyle(.plain)
-        }
+        // One view for both kinds: a branch here replaced the title when last time's copy (no task id) became the
+        // fresh pick, so it blinked out and back after launch.
+        Button {
+            if thing.taskID == nil {
+                open(thing)
+            }
+        } label: { text }
+            .buttonStyle(.plain)
+            .simultaneousGesture(hold(thing), isEnabled: thing.taskID != nil)
     }
 
     private func mid(_ thing: HomeThing) -> some View {

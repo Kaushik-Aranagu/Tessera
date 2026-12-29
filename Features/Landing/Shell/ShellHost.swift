@@ -189,6 +189,7 @@ struct RootShellHost: View {
             .onDisappear {
                 model.tessScreen.read = nil
                 model.tessScreen.play = nil
+                model.tessScreen.dismiss = nil
             }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
@@ -315,6 +316,7 @@ struct RootShellHost: View {
                                  classes: model.classes, hook: hook, touch: model.tessScreen.touch)
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
+        model.tessScreen.dismiss = { drivers[navigator.route.room]?.handle(.back, navigator: navigator) ?? false }
     }
 
     private func handle(_ intent: ShellIntent) {

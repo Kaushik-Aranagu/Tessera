@@ -225,7 +225,8 @@ struct BottomChrome: View {
                         }
                         .font(Theme.voice)
                         .foregroundStyle(Theme.Colors.tess)
-                        .contentTransition(.opacity)
+                        // One sentence at a time: a cross-fade printed two over each other.
+                        .contentTransition(.identity)
                     }
                     if canUndo {
                         Button("Undo") { undo() }
@@ -841,12 +842,13 @@ extension BottomChrome {
             }
             note.takeBack?()
             model.touch()
-            withTesseraAnimation(reduceMotion: reduceMotion) { voice.clear() }
             // UNDO says what it took back, thing first: "Tacos, taken back." (K36.2, Product 10:55). A take-back
             // closure speaks its own line.
+            // The new line takes the old one's place; clearing first left both on screen for a moment.
             if note.undo != nil, note.takeBack == nil {
-                let line = UndoCopy.takenBack(after: note.text)
-                Task { @MainActor in voice.say(line) }
+                voice.say(UndoCopy.takenBack(after: note.text))
+            } else if voice.note?.id == note.id {
+                withTesseraAnimation(reduceMotion: reduceMotion) { voice.clear() }
             }
         case .capture(.discard):
             // Still wet: the ghost goes and nothing is written.

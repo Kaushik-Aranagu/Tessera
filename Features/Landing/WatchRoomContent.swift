@@ -38,6 +38,11 @@ struct WatchRoomContent: RoomContent {
             woodland.trees
         }
 
+        /// The order each door's rows stand in now.
+        var rowOrder: [String: [UUID]] {
+            pages.mapValues { $0.rows.compactMap { UUID(uuidString: $0.id) } }
+        }
+
         /// The routine Begin starts: the named tree's if it has steps, else the first that does.
         @MainActor
         static func beginTarget(model: AppModel, trees: [WoodlandTree], selected: UUID?) -> Begin? {
@@ -118,7 +123,9 @@ struct WatchRoomContent: RoomContent {
 
         /// The Watch's facts from the store (the same reads the scaffold landing made).
         @MainActor
-        static func load(model: AppModel, scheme: ColorScheme, selected: UUID? = nil) -> Self {
+        static func load(model: AppModel, scheme: ColorScheme, selected: UUID? = nil,
+                         held: [String: [UUID]] = [:]) -> Self
+        {
             let now = AppClock.now
             let front = RoutinesFront(model: model, now: now)
             let today = TesseraDay().today(now)
@@ -140,7 +147,7 @@ struct WatchRoomContent: RoomContent {
                 return door
             }
             facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
-                ($0, WatchPages.page($0, items: items, now: now))
+                ($0, WatchPages.page($0, items: items, now: now, held: held[$0] ?? []))
             })
             facts.paused = WatchPause.isPaused(on: today)
             facts.now = now
@@ -370,6 +377,8 @@ struct WatchShellHost: View {
     @State private var draft = ""
     @State private var handOver = WatchHandOver.Moment(kind: .bird, at: Date())
     @State private var routineCover: Opened?
+    /// The open door's rows stay put until he opens a door again.
+    @State private var held: [String: [UUID]] = [:]
 
     private struct Opened: Identifiable {
         let id: UUID
@@ -377,7 +386,7 @@ struct WatchShellHost: View {
 
     var body: some View {
         let _ = model.revision
-        let facts = WatchRoomContent.Facts.load(model: model, scheme: scheme, selected: selected)
+        let facts = WatchRoomContent.Facts.load(model: model, scheme: scheme, selected: selected, held: held)
         ShellView(room: WatchRoomContent(facts: facts), navigator: navigator, accent: WatchRoomContent.accent,
                   act: { handle($0, facts) })
             .environment(\.shellScene) { _ in AnyView(woods(facts)) }
@@ -441,6 +450,11 @@ struct WatchShellHost: View {
     #endif
 
     private func handle(_ intent: ShellIntent, _ facts: WatchRoomContent.Facts) {
+        if case .openDoor = intent {
+            held = [:]
+        } else if held.isEmpty, navigator.route.level > 0 {
+            held = facts.rowOrder
+        }
         switch intent {
         case .done, .notNow:
             break

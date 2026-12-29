@@ -90,8 +90,19 @@ enum WatchPages {
         }.map(\.element)
     }
 
-    static func page(_ door: String, items: [Item], now: Date, calendar: Calendar = .current) -> Door {
-        let members = ordered(members(of: door, in: items))
+    /// Rows stay where they were while the page is open (`held`); the new order shows when he opens it again.
+    static func holding(_ members: [Item], held: [UUID]) -> [Item] {
+        guard !held.isEmpty else { return members }
+        let place = Dictionary(held.enumerated().map { ($1, $0) }) { first, _ in first }
+        return members.enumerated().sorted { lhs, rhs in
+            (place[lhs.element.id] ?? held.count + lhs.offset) < (place[rhs.element.id] ?? held.count + rhs.offset)
+        }.map(\.element)
+    }
+
+    static func page(_ door: String, items: [Item], now: Date, held: [UUID] = [],
+                     calendar: Calendar = .current) -> Door
+    {
+        let members = holding(ordered(members(of: door, in: items)), held: held)
         return Door(line: line(door, members), rows: members.map { row($0, now: now, calendar: calendar) })
     }
 
