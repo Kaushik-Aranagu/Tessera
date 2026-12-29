@@ -37,6 +37,21 @@ struct MoneyPlanTests {
         calendar.dateComponents([.month, .day], from: date)
     }
 
+    // MARK: Rows
+
+    /// The spends are read once per change and kept: a new, changed, removed or undone spend must show at once.
+    @Test func theKeptSpendsFollowEveryChange() throws {
+        let first = try spend("10", "lunch", at(10, 3))
+        #expect(plan().spends().map(\.amount) == [10])
+        try spend("20", "dinner", at(10, 2))
+        #expect(plan().spends().map(\.amount) == [20, 10])
+        #expect(store.cache.derived.moneySpends?.revision == store.revision)
+        engine.undoLatest()
+        #expect(plan().spends().map(\.amount) == [10])
+        store.softDelete(first)
+        #expect(plan().spends().isEmpty)
+    }
+
     // MARK: Bills
 
     @Test func aBillIsDueEachMonthAndAShortMonthUsesItsLastDay() throws {
