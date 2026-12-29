@@ -131,6 +131,108 @@ struct DirectTalkTests {
         #expect(row?.state == .pending)
     }
 
+    // MARK: What a talk changed
+
+    func set(_ id: String, _ exercise: String, _ weight: Int, _ reps: Int) -> BrainEvent {
+        helper.use(
+            id,
+            "logSet",
+            #"{"exercise":"\#(exercise)","weight":\#(weight),"reps":\#(reps),"sets":1,"unit":"kg"}"#
+        )
+    }
+
+    /// What the app gets from one talk: every record in order, and what couldn't be done.
+    func changes(_ desk: TessRunTests.Rig, _ events: [TessRunEvent]) -> (done: [OpRecord], refused: [String]) {
+        var done: [OpRecord] = []
+        var refused: [String] = []
+        for event in events {
+            if case let .ghost(id) = event {
+                done += desk.engine.store.context.all(OpRecord.self).filter { $0.id == id }
+            } else if case let .refused(names) = event {
+                refused = names
+            }
+        }
+        return (done, refused)
+    }
+
+    @Test func everythingItChangedIsNamedAndWhatItCouldNotDoIsSaid() async throws {
+        let (desk, _, _) = try rig([
+            [set("n1", "Bench Press", 80, 8), set("n2", "Moon Hop", 60, 5), set("n3", "Back Squat", 100, 5),
+             helper.use("n4", "createNote", #"{"body":"New grip on the bar"}"#)],
+            [.text("All in.")],
+        ])
+        // The things in his store, without what the talk itself keeps (its lines, the sent log).
+        func things() -> [String] {
+            desk.engine.store.context.all(ObjectRecord.self).filter { !$0.isDeleted }.map {
+                "\($0.classDef?.name ?? "?"): \($0.title)"
+            }.filter { !$0.hasPrefix("Agent Episode") && !$0.hasPrefix("Tess ") }.sorted()
+        }
+        let before = things()
+        let (done, refused) = await changes(desk, helper.collect(desk.run.ask("log it all", to: .training)))
+        #expect(done.count == 3 && refused == ["moon hop"])
+        #expect(ChangeLine.line(who: "Deck", records: done, refused: refused)
+            == "Deck, logged bench press 1×8 at 80 kg, back squat 1×5 at 100 kg and noted, but moon hop not done")
+
+        #expect(things().count > before.count)
+        // One has dried, the others haven't, and a second Undo changes nothing.
+        try desk.engine.commit(done[0])
+        #expect(desk.engine.takeBack(all: done).isEmpty)
+        #expect(done.allSatisfy { $0.state == .undone })
+        #expect(things() == before)
+        #expect(desk.engine.takeBack(all: done).isEmpty)
+        #expect(ChangeLine.takenBack(who: "Deck", records: done, left: []) == "Deck, taken back")
+    }
+
+    @Test func aCallThatWorkedTheSecondTimeIsNotSaidToHaveFailed() async throws {
+        let (desk, _, _) = try rig([
+            [set("n1", "Flat Benchy", 80, 8), set("n2", "Moon Hop", 60, 5)],
+            [set("n3", "Bench Press", 80, 8), set("n4", "Moon Hop", 60, 5)],
+            [.text("Bench is in.")],
+        ])
+        let (done, refused) = await changes(desk, helper.collect(desk.run.ask("log bench and moon hop", to: .training)))
+        #expect(done.count == 1 && refused == ["moon hop"])
+    }
+
+    @Test func whenNothingWasDoneThatIsSaidToo() async throws {
+        let (desk, _, _) = try rig([[set("n1", "Moon Hop", 60, 5)], [.text("Hm.")]])
+        let (done, refused) = await changes(desk, helper.collect(desk.run.ask("log moon hop", to: .training)))
+        #expect(ChangeLine.line(who: "Deck", records: done, refused: refused) == "Deck, moon hop not done")
+        #expect(ChangeLine.line(who: "Deck", records: []) == nil)
+    }
+
+    @Test func tooManyToNameAreCounted() async throws {
+        let names = ["Bench Press", "Back Squat", "Barbell Row", "Deadlift", "Overhead Press", "Lat Pulldown"]
+        let (desk, _, _) = try rig([
+            names.enumerated().map { set("n\($0.offset)", $0.element, 80, 8) }, [.text("All six are in.")],
+        ])
+        let (done, refused) = await changes(desk, helper.collect(desk.run.ask("log all six", to: .training)))
+        try #require(done.count == 6 && refused.isEmpty)
+        #expect(ChangeLine.line(who: "Deck", records: done) == "Deck, logged bench press 1×8 at 80 kg, "
+            + "back squat 1×8 at 80 kg, barbell row 1×8 at 80 kg and 3 more")
+        // What wasn't done keeps its words, and the list gives way.
+        let line = try #require(ChangeLine.line(who: "Deck", records: done, refused: ["moon hop", "sled", "yoke"]))
+        #expect(line.hasSuffix("but moon hop, sled and 1 more not done") && line.count <= ChangeLine.limit)
+        #expect(line.contains("4 more"))
+        #expect(desk.engine.takeBack(all: done).isEmpty && done.allSatisfy { $0.state == .undone })
+    }
+
+    @Test func undoSaysWhatItCouldNotTakeBack() async throws {
+        let (desk, _, _) = try rig([
+            [helper.use("n1", "createNote", #"{"body":"Slept badly"}"#), set("n2", "Bench Press", 80, 8)],
+            [.text("In.")],
+        ])
+        let (done, _) = await changes(desk, helper.collect(desk.run.ask("log it", to: .training)))
+        try #require(done.count == 2)
+        // A change a newer Tessera wrote: Undo can't read it, so it stays, and that is said.
+        done[1].opsData = Data(#"[{"fromLater":{}}]"#.utf8)
+        #expect(ChangeLine.line(who: "Deck", records: done)
+            == "Deck, a private note and logged bench press 1×8 at 80 kg", "its words stay his")
+        let left = desk.engine.takeBack(all: done)
+        #expect(left.map(\.id) == [done[1].id] && done[0].state == .undone)
+        #expect(ChangeLine.takenBack(who: "Deck", records: done, left: left)
+            == "Deck, all but logged bench press 1×8 at 80 kg taken back")
+    }
+
     // MARK: Follow-ups and memory
 
     @Test func aFollowUpCarriesTheWholeTalkAndNothingSentIsEdited() async throws {

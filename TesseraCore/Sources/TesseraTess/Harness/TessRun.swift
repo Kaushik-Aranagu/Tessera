@@ -588,6 +588,7 @@ public final class TessRun {
     {
         var budget = TessTools.maxRecordsPerPhrase
         var pauses = 0
+        var refused = RefusedCalls()
         // The pack, and on a resume every block the earlier rounds were sent: a page read before the phone was
         // interrupted still counts.
         var read = RunProvenance(fragments: pack.fragments)
@@ -654,6 +655,9 @@ public final class TessRun {
                                                    onDevice: plan.ladder == [.appleOnDevice], budget: &budget,
                                                    runID: runID, sink: sink)
                         results[id] = result
+                        if refused.note(tool: name, input: input, round: state.round, failed: result.isError) {
+                            sink(.refused(refused.names))
+                        }
                         keepReading(&state)
                         state.doneToolIDs.append(id)
                         state.toolResults[id] = result.text
@@ -690,6 +694,9 @@ public final class TessRun {
                                            sink: sink)
                 }
                 results[use.id] = result
+                if refused.note(tool: use.name, input: use.input, round: state.round, failed: result.isError) {
+                    sink(.refused(refused.names))
+                }
                 keepReading(&state)
                 state.doneToolIDs.append(use.id)
                 state.toolResults[use.id] = result.text

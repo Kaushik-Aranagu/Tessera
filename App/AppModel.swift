@@ -519,6 +519,23 @@ final class AppModel {
         touch()
     }
 
+    /// Undo for everything a talk changed, whether it is still drying or already kept. Returns what couldn't be taken
+    /// back whole.
+    func takeBack(all records: [OpRecord]) -> [OpRecord] {
+        let ids = Set(records.map(\.id))
+        let left = engine.takeBack(all: records)
+        // The ghosts and the bar's own Undo let go of them; both skip what is already undone.
+        if let pendingCapture, ids.contains(pendingCapture.id) {
+            discardCapture()
+        }
+        if let lastCapture, ids.contains(lastCapture.id) {
+            undoLastCapture()
+        }
+        session?.refreshAfterExternalWrite()
+        touch()
+        return left
+    }
+
     /// Tess's one-liners from the last tidy (e.g. a workout wrapped up overnight).
     var processNotes: [String] = []
     /// What UNDO beside those lines takes back: only the empty wrap-up ("Push A, no sets, not saved.") has one.

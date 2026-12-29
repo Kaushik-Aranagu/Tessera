@@ -126,6 +126,8 @@ struct TessLineRoomTests {
     @Test func onlyAReceiptIsInTheAppsOwnType() {
         #expect(FootWordsSpot.isReceipt("Deck, bench 82.5 kg", undo: true))
         #expect(FootWordsSpot.isReceipt("Deck, taken back", undo: false))
+        #expect(FootWordsSpot.isReceipt("Deck, all but squat 1×5 at 100 kg taken back", undo: false))
+        #expect(FootWordsSpot.isReceipt("Deck, zercher squat not done", undo: false))
         #expect(!FootWordsSpot.isReceipt("You have salmon and rice, so salmon bowls, about 25 minutes", undo: false))
     }
 

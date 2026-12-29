@@ -12,6 +12,8 @@ public final class TessLive {
     /// What an ask turned into: the ghost rows she made (pending, with Undo), her words, a view change the host plays.
     public struct Answer {
         public var records: [OpRecord] = []
+        /// The changes asked for that couldn't be made, in a few words each ("zercher squat").
+        public var refused: [String] = []
         public var line = ""
         public var shell: [ShellIntent] = []
         /// The run could not answer (no key, offline, over the cap): `line` is the phone-made line, never a raw error.
@@ -138,7 +140,13 @@ public final class TessLive {
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
-            case let .speaking(speaker): answer.speaker = speaker
+            case let .refused(names): answer.refused = names
+            case let .speaking(speaker):
+                if speaker.isTess, !answer.speaker.isTess {
+                    // The room passed it on: what it couldn't do is Tess's to do now.
+                    answer.refused = []
+                }
+                answer.speaker = speaker
             case let .finished(text): answer.line = text
             case let .failed(line):
                 answer.line = line
@@ -153,9 +161,13 @@ public final class TessLive {
         lastSaved = answer.saved
         lastFailure = answer.failure
         lastShell = answer.shell
-        let wanted = Set(ghosts)
-        answer.records = engine.store.context.all(OpRecord.self).filter { wanted.contains($0.id) }
-            .sorted { $0.createdAt < $1.createdAt }
+        // In the order they were made: the line names the first ones, and Undo goes from the last.
+        let order = Dictionary(
+            ghosts.enumerated().map { ($0.element, $0.offset) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        answer.records = engine.store.context.all(OpRecord.self).filter { order[$0.id] != nil }
+            .sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
         return answer
     }
 

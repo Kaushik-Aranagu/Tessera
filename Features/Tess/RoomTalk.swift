@@ -202,7 +202,7 @@ final class RoomTalk {
         case .failed where phase == .passed:
             ended = true
             close(after: Self.staysFor)
-        case .waiting, .speaking, .ghost, .shell, .failed:
+        case .waiting, .speaking, .ghost, .refused, .shell, .failed:
             break
         }
     }

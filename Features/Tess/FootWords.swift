@@ -38,7 +38,7 @@ enum FootWordsSpot: Equatable {
     /// A line that says what was done or taken back is a receipt: quiet, in the app's own type. Anything else at the
     /// foot is Tess talking, in her typeface and in ink, so he can tell her from a room.
     static func isReceipt(_ text: String, undo: Bool) -> Bool {
-        undo || text.lowercased().hasSuffix("taken back")
+        undo || text.lowercased().hasSuffix("taken back") || text.lowercased().hasSuffix("not done")
     }
 
     /// The same over more than one line. A room that changed several things still leaves a receipt; what Tess answers

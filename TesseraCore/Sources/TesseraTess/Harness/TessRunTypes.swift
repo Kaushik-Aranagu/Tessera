@@ -11,6 +11,8 @@ public enum TessRunEvent: Sendable, Equatable {
     case words(String)
     /// A pending row a tool made (an op id).
     case ghost(UUID)
+    /// The changes asked for that couldn't be made, in a few words each: the whole list so far, so the last one wins.
+    case refused([String])
     /// A call that only changes what is shown (open this, go back): the host plays it, nothing is written.
     case shell(ShellIntent)
     /// Her whole reply.

@@ -75,16 +75,16 @@ extension AppModel {
     func landRoom(_ to: RoomAddress) async -> String {
         // He stopped it while the phone's own grammar was still reading.
         guard roomTalk.phase == .thinking else { return "" }
-        let (result, speaker) = await askRoom(to)
+        let (result, refused, speaker) = await askRoom(to)
         let line = land(result)
         if roomTalk.answered || line.isEmpty {
-            sayChange(result.records, by: speaker)
+            sayChange(result.records, refused: refused, by: speaker)
         }
         return line
     }
 
-    func askRoom(_ to: RoomAddress) async -> (TessCapture, TessSpeaker) {
-        let nothing = (TessCapture(records: [], line: "", source: .claude), TessSpeaker.tess)
+    func askRoom(_ to: RoomAddress) async -> (TessCapture, refused: [String], TessSpeaker) {
+        let nothing = (TessCapture(records: [], line: "", source: .claude), refused: [String](), TessSpeaker.tess)
         guard let live = tessLive else { return nothing }
         let talk = roomTalk
         let turn = talk.turn
@@ -99,7 +99,7 @@ extension AppModel {
         guard talk.turn == turn else {
             // He put the words away before they ended: the answer stands, and nobody says it again.
             guard answer.failed else {
-                return (TessCapture(records: answer.records, line: "", source: .claude), answer.speaker)
+                return (TessCapture(records: answer.records, line: "", source: .claude), answer.refused, answer.speaker)
             }
             // He stopped it, or it gave up: a change it had started is not kept.
             for record in answer.records.reversed() where record.state == .pending {
@@ -111,28 +111,25 @@ extension AppModel {
             talk.fail(answer.failure, line: answer.line)
         }
         tessScreen.answer(answer.shell, on: map)
-        return (TessCapture(records: answer.records, line: answer.line, source: .claude), answer.speaker)
+        // With no answer and nothing changed, its own line already says that nothing was done.
+        let refused = answer.failed && answer.records.isEmpty ? [] : answer.refused
+        return (TessCapture(records: answer.records, line: answer.line, source: .claude), refused, answer.speaker)
     }
 
-    /// A change made in a talk is the usual pending change; the one Undo line says who, then what. Tess needs no name.
-    private func sayChange(_ records: [OpRecord], by speaker: TessSpeaker) {
-        guard let first = records.first(where: { $0.state == .pending }) else { return }
-        let who = speaker.isTess ? "" : "\(speaker.title), "
-        let what = first.receipt ?? "changed"
-        let id = first.id
-        Tessera.TessVoice.shared.say(who + what, takeBack: { [weak self] in
+    /// The one line for what a talk changed: who, everything done (or the first ones and how many more), and what was
+    /// asked for and couldn't be done. Its Undo takes back all of it. Tess needs no name.
+    func sayChange(_ records: [OpRecord], refused: [String], by speaker: TessSpeaker) {
+        let done = records.filter { $0.state != .undone }
+        let who = speaker.isTess ? nil : speaker.title
+        guard let line = ChangeLine.line(who: who, records: done, refused: refused) else { return }
+        guard !done.isEmpty else {
+            Tessera.TessVoice.shared.say(line)
+            return
+        }
+        Tessera.TessVoice.shared.say(line, takeBack: { [weak self] in
             guard let self else { return }
-            if pendingCapture?.id == id {
-                discardCapture()
-            } else if lastCapture?.id == id {
-                undoLastCapture()
-            } else {
-                for record in records.reversed() {
-                    engine.undo(record)
-                }
-                touch()
-            }
-            Tessera.TessVoice.shared.say(speaker.isTess ? "Taken back" : who + "taken back")
+            let left = takeBack(all: done)
+            Tessera.TessVoice.shared.say(ChangeLine.takenBack(who: who, records: done, left: left))
         })
     }
 }

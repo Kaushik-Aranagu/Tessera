@@ -26,6 +26,11 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
 - As itself: its personality, a role for talking to him directly, its expertise pack (Training's was written in October
   and never sent until now), its notebook, its beliefs and its last episodes.
 - With its own tools and memory scope. Changes land as pending rows with Undo, like hers.
+- One line says everything it changed, from what really ran and not from its words (`ChangeLine`): "Deck, logged bench
+  press 1×8 at 80 kg, back squat 1×5 at 100 kg and noted, but moon hop not done". Over 120 characters it names the
+  first ones and counts the rest; what wasn't done always gets its words. A call that worked when made again isn't said
+  to have failed, and what it keeps for itself (`remember`, its notebook) isn't said when it fails. One Undo takes back
+  all of it, and says so if something couldn't be.
 - Its words stream straight to him. Tess does not repeat them, so it is one call, not three.
 - In its own room each message asks for an answer under 100 characters, because its words show in the title's place
   (sheet 407). It is a request to Claude, not a limit: the screen must still handle a longer one.
