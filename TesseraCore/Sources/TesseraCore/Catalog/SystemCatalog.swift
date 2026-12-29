@@ -258,6 +258,9 @@ public enum SystemCatalog {
                       FieldSpec(key: "targetRPE", name: "Target RPE", kind: .number),
                       FieldSpec(key: "restSeconds", name: "Rest", kind: .duration, unit: "s"),
                       FieldSpec(key: "progression", name: "Progression", kind: .text),
+                      // The weight he picked for next time, and when: it holds until this slot is lifted again.
+                      FieldSpec(key: "nextWeight", name: "Next weight", kind: .mass, unit: "kg"),
+                      FieldSpec(key: "nextWeightAt", name: "Next weight picked", kind: .date),
                   ]),
         // A plan cycles through routines in order; a missed day just moves to the next routine.
         ClassSpec(key: .plan, name: "Plan", parent: .thing, symbol: "calendar", colorRole: "planning",

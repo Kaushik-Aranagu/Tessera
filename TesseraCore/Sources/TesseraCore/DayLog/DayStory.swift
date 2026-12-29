@@ -144,6 +144,8 @@ public enum DayStory {
         "addDishes", "washDishes",
         // His own kinds: what he tracks shows in its room, never as a line in the day.
         "startTracking", "logThing", "changeKeeps",
+        // A round of routine edits, and a best typed in for another day: neither is something he did today.
+        "changeRoutine", "addBest",
     ]
 
     /// Actions with their own fold rule (the rest are workout, own-line or dropped).

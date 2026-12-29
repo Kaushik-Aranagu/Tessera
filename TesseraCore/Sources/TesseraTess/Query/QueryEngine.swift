@@ -33,6 +33,8 @@ public enum QueryEngine {
         for classDef in wanted {
             for object in store.objects(of: classDef) where seen.insert(object.id).inserted
                 && !TessTools.isPrivateForClaude(object, store: store, classes: classes)
+                // A best typed in by hand counts for "my best", never for how much he did.
+                && (query.agg.kind == "max" || !isTypedBest(object, store: store, classes: classes))
             {
                 objects.append(object)
             }
@@ -56,6 +58,14 @@ public enum QueryEngine {
             }
         }
         return try answer(query, objects, &context)
+    }
+
+    private static func isTypedBest(_ object: ObjectRecord, store: ObjectStore,
+                                    classes: [SystemCatalog.Key: ClassDef]) -> Bool
+    {
+        guard let id = object.classDef?.id, id == classes[.set]?.id || id == classes[.exerciseEntry]?.id
+        else { return false }
+        return store.isTypedBest(object)
     }
 
     // MARK: Validation

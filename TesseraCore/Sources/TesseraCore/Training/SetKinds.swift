@@ -12,6 +12,8 @@ public enum SetKind: String, Codable, Sendable, CaseIterable {
 /// How a set was logged, for trust and debugging ("logged from the Lock Screen").
 public enum SetSource: String, Codable, Sendable, CaseIterable {
     case hold, dial, lockScreen, tess, manual, intent
+    /// A best he typed in by hand (`AddBest`): a set with a day and no workout.
+    case typed
 }
 
 public extension ObjectStore {

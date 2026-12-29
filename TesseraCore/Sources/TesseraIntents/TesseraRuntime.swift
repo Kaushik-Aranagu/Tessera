@@ -140,6 +140,8 @@ public enum TesseraIntentsCatalog {
         "washDishes": "in-app only: the Galley's Wash (Siri comes later)",
         "startTracking": "in-app only: the Chart room",
         "changeKeeps": "in-app only: the Chart room",
+        "changeRoutine": "in-app only: the Deck",
+        "addBest": "in-app only: the Deck",
         "logThing": "in-app only: the Chart room (Siri comes later)",
         "createRecipe": "in-app only for now: paste a recipe (Tess ghost is kitchen slice 9)",
         "editRecipe": "in-app only: recipe page",
