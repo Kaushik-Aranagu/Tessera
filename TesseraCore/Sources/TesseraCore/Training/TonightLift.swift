@@ -7,7 +7,7 @@ public struct TonightLift: Identifiable, Equatable, Sendable {
     public let exercise: UUID
     public let name: String
     public let equipment: EquipmentKind?
-    /// What the workout is set to open at; nil when there is nothing to load.
+    /// What set 1 opens at, on a weight that can be loaded; nil when there is nothing to load.
     public let planned: Double?
     /// The heaviest weight last time; nil the first time.
     public let last: Double?
@@ -43,12 +43,15 @@ public extension TrainingLedger {
             let sets: Double?
             let reps: Int
             if isWorkout {
-                planned = store.number("targetWeight", of: item)
+                planned = openingWeight(of: item)
                 sets = store.number("targetSets", of: item)
                 reps = store.number("targetReps", of: item).map(Int.init) ?? prefill(for: item).reps
             } else {
                 let target = nextTarget(for: exercise, slot: item)
-                planned = target.weight
+                // As `StartRoutine` would lay it out: last time's set 1 may be lighter than its heaviest.
+                let weight = target.weight ?? store.startingWeight(for: exercise)
+                planned = opening(target: weight, reps: target.reps, picks: [nextWeight(of: item)].compactMap(\.self),
+                                  last: sessions(of: exercise).first?.sets ?? [])?.weight ?? weight
                 sets = store.number("sets", of: item)
                 reps = target.reps
             }
@@ -72,7 +75,8 @@ public extension TrainingLedger {
             }
             return TonightLift(
                 id: item.id, exercise: exercise.id, name: exercise.name, equipment: store.equipmentKind(of: exercise),
-                planned: (planned ?? store.startingWeight(for: exercise)).map(shown), last: last.map(shown),
+                planned: planned.map { shown(unit == .pounds ? $0 : store.weightDial(for: exercise).snap($0)) },
+                last: last.map(shown),
                 sets: Int(sets ?? 3), reps: reps, loads: loads, bar: plateLoad?.bar,
                 plates: plateLoad.map { Set($0.plates).sorted(by: >) } ?? [], plateLoad: plateLoad
             )

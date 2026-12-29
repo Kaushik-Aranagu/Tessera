@@ -65,6 +65,40 @@ struct TonightLiftTests {
         #expect(ledger.tonightLifts(of: pushA, unit: .pounds)[0].last == 185)
     }
 
+    /// Last time went 60, 80, 80: the workout opens at 60, so the bar says 60, on the routine and on the workout.
+    @Test func theBarShowsWhatSetOneOpensAt() throws {
+        let first = try engine.perform(StartRoutine(routine: pushA.id), by: .user).output
+        for weight in [60.0, 80, 80] {
+            try engine.perform(LogSet(entry: first.orderedChildren[0].id, weight: weight, reps: 5), by: .user)
+        }
+        try engine.perform(FinishWorkout(workout: first.id), by: .user)
+        let onRoutine = ledger.tonightLifts(of: pushA, unit: .kilograms)
+        #expect(onRoutine[0].planned == 60 && onRoutine[0].last == 80)
+        let workout = try engine.perform(StartRoutine(routine: pushA.id), by: .user).output
+        let onWorkout = ledger.tonightLifts(of: workout, unit: .kilograms)
+        #expect(onWorkout.map(\.planned) == onRoutine.map(\.planned))
+        for (lift, entry) in zip(onWorkout, workout.orderedChildren) {
+            #expect(lift.planned == ledger.prefill(for: entry).weight, "\(lift.name)")
+        }
+        // It is set 1's weight still, once he has logged a heavier one.
+        try engine.perform(LogSet(entry: workout.orderedChildren[0].id, weight: 85, reps: 5), by: .user)
+        #expect(ledger.tonightLifts(of: workout, unit: .kilograms)[0].planned == 60)
+    }
+
+    /// A plan under last time opens at last time, unless he picked it; reps with no weight open at the light start.
+    @Test func aTargetUnderLastTimeOpensAtLastTime() throws {
+        try train(100)
+        let (workout, entry) = try laidOut(slot: nil)
+        #expect(ledger.tonightLifts(of: workout, unit: .kilograms).map(\.planned) == [100])
+        try engine.perform(PickTonightWeight(item: entry.id, weight: 80), by: .user)
+        #expect(ledger.tonightLifts(of: workout, unit: .kilograms).map(\.planned) == [80])
+        let squat = try #require(store.classDef(id: SystemCatalog.stableID("library.backSquat")))
+        let added = try engine.perform(AddExercise(workout: workout.id, exercise: squat.id, targetReps: 8), by: .user)
+            .output
+        #expect(ledger.prefill(for: added).weight == 20 && ledger.prefill(for: added).isFirstTime)
+        #expect(ledger.tonightLifts(of: workout, unit: .kilograms).last?.planned == 20)
+    }
+
     @Test func aPrivateRoutineGivesNone() throws {
         try engine.perform(RenameObject(object: pushA.id, title: "Lexapro dose"), by: .user)
         #expect(ledger.tonightLifts(of: pushA, unit: .kilograms).isEmpty)
