@@ -88,8 +88,9 @@ struct PortionDrum: View {
         .frame(width: width, height: pitch * rows)
         .mask {
             LinearGradient(stops: [
-                .init(color: .clear, location: 0), .init(color: .black, location: 0.3),
-                .init(color: .black, location: 0.7), .init(color: .clear, location: 1),
+                // The sizes above and below stay readable in Dark.
+                .init(color: .clear, location: 0), .init(color: .black, location: 0.2),
+                .init(color: .black, location: 0.8), .init(color: .clear, location: 1),
             ], startPoint: .top, endPoint: .bottom)
         }
     }

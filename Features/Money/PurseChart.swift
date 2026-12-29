@@ -41,6 +41,12 @@ struct PurseSeries: Equatable {
         return (low - span * 0.08) ... (high + span * 0.08)
     }
 
+    /// The same series with another dashed line.
+    func forecasting(_ forecast: [Double]) -> PurseSeries {
+        PurseSeries(name: name, shape: shape, solid: solid, forecast: forecast, prior: prior, floor: floor,
+                    daysInMonth: daysInMonth)
+    }
+
     /// Builds a series from daily nets (in minus out for a balance; out for a flow), day 1 first.
     static func build(name: String, shape: Shape, daily: [Double], today: Int, daysInMonth: Int,
                       priorDaily: [Double], floor: Double? = nil) -> PurseSeries
@@ -108,6 +114,7 @@ struct PurseIndexView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
+            // A category with no line yet draws nothing: the door's caption says so, once.
             header
             HStack(alignment: .top, spacing: 8) {
                 VStack(spacing: 2) {
@@ -121,6 +128,7 @@ struct PurseIndexView: View {
                     .frame(width: Self.scroller, alignment: .leading)
             }
         }
+        .opacity(series == nil ? 0 : 1)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 10).onEnded { value in
             let dx = value.translation.width
@@ -174,7 +182,9 @@ struct PurseIndexView: View {
         .frame(height: Self.header, alignment: .topLeading)
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipped()
-        .tesseraAnimation(Theme.Motion.firm, value: category * 100 + index)
+        // The old words go before the new ones come: the two never print over each other.
+        .contentTransition(.identity)
+        .transaction { $0.animation = nil }
     }
 
     /// The day axis under the chart: "1 Oct", 8, 15, 22, 29, placed on their days.

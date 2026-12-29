@@ -10,7 +10,7 @@ class SimulatorOnlyTestCase: XCTestCase {
         #endif
     }
 
-    /// From Review (`-openLink review`), opens Settings by its word at the foot of the week.
+    /// From Review (`-review`), opens Settings by its word at the foot of the week.
     func openSettings(_ app: XCUIApplication) {
         let settings = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Settings")).firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 15), "Settings word on Review")

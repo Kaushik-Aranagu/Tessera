@@ -3,8 +3,8 @@ import TesseraCore
 
 /// The Purse as content for the standing shell (sheet 283 v5), and the one source of the Purse landing's words:
 /// `MoneyLandingView` (the scaffold) reads the same `Facts`. Level 0 is the landing; level 1 a category's page (the
-/// first door, This month, lists the month's spends by kind and day). Never a figure on the page outside the widget's
-/// numbers; a walled kind reads "Private spend". Money stays here: nothing reaches Home, a widget, a log or Claude.
+/// first door, This month). Amounts show on the pages as "about"; a walled kind reads "Private spend" with none.
+/// Money stays here: nothing reaches Home, a widget or a log.
 /// Pure: no views, no store reads.
 struct PurseRoomContent: RoomContent {
     static let room = "purse"
@@ -20,15 +20,21 @@ struct PurseRoomContent: RoomContent {
         var caption = "Nothing yet"
         var widget: [WidgetItem] = []
         var doors: [DialDoor] = []
-        /// Each door's rows, for its page.
-        var rows: [String: [ShellRow]] = [:]
+        /// Each door's ranked page, and each kind's own.
+        var pages: [String: PursePages.Door] = [:]
+        var kinds: [String: PursePages.Kind] = [:]
     }
 
     let facts: Facts
     var accent: Color = LandingAccent.money
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
-        route.level == 0 ? landing(state) : door(route.door ?? (facts.doors.first?.id ?? "this month"))
+        let first = facts.doors.first?.id ?? "this month"
+        return switch route.level {
+        case 0: landing(state)
+        case 1: door(route.door ?? first)
+        default: item(route.item ?? "", in: route.door ?? first)
+        }
     }
 
     // MARK: Level 0
@@ -68,34 +74,80 @@ struct PurseRoomContent: RoomContent {
     // MARK: Level 1
 
     private func door(_ id: String) -> Screen {
-        let door = facts.doors.first { $0.id == id }
-        let rows = facts.rows[id] ?? []
-        let line = Self.doorLine(id: id, rows: rows, isFirst: id == facts.doors.first?.id)
+        let doors = facts.doors
+        let index = doors.firstIndex { $0.id == id }
+        let door = index.map { doors[$0] }
+        let page = facts.pages[id]
+        let name = door?.name ?? "This month"
+        func neighbour(_ step: Int) -> ShellRoute? {
+            guard let index, doors.count > 1 else { return nil }
+            return .door(Self.room, doors[(index + step + doors.count) % doors.count].id)
+        }
+        let line = page?.line ?? "Nothing here yet"
+        let title = PageTitle(name: name, line: line, previous: neighbour(-1), next: neighbour(1))
         return Screen(layout: .door, slots: [
-            .title: title,
-            .navWord: SlotContent(id: "purse.nav.purse", kind: .text, payload: .navWord("Purse")),
-            .doorTitle: SlotContent(id: ContentID("purse.door.\(id).title"), kind: .text,
-                                    payload: .doorTitle(name: door?.name ?? "This month", line: line,
-                                                        color: door?.color ?? accent)),
+            .title: self.title,
+            .navWord: SlotContent(id: "purse.nav.doors", kind: .text, payload: .navWord("Doors")),
+            .doorTitle: SlotContent(id: ContentID("purse.door.\(id).title"), kind: .text, payload: .pageTitle(title)),
             .keystone: keystone,
-            .caption: caption,
-            .page: SlotContent(id: ContentID("purse.door.\(id).page"), kind: .list, payload: .list(rows)),
-            .actionWord: action,
+            .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
+                                  payload: .lines([doorCaption(id)])),
+            .page: SlotContent(id: ContentID("purse.door.\(id).page"), kind: .rows,
+                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent))),
+            .actionWord: doorAction(id, name),
             .tess: nil,
         ])
     }
 
-    /// The line under a door page's title: the spends count on the first door, the indices on the others, and an
-    /// honest "Not set up yet." where the page holds only its placeholder row.
-    static func doorLine(id _: String, rows: [ShellRow], isFirst: Bool) -> String {
-        let real = rows.filter { !$0.id.hasPrefix(Facts.placeholderPrefix) }
-        if real.isEmpty {
-            return isFirst ? "Nothing here yet" : "Not set up yet"
+    // MARK: Level 2
+
+    private func item(_ itemID: String, in id: String) -> Screen {
+        let rows = (facts.pages[id]?.rows ?? []).filter { facts.kinds[$0.id] != nil }
+        let index = rows.firstIndex { $0.id == itemID }
+        let kind = facts.kinds[itemID]
+        func neighbour(_ step: Int) -> ShellRoute? {
+            guard let index, rows.count > 1 else { return nil }
+            return .item(Self.room, id, rows[(index + step + rows.count) % rows.count].id)
         }
-        if isFirst {
-            return "\(real.count) \(real.count == 1 ? "spend" : "spends"), newest first"
+        let title = PageTitle(name: kind?.name ?? "Nothing here", line: kind?.line ?? "", previous: neighbour(-1),
+                              next: neighbour(1), isItem: true)
+        let doorName = facts.doors.first { $0.id == id }?.name ?? "This month"
+        let food = kind?.name.lowercased() ?? "spend"
+        return Screen(layout: .door, slots: [
+            .title: self.title,
+            .navWord: SlotContent(id: "purse.nav.door", kind: .text, payload: .navWord(doorName)),
+            .doorTitle: SlotContent(id: ContentID("purse.item.\(itemID).title"), kind: .text,
+                                    payload: .pageTitle(title)),
+            .keystone: keystone,
+            .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
+                                  payload: .lines([doorCaption(id)])),
+            .page: kind.map {
+                SlotContent(id: ContentID("purse.item.\(itemID).page"), kind: .rows, payload: .item($0.page))
+            },
+            .actionWord: SlotContent(id: "purse.action", kind: .action, payload: .action([
+                ShellStep(id: "log", verb: "Log", object: "a \(food) spend"),
+                ShellStep(id: "ask", verb: "Ask", object: "Tess about \(kind?.name ?? "this")"),
+            ], accent: accent)),
+            .tess: nil,
+        ])
+    }
+
+    /// Log where a door can log its thing, and Ask everywhere; Mine makes an index with Tess.
+    private func doorAction(_ id: String, _ name: String) -> SlotContent {
+        var steps: [ShellStep] = []
+        switch id {
+        case "this month", "kinds": steps.append(ShellStep(id: "log", verb: "Log", object: "a spend"))
+        case "mine": steps.append(ShellStep(id: "make", verb: "Make", object: "an index with Tess"))
+        default: break
         }
-        return "\(real.count) \(real.count == 1 ? "index" : "indices"), no figures here"
+        steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)"))
+        return SlotContent(id: "purse.action", kind: .action, payload: .action(steps, accent: accent))
+    }
+
+    /// A door with no line on the chart says so, rather than naming one that isn't there.
+    private func doorCaption(_ id: String) -> String {
+        facts.categories.first { $0.id == id }?.indices.isEmpty == true ? "Nothing on the chart yet"
+            : PursePages.caption(id)
     }
 
     // MARK: Shared by both levels (same ids: the chart, title, caption and action are not touched)
@@ -141,8 +193,8 @@ extension PurseRoomContent.Facts {
         facts.caption = caption(facts.wall)
         facts.widget = widget(facts.categories)
         facts.doors = doors(facts.categories)
-        facts.rows = rows(model: model, now: now, first: facts.doors.first?.id)
-        facts.rows = pages(facts.rows, categories: facts.categories)
+        facts.pages = PursePages.load(model: model, now: now)
+        facts.kinds = PursePages.kindPages(model: model, now: now, accent: LandingAccent.money)
         return facts
     }
 
@@ -214,63 +266,19 @@ extension PurseRoomContent.Facts {
         let hasIncome = (month.solid.max() ?? 0) > 0
         return [
             WidgetItem(id: "yours", header: "Still yours", big: figure(month.solid.last ?? 0), bigIsNumber: true,
-                       middle: "in minus out this month", small: "The solid line", strikeable: false),
+                       middle: "in minus out this month", small: "The solid line", bigColor: LandingAccent.money,
+                       strikeable: false),
             WidgetItem(id: "today", header: "Today", big: figure(today), bigIsNumber: true, middle: "spent today",
-                       small: "Every spend a tick down", strikeable: false),
+                       small: "Every spend a tick down", bigColor: LandingAccent.money, strikeable: false),
             WidgetItem(id: "month", header: "This month", big: figure(spend.solid.last ?? 0), bigIsNumber: true,
-                       middle: "spent so far", small: "The dashed line is this pace", strikeable: false),
+                       middle: "spent so far", small: "The dashed line is this pace", bigColor: LandingAccent.money,
+                       strikeable: false),
         ].filter { hasIncome || $0.id != "yours" }
-    }
-
-    /// The id prefix of a page's placeholder row (a page is never empty).
-    static let placeholderPrefix = "purse.empty."
-
-    /// Every door gets a page that is never empty: the first door keeps its spends (or "Nothing logged yet"); each
-    /// other category lists its indices by name (no figures) or one honest "Not set up yet" row.
-    static func pages(_ rows: [String: [ShellRow]], categories: [PurseCategory]) -> [String: [ShellRow]] {
-        var pages = rows
-        for (offset, category) in categories.enumerated() {
-            if offset == 0 {
-                if (pages[category.id] ?? []).isEmpty {
-                    pages[category.id] = [ShellRow(id: placeholderPrefix + category.id, title: "Nothing logged yet",
-                                                   detail: "Log a spend and it shows here")]
-                }
-                continue
-            }
-            let named = category.indices.enumerated().map { index, series in
-                ShellRow(id: "purse.index.\(category.id).\(index)", title: series.name.capitalized,
-                         detail: series.isEmpty ? "Nothing yet" : "On the chart above")
-            }
-            pages[category.id] = named.isEmpty
-                ? [ShellRow(id: placeholderPrefix + category.id, title: "Not set up yet",
-                            detail: "\(category.name) comes with its own accounts")]
-                : named
-        }
-        return pages
     }
 
     /// A whole figure with grouping, no symbol and no cents: "2,125".
     static func figure(_ value: Double) -> String {
         value.rounded().formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US")))
-    }
-
-    /// The first door's page: this month's spends, newest first, by kind and day. No amounts; a walled kind reads
-    /// "Private spend". The other categories have no page rows yet.
-    @MainActor
-    static func rows(model: AppModel, now: Date, first: String?) -> [String: [ShellRow]] {
-        guard let first else { return [:] }
-        let ledger = SpendLedger(store: model.store, classes: model.classes)
-        let spends = ledger.entries(inMonthOf: now).sorted { $0.spentAt > $1.spentAt }
-        let style = Date.FormatStyle().locale(Locale(identifier: "en_US")).month(.abbreviated).day()
-        let rows = spends.map { entry -> ShellRow in
-            let isPrivate = ObjectPrivacy.isPrivateWord(entry.category, in: model.store)
-            let kind = entry.category.trimmingCharacters(in: .whitespacesAndNewlines)
-            let title = isPrivate ? "Private spend"
-                : (kind.isEmpty || MoneyWall.looksLikeAmount(kind) ? "Spend" : kind.capitalized)
-            return ShellRow(id: entry.object.id.uuidString, title: title, detail: entry.spentAt.formatted(style),
-                            isPrivate: isPrivate)
-        }
-        return [first: rows]
     }
 }
 

@@ -140,7 +140,7 @@ struct RankedPageElement: TesseraElement {
                                               size: layout.subSize, ink: .ink2))
             }
             if valueWidth > 0 {
-                let valueTop = layout.rect.minY + (layout.rect.height - layout.valueSize * 1.25) / 2
+                let valueTop = top + (titleHeight - layout.valueSize * 1.25) / 2
                 let valueOnly = valueWidth - unitWidth
                 render.runs.append(ElementRun(text: row.value,
                                               rect: CGRect(x: layout.rect.maxX - valueWidth, y: valueTop,
@@ -165,7 +165,7 @@ struct RankedPageElement: TesseraElement {
 /// The item page: Facts over a Body drawn by the item's kind. One element per kind, so the suite proves each.
 struct ItemPageElement: TesseraElement {
     enum Sample {
-        case sets, siblings, hours, steps, checks, text
+        case sets, siblings, hours, steps, checks, text, week, ledger
     }
 
     var sample: Sample
@@ -193,6 +193,26 @@ struct ItemPageElement: TesseraElement {
     static var text: Self {
         Self(sample: .text)
     }
+
+    static var week: Self {
+        Self(sample: .week)
+    }
+
+    static var ledger: Self {
+        Self(sample: .ledger)
+    }
+
+    static let ledgerBody = LedgerBody(rows: [
+        .init(id: "1", date: "Oct 24", what: "Groceries", amount: "38"),
+        .init(id: "2", date: "Oct 22", what: "Lunch", amount: "12"),
+    ], line: "The newest 5 of 12 this month")
+
+    static let weekBody = WeekBody(days: [
+        .init(name: "Mon", word: "tended"), .init(name: "Tue"), .init(name: "Wed", word: "tended"),
+        .init(name: "Thu"), .init(name: "Fri"), .init(name: "Sat", word: "today", isToday: true),
+        .init(name: "Sun"),
+    ], facts: [.init(label: "Last time", words: "Yesterday, 6:10 pm"), .init(label: "Usually", words: "Around 6 pm")],
+    line: "Rain from 7 tonight, go before 6:30")
 
     static let checksBody = ChecksBody(lines: [
         .init(id: UUID(), text: "Passport", done: true), .init(id: UUID(), text: "Charger", done: false),
@@ -241,6 +261,8 @@ struct ItemPageElement: TesseraElement {
         case .steps: .steps(Self.stepsBody)
         case .checks: .checks(Self.checksBody)
         case .text: .text(Self.textBody)
+        case .week: .week(Self.weekBody)
+        case .ledger: .ledger(Self.ledgerBody)
         }
     }
 

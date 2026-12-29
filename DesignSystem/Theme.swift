@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 import UIKit
 
@@ -629,16 +630,41 @@ extension Color {
     }
 
     init(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) {
-        self.init(uiColor: UIColor { traits in
-            let isDark = traits.userInterfaceStyle == .dark
-            let hex = isDark ? dark : light
-            return UIColor(
-                red: CGFloat((hex >> 16) & 0xFF) / 255,
-                green: CGFloat((hex >> 8) & 0xFF) / 255,
-                blue: CGFloat(hex & 0xFF) / 255,
-                alpha: isDark ? darkAlpha : lightAlpha
-            )
-        })
+        self.init(uiColor: DynamicColors.color(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha))
+    }
+}
+
+/// One `UIColor` for each pair of hexes. Two dynamic colors made separately are never equal, even from the same hexes,
+/// so
+/// a computed theme color read twice looked like a change: a screen that reads one inside `RoomContent.screen` made the
+/// shell redraw without end. With one instance a pair, the same hexes always compare equal.
+private enum DynamicColors {
+    private struct Key: Hashable {
+        let light: UInt32, dark: UInt32
+        let lightAlpha: CGFloat, darkAlpha: CGFloat
+    }
+
+    private static let made = OSAllocatedUnfairLock<[Key: UIColor]>(uncheckedState: [:])
+
+    static func color(light: UInt32, dark: UInt32, lightAlpha: CGFloat, darkAlpha: CGFloat) -> UIColor {
+        let key = Key(light: light, dark: dark, lightAlpha: lightAlpha, darkAlpha: darkAlpha)
+        return made.withLockUnchecked { colors in
+            if let color = colors[key] {
+                return color
+            }
+            let color = UIColor { traits in
+                let isDark = traits.userInterfaceStyle == .dark
+                let hex = isDark ? dark : light
+                return UIColor(
+                    red: CGFloat((hex >> 16) & 0xFF) / 255,
+                    green: CGFloat((hex >> 8) & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255,
+                    alpha: isDark ? darkAlpha : lightAlpha
+                )
+            }
+            colors[key] = color
+            return color
+        }
     }
 }
 

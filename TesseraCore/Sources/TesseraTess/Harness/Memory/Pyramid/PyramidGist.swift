@@ -87,6 +87,16 @@ public struct PyramidGists: Sendable, Equatable, Codable {
     }
 }
 
+/// Why a node got no gist.
+public enum PyramidMiss: Error, Sendable, Equatable {
+    /// The policy sees nothing there.
+    case nothingToRead
+    /// No whole reply: the Door didn't send it, the call failed, or the reply was cut off.
+    case noReply(ClaudeOutcome)
+    /// A reply came, but the check kept none of its sentences.
+    case nothingBacked([PyramidDrop])
+}
+
 /// Writes gists through the Door. Haiku, effort low, one strict tool whose cites can only name the children it was
 /// shown.
 @MainActor
@@ -94,6 +104,9 @@ public struct PyramidDistiller {
     public static let toolName = "writeGist"
     /// What a forced tool call adds to a request beyond its words, padded onto every pyramid job's estimate.
     public static let toolOverheadTokens = 400
+    /// Room for the words and for the paths each sentence cites, which take far more tokens than the words: a month's
+    /// sentence can cite thirty days. A reply cut off here is lost whole.
+    public static let maxTokens = 2500
 
     /// What one node's gist is written from, line by line, each line with its taint.
     public struct Material: Sendable {
@@ -107,7 +120,7 @@ public struct PyramidDistiller {
         public var children: [Child]
 
         public var fragments: [PackFragment] {
-            head + children.flatMap { $0.lines }
+            head + children.flatMap(\.lines)
         }
     }
 
@@ -149,6 +162,7 @@ public struct PyramidDistiller {
         }
         guard visible(node) else { return nil }
         let head = [PackFragment("\(node.title) (\(node.path)), totals:")] + totals(node, "  ")
+            + MemoryPyramid.doneMost(node).map { PackFragment("  \($0)", taint: .claudeSafe) }
         let residuals = node.residualsSeen(by: policy)
         var children: [Material.Child] = []
         for path in node.children {
@@ -156,7 +170,7 @@ public struct PyramidDistiller {
             if let text = child.text {
                 guard allowed(text.taint) else { continue }
                 children.append(Material.Child(path: path, lines: [PackFragment("\(path): \(text.text)",
-                                                                                  taint: text.taint)]))
+                                                                                taint: text.taint)]))
                 continue
             }
             var lines = [PackFragment("\(path): \(child.title)")] + totals(child, "  ")
@@ -183,7 +197,9 @@ public struct PyramidDistiller {
                 "items": [
                     "type": "object", "additionalProperties": false, "required": ["text", "cites"],
                     "properties": ["text": ["type": "string", "description": "One plain sentence."],
-                                   "cites": ["type": "array", "items": ["type": "string", "enum": children],
+                                   // About one gist in seven came back as one sentence with no cite, and was dropped.
+                                   "cites": ["type": "array", "minItems": 1,
+                                             "items": ["type": "string", "enum": children],
                                              "description": "The child paths that show it."]],
                 ],
             ]],
@@ -206,7 +222,7 @@ public struct PyramidDistiller {
                             schema: schema(children: children))
         return BrainRequest(system: [TextBlock(instructions(words: budget(node.level)))],
                             messages: [BrainMessage(.user, text: "Write the gist of \(node.title) (\(node.path)).")],
-                            tools: [tool], toolChoice: .tool(toolName), maxTokens: 700, effort: .low,
+                            tools: [tool], toolChoice: .tool(toolName), maxTokens: maxTokens, effort: .low,
                             deadline: .seconds(20))
     }
 
@@ -315,40 +331,61 @@ public struct PyramidDistiller {
 
     // MARK: Run
 
+    struct Written {
+        var result: Result<PyramidGist, PyramidMiss>
+        var usage: BrainUsage
+
+        init(_ result: Result<PyramidGist, PyramidMiss>, _ usage: BrainUsage) {
+            self.result = result
+            self.usage = usage
+        }
+    }
+
     /// Asks for one node's gist under a policy, the Door's own when none is given. Nil when the policy sees nothing
     /// there, the Door sent nothing, or no sentence survived the check.
     public func distill(_ path: String, in pyramid: MemoryPyramid, gists: PyramidGists,
                         policy given: DoorPolicy? = nil) async -> PyramidGist?
     {
+        try? await write(path, in: pyramid, gists: gists, policy: given).result.get()
+    }
+
+    /// The same, saying why when there is none, and what the call used.
+    func write(_ path: String, in pyramid: MemoryPyramid, gists: PyramidGists,
+               policy given: DoorPolicy? = nil) async -> Written
+    {
+        var usage = BrainUsage()
         let policy = given ?? door.policy()
         guard let node = pyramid.nodes[path],
               let material = Self.material(path, in: pyramid, gists: gists, policy: policy),
-              !material.children.isEmpty else { return nil }
-        let request = Self.request(node, children: material.children.map { $0.path })
+              !material.children.isEmpty else { return Written(.failure(.nothingToRead), usage) }
+        let request = Self.request(node, children: material.children.map(\.path))
         let estimate = TessUsageLedger.estimate(
             text: Door.words(request) + material.fragments.map(\.text).joined(separator: "\n")
-                + String(decoding: Self.schema(children: material.children.map { $0.path }), as: UTF8.self),
+                + String(decoding: Self.schema(children: material.children.map(\.path)), as: UTF8.self),
             // Tool use adds a few hundred tokens the text doesn't show; counting them as output keeps the hold high.
             maxTokens: request.maxTokens + PyramidDistiller.toolOverheadTokens,
             model: ClaudeBrain.Model.haiku.rawValue
         )
         let job = DoorJob(name: "pyramid-gist", ladder: [.haiku], request: request, fragments: material.fragments,
                           estimateNano: estimate, validator: { Self.drafts(from: $0) != nil })
-        var input: Data?
+        var input: Data?, outcome = ClaudeOutcome.other
         do {
             for try await event in door.run(job) {
-                if case let .toolUse(_, name, data) = event, name == Self.toolName {
-                    input = data
+                switch event {
+                case let .toolUse(_, name, data) where name == Self.toolName: input = data
+                case let .done(used, _): usage = used
+                case let .failed(why): outcome = why
+                default: break
                 }
             }
         } catch {
             input = nil
         }
-        guard let input else { return nil }
+        guard let input else { return Written(.failure(.noReply(outcome)), usage) }
         let checked = Self.check(input, material: material, level: node.level)
-        guard !checked.sentences.isEmpty else { return nil }
-        return PyramidGist(path: path, hash: node.hash, policy: policy, sentences: checked.sentences,
-                           dropped: checked.dropped)
+        guard !checked.sentences.isEmpty else { return Written(.failure(.nothingBacked(checked.dropped)), usage) }
+        return Written(.success(PyramidGist(path: path, hash: node.hash, policy: policy, sentences: checked.sentences,
+                                            dropped: checked.dropped)), usage)
     }
 
     /// The night's pass for gists: every stale one the policy can see, lowest level first, so each node reads its

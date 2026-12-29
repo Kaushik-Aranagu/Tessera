@@ -200,6 +200,12 @@ public enum ObjectPrivacy {
     /// export all ask this, so a thing reads private everywhere or nowhere ("Lexapro cake" is "Private recipe" on a
     /// screen and in a file alike).
     public static func isPrivateTitle(_ text: String, lastWeightKg: Double?) -> Bool {
+        PrivateAnswers.titles.answer(text, lastWeightKg: lastWeightKg) {
+            judgeTitle(text, lastWeightKg: lastWeightKg)
+        }
+    }
+
+    private static func judgeTitle(_ text: String, lastWeightKg: Double?) -> Bool {
         if text == SecretWords.title {
             return true
         }
@@ -216,19 +222,26 @@ public enum ObjectPrivacy {
             return true
         }
         return hasTitleWord(text) || isDoctorName(text)
-            // A bare medicine is a health fact: "lexapro", "advil", "take melatonin".
-            || EngineWall.isHealth(text, lastWeightKg: lastWeightKg)
+            // A bare medicine is a health fact: "lexapro", "advil", "take melatonin". (The other half of
+            // `EngineWall.isHealth`, a body fact, was just asked by `isPrivateText`.)
+            || EngineWall.isMedicine(text)
     }
 
     /// The text after a grocery amount that opens it ("2 kg rice" then the rest), or nil when it does not open with
     /// one.
     static func withoutLeadingAmount(_ text: String) -> String? {
+        guard PrivateFacts.hasDigit(text) else { return nil }
         let lower = text.lowercased()
-        guard let match = lower.firstMatch(
-            of: /^\s*\d+(?:[.,]\d+)?\s*(?:kg|kgs|lb|lbs|pound|pounds|kilo|kilos|g|oz|ml|l)\s+[a-z]+/
-        ), AddListItem.isAmountOfAThing(String(match.0)) else { return nil }
+        guard let match = lower.firstMatch(of: leadingAmount),
+              AddListItem.isAmountOfAThing(String(match.0)) else { return nil }
         return String(lower[match.range.upperBound...])
     }
+
+    /// Built once, not on every call (`PrivateFacts.Pattern`).
+    private nonisolated(unsafe) static let leadingAmount =
+        /^\s*\d+(?:[.,]\d+)?\s*(?:kg|kgs|lb|lbs|pound|pounds|kilo|kilos|g|oz|ml|l)\s+[a-z]+/
+    private nonisolated(unsafe) static let doctorStop = /\b[Dd]r\.(?!\s*(?i:pepper)\b)/
+    private nonisolated(unsafe) static let doctorNamed = /\b[Dd][Rr]\s+(?!(?i:pepper)\b)\p{L}/
 
     /// A title word, or its plural ("dentists"); joined words ("dentist-appt") are not.
     static func hasTitleWord(_ text: String) -> Bool {
@@ -240,9 +253,10 @@ public enum ObjectPrivacy {
     /// "Dr. Patel", "Dr Patel" and "dr lin": a "dr" with a stop, or followed by any name other than Pepper. A bare "dr"
     /// is not a title word, so "Dr Pepper" stays raw.
     static func isDoctorName(_ text: String) -> Bool {
-        text.firstMatch(of: /\b[Dd]r\.(?!\s*(?i:pepper)\b)/) != nil
-            // He dictates by voice and gets lowercase: "dr lin" walls like "Dr Lin". Unsure walls (Product Oct 19).
-            || text.firstMatch(of: /\b[Dd][Rr]\s+(?!(?i:pepper)\b)\p{L}/) != nil
+        text.utf8.contains { $0 | 0x20 == 0x64 } // no "d", no "dr"
+            && (text.firstMatch(of: doctorStop) != nil
+                // He dictates by voice and gets lowercase: "dr lin" walls like "Dr Lin". Unsure walls (Product Oct 19).
+                || text.firstMatch(of: doctorNamed) != nil)
     }
 
     /// Medical and care words that make a bare title private even with no number (Product: money and body titles are
@@ -298,6 +312,8 @@ public enum ObjectPrivacy {
     }
 
     static func isPrivateText(_ text: String, lastWeightKg: Double?) -> Bool {
-        !text.isEmpty && (SecretWords.mentions(text) || PrivateFacts.isWalled(text, lastWeightKg: lastWeightKg))
+        !text.isEmpty && PrivateAnswers.texts.answer(text, lastWeightKg: lastWeightKg) {
+            SecretWords.mentions(text) || PrivateFacts.isWalled(text, lastWeightKg: lastWeightKg)
+        }
     }
 }

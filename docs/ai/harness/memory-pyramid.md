@@ -75,6 +75,9 @@ tool `writeGist` whose cites can only name the children it was shown.
 - **Stale is exact.** A gist keeps its node's hash. `stale(in:policy:)` lists the nodes to rewrite, lowest level
   first, so `refresh` writes each node after its children and reads their new gists.
 - `zoom` shows a fresh gist as "In short:" under the title.
+- A week, month or year also names the routine and recipe done most, counted exactly ("Routine done most: Leg Day, 7
+  times"), so what repeats never needs a gist.
+- `write` says why a node got none (`PyramidMiss`), and the live report lists each one.
 
 `PyramidGistTests` runs all of it with a scripted brain, no paid call: the check drops each kind of bad sentence,
 strict never sends a walled line (and its material is identical to a pyramid built without the walled leaves), a
@@ -93,6 +96,9 @@ night writes every gist bottom up, and one edit stales only its chain's gists.
   spent.
 - Under strict, every sent request is scanned for a walled leaf's words and for a key shape.
 - Pass line: zoom with gists at least as accurate as flat, with at most 70% of its input tokens.
+- Dec 29, 2026, lab, Haiku: zoom with gists 37 of 37, zoom 36, flat 23. Before the "done most" lines it was 30, 29 and
+  25, and all seven misses were "which routine or recipe most often". 25 of 183 gists were still missing, 24 for a
+  sentence with no cite; a cite is now required by the schema, not scored yet.
 
 ## P3 simulation (prototype, Oct 27): the backward pass on a made-up year
 

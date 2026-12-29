@@ -5,6 +5,8 @@ import Foundation
 public enum TessRunEvent: Sendable, Equatable {
     /// At once, so the layer can show her hearing or thinking state.
     case waiting
+    /// Who answers from here on. Sent only when it isn't Tess, or when an expert passed the ask to her.
+    case speaking(TessSpeaker)
     /// A text delta, as it arrives.
     case words(String)
     /// A pending row a tool made (an op id).

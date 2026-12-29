@@ -9,6 +9,8 @@ memory per agent or a coordinator."
 The reading taken: **he talks to Tess.** Room agents work for her and report back in their own character, and she
 answers him (she may pass a line on: "The Deck says ..."). Agents reach each other only through her.
 
+**Changed Dec 29:** he can also talk to a room's expert directly, the Deck first (`direct-talk.md`).
+
 Code: `TesseraTess/Harness/Agents/` (`Persona.swift`, `AgentSpec.swift`, `AgentRegistry.swift`,
 `AgentNotebook.swift`, `AgentEpisodes.swift`, `AgentContext.swift`) and three system classes in `SystemCatalog`.
 Tests: `AgentsTests.swift`, `AgentSpecTests.swift`.
@@ -66,6 +68,7 @@ Tests: `AgentsTests.swift`, `AgentSpecTests.swift`.
 **Episode walls:**
 - A walled line is stored as "Something private" and held back.
 - Anything about a money, health, body or calendar thing is lab only.
+- Under lab, while Claude sees everything, only a key or a password with its value is walled (`direct-talk.md`).
 - Never in a backup, the iCloud copy or an export: both classes are in `PrivateWords.mirrorClassKeys`.
 
 ## 4. Continuity

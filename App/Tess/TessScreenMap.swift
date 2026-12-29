@@ -240,6 +240,8 @@ final class TessScreen {
     var hear: ((String) -> Bool)?
     /// Opens the room of a thing he made, from any screen.
     var openMade: ((UUID) -> Bool)?
+    /// Takes down a page the room itself put over the shell; false when there is none.
+    var dismiss: (() -> Bool)?
     private(set) var touch: TessScreenTouch?
 
     func touched(_ place: Place, _ id: String) {
@@ -249,6 +251,10 @@ final class TessScreen {
     /// Plays what her answer called for on the screen she was asked from. If he has moved on while she was thinking,
     /// nothing moves under him.
     func answer(_ calls: [TesseraTess.ShellIntent], on map: TessScreenMap?) {
+        // Over a room's own page there is no map, and "go back" still means leave that page.
+        if calls.contains(where: { $0.call == "goBack" }), dismiss?() == true {
+            return
+        }
         guard let map else { return }
         if let now = read?()?.frame, now.room != map.frame.room || now.level != map.frame.level
             || now.door != map.frame.door

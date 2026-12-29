@@ -1,28 +1,17 @@
-import SwiftUI
+import Foundation
 @testable import Tessera
 import TesseraCore
 import Testing
 
-/// Sheet 73 A (docs/design/area-index.md): the index's live lines keep the context cap, and the rows sit where the
-/// sheet puts them.
+/// Each area's live line keeps the context cap and hides what is private.
 @MainActor
-struct AreaIndexTests {
+struct AreaLinesTests {
     @Test func aLiveLineKeepsSixWordsAndThirtyTwoCharacters() {
         #expect(AreaLines.capped("This week, 3 of 6 sessions") == "This week, 3 of 6 sessions")
         #expect(AreaLines.capped("one two three four five six seven") == "one two three four five six")
         let long = AreaLines.capped("Upper Body Hypertrophy Block A is on")
         #expect(long.count <= 32 && long.split(separator: " ").count <= 6, "\(long)")
         #expect(AreaLines.capped("Supercalifragilisticexpialidocious extra").count <= 32)
-    }
-
-    @Test func theRowsSitFromNinetySixOneHundredFourApart() {
-        #expect(AreaIndexSheet.firstRow == 96 && AreaIndexSheet.rowPitch == 104 && AreaIndexSheet.height == 580)
-    }
-
-    @Test func eachAreaHasItsOwnColourAndTodayStaysInk() {
-        #expect(AreaIndexSheet.areaTint(0) == .review && AreaIndexSheet.areaTint(2) == .training)
-        #expect(AreaIndexSheet.areaTint(3) == .kitchen)
-        #expect(AreaIndexSheet.areaTint(1) == .ink, "cobalt is Tess's voice only")
     }
 
     @Test func theQuietLinesReadPlainWhenNothingIsOn() {

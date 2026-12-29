@@ -84,6 +84,9 @@ extension GalleyPages {
         var needed: Int
         var canMake: Bool
         var usesLeftover: String?
+        /// What the Pantry hasn't got, and what it is running low on.
+        var missing: [String] = []
+        var low: [String] = []
     }
 
     @MainActor
@@ -95,19 +98,44 @@ extension GalleyPages {
         }
         let book = RecipeBook(store: store, classes: classes)
         let covered = Set(TesseraCore.KitchenLanding(store: store, classes: classes).coveredRecipes().map(\.id))
-        let places = PantryPlaces(store: store, classes: classes)
+        // What the Pantry shows, placed by him or by its shop section: the same list its door counts.
+        let shelves = PantryBoard(store: store, classes: classes) { GroceriesCopy.name($0) }
+        var held: [UUID: PantryLedger.State] = [:]
+        for row in shelves.places.flatMap(\.groups).flatMap(\.rows) {
+            if case let .stock(entry) = row {
+                held[entry.id] = entry.state
+            }
+        }
         let recipes: [Recipe] = RecipesRoomBoard(store: store, classes: classes, now: now).items.map { item in
             let lines = store.object(id: item.id).map { book.lines(of: $0) } ?? []
             let needed = lines.filter { !$0.line.optional && !$0.line.toTaste && !$0.isStaple }
-            let here = needed.count { line in line.ingredient.map { places.place(of: $0) != nil } ?? false }
+            var missing = needed, low = needed
+            missing.removeAll()
+            low.removeAll()
+            for line in needed {
+                switch line.ingredient.flatMap({ held[$0.id] }) {
+                case nil, .out: missing.append(line)
+                case .low: low.append(line)
+                default: break
+                }
+            }
+            let here = needed.count - missing.count
             let used = leftovers.first { kept in
                 kept.shown != RecipeStock.privateItem && lines.contains {
                     IngredientLine.key(for: $0.line.name) == IngredientLine.key(for: kept.row.what)
                 }
             }
-            return Recipe(item: item, name: item.isPrivate ? item.shown : RecipeBook.shortName(ofTitle: item.name),
+            return Recipe(item: item, name: item.isPrivate ? item.shown : item.name,
                           here: here, needed: needed.count,
-                          canMake: covered.contains(item.id) && !item.isPrivate, usesLeftover: used?.shown)
+                          canMake: covered.contains(item.id) && !item.isPrivate, usesLeftover: used?.shown,
+                          missing: missing.map { line in
+                              ObjectPrivacy.isPrivateWord(line.line.name, in: store) ? RecipeStock.privateItem
+                                  : line.line.name.lowercased()
+                          },
+                          low: low.map { line in
+                              ObjectPrivacy.isPrivateWord(line.line.name, in: store) ? RecipeStock.privateItem
+                                  : line.line.name.lowercased()
+                          })
         }
         // The ones he can make now first, then the board's own order (pinned, quickest).
         let ordered = recipes.filter(\.canMake) + recipes.filter { !$0.canMake }
@@ -142,13 +170,17 @@ extension GalleyPages {
 
     private static func sub(_ recipe: Recipe) -> String {
         var words: [String] = []
-        if let minutes = recipe.item.minutes {
-            words.append("\(minutes) min")
-        }
-        if recipe.canMake {
+        if recipe.needed == 0 {
+            words.append("nothing to buy")
+        } else if recipe.here == 0 {
+            words.append("need all \(recipe.needed)")
+        } else if !recipe.missing.isEmpty {
+            words.append("need \(joined(recipe.missing))")
+        } else if recipe.low.isEmpty {
             words.append("all \(recipe.needed) things here")
-        } else if !recipe.item.shorts.isEmpty {
-            words.append("need \(joined(recipe.item.shorts))")
+        }
+        if !recipe.low.isEmpty {
+            words.append("\(joined(recipe.low)) low")
         }
         if let leftover = recipe.usesLeftover {
             words.append("use the \(leftover.lowercased())")
@@ -189,7 +221,32 @@ extension GalleyPages {
             rows.append(LevelRow(id: "sink", title: "Dishes", value: "\(sink.waiting)",
                                  sub: "\(sink.waiting) waiting\(since)"))
         }
+        // One dish alone says what it needs, so the page is not one line in the middle of nothing.
+        if rows.count == 1, let id = front.tonight?.recipe,
+           let recipe = recipes.first(where: { $0.item.id == id }), !recipe.item.isPrivate,
+           let object = model.store.object(id: id)
+        {
+            let lines = RecipeBook(store: model.store, classes: model.classes).lines(of: object)
+            rows += lines.prefix(RankedLayout.maxRows - 1).enumerated().map { index, line in
+                let private_ = ObjectPrivacy.isPrivateWord(line.line.name, in: model.store)
+                return LevelRow(id: "\(needPrefix)\(id.uuidString)#\(index)",
+                                title: private_ ? RecipeStock.privateItem : capitalized(line.line.name),
+                                sub: private_ ? "" : line.line.original, isPrivate: private_)
+            }
+        }
         return Door(line: line, rows: rows)
+    }
+
+    /// A row of what tonight's dish needs; opening it opens the dish.
+    static let needPrefix = "need:"
+
+    /// The row to open for `id`: a need row stands for its recipe.
+    static func target(_ id: String) -> String {
+        guard id.hasPrefix(needPrefix),
+              let recipe = id.dropFirst(needPrefix.count).split(separator: "#").first
+              .flatMap({ UUID(uuidString: String($0)) })
+        else { return id }
+        return recipeID(recipe)
     }
 
     @MainActor
@@ -242,7 +299,7 @@ extension GalleyPages {
             let isPrivate = ObjectPrivacy.isPrivateWord(item.text, in: model.store)
             let wanted = groceries.recipes(for: item.object).filter { !$0.isDeleted }.map { recipe in
                 RecipeCopy.isPrivate(recipe.title, model: model)
-                    ? "a private recipe" : RecipeBook.shortName(ofTitle: recipe.title).lowercased()
+                    ? "a private recipe" : recipe.title.lowercased()
             }
             let quantity = isPrivate ? (value: "", unit: "") : split(quantity: item.quantity ?? "")
             return LevelRow(id: "toget:\(item.id.uuidString)",

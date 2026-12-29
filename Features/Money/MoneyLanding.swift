@@ -262,6 +262,12 @@ struct PurseBook {
         let balance = PurseSeries.build(name: "Month", shape: .balance,
                                         daily: zip(monthIn, outNow).map { $0 - $1 }, today: today, daysInMonth: days,
                                         priorDaily: zip(priorIn, outBefore).map { $0 - $1 })
+        // Where the month closes comes from Core, so the chart and "Closes at" never disagree.
+        let closing = MoneyPlan(store: model.store, classes: model.classes, now: now, calendar: calendar).closing()
+        let monthLine = closing.map { closing in
+            closing.currency == (currency.isEmpty ? "USD" : currency)
+                ? balance.forecasting(closing.forecast.map { ($0 as NSDecimalNumber).doubleValue }) : balance
+        } ?? balance
         let spend = PurseSeries.build(name: "Spend", shape: .flow, daily: outNow, today: today, daysInMonth: days,
                                       priorDaily: outBefore)
         // Kinds: the most used open categories this month, by count (never by size).
@@ -274,7 +280,7 @@ struct PurseBook {
         }
         return Self.names.enumerated().map { offset, name in
             let indices: [PurseSeries] = switch offset {
-            case 0: [balance, spend]
+            case 0: [monthLine, spend]
             case 1: kindSeries
             default: []
             }

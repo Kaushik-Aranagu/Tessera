@@ -38,7 +38,9 @@ struct RoutinesWoodlandFacts: Equatable {
     ]
 
     @MainActor
-    init(front: RoutinesFront, notNow: Set<UUID> = [], calendar: Calendar = .current) {
+    init(front: RoutinesFront, notNow: Set<UUID> = [], calendar: Calendar = .current,
+         defaults: UserDefaults = .standard)
+    {
         let today = TesseraDay(calendar: calendar).today(front.now)
         let all: [WoodlandTree] = front.items.map { item in
             WoodlandTree(
@@ -54,18 +56,19 @@ struct RoutinesWoodlandFacts: Equatable {
                     && !item.weekdays.contains(calendar.component(.weekday, from: today))
             )
         }
-        self.init(trees: all, front: front, notNow: notNow)
+        let kept = WoodlandDayOrder.load(defaults)
+        let order = WoodlandDayOrder.next(kept: kept, trees: all, day: today)
+        if order != kept {
+            order.save(defaults)
+        }
+        self.init(trees: all, front: front, notNow: notNow, order: order)
     }
 
     /// The pure part, for tests: plants already read.
-    init(trees all: [WoodlandTree], front: RoutinesFront? = nil, notNow: Set<UUID> = []) {
-        // Today's and the ones needing care stand in front; then the oldest. At most 12 in the wide view.
-        let ordered = all.sorted { lhs, rhs in
-            let left = Self.rank(lhs), right = Self.rank(rhs)
-            return left != right ? left < right :
-                (lhs.days != rhs.days ? lhs.days > rhs.days : lhs.id.uuidString < rhs.id.uuidString)
-        }
-        trees = Array(ordered.prefix(WoodlandLayout.capacity))
+    init(trees all: [WoodlandTree], front: RoutinesFront? = nil, notNow: Set<UUID> = [],
+         order: WoodlandDayOrder? = nil)
+    {
+        trees = (order ?? .next(kept: nil, trees: all, day: .distantPast)).stand(all)
         stateLine = Self.stateLine(all)
         var updates: [Update] = []
         let next = front.flatMap { front in
@@ -175,16 +178,6 @@ struct RoutinesWoodlandFacts: Equatable {
     /// The oldest healthy plant, for the caption at rest.
     var oldest: WoodlandTree? {
         trees.max { $0.days < $1.days }
-    }
-
-    private static func rank(_ tree: WoodlandTree) -> Int {
-        if tree.dueToday, !tree.doneToday {
-            return 0
-        }
-        if tree.health.isWithering || tree.health.isBare {
-            return 1
-        }
-        return 2
     }
 
     private static func urgency(_ tree: WoodlandTree) -> Int {

@@ -66,6 +66,27 @@ public struct BrainMessage: Sendable, Equatable {
     public init(_ role: BrainRole, text: String) {
         self.init(role, [.text(text)])
     }
+
+    /// Whether this is something said, not the results of tool calls.
+    var isAsk: Bool {
+        role == .user && !content.contains {
+            if case .toolResult = $0 {
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    /// The message with its thinking blocks left out, or nil when nothing else was in it.
+    var withoutThinking: BrainMessage? {
+        let kept = content.filter { piece in
+            guard case let .raw(data) = piece,
+                  let block = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return true }
+            return !["thinking", "redacted_thinking"].contains(block["type"] as? String)
+        }
+        return kept.isEmpty ? nil : BrainMessage(role, kept)
+    }
 }
 
 public struct ToolSpec: Sendable, Equatable {

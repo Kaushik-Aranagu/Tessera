@@ -320,10 +320,19 @@ struct DoorSummary: View {
         return rows
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the header line goes first, so the foot keeps its object.
+    private var shown: DialDoor? {
+        guard typeSize.isAccessibilitySize, var copy = door, !copy.lines.isEmpty else { return door }
+        copy.label = nil
+        return copy
+    }
+
     var body: some View {
-        if let door, !door.rows.isEmpty {
+        if let door = shown, !door.rows.isEmpty {
             DoorLedger(label: door.label, rows: door.rows, more: door.more)
-        } else if let door, door.label != nil || !door.lines.isEmpty {
+        } else if let door = shown, door.label != nil || !door.lines.isEmpty {
             switch style {
             case .plain:
                 // The standing shell plays the move itself (`ownMove` false): then the summary keeps one identity.

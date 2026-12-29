@@ -1,10 +1,9 @@
 import SwiftUI
 import TesseraCore
+import TesseraTess
 
-/// Bridge's state and behaviour, lifted out of `HomeMosaicPage` so the same Bridge can be drawn two ways: as the page
-/// it always was, or place by place inside the standing shell (sheet 283 v5), where the departure board, the mosaic,
-/// the one-thing box and the apps dial are each a place's content. One stage, one engine, one set of moods, moments
-/// and faces, whichever way it is drawn.
+/// Bridge's state and behaviour, for the parts the standing shell draws place by place (sheet 283 v5): the departure
+/// board, the mosaic, the one-thing box and the apps dial. One stage, one engine, one set of moods, moments and faces.
 @MainActor
 @Observable
 final class BridgeStage {
@@ -96,7 +95,8 @@ final class BridgeStage {
 
     // MARK: Faces and the board's Now
 
-    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is none;
+    /// Home 236: what the faces draw this minute. The weather is the Lookout's live forecast, sample when there is
+    /// none;
     /// the workout is only whether one is going, its length and its rest; Now is the board's own latest line.
     func updateFaces(backdrop: MosaicBackdrop, read: MosaicFacts, at now: Date) {
         guard let model else { return }
@@ -129,25 +129,37 @@ final class BridgeStage {
 
     private static let backShownKey = "homeMosaic.backShown"
 
+    /// The last one thing, for the frames before the first pick is read; whether there was one.
+    func showLastThing() -> Bool {
+        guard let model, things.isEmpty,
+              let last = HomeLastThing.load(isSample: model.isSample, now: AppClock.now) else { return false }
+        things = [last]
+        return true
+    }
+
     /// Asks Core's picker what the day looks like now; "Welcome back" shows once per absence.
     func refreshPick() {
         guard let model else { return }
         let at = AppClock.now
-        let routinesPart = HomeSentence.RoutinesPart.make(engine: model.engine, now: at)
+        let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
         things = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
         updateFaces(backdrop: backdrop, read: read, at: at)
         thingIndex = min(thingIndex, max(things.count - 1, 0))
-        dayClauses = HomeMosaic.firstThree(HomeSentence.compose(HomeSentence.inputs(
+        var day = HomeSentence.inputs(
             engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: at),
             routines: routinesPart, now: at
-        )))
+        )
+        RoutinesOnce.apply(&day, name: RoutinesOnce.trainingName(engine: model.engine, plan: model.plan, now: at),
+                           part: routinesPart)
+        dayClauses = HomeMosaic.firstThree(HomeSentence.compose(day))
         guard HomeMosaic.moodsIsOn else {
             pick = nil
             // The plain 199 mosaic still needs the day's facts.
-            facts = HomeMosaic.isOn ? read : nil
+            facts = read
             return
         }
         let now = AppClock.now
@@ -164,9 +176,11 @@ final class BridgeStage {
             defaults.set(true, forKey: Self.backShownKey)
         }
         facts = read
-        notices = HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
-                                     moneyDue: .next(engine: model.engine, now: now),
-                                     routines: .make(engine: model.engine, now: now))
+        notices = RoutinesOnce.once(
+            HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
+                               moneyDue: .next(engine: model.engine, now: now), routines: routinesPart),
+            name: RoutinesOnce.trainingName(engine: model.engine, plan: model.plan, now: now)
+        )
         if next != pick {
             pick = next
         }
@@ -406,7 +420,6 @@ final class BridgeStage {
     }
 
     func tessSpoke(_ text: String) {
-        tessModel.hear(text)
         tessHeard(text)
     }
 
@@ -432,7 +445,9 @@ final class BridgeStage {
         if tessOpen {
             closeTess()
         } else {
-            tessModel.open(engine: model.engine, classes: model.classes, facts: facts)
+            tessModel.open(engine: model.engine, classes: model.classes, facts: facts) { agent in
+                agent == AgentSpec.training.name ? AgentSpec.training.title : agent
+            }
             tessOpen = true
         }
     }
@@ -440,6 +455,9 @@ final class BridgeStage {
     func closeTess() {
         tessModel.close()
         tessOpen = false
+        if model?.roomTalk.isInLayer == true {
+            model?.closeRoomTalk()
+        }
     }
 
     /// What she says to a reply he picked (the phone's own answers; nothing leaves the phone here).
@@ -453,12 +471,28 @@ final class BridgeStage {
     /// Typed words: she answers on the phone, with one plain reply to end it.
     func tessHeard(_ text: String) {
         guard let model else { return }
+        let talk = model.roomTalk
+        let toRoom = model.roomSite(for: text) != nil
+        // The room's last answer joins the lines above, and what he says now goes under it.
+        tessModel.keep(talk)
+        model.closeRoomTalk()
+        let asked = Date()
+        tessModel.hear(text, at: asked, stored: false)
         Task {
             let line = await model.ask(text)
-            tessModel.say(line.isEmpty ? "Got it" : line, names: [],
-                          answeredBy: TessLayerModel.AnswerSource(model.lastAnswerSource,
-                                                                  keyPresent: model.claudeKeyPresent,
-                                                                  failure: model.claudeFailure))
+            if toRoom {
+                // The room said its own (or he stopped it, or closed the layer): its words are on screen already.
+                guard !talk.isInLayer, !line.isEmpty else {
+                    if tessOpen, talk.isInLayer {
+                        tessModel.offer(["That's all"])
+                    }
+                    return
+                }
+            }
+            tessModel.answer(line.isEmpty ? "Got it" : line, to: text, at: asked, saved: model.tessSaved,
+                             by: TessLayerModel.AnswerSource(model.lastAnswerSource,
+                                                             keyPresent: model.claudeKeyPresent,
+                                                             failure: model.claudeFailure))
             tessModel.offer(["That's all"])
         }
     }

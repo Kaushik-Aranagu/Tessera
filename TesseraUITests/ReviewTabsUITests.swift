@@ -6,7 +6,7 @@ import XCTest
 final class ReviewTabsUITests: SimulatorOnlyTestCase {
     func testFullestDrawnTabFitsOnOneScreen() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-openLink", "review"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-review"]
         app.launch()
         openSettings(app)
 

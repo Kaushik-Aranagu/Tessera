@@ -9,15 +9,16 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
         continueAfterFailure = false
     }
 
-    /// The rooms Home opens by `-openLink`; each has a Close word and a title.
-    private static let rooms: [(link: String, title: String)] = [
-        ("pantry", "Pantry"), ("recipes", "Recipes"), ("groceries", "Groceries"), ("lists", "Lists"),
-        ("notes", "Notes"), ("review", "The week"),
+    /// The rooms Home opens by `-openLink`. The shell holds some of them, and Back leaves those; the others open on
+    /// their own page with a Close word.
+    private static let rooms: [(link: String, shell: String?)] = [
+        ("pantry", nil), ("recipes", "galley"), ("groceries", nil), ("lists", nil), ("notes", "log"),
+        ("review", "watch"),
     ]
 
     private func launch(_ link: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-review.sampleData", "On", "-demoTime", "18:10", "-openLink", link]
+        app.launchArguments = ["-review.sampleData", "On", "-demoTime", "18:10", "-shellProbe", "-openLink", link]
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
         if ask.waitForExistence(timeout: 6) {
@@ -26,8 +27,22 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
         return app
     }
 
-    private func close(_ app: XCUIApplication) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Close")).firstMatch
+    /// The word that leaves the room: Close on its own page, Back to Bridge in the shell.
+    private func leave(_ app: XCUIApplication, _ shell: String?) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label ==[c] %@", shell == nil ? "Close" : "Back to Bridge"))
+            .firstMatch
+    }
+
+    /// The room is up: its page, or its landing in the shell and nothing deeper.
+    private func isOpen(_ app: XCUIApplication, _ shell: String?) -> Bool {
+        guard let shell else { return leave(app, nil).exists }
+        return app.descendants(matching: .any)["shell.state"].label.hasPrefix("route \(shell)/0")
+    }
+
+    private func waitOpen(_ app: XCUIApplication, _ link: String, _ shell: String?) {
+        XCTAssertTrue(leave(app, shell).waitForExistence(timeout: 30), "\(link) opened")
+        sleep(2)
+        XCTAssertTrue(isOpen(app, shell), "\(link) is the room on screen")
     }
 
     /// A drag of `dx` by `dy` points at a given speed, from the middle of the screen's content.
@@ -41,43 +56,45 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
     func testAShortSidewaysWiggleCommitsNothingInAnyRoom() {
         for room in Self.rooms {
             let app = launch(room.link)
-            XCTAssertTrue(close(app).waitForExistence(timeout: 30), "\(room.link) opened")
-            sleep(2)
+            waitOpen(app, room.link, room.shell)
             wiggle(app, dx: -36, dy: 4)
             wiggle(app, dx: 36, dy: -4)
             sleep(1)
-            XCTAssertTrue(close(app).exists, "\(room.link) still open after a wiggle")
+            XCTAssertTrue(isOpen(app, room.shell), "\(room.link) still open after a wiggle")
             XCTAssertFalse(app.buttons["UNDO"].exists, "a wiggle in \(room.link) committed something")
             app.terminate()
         }
     }
 
-    /// A plain tap reaches the button in every room: Close closes it.
+    /// A plain tap reaches the button in every room: the word that leaves it does.
     func testAPlainTapReachesItsButtonInEveryRoom() {
         for room in Self.rooms {
             let app = launch(room.link)
-            let close = close(app)
-            XCTAssertTrue(close.waitForExistence(timeout: 30), "\(room.link) opened")
-            sleep(2)
+            waitOpen(app, room.link, room.shell)
+            let leave = leave(app, room.shell)
             // Scroll a little first: a tap right after a scroll must still count once the scroll has settled.
             wiggle(app, dx: 0, dy: -120, velocity: .default)
             sleep(1)
-            close.tap()
+            leave.tap()
             let gone = NSPredicate(format: "exists == false")
-            expectation(for: gone, evaluatedWith: close)
+            expectation(for: gone, evaluatedWith: leave)
             waitForExpectations(timeout: 10)
             app.terminate()
         }
     }
 
-    /// A diagonal drag is a scroll, not a swipe: it never turns a Review tab or opens anything.
+    /// A diagonal drag is a scroll, not a swipe: it never opens anything on the Watch.
     func testADiagonalDragIsAScrollNotASwipe() {
-        let app = launch("review")
-        XCTAssertTrue(close(app).waitForExistence(timeout: 30), "Review opened")
-        sleep(2)
+        var app = launch("review")
+        // The first launch after an install fills in the sample and starts Home again, which drops the launch link.
+        if !leave(app, "watch").waitForExistence(timeout: 20) {
+            app.terminate()
+            app = launch("review")
+        }
+        waitOpen(app, "review", "watch")
         wiggle(app, dx: -80, dy: -70)
         sleep(1)
-        XCTAssertTrue(close(app).exists, "Review is still open")
+        XCTAssertTrue(isOpen(app, "watch"), "the Watch is still open")
         XCTAssertFalse(app.buttons["UNDO"].exists, "a diagonal drag committed something")
     }
 
@@ -88,10 +105,10 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
         app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo",
                                "-review.tasksApp", "On", "-review.landingPages", "On"]
         app.launch()
-        let apps = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Tasks"))
-        XCTAssertTrue(apps.firstMatch.waitForExistence(timeout: 20), "the apps list has Tasks")
+        let apps = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "To do"))
+        XCTAssertTrue(apps.firstMatch.waitForExistence(timeout: 20), "the apps list has To do")
         let doIt = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Do it")).firstMatch
-        // The first tap brings Tasks to the middle of the list; the next opens it.
+        // The first tap brings To do to the middle of the list; the next opens it.
         for _ in 0 ..< 3 where !doIt.exists {
             apps.firstMatch.tap()
             _ = doIt.waitForExistence(timeout: 4)

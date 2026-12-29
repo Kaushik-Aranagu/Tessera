@@ -99,7 +99,7 @@ struct ExercisePage: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, Theme.Spacing.xs)
         // The dock (Ask Tess) floats over pushed pages too.
-        .padding(.bottom, HomeSpatialView.dockClearance)
+        .padding(.bottom, HomeRoom.dockClearance)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }

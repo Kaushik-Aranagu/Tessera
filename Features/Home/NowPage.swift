@@ -5,14 +5,14 @@ import TesseraCore
 /// a short "Next" window. Nothing is ever cut (home-first-review.md 41). Grouping is by space and type alone.
 struct NowPage: View {
     /// Pages Home to a sibling (used by the empty state).
-    var onShow: (HomeSpatialView.Page) -> Void = { _ in }
+    var onShow: (HomeArea) -> Void = { _ in }
     /// While a trip is away (the awayV2 switch On and an occasion marked away today): its line, else nil.
     private var awayLine: String? {
         guard AwayHome.isOn else { return nil }
         return Away.line(engine: model.engine, now: AppClock.now)
     }
 
-    /// Home v2 always leads with the day sentence; Today does when Together's switch is On (135 part 1).
+    /// Leads with the day sentence; without it, only when Together's switch is On (135 part 1).
     var daySentence = false
 
     @Environment(AppModel.self) private var model

@@ -279,6 +279,9 @@ enum PrivateWords {
     }
 
     static func fullState(in context: TesseraContext, store: ObjectStore, lastKg last: Double?) -> LabelState {
+        for answers in [PrivateAnswers.titles, .texts] {
+            answers.forget(weightsOtherThan: last)
+        }
         let classes = systemClasses(in: context)
         let records = context.all(ObjectRecord.self).filter { !$0.isClassObject }
         var direct: [UUID: String] = [:]
@@ -446,7 +449,7 @@ enum PrivateWords {
         }
         // An ingredient only private things use gives their words away: in a copy, all-private users decide it.
         if let ingredientClass = classes[.ingredient], object.classDef?.id == ingredientClass.id {
-            let users = (object.incomingLinks ?? []).compactMap(\.from)
+            let users = users(of: object)
             if !users.isEmpty, users.allSatisfy({
                 forkLabel(of: $0, in: store, base: base, touched: touched, depth: depth + 1) != nil
             }) {
@@ -456,9 +459,15 @@ enum PrivateWords {
         return nil
     }
 
-    /// Whether something links to the ingredient and every object that does is private (deleted ones count).
+    /// What uses an ingredient (deleted ones count). A mirror is no use of it: a line said to Tess about rice must not
+    /// make the rice private, nor show it when only a private recipe uses it.
+    private static func users(of ingredient: ObjectRecord) -> [ObjectRecord] {
+        (ingredient.incomingLinks ?? []).compactMap(\.from).filter { !isMirror($0) }
+    }
+
+    /// Whether something uses the ingredient and everything that does is private.
     private static func onlyPrivateUse(of ingredient: ObjectRecord, private result: [UUID: String]) -> Bool {
-        let users = (ingredient.incomingLinks ?? []).compactMap(\.from)
+        let users = users(of: ingredient)
         return !users.isEmpty && users.allSatisfy { result[$0.id] != nil }
     }
 

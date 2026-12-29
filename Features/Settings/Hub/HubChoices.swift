@@ -69,7 +69,7 @@ enum HubChoices {
 
     /// The flag ids the main page already carries, so Developer mode lists only the rest.
     static let onMainPage: Set<String> = [
-        "homeAppsList", "homeV2", "homeMosaic", "homeMosaicMoods", "homeMosaicMoments", "trainingAutoName",
+        "homeAppsList", "homeMosaicMoods", "homeMosaicMoments", "trainingAutoName",
         "restTimer", "finishNudge", "cookTimerVoice", "handsFreeCook", "walledPageV2", "backupsV2", "undoLogV2",
     ]
 }

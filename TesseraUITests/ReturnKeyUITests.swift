@@ -27,16 +27,22 @@ final class ReturnKeyUITests: SimulatorOnlyTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-openLink", "notes"]
         app.launch()
-        let line = app.textFields["New note"]
-        XCTAssertTrue(line.waitForExistence(timeout: 15))
-        line.tap()
-        sleep(1)
+        // Notes is the Log in the shell: its foot's Write opens the line.
+        let write = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Write, ")).firstMatch
+        XCTAssertTrue(write.waitForExistence(timeout: 30), "The Log's foot reads Write")
+        sleep(2)
+        write.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "The line is ready to type in")
         app.typeText("Return writes this")
         app.typeText("\n")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Return writes this"))
+        // Written, not only typed: no field holds it any more, and the page says it.
+        let held = app.descendants(matching: .any).matching(NSPredicate(format: "value CONTAINS %@",
+                                                                        "Return writes this")).firstMatch
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: held)
+        waitForExpectations(timeout: 8)
+        XCTAssertTrue(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Return writes"))
             .firstMatch.waitForExistence(timeout: 5), "Return didn't write the note")
-        // An empty line shows its prompt as the value.
-        XCTAssertEqual(line.value as? String ?? "", "Write something. @ links a thing", "The line didn't clear")
         sleep(2)
     }
 }

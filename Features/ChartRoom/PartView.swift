@@ -24,6 +24,7 @@ struct PartsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(tree.nodes) { node in
                 PartView(node: node, accent: tree.accent)
+                    .endsAboveTess()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

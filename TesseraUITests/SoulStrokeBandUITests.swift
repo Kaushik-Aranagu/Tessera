@@ -6,13 +6,10 @@ import XCTest
 final class SoulStrokeBandUITests: SimulatorOnlyTestCase {
     func testAPushedPageScrollsFromTheBand() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-homePage", "review"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-review"]
         app.launch()
-        let week = app.buttons["The week"]
-        XCTAssertTrue(week.waitForExistence(timeout: 15))
-        week.tap()
-        let look = app.staticTexts["LOOK"]
-        XCTAssertTrue(look.waitForExistence(timeout: 10))
+        let look = app.staticTexts["Look"]
+        XCTAssertTrue(look.waitForExistence(timeout: 20))
         let before = look.frame.minY
         // A scroll that starts inside the band (y ≈ 760 on the 874 pt phone) moves the page.
         let scale = app.frame.height / 874

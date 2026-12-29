@@ -72,7 +72,7 @@ struct WorkoutModeScreen: View {
     }
 
     private var slate: some View {
-        BlackboardSlate(dark: true).drawingGroup().ignoresSafeArea()
+        BlackboardSlate(dark: true).ignoresSafeArea()
     }
 
     // MARK: Layout

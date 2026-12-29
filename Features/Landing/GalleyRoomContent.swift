@@ -72,8 +72,8 @@ struct GalleyRoomContent: RoomContent {
 
     /// Each door's own keystone hint (sheet 284); the pass's own line only when a ticket has a next page.
     static let doorCaptions = [
-        "pantry": "Tickets on the rail are what you can cook",
-        "recipes": "A ticket prints for each one you can make",
+        "pantry": "Open a place to see what is in it",
+        "recipes": "Open one to see what it needs",
         "groceries": "Swipe right on a thing when it is in the bag",
     ]
 

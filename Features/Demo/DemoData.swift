@@ -99,7 +99,10 @@ enum DemoData {
     /// Sample data (Settings › Review): the same lived-in day as the demo, plus spends, notes, recipes and groceries,
     /// in US words and dollars. Only ever called on `SampleData`'s in-memory store, never his.
     static func prepareSample(_ model: AppModel) {
-        seedLibrary(model)
+        // The starter plan is already here with its six routines, so the sample trains on those: the demo's own plan
+        // would show each workout twice.
+        let life = SampleLife(model: model, now: AppClock.now)
+        life.seedTraining()
         seedToday(model)
         for (title, minutes) in [("Pay the utility bill", 10.0), ("Take out the trash", 5.0),
                                  ("Call the apartment office about the dishwasher", 15.0)]
@@ -116,9 +119,16 @@ enum DemoData {
             _ = try? model.engine.perform(LogSpend(amount: amount, typed: typed, currency: "USD", note: note,
                                                    spentAt: now.addingTimeInterval(-daysAgo * 86400)), by: .system)
         }
-        SampleLife(model: model, now: now).seed()
-        for body in SampleText.notes {
-            _ = try? model.engine.perform(CreateNote(body: body), by: .system)
+        life.seed()
+        // Written across the last few days, so the Log does not show every note at one time. Newest last.
+        for (body, hours) in zip(SampleText.notes, [70.0, 26, 3, 0.2]) {
+            let written = try? model.engine.perform(CreateNote(body: body), by: .system)
+            let title = body.prefix { $0 != "\n" }
+            let note = written.flatMap { _ in
+                NoteList(store: model.store, classes: model.classes).recent(limit: 20)
+                    .first { $0.title == String(title) }
+            }
+            note?.updatedAt = AppClock.now.addingTimeInterval(-hours * 3600)
         }
         seedKitchen(model)
         model.store.save()
@@ -145,6 +155,19 @@ enum DemoData {
                 try? model.store.set("startsAt", to: .date(start), on: task)
                 try? model.store.set("length", to: .duration(45 * 60), on: task)
                 try? model.store.setLinks("about", on: task, to: [recipe])
+            }
+        }
+        // Tonight's tacos: most of it is in, two things ran out, so the recipe has something to say.
+        if let tacos = recipes.last {
+            let book = RecipeBook(store: model.store, classes: model.classes)
+            for line in book.lines(of: tacos) where !line.isStaple {
+                guard let ingredient = line.ingredient else { continue }
+                _ = if ["avocado", "lime"].contains(line.line.name.lowercased()) {
+                    try? model.engine.perform(SetIngredientStock(item: ingredient.id, level: .out, time: now),
+                                              by: .system)
+                } else {
+                    try? model.engine.perform(GotIngredient(item: ingredient.id, time: now), by: .system)
+                }
             }
         }
         _ = try? model.engine.perform(AddGroceries(lines: SampleText.groceries), by: .system)
@@ -352,6 +375,7 @@ enum DemoData {
         let push = model.objects(of: .plan).first { $0.id != StarterContent.planID && $0.title == "Push Pull Legs" }
             .flatMap { store.linkedObjects("routines", of: $0).first }
             ?? model.objects(of: .routine).first { $0.title == "Push Day A" }
+            ?? store.object(id: SystemCatalog.stableID("starter.routine.pushA"))
         let workout = store.create(workoutClass, title: push?.title ?? "Push Day A")
         // Today's workout stays inside his day: from 03:10 to 04:00 "in 50 minutes" would land past 04:00, on
         // tomorrow, and Home would have no workout tonight (tonightWorkout() was nil 03:00 to 04:00).

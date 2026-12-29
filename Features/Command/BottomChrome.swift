@@ -10,6 +10,8 @@ struct BottomChrome: View {
     var onSoulDoubleTap: () -> Void = {}
     /// On a room's landing she wears the room's colour (sheet 283); nil keeps her own palette.
     var room: AppID?
+    /// What she says when she opens here (the Deck's line about today); nil asks what is on his mind.
+    var opening: String?
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -21,10 +23,14 @@ struct BottomChrome: View {
     /// The open set-count ask, drawn beside the soul until he taps an answer or says something new.
     @State private var setAsk: TessSetCountAsk?
     private let voice = Tessera.TessVoice.shared
+    /// Her touch box on the screen, which her words stand beside.
+    @State private var soulFrame = CGRect.zero
+    @State private var askOwner = UUID()
     @State private var breathe = false
     @State private var opens = 0
     @State private var reply: String?
-    @State private var replyCount = 0
+    @State private var replyLeaving: Task<Void, Never>?
+    @State private var replyLeavesAt = ContinuousClock.now
     /// The capture the reply on show reported (still wet or dried), the only one its UNDO may take back.
     @State private var replyCapture: UUID?
     /// The writing field's one-line height, and how far it has grown above that: "Asking Claude." rides on top.
@@ -36,7 +42,7 @@ struct BottomChrome: View {
     @State private var dryTask: Task<Void, Never>?
     @State private var isBusy = false
 
-    enum Layer { case modes, write, speak }
+    enum Layer { case modes, write, speak, talk }
 
     /// Tess's ears, and what she heard while it dries.
     @State private var listener = SpeechListener()
@@ -58,6 +64,15 @@ struct BottomChrome: View {
     static let rowHeight: CGFloat = 48
     /// The soul's centre sits this far above the bottom of the chrome; the mode column starts above it.
     static let soulLift: CGFloat = 54
+    /// Her touch box beside the line: a short line is centered on it.
+    nonisolated static let soulHeight: CGFloat = 64
+    /// What a short line keeps free for her, from the chrome's own edge.
+    static let besideHer: CGFloat = soulHeight + Theme.Spacing.m
+
+    /// An open ask needs the room under it. The hold hint is short and stays for days, so nothing makes way for it.
+    private var isAsking: Bool {
+        setAsk != nil || liftAsk != nil
+    }
 
     private var holdHintWords: String {
         model.session != nil ? "Hold me to tell me a set" : "Hold me to talk"
@@ -119,6 +134,10 @@ struct BottomChrome: View {
             } else {
                 focused = false
                 layer = .modes
+                // Closing her surface ends a talk that was showing in it.
+                if model.roomTalk.isInLayer {
+                    model.closeRoomTalk()
+                }
                 if !isBusy {
                     model.soul.handle(.closed)
                 }
@@ -127,6 +146,16 @@ struct BottomChrome: View {
         // An ask beside her owns the page while it waits (tess-motion.md §8, §15).
         .onChange(of: setAsk != nil || liftAsk != nil) { _, waiting in
             model.soul.handle(waiting ? .askWaiting : .askAnswered)
+        }
+        // Sheet 407: in its own room, holding her speaks to the room, and its title listens.
+        .onChange(of: listener.heard) { _, words in model.roomTalk.hear(words) }
+        .onChange(of: listener.level) { _, level in model.roomTalk.hear(level: level) }
+        .onChange(of: model.roomTalk.invites) { listenAgain() }
+        .onChange(of: model.roomTalk.phase) { old, new in
+            if old == .listening, new == .rest, listener.state != .idle {
+                holdListening = false
+                listener.stop(send: false)
+            }
         }
         // A set ask belongs to the workout: it goes when the workout ends (QA C3).
         .onChange(of: model.session == nil) { _, ended in
@@ -171,8 +200,14 @@ struct BottomChrome: View {
     // One line per capture: Tess's reply wins; there are no generic fallbacks. UNDO stays while there's a capture.
 
     private var resting: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.m) {
-            if !model.isCommandExpanded, line != nil || canUndo || setAsk != nil || liftAsk != nil || holdHint == 1 {
+        // She stands on her own in the corner and every line is laid out from her, so no words can ever move her.
+        ZStack(alignment: .bottomTrailing) {
+            if !model.isCommandExpanded, !isAsking, let line {
+                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, dismiss: letGo,
+                          rolls: lineRolls)
+                    .transition(FootTurn.words(reduceMotion: reduceMotion))
+            }
+            if !model.isCommandExpanded, isAsking || (line == nil && holdHint == 1) {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let liftAsk {
                         // "Bench 80 × 8 for Monday?" with LOG · NOT NOW as label words.
@@ -186,7 +221,7 @@ struct BottomChrome: View {
                             Button("Not now") { answerLift(.notNow) }
                         }
                         .buttonStyle(.labelWord)
-                    } else if setAsk == nil, line == nil, !canUndo, holdHint == 1, !typeSize.isAccessibilitySize {
+                    } else if setAsk == nil, !typeSize.isAccessibilitySize {
                         // At accessibility sizes the hint would sit over the page; it stays the soul's spoken hint.
                         Text(holdHintWords)
                             .font(Theme.voice)
@@ -211,52 +246,57 @@ struct BottomChrome: View {
                         .font(Theme.voice)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    } else if let line {
-                        // One line sits right by the soul; a line that wraps sets left-aligned from the gutter
-                        // (Design S2 on #273).
-                        ViewThatFits(in: .horizontal) {
-                            Text(line).lineLimit(1)
-                            Text(line)
-                                .multilineTextAlignment(.leading)
-                                .lineLimit(3)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .font(Theme.voice)
-                        .foregroundStyle(Theme.Colors.tess)
-                        .contentTransition(.opacity)
-                    }
-                    if canUndo {
-                        Button("Undo") { undo() }
-                            .buttonStyle(InkLabelWordStyle.undo)
-                            .undoDries(id: slot?.text ?? "")
                     }
                 }
                 .padding(.vertical, Theme.Spacing.xs)
+                .frame(minHeight: Self.soulHeight)
+                .onGeometryChange(for: CGRect?.self) { [isAsking] in
+                    isAsking ? $0.frame(in: .global) : nil
+                } action: {
+                    voice.foot.say($0, movesActionWord: true, by: askOwner)
+                }
+                .onDisappear { voice.foot.say(nil, movesActionWord: false, by: askOwner) }
                 .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
-                .transition(.offset(x: 12).combined(with: .opacity))
+                .padding(.trailing, Self.besideHer)
+                .transition(FootTurn.ask(reduceMotion: reduceMotion))
             }
             if !model.isCommandExpanded, line == nil, !canUndo, setAsk == nil, liftAsk == nil, holdHint != 1 {
-                // The corner Tess says whether Claude is behind her (the key's presence only).
-                Text(TessLayerModel.statusLine(keyPresent: model.claudeKeyPresent))
-                    .font(Theme.voice(size: 12))
-                    .foregroundStyle(Theme.Colors.inkSecondary)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("tess.claudeStatus")
+                Group {
+                    if let word = model.roomTalk.followWord {
+                        RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
+                    } else {
+                        // The corner Tess says whether Claude is behind her (the key's presence only).
+                        Text(TessLayerModel.statusLine(keyPresent: model.claudeKeyPresent))
+                            .font(Theme.voice(size: 12))
+                            .foregroundStyle(Theme.Colors.inkSecondary)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("tess.claudeStatus")
+                    }
+                }
+                .frame(minHeight: Self.soulHeight)
+                .padding(.trailing, Self.besideHer)
+                // A room's name flies down from her layer at once; anything else waits until her words are gone.
+                .transition(FootTurn.status(
+                    waits: model.roomTalk.followWord == nil || model.roomTalk.layerFrame == nil,
+                    reduceMotion: reduceMotion
+                ))
             }
             soulKey
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { soulFrame = $0 }
         }
         .padding(.leading, Theme.Spacing.gutter)
         .padding(.trailing, 13)
         .padding(.bottom, 2)
         .tesseraAnimation(value: line)
         .tesseraAnimation(value: canUndo)
+        .tesseraAnimation(value: model.roomTalk.followWord)
     }
 
     /// The soul at 0.72, breathing 1 ↔ 1.08 over 3.2 s; tap opens, hold opens, double tap goes Home.
     private var soulKey: some View {
         TessSoul(mode: model.tessMode, hostScale: 0.72, eyes: model.tessHasEyes, gaze: model.soul.gaze,
                  pageAccents: room.map { [$0] } ?? [],
-                 director: room.map { SoulRoomTint.director($0) } ?? CoreSoulDirector(),
+                 director: room.map { SoulRoomDirector(room: $0) as any SoulDirecting } ?? CoreSoulDirector(),
                  wake: model.soul.wake, stroke: model.soul.stroke, strokeBlink: model.soul.strokeBlink,
                  smileStart: model.soul.smileStart,
                  beat: model.soul.beat, wear: model.soul.wear(at:)) { model.soul.placeDock($0) }
@@ -268,7 +308,7 @@ struct BottomChrome: View {
             .brightness(model.soul.isBright ? 0.08 : 0)
             .tesseraAnimation(.easeOut(duration: model.soul.isBright ? 0.25 : 0.6), value: model.soul.isBright)
             .frame(width: 46, height: 40)
-            .frame(width: 64, height: 64)
+            .frame(width: Self.soulHeight, height: Self.soulHeight)
             .contentShape(Rectangle())
             .opacity(model.isCommandExpanded ? 0 : 1)
             // Feedback on touch-down, so the double-tap wait never reads as lag.
@@ -324,7 +364,7 @@ struct BottomChrome: View {
 
     /// One question, on the mode layer only (calm-capture.md): never a command list.
     private var question: String {
-        model.session != nil ? "Tell me a set" : "What’s on your mind?"
+        model.session != nil ? "Tell me a set" : opening ?? "What’s on your mind?"
     }
 
     /// At most one fast path, the likeliest for right now. "Today" is gone: a double tap on the soul goes home.
@@ -351,6 +391,7 @@ struct BottomChrome: View {
                     Text(question)
                         .font(Theme.voice)
                         .foregroundStyle(Theme.Colors.tess)
+                        .multilineTextAlignment(.trailing)
                     if let fastPath {
                         Button(fastPath.0, action: fastPath.1)
                             .buttonStyle(.labelWord)
@@ -370,6 +411,13 @@ struct BottomChrome: View {
             }
             if layer == .speak {
                 speaking
+                    .transition(.opacity)
+            }
+            if layer == .talk, model.roomTalk.isInLayer {
+                RoomAnswer(talk: model.roomTalk, showsQuestion: true, stop: { model.stopRoomTalk() },
+                           again: { model.askRoomAgain() })
+                    .padding(.horizontal, Theme.Spacing.gutter)
+                    .padding(.bottom, Theme.Spacing.xl)
                     .transition(.opacity)
             }
             ForEach(Array(Self.modes.enumerated()), id: \.offset) { index, mode in
@@ -484,7 +532,11 @@ struct BottomChrome: View {
         let lowered = text.lowercased()
         return lowered.contains("best") || lowered.contains(/\bprs?\b/) || SecretWords.mentions(text)
     }
+}
 
+// MARK: - Sending what he said, to Tess or to a room (sheet 407)
+
+extension BottomChrome {
     /// The same grammar path as before: questions about records are answered here; everything else is a capture
     /// through Tess's engine (grammar first, the on-device model when Apple Intelligence is available).
     private func commit(_ text: String) async {
@@ -498,7 +550,14 @@ struct BottomChrome: View {
         // goes
         // to Tess, who answers it through the Door; the old catch-all filed it as a task, which is why she seemed
         // silent.
-        let isQuestion = Self.answersOnThePhone(text)
+        // What he says to a room is that room's to answer, his best lift included; a secret word still stays here.
+        let site = SecretWords.mentions(text) ? nil : model.roomSite(for: text)
+        if let site {
+            showTalk(site)
+        } else {
+            model.closeRoomTalk()
+        }
+        let isQuestion = site == nil && Self.answersOnThePhone(text)
         let answer = isQuestion ? CommandInterpreter(model: model).run(text) : await model.ask(text)
         // A doubtful set count waits for a tap on one of its two answers (Core's set guard).
         let asked = isQuestion ? nil : model.pendingSetAsk
@@ -509,11 +568,17 @@ struct BottomChrome: View {
         // words stay in the Ask for the retry, and Tess's line says why. A question answered here never keeps them.
         model.commandDraft = AskCopy.keepsDraft(isQuestion ? false : model.lastKeepsWords) ? model.commandDraft : ""
         withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
-            model.isCommandExpanded = false
+            // A room answering away from its own page stays up until he closes it.
+            if !model.roomTalk.isInLayer {
+                model.isCommandExpanded = false
+            }
             // At rest the soul is small: `.done` would multiply its dabs into mud, so it brightens instead.
             model.soul.handle(.committed)
         }
         isBusy = false
+        if site != nil, answer.isEmpty || model.roomTalk.answered {
+            return
+        }
         if let asked {
             withTesseraAnimation(reduceMotion: reduceMotion) { setAsk = asked }
         } else if let lift {
@@ -521,6 +586,30 @@ struct BottomChrome: View {
         } else if !answer.isEmpty { // Empty: the room he is in took it and answers there.
             say(answer, capture: isQuestion ? nil : model.pendingCapture?.id)
         }
+    }
+
+    /// What he said is on its way to a room: in the room her surface goes at once, for its own title answers; anywhere
+    /// else the answer comes up in her surface.
+    private func showTalk(_ site: RoomTalk.Site) {
+        ghost = nil
+        voiceGhost = nil
+        drying = 0
+        focused = false
+        model.commandDraft = ""
+        withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
+            if site == .layer {
+                model.isCommandExpanded = true
+                layer = .talk
+            } else {
+                model.isCommandExpanded = false
+            }
+        }
+    }
+
+    /// The room said "I'm here" to someone who spoke to it: it hears him now, with no finger down.
+    private func listenAgain() {
+        guard listener.state == .idle, !model.isCommandExpanded, !isBusy else { return }
+        speak(hold: true, byItself: true)
     }
 }
 
@@ -674,9 +763,15 @@ extension BottomChrome {
     }
 
     /// Tap Speak, or hold the soul: ask once, then listen at once.
-    private func speak(hold: Bool) {
+    /// Held in a room that can be talked to, its title does the listening; `byItself` ends on a pause, not a release.
+    private func speak(hold: Bool, byItself: Bool = false) {
         refusal = nil
         voiceGhost = nil
+        if hold, let room = model.expertHere() {
+            model.closeRoomTalk()
+            model.roomTalk.isStill = reduceMotion
+            model.roomTalk.listen(in: room.title)
+        }
         if !hold {
             withTesseraAnimation(reduceMotion: reduceMotion) { layer = .speak }
         }
@@ -690,8 +785,9 @@ extension BottomChrome {
             }
         #endif
         Task { @MainActor in
-            if let refused = await listener.start(hold: hold) {
+            if let refused = await listener.start(hold: hold && !byItself) {
                 holdListening = false
+                model.roomTalk.close()
                 if hold {
                     // From a hold the line shows beside the soul; the layer doesn't open. She goes back to rest
                     // first: the line's 4 s never settles her while she's listening.
@@ -715,7 +811,9 @@ extension BottomChrome {
 
     private func finishListening(_ heard: String?, hold: Bool) {
         holdListening = false
+        let toRoom = model.roomTalk.phase == .listening
         guard let heard else {
+            model.roomTalk.close()
             // Nothing came in the first 5 s (a cancel says nothing at all).
             if listener.endedInSilence {
                 close()
@@ -727,6 +825,7 @@ extension BottomChrome {
             return
         }
         if SpokenPhrase.isUndo(heard) {
+            model.roomTalk.close()
             close()
             if canUndo {
                 undo()
@@ -739,6 +838,12 @@ extension BottomChrome {
         // at seven.") (QA S3).
         let tidy = SpokenPhrase.clean(heard)
         let clean = model.session != nil ? TessSpoken.numbers(tidy) : tidy
+        // Said to the room's own title: his words are already on the page, so nothing dries. They go.
+        if toRoom {
+            model.soul.handle(.heard)
+            dryTask = Task { @MainActor in await commit(clean) }
+            return
+        }
         if !model.isCommandExpanded {
             withTesseraAnimation(reduceMotion: reduceMotion) { model.isCommandExpanded = true }
         }
@@ -813,12 +918,41 @@ extension BottomChrome {
         withTesseraAnimation(reduceMotion: reduceMotion) { reply = text }
         // Her side of the line (back to rest after 4 s) is the router's timer.
         model.soul.handle(.lineShown)
-        replyCount += 1
-        let shown = replyCount
-        Task { @MainActor in
-            try? await Task.sleep(for: TessVoice.hold(undo: canUndo, holds: .seconds(4)))
-            guard replyCount == shown else { return }
+        replyLeaves(at: .now + TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text, undo: canUndo)))
+    }
+
+    private func replyLeaves(at end: ContinuousClock.Instant) {
+        replyLeavesAt = end
+        replyLeaving?.cancel()
+        replyLeaving = Task { @MainActor in
+            try? await Task.sleep(until: end, clock: .continuous)
+            guard !Task.isCancelled else { return }
             withTesseraAnimation(reduceMotion: reduceMotion) { reply = nil }
+        }
+    }
+
+    /// He touched a longer answer: it goes, and the room's action word is back.
+    private func letGo() {
+        if model.launchNote != nil {
+            TesseraSchema.clearLaunchNote()
+        }
+        withTesseraAnimation(reduceMotion: reduceMotion) {
+            reply = nil
+            voice.clear()
+            model.launchNote = nil
+        }
+    }
+
+    /// A long line he is rolling stays, and its time starts again when he stops.
+    private func lineRolls(_ isRolling: Bool) {
+        guard reply != nil else {
+            voice.rolls(isRolling)
+            return
+        }
+        if isRolling {
+            replyLeaving?.cancel()
+        } else {
+            replyLeaves(at: max(replyLeavesAt, .now + TessVoice.stays))
         }
     }
 
@@ -838,12 +972,13 @@ extension BottomChrome {
             }
             note.takeBack?()
             model.touch()
-            withTesseraAnimation(reduceMotion: reduceMotion) { voice.clear() }
             // UNDO says what it took back, thing first: "Tacos, taken back." (K36.2, Product 10:55). A take-back
             // closure speaks its own line.
+            // The new line takes the old one's place; clearing first left both on screen for a moment.
             if note.undo != nil, note.takeBack == nil {
-                let line = UndoCopy.takenBack(after: note.text)
-                Task { @MainActor in voice.say(line) }
+                voice.say(UndoCopy.takenBack(after: note.text))
+            } else if voice.note?.id == note.id {
+                withTesseraAnimation(reduceMotion: reduceMotion) { voice.clear() }
             }
         case .capture(.discard):
             // Still wet: the ghost goes and nothing is written.
@@ -855,54 +990,5 @@ extension BottomChrome {
             say(UndoCopy.takenBack(after: shown.text))
         }
         undos += 1
-    }
-}
-
-/// What UNDO says once it has taken something back.
-enum UndoCopy {
-    /// The receipt's thing, then "taken back": "Tacos, 7 added." → "Tacos, taken back."; "Private item, on
-    /// Groceries." → "Private item, taken back.". A line with no thing first reads "Taken back."
-    static func takenBack(after receipt: String) -> String {
-        guard let comma = receipt.range(of: ", ") else { return "Taken back" }
-        let thing = receipt[..<comma.lowerBound].trimmingCharacters(in: .whitespaces)
-        return thing.isEmpty ? "Taken back" : "\(thing), taken back"
-    }
-}
-
-/// The Ask slot's rule for a capture's UNDO (Kitchen hunt 26; QA on #995): it takes back only the capture its own reply
-/// reported, whether still wet (a ghost) or dried; never an earlier one.
-enum AskSlot {
-    enum CaptureUndo: Equatable {
-        /// Still a ghost: drop it, nothing written.
-        case discard
-        /// Dried: undo it through the op log.
-        case undo
-    }
-
-    static func captureUndo(reply: UUID?, pending: UUID?, last: UUID?) -> CaptureUndo? {
-        guard let reply else { return nil }
-        if pending == reply {
-            return .discard
-        }
-        return last == reply ? .undo : nil
-    }
-}
-
-/// The Ask's own rules for a reply.
-enum AskCopy {
-    /// Whether the Ask keeps what he typed after this reply: only when the engine flagged the capture
-    /// (`TessCapture.keepsWords`), never by matching Tess's words.
-    static func keepsDraft(_ keepsWords: Bool) -> Bool {
-        keepsWords
-    }
-}
-
-/// The paper over the page while Tess is open: 50% for the modes and Speak, 94% under the Write field.
-enum CommandVeil {
-    static let recede = 0.5
-    static let writing = 0.94
-
-    static func paperOpacity(writing isWriting: Bool) -> Double {
-        isWriting ? writing : recede
     }
 }
