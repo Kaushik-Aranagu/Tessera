@@ -137,6 +137,7 @@ struct BridgeField: View {
 struct BridgeTess: View {
     @Bindable var stage: BridgeStage
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if stage.layerOn, HomeMosaic.appsListIsOn {
@@ -157,6 +158,23 @@ struct BridgeTess: View {
                         // Its words have left by the time it goes.
                         .transition(.identity)
                 }
+                // The room's name stays while the words around it leave, then goes to its place beside her: one word
+                // all
+                // the way.
+                if stage.tessLeaving, !reduceMotion, model.roomTalk.isInLayer, let word = model.roomTalk.willFollow,
+                   let place = model.roomTalk.layerFrame
+                {
+                    GeometryReader { proxy in
+                        let origin = proxy.frame(in: .global).origin
+                        RoomVoice(word: word, phase: model.roomTalk.phase, talk: model.roomTalk, size: 30,
+                                  color: RoomTalk.color(word))
+                            .offset(x: place.minX - origin.x, y: place.minY - origin.y)
+                    }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.identity)
+                }
                 // The room he was talking to rests beside her while the next thing he says still goes to it.
                 if !stage.tessOpen, let word = model.roomTalk.followWord {
                     RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
@@ -164,6 +182,8 @@ struct BridgeTess: View {
                         .padding(.bottom, 24)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                         .ignoresSafeArea()
+                        // It brings itself in from where the name stood.
+                        .transition(.asymmetric(insertion: reduceMotion ? .opacity : .identity, removal: .opacity))
                 }
                 TessLayer(
                     thoughts: model.roomTalk.followWord != nil ? [] : TessThoughts.lines(

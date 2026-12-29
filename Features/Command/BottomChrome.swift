@@ -203,7 +203,8 @@ struct BottomChrome: View {
         // She stands on her own in the corner and every line is laid out from her, so no words can ever move her.
         ZStack(alignment: .bottomTrailing) {
             if !model.isCommandExpanded, !isAsking, let line {
-                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, dismiss: letGo,
+                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, isHers: reply != nil,
+                          dismiss: letGo,
                           rolls: lineRolls)
                     .transition(FootTurn.words(reduceMotion: reduceMotion))
             }

@@ -129,6 +129,30 @@ struct TessLineRoomTests {
         #expect(!FootWordsSpot.isReceipt("You have salmon and rice, so salmon bowls, about 25 minutes", undo: false))
     }
 
+    @Test func aLongReceiptLooksLikeAShortOneAndHerAnswerDoesNot() {
+        let line = "Deck, bench 82.5 kg next time, squat stays at 100 kg and rows go up to 70 kg"
+        #expect(FootWordsSpot.isLongReceipt(line, undo: true, isHers: false))
+        #expect(!FootWordsSpot.isLongReceipt(line, undo: true, isHers: true), "her own answer, with an Undo")
+        #expect(!FootWordsSpot.isLongReceipt(line, undo: false, isHers: false))
+    }
+
+    @Test func herLongLinesStand23ApartAndNeverMoreThan34() {
+        #expect(FootWordsSpot.space(natural: 20, wanted: 23) == 3)
+        #expect(FootWordsSpot.space(natural: 31, wanted: 38) == 3)
+        #expect(FootWordsSpot.space(natural: 36, wanted: 38) == 0, "never closer than the type asks for")
+    }
+
+    @Test func aWordStaysOnTheLineItCameOn() {
+        let flow = TessFlow(spacing: 5, lineSpacing: 0)
+        let words = [52.1, 61.7, 9.3, 88.9, 73.3, 40.7, 95.1, 30.3].map { CGSize(width: $0, height: 26) }
+        var last: [CGPoint] = []
+        for count in 1 ... words.count {
+            let now = flow.arrange(width: 354, sizes: Array(words.prefix(count))).origins
+            #expect(Array(now.dropLast()) == last, "a new word moves none of the ones before it")
+            last = now
+        }
+    }
+
     @Test func aRolledLineStaysWhileHeRollsIt() async throws {
         let voice = TessVoice()
         voice.say("A long line", holds: .milliseconds(40))

@@ -125,7 +125,12 @@ final class RoomTalk {
     /// The word that rests beside Tess while the next thing he says still goes to that room. In the room itself its
     /// title is that word already.
     var followWord: String? {
-        guard phase == .rest, let followed, followed.room == room, !Self.hearsItself(followed.room ?? ""),
+        phase == .rest ? willFollow : nil
+    }
+
+    /// The same word while its answer is still up: it comes to rest beside Tess once her layer closes.
+    var willFollow: String? {
+        guard let followed, followed.room == room, !Self.hearsItself(followed.room ?? ""),
               followed.title.lowercased() != room else { return nil }
         return followed.title
     }
