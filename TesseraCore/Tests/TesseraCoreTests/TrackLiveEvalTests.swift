@@ -208,7 +208,98 @@ struct TrackLiveEvalTests {
         var words: String?
         /// What the kind it made or added to is called and keeps, so a wrong wall can be traced to its word.
         var kind: String?
+        /// Every call the sentence took and how it ended, so "no answer" always says why.
+        var calls: [CallSeen]
         var costNano: Int64
+    }
+
+    /// One call to the model: what it was told first, what it sent, and how it ended.
+    struct CallSeen: Codable {
+        /// What the job said was wrong with the call before, on a second try.
+        var told: String?
+        var tools: [String] = []
+        var text = ""
+        /// "end_turn", "tool_use", "max_tokens" (cut off) and so on; nil when no whole reply came.
+        var stop: String?
+        /// Why it failed ("timeout", "offline", "busy"...), or the error that broke the reply off.
+        var failure: String?
+        var seconds = 0.0
+    }
+
+    @MainActor
+    final class Seen {
+        var calls: [CallSeen] = []
+
+        func note(_ call: CallSeen, at index: Int) {
+            if index < calls.count {
+                calls[index] = call
+            } else {
+                calls.append(call)
+            }
+        }
+    }
+
+    /// Passes every event through unchanged and writes down each call.
+    struct Watching: Brain {
+        let inner: any Brain
+        let seen: Seen
+
+        var id: BrainID {
+            inner.id
+        }
+
+        var isAvailable: Bool {
+            get async { await inner.isAvailable }
+        }
+
+        func stream(_ request: BrainRequest) -> AsyncThrowingStream<BrainEvent, Error> {
+            AsyncThrowingStream { continuation in
+                let work = Task { @MainActor in
+                    let start = Date.now
+                    var call = CallSeen()
+                    if request.messages.count > 1, let last = request.messages.last {
+                        call.told = last.content.compactMap { piece in
+                            switch piece {
+                            case let .text(text): text
+                            case let .toolResult(_, content, _): content
+                            default: nil
+                            }
+                        }.joined(separator: " | ")
+                    }
+                    // Written down as it goes: the job stops listening the moment a call fails.
+                    let index = seen.calls.count
+                    @MainActor func note() {
+                        call.seconds = Date.now.timeIntervalSince(start)
+                        seen.note(call, at: index)
+                    }
+                    note()
+                    do {
+                        for try await event in inner.stream(request) {
+                            switch event {
+                            case let .toolUse(_, name, input):
+                                call.tools.append("\(name) \(String(decoding: input, as: UTF8.self))")
+                            case let .text(piece): call.text += piece
+                            case let .done(_, stop): call.stop = stop
+                            case let .failed(outcome): call.failure = outcome.rawValue
+                            case .status, .assistant: break
+                            }
+                            note()
+                            continuation.yield(event)
+                        }
+                        continuation.finish()
+                    } catch {
+                        call.failure = String(describing: type(of: error))
+                        note()
+                        continuation.finish(throwing: error)
+                    }
+                }
+                continuation.onTermination = { _ in work.cancel() }
+            }
+        }
+
+        func warm(_: BrainRequest) async -> BrainWarm? {
+            nil
+        }
     }
 
     static func startEngine(empty: Bool = false) throws -> ActionEngine {
@@ -243,9 +334,10 @@ struct TrackLiveEvalTests {
             }
             let scripted = ScriptedBrain(model, rounds: [[answer, .done(BrainUsage(), stop: "end_turn")]])
             let before = spent()
-            let result = try await RoomJob.run(sentence: item.sentence, room: "Chart room",
-                                               brain: DoorBrain(door: door(scripted), name: "track-eval", ladder: [model]),
-                                               engine: engine)
+            let seen = Seen()
+            let brain = try Watching(inner: DoorBrain(door: door(scripted), name: "track-eval", ladder: [model]),
+                                     seen: seen)
+            let result = await RoomJob.run(sentence: item.sentence, room: "Chart room", brain: brain, engine: engine)
             let (got, words): (String, String?) = switch result {
             case .applied: ("room", nil)
             case .tracking: ("new", nil)
@@ -265,7 +357,7 @@ struct TrackLiveEvalTests {
                 "\(made.name): " + TrackedKind.details(of: made).map(\.name).joined(separator: ", ")
             }
             rows.append(Row(sentence: item.sentence, want: item.want, got: got, problem: item.check(result, engine),
-                            words: words, kind: kind, costNano: spent() - before))
+                            words: words, kind: kind, calls: seen.calls, costNano: spent() - before))
             try settle(spent())
         }
         return rows
@@ -276,7 +368,26 @@ struct TrackLiveEvalTests {
         #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 36)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
+            #expect(row.calls.count == 1 && row.calls.first?.stop == "end_turn" && row.calls.first?.failure == nil)
         }
+    }
+
+    @Test func theReportSaysWhyThereWasNoAnswer() async throws {
+        let engine = try Self.startEngine()
+        func why(_ rounds: [[BrainEvent]]) async -> [CallSeen] {
+            let seen = Seen()
+            let brain = Watching(inner: ScriptedBrain(.haiku, rounds: rounds), seen: seen)
+            _ = await RoomJob.run(sentence: "Note the size too", room: "Chart room", brain: brain, engine: engine)
+            return seen.calls
+        }
+        #expect(await why([[.failed(.timeout)]]).map(\.failure) == ["timeout"])
+        #expect(await why([[.done(BrainUsage(), stop: "max_tokens")]]).map(\.stop) == ["max_tokens"])
+        let wrong = try JSONSerialization.data(withJSONObject: ["kind": "Nothing he has", "thing": "", "values": []])
+        let twice = await why([
+            [.toolUse(id: "1", name: "logThing", input: wrong), .done(BrainUsage(), stop: "tool_use")],
+            [.done(BrainUsage(), stop: "end_turn")],
+        ])
+        #expect(twice.count == 2 && twice.first?.tools.count == 1 && twice.last?.told?.isEmpty == false)
     }
 
     @Test func liveEval() async throws {
