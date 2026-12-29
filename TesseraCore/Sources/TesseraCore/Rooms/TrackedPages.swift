@@ -312,7 +312,7 @@ public struct ChangeKeeps: EngineAction {
                 part.props["pick"] = .string(made.key)
             }
         }
-        guard !said.isEmpty else { throw TrackRefusal(line: "Say what to add, rename or take out") }
+        guard !said.isEmpty else { throw TrackRefusal(line: Self.emptyLine) }
         if turnsPrivate {
             try PrivateKinds.mark(classDef, in: &transaction)
         }
@@ -329,6 +329,9 @@ public struct ChangeKeeps: EngineAction {
         return Output(kind: classDef.id, roomName: room.title,
                       say: turnsPrivate ? "\(say), and \(classDef.name.lowercased()) is off Home now" : say)
     }
+
+    /// She asked for a change and named none.
+    public static let emptyLine = "Say what to add, rename or take out"
 
     /// The new name is held to the same words as a new field's.
     @MainActor

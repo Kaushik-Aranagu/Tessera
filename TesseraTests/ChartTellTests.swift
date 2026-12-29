@@ -198,6 +198,38 @@ struct ChartTellTests {
         #expect(rig.room.voiceFoot?.first?.verb == "Stop")
     }
 
+    @Test func twoThingsInOneSentenceAreOneGhostAndOneUndo() async throws {
+        let rig = Rig(Self.coffee)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        rig.room.tapGhost()
+        let kind = try #require(rig.app.engine.store.classDef(named: "Coffee"))
+        let had = rig.app.engine.store.objects(of: kind).count
+        let line = "Size added and Coffee added"
+        rig.room.listener = { _, _, _ in
+            let size = ChangeKeeps(kind: "Coffee", add: [TrackedField(name: "Size", kind: .text)])
+            let large = LogThing(kind: "Coffee", values: ["Cups": "1", "Size": "Large"])
+            guard let first = try? rig.app.engine.perform(size, by: .tess, pending: true),
+                  let second = try? rig.app.engine.perform(large, by: .tess, pending: true)
+            else { return TessLive.RoomAnswer(result: .noAnswer) }
+            return TessLive.RoomAnswer(result: .together([first.record, second.record], say: line, room: nil))
+        }
+        rig.room.tell("note the size too, and I just had a large")
+        await rig.room.told()
+        #expect(rig.room.pending != nil)
+        rig.room.tapGhost()
+        #expect(rig.lines.last == line && rig.room.nodes[.title] == [.title(id: "title", text: "Coffee")])
+        #expect(rig.app.engine.store.objects(of: kind).count == had + 1)
+        #expect(TrackedKind.details(of: kind).contains { $0.name == "Size" })
+        // The Undo's line may still be running back.
+        rig.undo?()
+        for _ in 0 ..< 100 where rig.app.engine.store.objects(of: kind).count != had {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(rig.app.engine.store.objects(of: kind).count == had)
+        #expect(!TrackedKind.details(of: kind).contains { $0.name == "Size" })
+    }
+
     // MARK: Typing it
 
     @Test func typingGoesOnlyWithGoAndAPutAwayKeyboardKeepsTheWords() async {

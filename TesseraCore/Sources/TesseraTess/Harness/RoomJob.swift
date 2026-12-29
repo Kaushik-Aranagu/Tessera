@@ -25,7 +25,7 @@ public enum RoomJob {
         /// What a kind of his keeps was changed.
         case keeping(OpRecord, ChangeKeeps.Output)
         /// Several things of different sorts from one sentence, each a change of its own; Undo takes them all back.
-        /// `say` names what wasn't done too, and `room` is the room to show.
+        /// `say` names what wasn't done too, and `room` is a new kind's room, to open.
         case together([OpRecord], say: String, room: String?)
         /// She answered in words and changed nothing.
         case said(String)
@@ -247,7 +247,8 @@ public enum RoomJob {
             }
             switch step {
             case let .done(result): return result
-            case let .retry(line, result):
+            case let .retry(reason, result):
+                let line = asked.isOneSort ? advice(reason, for: asked.changes, in: engine.store) : reason
                 last = result
                 if case let .refused(refusal, _) = result {
                     owed = (asked.count, refusal.line)
@@ -375,12 +376,30 @@ public enum RoomJob {
             for record in outcome.records.reversed() {
                 engine.undo(record)
             }
-            return .retry("Nothing was done yet, because: " + outcome.refused.joined(separator: ", ") + ". Send every call "
+            let why = outcome.refused.map { advice($0, for: sorted.changes, in: engine.store) }.joined(separator: ". ")
+            return .retry("Nothing was done yet, because: " + why + ". Send every call "
                 + "again with that put right. If one can't be, leave it out and call \(cantDo) for it", else: refused)
         }
         guard !outcome.records.isEmpty else { return .done(refused) }
         let say = outcome.line(cant: sorted.cant, limit: maxSaid)
         return .done(.together(outcome.records, say: say, room: outcome.roomName))
+    }
+
+    /// What she is told when a call doesn't fit: the line he would see, and what to send instead when the line alone
+    /// doesn't say. An empty change was once sent twice because "take out" never said where its name goes.
+    static func advice(_ line: String, for changes: [SaidTogether.Change], in store: ObjectStore) -> String {
+        if StartTracking.isNameTaken(line) {
+            return line + ". He doesn't keep this yet, so call startTracking again with a kind named in his words that says "
+                + "which one it is, like Index card where Index is taken"
+        }
+        guard line == ChangeKeeps.emptyLine else { return line }
+        let kinds = changes.compactMap { change -> String? in
+            guard case let .keep(action) = change, let classDef = TrackedKind.named(action.kind, in: store) else { return nil }
+            return "\(classDef.name) keeps " + TrackedKind.details(of: classDef).map { "\"\($0.name)\"" }
+                .joined(separator: ", ")
+        }
+        return "That call was empty: add, out, back and rename held nothing. " + kinds.joined(separator: ". ")
+            + ". To stop keeping one, put its name from that list in out. To keep a new one, put it in add"
     }
 
     /// The calls of one answer, sorted out: what to do, what she says she can't, and what couldn't be read.

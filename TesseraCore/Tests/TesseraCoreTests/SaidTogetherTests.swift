@@ -37,7 +37,7 @@ extension TrackingJobTests {
             Issue.record("\(result)")
             return
         }
-        #expect(say == "Size added and Coffee added" && room == "Coffee" && brain.requestsSeen.count == 1)
+        #expect(say == "Size added and Coffee added" && room == nil && brain.requestsSeen.count == 1)
         #expect(records.count == 2 && records.allSatisfy { $0.state == .pending })
         let size = try #require(TrackedKind.field("Size", of: coffee))
         let made = try #require(store.objects(of: coffee).first)
@@ -110,7 +110,7 @@ extension TrackingJobTests {
         let (result, _) = await run("Track my coffee, and my rent of 2400", [[
             use("1", "startTracking", start("Coffee", "Cups")), use("2", "startTracking", start("Rent", "Amount")),
         ]])
-        guard case let .together(records, _, _) = result, records.count == 2 else {
+        guard case let .together(records, _, room) = result, records.count == 2, room == "Coffee" else {
             Issue.record("\(result)")
             return
         }
@@ -142,6 +142,46 @@ extension TrackingJobTests {
         out.refused = [String(repeating: "words ", count: 30)]
         let line = out.line(limit: 80)
         #expect(line.count <= 80 && line.contains("not the rest"))
+    }
+
+    @Test func aNameTheAppUsesInsideIsNeverCalledKept() async throws {
+        for (name, better) in [("Book", "Lent book"), ("Index", "Index card"), ("Place", "Picnic place"),
+                               ("List", "Guest list"), ("Move", "Dance move"), ("Agent", "Travel agent")]
+        {
+            #expect(store.classDef(named: name) != nil, "\(name) is one of the app's own")
+            let (result, brain) = await run("Keep track of these", [[use("1", "startTracking", start(name, "Count"))],
+                                                                    [use("2", "startTracking", start(better, "Count"))]])
+            guard case .tracking = result else {
+                Issue.record("\(name): \(result)")
+                continue
+            }
+            #expect(store.classDef(named: better) != nil)
+            let told = String(describing: brain.requestsSeen.last?.messages.last)
+            #expect(told.contains("more exact") && told.contains("Index card"), "\(told)")
+            // Said twice, he hears about the name, never that the app keeps it.
+            let same = [use("3", "startTracking", start(name, "Count"))]
+            let (refused, _) = await run("Keep track of these", [same, same])
+            guard case let .refused(refusal, _) = refused else {
+                Issue.record("\(name): \(refused)")
+                continue
+            }
+            #expect(StartTracking.isNameTaken(refusal.line) && refusal.line.count <= RoomJob.maxSaid)
+            #expect(!refusal.line.contains("keep"))
+        }
+    }
+
+    @Test func anEmptyChangeIsToldWhereTheNameGoes() async throws {
+        _ = try keepCoffee()
+        let empty = #"{"kind":"Coffee","add":[],"out":[],"back":[],"rename":[]}"#
+        let out = #"{"kind":"Coffee","add":[],"out":["Kind"],"back":[],"rename":[]}"#
+        let (result, brain) = await run("Stop asking what kind", [[use("1", "changeKeeps", empty)],
+                                                                  [use("2", "changeKeeps", out)]])
+        guard case .keeping = result else {
+            Issue.record("\(result)")
+            return
+        }
+        let told = String(describing: brain.requestsSeen.last?.messages.last)
+        #expect(told.contains("Kind") && told.contains("in out"), "\(told)")
     }
 
     @Test func aClaimNeedsNoAlready() {

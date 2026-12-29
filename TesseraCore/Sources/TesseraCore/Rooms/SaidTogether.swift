@@ -34,7 +34,7 @@ public enum SaidTogether {
         public var logged: [LogThing.Output] = []
         /// Why each of the rest wasn't.
         public var refused: [String] = []
-        /// The last room it changed or made, for the screen.
+        /// The room of the first kind it made, which opens; nil leaves him where he is.
         public var roomName: String?
     }
 
@@ -98,13 +98,12 @@ public enum SaidTogether {
             let done = try engine.perform(action, by: .tess, pending: pending)
             out.records.append(done.record)
             out.says.append(done.output.say)
-            out.roomName = done.output.roomName
+            out.roomName = out.roomName ?? done.output.roomName
         case var .keep(action):
             action.sentence = sentence
             let done = try engine.perform(action, by: .tess, pending: pending)
             out.records.append(done.record)
             out.says.append(done.output.say)
-            out.roomName = done.output.roomName
         case var .log(action):
             // Never kept, only read: a new choice has to be a word of his.
             action.sentence = heard
@@ -127,7 +126,6 @@ public enum SaidTogether {
                 }
                 out.records.append(record)
                 out.says.append(output.say)
-                out.roomName = patch.room
             }
         }
     }
