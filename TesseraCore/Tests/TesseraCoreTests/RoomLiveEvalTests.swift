@@ -263,7 +263,7 @@ struct RoomLiveEvalTests {
                 row.refusal = refusal.line
                 row.queued = refusal.queue
                 row.offerMatched = refusal.offer.map { RoomEvalCorpus.matches($0, item) } ?? false
-            case .noAnswer, .said, .tracking, .logged, .keeping:
+            case .noAnswer, .said, .tracking, .logged, .keeping, .together:
                 break
             }
             rows.append(row)

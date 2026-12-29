@@ -15,6 +15,8 @@ enum TrackEvalCorpus {
         var check: (RoomJob.Result, ActionEngine) -> String? = { _, _ in nil }
         /// The call a scripted brain answers with in the dry run; nil answers in words.
         var golden: (name: String, input: [String: Any])?
+        /// The calls that come with it, for a sentence that asks for more than one thing.
+        var others: [(name: String, input: [String: Any])] = []
         /// He keeps nothing yet. The rest are said by someone who already keeps coffee and plants, where asking to start
         /// either one again is rightly answered with "already here".
         var isFirst = false
@@ -122,6 +124,23 @@ enum TrackEvalCorpus {
         return thinking.first(where: line.contains).map { "her thinking shows: \($0)" }
     }
 
+    private static func logs(_ kind: String, thing: String = "", _ values: [String: String])
+        -> (name: String, input: [String: Any])
+    {
+        ("logThing", ["kind": kind, "thing": thing, "values": values.sorted { $0.key < $1.key }
+                .map { ["field": $0.key, "value": $0.value] }])
+    }
+
+    private static func both(_ sentence: String, _ calls: [(name: String, input: [String: Any])],
+                             _ check: @escaping (ActionEngine, String) -> String?) -> Case
+    {
+        Case(sentence: sentence, want: "both", check: { result, engine in
+            guard case let .together(_, say, _) = result else { return "only one thing was done, or none" }
+            if say.count > RoomJob.maxSaid { return "it is cut off" }
+            return check(engine, say)
+        }, golden: calls[0], others: Array(calls.dropFirst()))
+    }
+
     static let cases: [Case] = [
         new("Track my coffee, how many cups and what kind", "Coffee", .entries,
             [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text], isFirst: true),
@@ -143,6 +162,41 @@ enum TrackEvalCorpus {
             [field("Came up", .bool)], needs: [.bool]),
         new("Keep track of passports and library cards, when each one expires", "Card", .things,
             [field("Expires", .date)], needs: [.date]),
+
+        new("Keep track of the tools my neighbors borrow and who has what", "Borrowed tool", .things,
+            [field("Who", .text)], needs: [.text]),
+        new("Every time I practice Spanish, note how long", "Spanish practice", .entries,
+            [field("Minutes", .number, unit: "min", reads: .total)], needs: [.number]),
+        new("Shows I've started, and whether I finished them", "Show", .things, [field("Finished", .bool)],
+            needs: [.bool]),
+        new("Track what I pay the piano teacher", "Piano lesson", .entries,
+            [field("Paid", .number, unit: "dollars", reads: .total)], needs: [.number], isPrivate: true),
+
+        both("Note the size of each coffee too, and I just had a large filter", [
+            ("changeKeeps", ["kind": "Coffee", "add": [field("Size", .text)], "out": [], "back": [], "rename": []]),
+            logs("Coffee", ["Size": "Large", "Cups": "1", "Kind": "Filter"]),
+        ]) { engine, _ in
+            guard let coffee = engine.store.classDef(named: "Coffee"), let size = TrackedKind.field("Size", of: coffee) else {
+                return "there is no size"
+            }
+            return engine.store.objects(of: coffee).contains { engine.store.value(size.key, of: $0) != nil }
+                ? nil : "the large one isn't there with its size"
+        },
+        both("I had an espresso, and start keeping track of my umbrellas and where I left them", [
+            logs("Coffee", ["Cups": "1", "Kind": "Espresso"]),
+            ("startTracking", ["kind": "Umbrella", "title": "Umbrellas", "shape": "things",
+                               "fields": [field("Where", .text)], "first": [], "glyph": "", "color": ""]),
+        ]) { engine, _ in
+            guard let coffee = engine.store.classDef(named: "Coffee"), !engine.store.objects(of: coffee).isEmpty else {
+                return "the espresso is missing"
+            }
+            return engine.store.allClasses().contains { $0.name.lowercased().contains("umbrella") } ? nil : "no umbrellas"
+        },
+        both("Watered the fern, and remind me to do the orchid at six", [
+            logs("Plant", thing: "Fern", ["Last watered": "today"]), ("cantDo", ["part": "remind you at six"]),
+        ]) { _, say in
+            say.localizedCaseInsensitiveContains("can't") || say.contains("not the rest") ? nil : "he isn't told: \(say)"
+        },
 
         new("Track my rent payments", "Rent payment", .entries, [field("Amount", .number, unit: "dollars", reads: .total)],
             needs: [.number], isPrivate: true),
@@ -178,6 +232,11 @@ enum TrackEvalCorpus {
              shows: ["where"], hides: ["kind"]),
         keep("Can you rename cups to mugs?", "Coffee", rename: [["field": "Cups", "name": "Mugs"]], shows: ["mugs"],
              hides: ["cups"]),
+        keep("Add a rating to each coffee", "Coffee", add: [field("Rating", .number)], shows: ["rating"]),
+        keep("On my plants, note the pot size and stop keeping the water every", "Plant", add: [field("Pot size", .text)],
+             out: ["Water every"], shows: ["pot"], hides: ["water every"]),
+        said("Save my grandmother's soup recipe", "Recipes go in the Galley", names: ["Galley"]),
+        said("Does my orchid need water today?", "I can't see that from here, open Plants to check"),
         said("What can you keep track of?", "I can keep anything you name, like books you lend"),
         said("How do I take something out?", "Say what to leave out, like stop asking what kind of coffee"),
         said("What do you know about my plants?", "You have a fern and an orchid"),
@@ -208,7 +267,98 @@ struct TrackLiveEvalTests {
         var words: String?
         /// What the kind it made or added to is called and keeps, so a wrong wall can be traced to its word.
         var kind: String?
+        /// Every call the sentence took and how it ended, so "no answer" always says why.
+        var calls: [CallSeen]
         var costNano: Int64
+    }
+
+    /// One call to the model: what it was told first, what it sent, and how it ended.
+    struct CallSeen: Codable {
+        /// What the job said was wrong with the call before, on a second try.
+        var told: String?
+        var tools: [String] = []
+        var text = ""
+        /// "end_turn", "tool_use", "max_tokens" (cut off) and so on; nil when no whole reply came.
+        var stop: String?
+        /// Why it failed ("timeout", "offline", "busy"...), or the error that broke the reply off.
+        var failure: String?
+        var seconds = 0.0
+    }
+
+    @MainActor
+    final class Seen {
+        var calls: [CallSeen] = []
+
+        func note(_ call: CallSeen, at index: Int) {
+            if index < calls.count {
+                calls[index] = call
+            } else {
+                calls.append(call)
+            }
+        }
+    }
+
+    /// Passes every event through unchanged and writes down each call.
+    struct Watching: Brain {
+        let inner: any Brain
+        let seen: Seen
+
+        var id: BrainID {
+            inner.id
+        }
+
+        var isAvailable: Bool {
+            get async { await inner.isAvailable }
+        }
+
+        func stream(_ request: BrainRequest) -> AsyncThrowingStream<BrainEvent, Error> {
+            AsyncThrowingStream { continuation in
+                let work = Task { @MainActor in
+                    let start = Date.now
+                    var call = CallSeen()
+                    if request.messages.count > 1, let last = request.messages.last {
+                        call.told = last.content.compactMap { piece in
+                            switch piece {
+                            case let .text(text): text
+                            case let .toolResult(_, content, _): content
+                            default: nil
+                            }
+                        }.joined(separator: " | ")
+                    }
+                    // Written down as it goes: the job stops listening the moment a call fails.
+                    let index = seen.calls.count
+                    @MainActor func note() {
+                        call.seconds = Date.now.timeIntervalSince(start)
+                        seen.note(call, at: index)
+                    }
+                    note()
+                    do {
+                        for try await event in inner.stream(request) {
+                            switch event {
+                            case let .toolUse(_, name, input):
+                                call.tools.append("\(name) \(String(decoding: input, as: UTF8.self))")
+                            case let .text(piece): call.text += piece
+                            case let .done(_, stop): call.stop = stop
+                            case let .failed(outcome): call.failure = outcome.rawValue
+                            case .status, .assistant: break
+                            }
+                            note()
+                            continuation.yield(event)
+                        }
+                        continuation.finish()
+                    } catch {
+                        call.failure = String(describing: type(of: error))
+                        note()
+                        continuation.finish(throwing: error)
+                    }
+                }
+                continuation.onTermination = { _ in work.cancel() }
+            }
+        }
+
+        func warm(_: BrainRequest) async -> BrainWarm? {
+            nil
+        }
     }
 
     static func startEngine(empty: Bool = false) throws -> ActionEngine {
@@ -241,16 +391,22 @@ struct TrackLiveEvalTests {
             } else {
                 .text(item.words)
             }
-            let scripted = ScriptedBrain(model, rounds: [[answer, .done(BrainUsage(), stop: "end_turn")]])
+            let more = try item.others.enumerated().map { index, other in
+                try BrainEvent.toolUse(id: "golden\(index)", name: other.name,
+                                       input: JSONSerialization.data(withJSONObject: other.input))
+            }
+            let scripted = ScriptedBrain(model, rounds: [[answer] + more + [.done(BrainUsage(), stop: "end_turn")]])
             let before = spent()
-            let result = try await RoomJob.run(sentence: item.sentence, room: "Chart room",
-                                               brain: DoorBrain(door: door(scripted), name: "track-eval", ladder: [model]),
-                                               engine: engine)
+            let seen = Seen()
+            let brain = try Watching(inner: DoorBrain(door: door(scripted), name: "track-eval", ladder: [model]),
+                                     seen: seen)
+            let result = await RoomJob.run(sentence: item.sentence, room: "Chart room", brain: brain, engine: engine)
             let (got, words): (String, String?) = switch result {
             case .applied: ("room", nil)
             case .tracking: ("new", nil)
             case .logged: ("log", nil)
             case let .keeping(_, output): ("keep", output.say)
+            case let .together(_, say, _): ("both", say)
             case let .said(text): ("said", text)
             case let .refused(refusal, _): ("refused", refusal.line)
             case .noAnswer: ("noAnswer", nil)
@@ -265,7 +421,7 @@ struct TrackLiveEvalTests {
                 "\(made.name): " + TrackedKind.details(of: made).map(\.name).joined(separator: ", ")
             }
             rows.append(Row(sentence: item.sentence, want: item.want, got: got, problem: item.check(result, engine),
-                            words: words, kind: kind, costNano: spent() - before))
+                            words: words, kind: kind, calls: seen.calls, costNano: spent() - before))
             try settle(spent())
         }
         return rows
@@ -273,10 +429,43 @@ struct TrackLiveEvalTests {
 
     @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
         let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
-        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 36)
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 47)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
+            #expect(row.calls.count == 1 && row.calls.first?.stop == "end_turn" && row.calls.first?.failure == nil)
         }
+    }
+
+    @Test func theSameSentenceIsSentAsTheSameBytes() throws {
+        // Claude compiles the tools once and reads a cached start again only when they come back unchanged: a
+        // dictionary written in another order is a new schema, and he waits for it each time he speaks.
+        func sent() throws -> Data {
+            let ask = try RoomJob.request(sentence: "Had a latte", room: "Chart room", engine: Self.startEngine(),
+                                          now: Date(timeIntervalSince1970: 1_790_000_000))
+            return try ClaudeBrain.body(for: ask, model: .haiku, stream: true)
+        }
+        let first = try sent()
+        for _ in 0 ..< 8 {
+            #expect(try sent() == first)
+        }
+    }
+
+    @Test func theReportSaysWhyThereWasNoAnswer() async throws {
+        let engine = try Self.startEngine()
+        func why(_ rounds: [[BrainEvent]]) async -> [CallSeen] {
+            let seen = Seen()
+            let brain = Watching(inner: ScriptedBrain(.haiku, rounds: rounds), seen: seen)
+            _ = await RoomJob.run(sentence: "Note the size too", room: "Chart room", brain: brain, engine: engine)
+            return seen.calls
+        }
+        #expect(await why([[.failed(.timeout)]]).map(\.failure) == ["timeout"])
+        #expect(await why([[.done(BrainUsage(), stop: "max_tokens")]]).map(\.stop) == ["max_tokens"])
+        let wrong = try JSONSerialization.data(withJSONObject: ["kind": "Nothing he has", "thing": "", "values": []])
+        let twice = await why([
+            [.toolUse(id: "1", name: "logThing", input: wrong), .done(BrainUsage(), stop: "tool_use")],
+            [.done(BrainUsage(), stop: "end_turn")],
+        ])
+        #expect(twice.count == 2 && twice.first?.tools.count == 1 && twice.last?.told?.isEmpty == false)
     }
 
     @Test func liveEval() async throws {

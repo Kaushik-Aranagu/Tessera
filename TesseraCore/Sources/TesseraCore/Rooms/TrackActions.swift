@@ -88,7 +88,8 @@ public struct StartTracking: EngineAction {
         let roomTitle = try shownTitle.isEmpty ? name : Self.name(shownTitle)
         if let taken = store.allClasses().first(where: { TrackedKind.singular($0.name) == TrackedKind.singular(name) }) {
             throw TrackRefusal(line: TrackedKind.isHis(taken) ? "\(taken.name) is already here, so add to it instead"
-                : "Tessera already keeps \(roomTitle.lowercased())")
+                : Self.kept.contains { $0.systemKey == taken.systemKey } ? "Tessera already keeps \(roomTitle.lowercased())"
+                : Self.nameTaken(taken.name))
         }
         let (checked, left) = try Self.checked(fields, shape: shape)
         guard first.count <= Self.maxFirst else {
@@ -135,6 +136,21 @@ public struct StartTracking: EngineAction {
             add(field.word, key == lead ? "keystone" : "widget")
         }
         return out.sorted { $0.index < $1.index }.map(\.word)
+    }
+
+    /// The app's own kinds he sees and adds to in a room of theirs: for these alone "already keeps" is so.
+    private static let kept: [SystemCatalog.Key] = [.recipe, .ingredient, .task, .note, .routine, .workout, .exercise,
+                                                    .spend, .bill]
+
+    /// Many names the app uses inside are plain words (Index, Place, Move). One being taken says nothing about what he
+    /// keeps, so the line never says it is kept.
+    nonisolated static func nameTaken(_ name: String) -> String {
+        "The name \(name) is taken by something else here, it needs a more exact one"
+    }
+
+    /// Whether a refusal is about the name only, so another name is all it takes.
+    public nonisolated static func isNameTaken(_ line: String) -> Bool {
+        line.hasSuffix("is taken by something else here, it needs a more exact one")
     }
 
     static let maxFirst = 20
@@ -271,7 +287,7 @@ public struct LogThing: EngineAction {
         public let kind: UUID
         public let isNew: Bool
         /// "Fern, updated", for the room he is in; a new choice is named too ("Coffee, added, and Latte is new").
-        public let say: String
+        public var say: String
     }
 
     public static let descriptor = ActionDescriptor(

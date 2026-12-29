@@ -262,7 +262,7 @@ public final class ClaudeHomeDone {
                   // lands as C1 and keeps the rules line.
                   "tool_choice": ["type": "auto"],
                   "messages": [["role": "user", "content": facts]],
-              ] as [String: Any]) else { throw ClaudeTessModel.Failure.other }
+              ] as [String: Any], options: [.sortedKeys]) else { throw ClaudeTessModel.Failure.other }
         http.httpBody = body
         let data: Data
         let response: URLResponse

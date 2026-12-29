@@ -337,7 +337,7 @@ public struct ClaudeTessModel: TessModel {
               let body = try? JSONSerialization.data(withJSONObject: [
                   "model": Self.model, "max_tokens": Self.maxTokens, "system": system, "tools": tools,
                   "tool_choice": ["type": "auto"], "messages": messages,
-              ] as [String: Any]) else { throw Failure.other }
+              ] as [String: Any], options: [.sortedKeys]) else { throw Failure.other }
         http.httpBody = body
         let data: Data
         let response: URLResponse

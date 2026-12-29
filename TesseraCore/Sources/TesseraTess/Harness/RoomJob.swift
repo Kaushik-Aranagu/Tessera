@@ -24,6 +24,9 @@ public enum RoomJob {
         case logged([OpRecord], [LogThing.Output])
         /// What a kind of his keeps was changed.
         case keeping(OpRecord, ChangeKeeps.Output)
+        /// Several things of different sorts from one sentence, each a change of its own; Undo takes them all back.
+        /// `say` names what wasn't done too, and `room` is a new kind's room, to open.
+        case together([OpRecord], say: String, room: String?)
         /// She answered in words and changed nothing.
         case said(String)
         /// Tess's words, an offer when the rules allow a nearest thing, or a part queued for the next install.
@@ -33,29 +36,40 @@ public enum RoomJob {
     }
 
     static let instructions = """
-    You are Tess, and he is talking to you in this app. He makes what matters to him real by saying it, one sentence at a time. First decide which one thing he means:
-    - Something new to keep track of, that none of his kinds under Classes keeps: call startTracking once. Note only \
-    what he said, or what the thing is no use without: two to four fields, never more than he would fill in. Something \
-    he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
-    date field named Last and what was done (Last watered). Put anything he already told you in first.
+    You are Tess, and he is talking to you in this app. He makes what matters to him real by saying it, one sentence \
+    at a time. Decide what he asks for. It is one of these, or more than one in the same sentence: then make every call \
+    in this one answer, and for a part that none of them can do call cantDo beside them. Never leave a part out silently.
+    - Something new to keep track of, that none of his kinds under Classes keeps: call startTracking, once for each. Every detail \
+    he names gets its own field, of the kind that holds it: whether something was done or happened is a bool, how much, \
+    how many or how long a number, a day a date. Then add only what the thing is no use without: anything paid or \
+    bought needs its amount. Keep to two to four fields unless he names more. Something he does or has again and again \
+    is entries; something that stays and changes is things, and what he does to it is a date field named Last and what \
+    was done (Last watered). Put anything he already told you in first.
     - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
     One he had or did is one: "another glass" is 1 of whatever that kind counts, so give that number too. \
     For a choice, give the one that is what he said, a slip of spelling included. When none is, give his own word and it \
     is added: never the nearest one, and never a word he didn't say.
     - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
-    call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
+    call cups mugs): call changeKeeps, once for each kind, with all he asked for in that one call: what comes in under add and what \
+    goes under out. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.
     - A question, or something you can't tell: call nothing and answer him as yourself, "I" for you and "you" for him, \
     in one sentence of at most \(maxSaid) characters with no full stop. He sees only that sentence, so it is the answer \
     itself: never what kind of message his was, what you are about to do or what you leave unchanged. If he asks how \
-    to do something here, give him words he can say to you.
-    Never make a kind for workouts, recipes, groceries, tasks, notes or routines: the app has a room for each, so say \
-    which one (workouts in the Deck, recipes and groceries in the Galley, tasks on the Bridge, notes in the Log, \
-    routines in the Watch). That goes for one he just did too, unless a kind he already has keeps it. Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name \
-    them plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with \
-    exactly this and nothing else: \(StartTracking.secretLine)
-    For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the kit and \
-    the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
+    to do something here, give him words he can say to you. Use his words, never ones like field, class or kind.
+    Say only what you can see here. Of his things you see the names and nothing they hold, so never say what one holds, \
+    is due or shows. You can't send reminders or do anything later by yourself, so say so when he asks for that.
+    Six sorts of thing have a room of their own in the app, and only those: gym workouts (the Deck), \
+    recipes and groceries (the Galley), tasks (the Bridge), plain notes (the Log) and daily routines (the Watch). \
+    For one of these, make nothing and name its room, unless a kind he already has keeps it. Everything else is his to \
+    keep, a hobby, a skill he works on or something he shares with people included, so make it even when a room sounds \
+    close. Nothing is kept unless it is one of those six or stands under Classes: never tell him that something is \
+    already kept when it isn't there.
+    Money, body and health things (rent, headaches, what he weighs) are his to keep like anything else: name them \
+    plainly, as he did, so the app can keep them private. For passwords, codes or other secrets, answer with exactly \
+    this and nothing else: \(StartTracking.secretLine)
+    For patchRoom, think in plain words about which places and parts it touches and what the kit allows. Use only the \
+    kit and the look traits listed; name a part by its id; a colour is a role, never a hex. If the kit has no such part, still \
     call patchRoom with the part he named so it can be queued. Lines have no full stop at the end. Never write money.
     Every add gives the part a short id of your own (title, row, doors); set, remove and move name an id the room \
     already has, never a placeholder. Leave fields you do not use as empty strings and index as -1. say is a short \
@@ -134,7 +148,7 @@ public enum RoomJob {
         }
         return BrainRequest(system: [TextBlock(instructions)],
                             messages: [BrainMessage(.user, text: context.joined(separator: "\n\n"))],
-                            tools: specs, toolChoice: .auto, maxTokens: 4096, effort: .low,
+                            tools: specs + [cantDoSpec].compactMap(\.self), toolChoice: .auto, maxTokens: 4096, effort: .low,
                             thinking: true, deadline: .seconds(45))
     }
 
@@ -158,7 +172,7 @@ public enum RoomJob {
         do {
             for try await event in brain.stream(request) {
                 switch event {
-                case let .toolUse(id, name, input) where toolNames.contains(name):
+                case let .toolUse(id, name, input) where toolNames.contains(name) || name == cantDo:
                     answer.calls.append(Call(id: id, name: name, input: input))
                 case let .text(text): answer.text += text
                 case let .assistant(blocks): answer.raw = blocks
@@ -193,33 +207,52 @@ public enum RoomJob {
         var request = request(sentence: sentence, room: room, picked: picked, lastTouched: lastTouched, engine: engine,
                               now: now, calendar: calendar)
         var last = Result.noAnswer
+        // What the first answer asked for, when it was sent back, and why.
+        var owed: (count: Int, line: String)?
         for round in 0 ..< 2 {
             let answer = await ask(brain, request)
             // He stopped it while she was thinking: nothing is written, whatever came back.
             guard !Task.isCancelled else { return .noAnswer }
-            guard let first = answer.calls.first else {
-                let text = ShownLine.unstopped(answer.text, between: ", ")
+            let text = ShownLine.unstopped(answer.text, between: ", ")
+            guard !answer.calls.isEmpty else {
                 // Too long would be cut off part way through, so she says it once more, shorter.
-                if round == 0, text.count > maxSaid, !answer.raw.isEmpty {
-                    last = .said(text)
+                let isFalse = claimsWhatIsNotKept(text, in: engine.store)
+                if round == 0, isFalse || text.count > maxSaid, !answer.raw.isEmpty {
+                    last = isFalse ? .noAnswer : .said(text)
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
-                    request.messages.append(BrainMessage(.user, text: "That is too long to show. Say only the answer, in at most "
-                            + "\(maxSaid) characters"))
+                    request.messages.append(BrainMessage(.user, text: isFalse ? notKept : tooLong))
                     continue
                 }
-                return text.isEmpty ? last : .said(text)
+                return text.isEmpty || isFalse ? last : .said(text)
             }
-            let step: Step = switch first.name {
-            case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
-            case "logThing": log(answer.calls.filter { $0.name == first.name }, sentence: sentence, engine: engine,
-                                 pending: pending)
-            case "changeKeeps": keep(first, sentence: sentence, engine: engine, pending: pending)
-            default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
+            var asked = sorted(answer.calls, sentence: sentence, room: room)
+            // Sent back, she may leave out the one that didn't fit: he is told that too.
+            if let owed, asked.count < owed.count, asked.cant.isEmpty {
+                asked.unread.append(owed.line)
+            }
+            let step: Step
+            if asked.changes.isEmpty, asked.unread.isEmpty, !asked.cant.isEmpty {
+                // Nothing to do beside it, so her words are the answer.
+                let line = !text.isEmpty && text.count <= maxSaid && !claimsWhatIsNotKept(text, in: engine.store) ? text
+                    : "I can't \(asked.cant[0])"
+                step = .done(.said(line))
+            } else if asked.isOneSort {
+                step = single(asked.changes, sentence: sentence, room: room, picked: picked, engine: engine,
+                              pending: pending)
+            } else if asked.count == 1, let line = asked.unread.first {
+                step = attempt { throw TessToolError(line) }
+            } else {
+                step = together(asked, sentence: sentence, picked: picked, engine: engine, pending: pending,
+                                isLast: round > 0)
             }
             switch step {
             case let .done(result): return result
-            case let .retry(line, result):
+            case let .retry(reason, result):
+                let line = asked.isOneSort ? advice(reason, for: asked.changes, in: engine.store) : reason
                 last = result
+                if case let .refused(refusal, _) = result {
+                    owed = (asked.count, refusal.line)
+                }
                 request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
                 // Every call needs its answer, the ones that were not run too.
                 request.messages.append(BrainMessage(.user, answer.calls.map {
@@ -230,12 +263,23 @@ public enum RoomJob {
         return last
     }
 
-    private static func change(_ call: Call, sentence: String, room: String, picked: String?, engine: ActionEngine,
+    /// One sort of thing: the change with its own words, screen and retry.
+    private static func single(_ changes: [SaidTogether.Change], sentence: String, room: String, picked: String?,
+                               engine: ActionEngine, pending: Bool) -> Step
+    {
+        switch changes[0] {
+        case let .start(action): start(action, engine: engine, pending: pending)
+        case let .keep(action): keep(action, engine: engine, pending: pending)
+        case .log:
+            log(changes.compactMap { if case let .log(action) = $0 { action } else { nil } }, engine: engine,
+                pending: pending)
+        case let .room(patch): change(patch, sentence: sentence, picked: picked, engine: engine, pending: pending)
+        }
+    }
+
+    private static func change(_ patch: RoomPatch, sentence: String, picked: String?, engine: ActionEngine,
                                pending: Bool) -> Step
     {
-        guard var patch = patch(from: call.input) else { return .done(.noAnswer) }
-        // The room he is in, whatever she called it: a slip in the name must never start another room.
-        patch.room = room
         guard let outcome = try? RoomPatcher.apply(patch, sentence: sentence, picked: picked, engine: engine,
                                                    pending: pending) else { return .done(.noAnswer) }
         switch outcome {
@@ -247,20 +291,162 @@ public enum RoomJob {
         }
     }
 
-    private static func start(_ call: Call, sentence: String, engine: ActionEngine,
-                              pending: Bool) -> Step
-    {
+    private static func start(_ action: StartTracking, engine: ActionEngine, pending: Bool) -> Step {
         attempt {
-            let action = try TessTools.startTrackingAction(arguments(call), sentence: sentence)
             try RoomPatcher.settle(engine)
             let made = try engine.perform(action, by: .tess, pending: pending)
             return .tracking(made.record, made.output)
         }
     }
 
-    private static func keep(_ call: Call, sentence: String, engine: ActionEngine, pending: Bool) -> Step {
+    static let tooLong = "That is too long to show. Say only the answer, in at most \(maxSaid) characters"
+    static let notKept = "That isn't so: nothing under Classes keeps it, and you named no room that does. If he wants to "
+        + "keep it, call startTracking. If not, answer without saying it is kept"
+
+    /// "The app keeps your books" when nothing here does. He would believe it and lose what he wanted kept, so it is
+    /// checked, never shown: a line that says something is kept must name a kind he has or one of the app's rooms. What
+    /// she could keep, or doesn't, claims nothing.
+    static func claimsWhatIsNotKept(_ text: String, in store: ObjectStore) -> Bool {
+        func words(_ text: String) -> [String] {
+            text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        }
+        let said = words(text)
+        let isClaim: Bool
+        if said.contains("already") {
+            isClaim = !Set(said).isDisjoint(with: ["keep", "keeps", "kept", "keeping", "track", "tracks", "tracked",
+                                                   "tracking", "have", "has"])
+        } else {
+            let claims = !Set(said).isDisjoint(with: ["keeps", "kept", "tracks", "tracked"])
+                || zip(said, said.dropFirst()).contains { ["i", "we", "you"].contains($0) && ["keep", "track"].contains($1) }
+            let open: Set<String> = ["can", "could", "will", "would", "if", "once", "when", "not", "nothing", "never", "yet",
+                                     "don", "doesn", "isn", "aren", "anything", "whatever", "what", "everything", "private"]
+            isClaim = claims && open.isDisjoint(with: said)
+        }
+        guard isClaim else { return false }
+        let rooms = ["Deck", "Galley", "Bridge", "Log", "Watch", "Purse", "Lookout"]
+        let names = Set(said.map(TrackedKind.singular))
+        return !rooms.contains { text.contains("the \($0)") || text.contains("The \($0)") }
+            && !TrackedKind.all(in: store).contains { Set(words($0.name).map(TrackedKind.singular)).isSubset(of: names) }
+    }
+
+    /// The part of a sentence none of the other calls can do. Only this job knows it, so it isn't one of Tess's tools.
+    static let cantDo = "cantDo"
+    private static var cantDoSpec: ToolSpec? {
+        let input = TessSchema.object([
+            ("part", .string("What you can't do, as words after I can't, to him: remind you at four")),
+        ])
+        return (try? JSONSerialization.data(withJSONObject: input.json)).map {
+            ToolSpec(name: cantDo, description: "Tell him one part of his sentence can't be done here, next to the calls "
+                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: true)
+        }
+    }
+
+    /// What a call asks for, or the line that says why it can't be read.
+    private static func change(from call: Call, sentence: String, room: String) throws -> SaidTogether.Change {
+        switch call.name {
+        case "startTracking": return try .start(TessTools.startTrackingAction(arguments(call), sentence: sentence))
+        case "changeKeeps": return try .keep(TessTools.changeKeepsAction(arguments(call), sentence: sentence))
+        case "logThing": return try .log(TessTools.logThingAction(arguments(call), sentence: sentence))
+        default:
+            guard var patch = patch(from: call.input) else { throw TessToolError("I couldn't work out that room change") }
+            // The room he is in, whatever she called it: a slip in the name must never start another room.
+            patch.room = room
+            return .room(patch)
+        }
+    }
+
+    /// More than one sort of thing in one sentence: all of them, under one Undo. The first time, one that doesn't fit
+    /// sends all of them back; the second time the rest are done, and the line says which one wasn't and why.
+    private static func together(_ sorted: Sorted, sentence: String, picked: String?, engine: ActionEngine,
+                                 pending: Bool, isLast: Bool) -> Step
+    {
+        let logs = sorted.changes.count { if case .log = $0 { true } else { false } }
+        guard logs <= maxLogged else {
+            let line = "That's more than \(maxLogged) at once"
+            return .done(.refused(RoomRefusal(line: line, receipt: "Nothing changed"), queued: nil))
+        }
+        // A secret is never sent back to be left out: he is told.
+        let canRetry = !isLast && !sorted.unread.contains(StartTracking.secretLine)
+        guard var outcome = try? SaidTogether.run(sorted.changes, sentence: sentence, picked: picked, engine: engine,
+                                                  pending: pending) else { return .done(.noAnswer) }
+        outcome.refused += sorted.unread
+        let line = outcome.refused.first ?? sorted.cant.first.map { "I can't \($0)" } ?? "Nothing changed"
+        let refused = Result.refused(RoomRefusal(line: line, receipt: "Nothing changed"), queued: nil)
+        if canRetry, !outcome.refused.isEmpty, !outcome.refused.contains(StartTracking.secretLine) {
+            for record in outcome.records.reversed() {
+                engine.undo(record)
+            }
+            let why = outcome.refused.map { advice($0, for: sorted.changes, in: engine.store) }.joined(separator: ". ")
+            return .retry("Nothing was done yet, because: " + why + ". Send every call "
+                + "again with that put right. If one can't be, leave it out and call \(cantDo) for it", else: refused)
+        }
+        guard !outcome.records.isEmpty else { return .done(refused) }
+        let say = outcome.line(cant: sorted.cant, limit: maxSaid)
+        return .done(.together(outcome.records, say: say, room: outcome.roomName))
+    }
+
+    /// What she is told when a call doesn't fit: the line he would see, and what to send instead when the line alone
+    /// doesn't say. An empty change was once sent twice because "take out" never said where its name goes.
+    static func advice(_ line: String, for changes: [SaidTogether.Change], in store: ObjectStore) -> String {
+        if StartTracking.isNameTaken(line) {
+            return line + ". He doesn't keep this yet, so call startTracking again with a kind named in his words that says "
+                + "which one it is, like Index card where Index is taken"
+        }
+        guard line == ChangeKeeps.emptyLine else { return line }
+        let kinds = changes.compactMap { change -> String? in
+            guard case let .keep(action) = change, let classDef = TrackedKind.named(action.kind, in: store) else { return nil }
+            return "\(classDef.name) keeps " + TrackedKind.details(of: classDef).map { "\"\($0.name)\"" }
+                .joined(separator: ", ")
+        }
+        return "That call was empty: add, out, back and rename held nothing. " + kinds.joined(separator: ". ")
+            + ". To stop keeping one, put its name from that list in out. To keep a new one, put it in add"
+    }
+
+    /// The calls of one answer, sorted out: what to do, what she says she can't, and what couldn't be read.
+    private struct Sorted {
+        var changes: [SaidTogether.Change] = []
+        var cant: [String] = []
+        var unread: [String] = []
+
+        /// How many things he asked for.
+        var count: Int {
+            changes.count + cant.count + unread.count
+        }
+
+        /// One sort only goes its own way, with its own words.
+        var isOneSort: Bool {
+            guard cant.isEmpty, unread.isEmpty, let first = changes.first else { return false }
+            if case .log = first {
+                return changes.allSatisfy { if case .log = $0 { true } else { false } }
+            }
+            return changes.count == 1
+        }
+    }
+
+    private static func sorted(_ calls: [Call], sentence: String, room: String) -> Sorted {
+        var out = Sorted()
+        for call in calls {
+            if call.name == cantDo {
+                let part = ((try? arguments(call))?["part"] as? String ?? "")
+                    .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+                out.cant.append(part.isEmpty ? "do all of that" : part)
+                continue
+            }
+            do {
+                try out.changes.append(change(from: call, sentence: sentence, room: room))
+            } catch let error as TessToolError {
+                out.unread.append(error.description)
+            } catch {
+                out.unread.append("I couldn't do that one")
+            }
+        }
+        out.changes = SaidTogether.tidy(out.changes)
+        return out
+    }
+
+    /// All she asked to change about one kind is one change, however many calls it came in (`SaidTogether.tidy`).
+    private static func keep(_ action: ChangeKeeps, engine: ActionEngine, pending: Bool) -> Step {
         attempt {
-            let action = try TessTools.changeKeepsAction(arguments(call), sentence: sentence)
             try RoomPatcher.settle(engine)
             let done = try engine.perform(action, by: .tess, pending: pending)
             return .keeping(done.record, done.output)
@@ -268,10 +454,9 @@ public enum RoomJob {
     }
 
     /// All of a sentence's entries or none: one that doesn't fit takes back the ones before it.
-    private static func log(_ calls: [Call], sentence: String, engine: ActionEngine, pending: Bool) -> Step {
+    private static func log(_ actions: [LogThing], engine: ActionEngine, pending: Bool) -> Step {
         attempt {
-            guard calls.count <= maxLogged else { throw TessToolError("That's more than \(maxLogged) at once") }
-            let actions = try calls.map { try TessTools.logThingAction(arguments($0), sentence: sentence) }
+            guard actions.count <= maxLogged else { throw TessToolError("That's more than \(maxLogged) at once") }
             try RoomPatcher.settle(engine)
             var records: [OpRecord] = []
             var outputs: [LogThing.Output] = []

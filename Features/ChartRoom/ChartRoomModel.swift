@@ -1161,6 +1161,10 @@ final class ChartRoomModel {
             // What it keeps changed: a new detail, or one taken out or back.
             stage(ChartPatch(room: before.name, say: output.say, ops: [], heard: sentence),
                   records: [record], before: before, after: storedDocument() ?? before)
+        case let .together(records, say, room):
+            // Two things from one sentence: one ghost, one line, one Undo. A new kind's room opens, as it does alone.
+            stage(ChartPatch(room: room ?? before.name, say: say, ops: [], heard: sentence),
+                  records: records, before: before, after: storedDocument(room) ?? before)
         case let .said(line):
             note = RoomNote(line: PartText.shown(line), button: nil, patch: nil)
         case let .refused(refusal, queued):
