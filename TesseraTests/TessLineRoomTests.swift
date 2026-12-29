@@ -77,6 +77,19 @@ struct TessLineRoomTests {
         #expect(ShellTiming.footArrival(PlaceStyle(move: .enter, context: .state)) == nil, "nothing to wait for")
     }
 
+    /// Every way from one page of a room to another, there and back: the foot goes through the same wait.
+    @Test(arguments: DeckPageOverlapTests.doors) func theFootWaitsOnEveryPageThereAndBack(door: String) {
+        let content = DeckRoomContent(facts: DeckRoomContentTests.facts())
+        let landing = content.screen(for: .landing("deck"), state: RoomState())
+        let page = content.screen(for: .door("deck", door), state: RoomState())
+        let other = content.screen(for: .door("deck", door == "bests" ? "plan" : "bests"), state: RoomState())
+        for (old, new) in [(landing, page), (page, landing), (page, other), (other, page)] {
+            let style = ShellPlan(from: old, to: new).style(.actionWord)
+            // The same foot on both pages swaps its words inside the action word, one after the other.
+            #expect(style.move == .untouched || ShellTiming.footArrival(style) == ShellTiming.footArrive)
+        }
+    }
+
     @Test func anOldViewLeavingKeepsWhatTheNewOneSaid() {
         let places = FootPlaces()
         let old = UUID(), new = UUID()

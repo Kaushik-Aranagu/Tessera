@@ -147,13 +147,15 @@ final class WatchRoomDriver: ShellRoomDriver {
     var draft = ""
     @ObservationIgnored private var plantingFrom: String?
     @ObservationIgnored var handOver = WatchHandOver.Moment(kind: .bird, at: Date())
+    /// The open door's rows stay put until he opens a door again.
+    @ObservationIgnored private var held: [String: [UUID]] = [:]
     @ObservationIgnored private var facts: WatchRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private var lastWidget = 0
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
         self.model = model
-        let facts = WatchRoomContent.Facts.load(model: model, scheme: scheme, selected: selected)
+        let facts = WatchRoomContent.Facts.load(model: model, scheme: scheme, selected: selected, held: held)
         self.facts = facts
         return WatchRoomContent(facts: facts)
     }
@@ -189,6 +191,11 @@ final class WatchRoomDriver: ShellRoomDriver {
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
+        if case .openDoor = intent {
+            held = [:]
+        } else if held.isEmpty, navigator.route.level > 0 {
+            held = facts?.rowOrder ?? [:]
+        }
         switch intent {
         case let .done(id):
             // Swipe right means Done: the tree is watered.

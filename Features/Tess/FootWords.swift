@@ -79,7 +79,7 @@ final class FootPlaces {
     }
 
     private var words: [Words] = []
-    private var verbs: [(owner: UUID, frame: CGRect)] = []
+    private var verbs: [(owner: UUID, frame: CGRect, color: Color)] = []
 
     /// Tess's words, nil when there are none: the room under them makes way (`TessLineRoom`).
     var line: CGRect? {
@@ -96,6 +96,11 @@ final class FootPlaces {
         verbs.last?.frame
     }
 
+    /// The room's color, as its action word wears it: "Undo" wears it too.
+    var color: Color? {
+        verbs.last?.color
+    }
+
     func say(_ frame: CGRect?, movesActionWord: Bool, by owner: UUID) {
         guard let frame else {
             words.removeAll { $0.owner == owner }
@@ -109,15 +114,15 @@ final class FootPlaces {
         }
     }
 
-    func act(_ frame: CGRect?, by owner: UUID) {
+    func act(_ frame: CGRect?, color: Color, by owner: UUID) {
         guard let frame else {
             verbs.removeAll { $0.owner == owner }
             return
         }
         if let index = verbs.firstIndex(where: { $0.owner == owner }) {
-            verbs[index].frame = frame
+            verbs[index] = (owner, frame, color)
         } else {
-            verbs.append((owner, frame))
+            verbs.append((owner, frame, color))
         }
     }
 }
@@ -171,10 +176,13 @@ struct FootWords: View {
             }
             if let undo {
                 Button("Undo", action: undo)
-                    .buttonStyle(InkLabelWordStyle.undo)
+                    .buttonStyle(InkLabelWordStyle(color: foot.color ?? Theme.Colors.liveInk, keepsColor: true,
+                                                   silent: true))
                     .accessibilityHint(isFolded ? text : "")
                     .undoDries(id: text)
                     .padding(.top, -FootWordsSpot.tuck)
+                    // Gone at once, so "taken back" is never drawn over a fading Undo.
+                    .transition(.identity)
             }
         }
         // Reads only once it is measured, so it never shows in a place it then leaves.
@@ -220,9 +228,11 @@ struct FootWords: View {
             }
         }
         .font(Theme.voice)
-        .foregroundStyle(Theme.Colors.tess)
+        // An Undo line is a receipt, so it is quiet and only "Undo" has color. An answer is in Tess's own.
+        .foregroundStyle(undo != nil && spot != .long ? Theme.Colors.inkSecondary : Theme.Colors.tess)
         // One sentence at a time: a cross-fade printed two over each other.
         .contentTransition(.identity)
+        .transition(.identity)
         .accessibilityLabel(text)
     }
 

@@ -90,8 +90,19 @@ enum WatchPages {
         }.map(\.element)
     }
 
-    static func page(_ door: String, items: [Item], now: Date, calendar: Calendar = .current) -> Door {
-        let members = ordered(members(of: door, in: items))
+    /// Rows stay where they were while the page is open (`held`); the new order shows when he opens it again.
+    static func holding(_ members: [Item], held: [UUID]) -> [Item] {
+        guard !held.isEmpty else { return members }
+        let place = Dictionary(held.enumerated().map { ($1, $0) }) { first, _ in first }
+        return members.enumerated().sorted { lhs, rhs in
+            (place[lhs.element.id] ?? held.count + lhs.offset) < (place[rhs.element.id] ?? held.count + rhs.offset)
+        }.map(\.element)
+    }
+
+    static func page(_ door: String, items: [Item], now: Date, held: [UUID] = [],
+                     calendar: Calendar = .current) -> Door
+    {
+        let members = holding(ordered(members(of: door, in: items)), held: held)
         return Door(line: line(door, members), rows: members.map { row($0, now: now, calendar: calendar) })
     }
 
@@ -136,8 +147,10 @@ enum WatchPages {
                     + (item.stage.isEmpty ? "" : ", a \(item.stage)")))
         }
         let numbers = [
-            ItemFact(number: item.length.map(String.init) ?? "—", unit: item.length == nil ? "" : "min",
-                     label: "today"),
+            // Once it is tended, today says so; before that, how long it usually takes.
+            item.done ? ItemFact(number: "done", label: "today")
+                : ItemFact(number: item.length.map(String.init) ?? "—", unit: item.length == nil ? "" : "min",
+                           label: "today"),
             ItemFact(number: "\(tended)", label: "this week"),
             ItemFact(number: item.minute.map { String(RoutinesLandingWords.clock($0).prefix { $0 != " " }) } ?? "—",
                      unit: item.minute.map { $0 >= 720 ? "pm" : "am" } ?? "", label: "usually"),

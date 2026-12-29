@@ -221,7 +221,32 @@ extension GalleyPages {
             rows.append(LevelRow(id: "sink", title: "Dishes", value: "\(sink.waiting)",
                                  sub: "\(sink.waiting) waiting\(since)"))
         }
+        // One dish alone says what it needs, so the page is not one line in the middle of nothing.
+        if rows.count == 1, let id = front.tonight?.recipe,
+           let recipe = recipes.first(where: { $0.item.id == id }), !recipe.item.isPrivate,
+           let object = model.store.object(id: id)
+        {
+            let lines = RecipeBook(store: model.store, classes: model.classes).lines(of: object)
+            rows += lines.prefix(RankedLayout.maxRows - 1).enumerated().map { index, line in
+                let private_ = ObjectPrivacy.isPrivateWord(line.line.name, in: model.store)
+                return LevelRow(id: "\(needPrefix)\(id.uuidString)#\(index)",
+                                title: private_ ? RecipeStock.privateItem : capitalized(line.line.name),
+                                sub: private_ ? "" : line.line.original, isPrivate: private_)
+            }
+        }
         return Door(line: line, rows: rows)
+    }
+
+    /// A row of what tonight's dish needs; opening it opens the dish.
+    static let needPrefix = "need:"
+
+    /// The row to open for `id`: a need row stands for its recipe.
+    static func target(_ id: String) -> String {
+        guard id.hasPrefix(needPrefix),
+              let recipe = id.dropFirst(needPrefix.count).split(separator: "#").first
+              .flatMap({ UUID(uuidString: String($0)) })
+        else { return id }
+        return recipeID(recipe)
     }
 
     @MainActor

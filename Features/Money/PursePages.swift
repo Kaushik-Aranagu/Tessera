@@ -119,7 +119,13 @@ enum PursePages {
             rows.append(row)
         }
         if rows.isEmpty {
-            line = "Nothing here yet"
+            // Spends with no income, last month or bills are still something to show.
+            let count = month.filter { ($0.currency ?? "USD") == currency }.count
+            if count > 0 {
+                rows.append(money(id: "spent", "Spent", spent, sub: count == 1 ? "1 spend" : "\(count) spends"))
+            } else {
+                line = "Nothing here yet"
+            }
         }
         return Door(line: line, rows: rows)
     }
@@ -222,7 +228,8 @@ enum PursePages {
         -> LevelRow
     {
         var row = LevelRow(id: id, title: title, value: whole(amount), sub: sub, state: state)
-        row.about = true
+        // Nothing is not "about" nothing.
+        row.about = amount != 0
         return row
     }
 

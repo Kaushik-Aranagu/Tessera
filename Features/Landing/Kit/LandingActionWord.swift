@@ -57,6 +57,7 @@ struct LandingActionWord: View {
     @State private var holdHint = false
     @State private var cue = HapticCue()
     @State private var objectFrame = CGRect.zero
+    @State private var verbFrame: CGRect?
     @State private var owner = UUID()
     private let foot = TessVoice.shared.foot
 
@@ -114,7 +115,7 @@ struct LandingActionWord: View {
         .simultaneousGesture(swipe)
         .tesseraFeedback(cue)
         .onAppear { arrived = true }
-        .onDisappear { foot.act(nil, by: owner) }
+        .onDisappear { foot.act(nil, color: accent, by: owner) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(step.object.isEmpty ? step.verb : "\(step.verb), \(step.object)")
         .accessibilityHint(action.hint)
@@ -135,6 +136,8 @@ struct LandingActionWord: View {
 
     /// The foot's slot height (220 x 64 on the 402 x 874 frame).
     static let slot: CGFloat = 64
+    /// What the gap above the slot can take.
+    static let spare: CGFloat = 40
 
     /// Verb over object fits the slot from its top at regular sizes; at large sizes the two stack upward from the
     /// slot's bottom instead, so they keep their own lines and never run off the screen's foot.
@@ -160,10 +163,14 @@ struct LandingActionWord: View {
                 }
             }
             .frame(height: verbHeight, alignment: .leading)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { foot.act($0, by: owner) }
-            // At sizes where verb and object outgrow the slot, the verb stands alone (VoiceOver still reads both), so
-            // the foot never rises into the doors above it.
-            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot {
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                verbFrame = $0
+                foot.act($0, color: accent, by: owner)
+            }
+            .onChange(of: accent) { _, now in foot.act(verbFrame, color: now, by: owner) }
+            // The object stays through the first large sizes (the pair stacks up from the slot's foot). Past those the
+            // verb stands alone (VoiceOver still reads both), so the foot never rises into the doors above it.
+            if !step.object.isEmpty, verbHeight * 1.3 + objectHeight <= Self.slot + Self.spare {
                 Text(step.object)
                     .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
                     .foregroundStyle(Theme.Colors.inkSecondary)

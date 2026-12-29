@@ -58,6 +58,13 @@ struct LogPages: Equatable {
         "\(number) \(noun)\(number == 1 ? "" : "s")"
     }
 
+    /// The words under a note's title: a first line that only repeats the title is not printed again.
+    static func shown(_ text: String, under title: String) -> String {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.count > 1, lines[0].trimmingCharacters(in: .whitespaces) == title else { return text }
+        return String(lines.dropFirst().drop { $0.allSatisfy(\.isWhitespace) }.joined(separator: "\n"))
+    }
+
     /// A note's words after its title line, without the @ of a mention.
     static func rest(of body: String) -> String {
         body.split(separator: "\n", omittingEmptySubsequences: true).dropFirst().first
@@ -136,7 +143,7 @@ extension LogPages {
         let lines = text.split(separator: "\n").count
         return Entry(
             row: LevelRow(id: id, title: title, value: when, sub: sub),
-            item: Item(kind: .note(note.id, text: text), title: title, line: "A note, \(when)",
+            item: Item(kind: .note(note.id, text: shown(text, under: title)), title: title, line: "A note, \(when)",
                        facts: [ItemFact(number: "\(words)", label: words == 1 ? "Word" : "Words"),
                                ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")]),
             changed: note.updatedAt, pinned: store.value("pinned", of: note) == .bool(true),
