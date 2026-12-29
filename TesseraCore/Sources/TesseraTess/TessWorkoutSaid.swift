@@ -48,7 +48,7 @@ public struct TessWorkoutSaid: Equatable, Sendable {
     static func plain(_ phrase: String) -> String {
         // "Next one eighty five" is 85, not 185: its "one" is not a number.
         let words = phrase.replacingOccurrences(of: "’", with: "'").replacing(
-            /\bnext one\b/.ignoresCase(),
+            /\bnext one(?=\s+\w)/.ignoresCase(),
             with: "next set"
         )
         return TessGrammar.normalize(TessSpoken.numbers(words))
@@ -107,7 +107,7 @@ extension TessGrammar {
         let words = text.replacing(/^(?:give me|i need|rest|add|wait)\s/, with: "")
         let isAdded = words != text
         guard let match = words.firstMatch(
-            of: /^(another )?(\d+|an?)? ?(more )?(seconds?|secs?|minutes?|mins?)(?: (more|less|longer))?$/
+            of: /^(another |one )?(\d+|an?)? ?(more )?(seconds?|secs?|minutes?|mins?)(?: (more|less|longer))?$/
         ) else { return nil }
         guard isAdded || match.1 != nil || match.3 != nil || match.5 != nil else { return nil }
         let count = match.2.flatMap { Double($0) } ?? 1

@@ -45,17 +45,19 @@ extension TessGrammar {
     }
 
     func heardSoFar(_ words: String, entry: ObjectRecord, context: TessContext) -> TessHeardSoFar {
-        let text = Self.normalize(TessSpoken.numbers(words)).replacing(/^(?:log|logged|did)\s/, with: "")
+        // The word that says the number before it was the weight comes off first: at the end, "for" is read as a 4.
+        let lead = words.replacing(/(?i)\s+(?:for|x|by|times)\W*$/, with: "")
+        let text = Self.normalize(TessSpoken.numbers(lead)).replacing(/^(?:log|logged|did)\s/, with: "")
         // "just 6", "8 reps": the reps alone.
         if let match = text.firstMatch(of: /^(?:just |only )(\d+)(?: reps?)?$|^(\d+) reps?$/) {
             return TessHeardSoFar(reps: (match.1 ?? match.2).flatMap { Double($0) }.flatMap(Self.countable))
         }
         // One number, and what may come after it: "80", "80 kg", "80 for".
-        if let match = text.firstMatch(of: /^(\d+(?:\.\d+)?)(?: ?(kg|kilos?|lb|lbs|pounds?))?( for| x| by| times)?$/),
+        if let match = text.firstMatch(of: /^(\d+(?:\.\d+)?)(?: ?(kg|kilos?|lb|lbs|pounds?))?$/),
            let number = Double(match.1)
         {
             let unit = match.2.flatMap { MassUnit(parsing: String($0)) }
-            let isSaid = unit != nil || match.3 != nil
+            let isSaid = unit != nil || lead != words
             return TessHeardSoFar(weight: weightSoFar(number, unit: unit ?? TessUnits.weight, isSaid: isSaid,
                                                       planned: context.planned?.weight,
                                                       entry: entry))
