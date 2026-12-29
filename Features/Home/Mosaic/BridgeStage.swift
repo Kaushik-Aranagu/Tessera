@@ -177,9 +177,11 @@ final class BridgeStage {
             defaults.set(true, forKey: Self.backShownKey)
         }
         facts = read
-        notices = HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
-                                     moneyDue: .next(engine: model.engine, now: now),
-                                     routines: routinesPart)
+        notices = RoutinesOnce.once(
+            HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
+                               moneyDue: .next(engine: model.engine, now: now), routines: routinesPart),
+            name: RoutinesOnce.trainingName(engine: model.engine, plan: model.plan, now: now)
+        )
         if next != pick {
             pick = next
         }

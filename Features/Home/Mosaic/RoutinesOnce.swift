@@ -25,4 +25,11 @@ enum RoutinesOnce {
               let first = part.facts.lines.first, names(first, name) else { return }
         inputs.routines = nil
     }
+
+    /// The board's notices without the routines one that is about that same workout.
+    static func once(_ notices: [HomeNotice], name: String?) -> [HomeNotice] {
+        guard let name, notices.contains(where: { $0.clause.app == .training && $0.text.hasPrefix(name) })
+        else { return notices }
+        return notices.filter { $0.clause.app != .routines || !names($0.text, name) }
+    }
 }

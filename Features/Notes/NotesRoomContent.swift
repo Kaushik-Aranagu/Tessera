@@ -337,6 +337,8 @@ final class NotesRoomDriver: ShellRoomDriver {
 
     private func open(_ id: String, navigator: ShellNavigator) {
         let route = navigator.route
+        // A word on the wall names its note by itself; the pages know it as a row.
+        let id = route.level > 0 && UUID(uuidString: id) != nil ? "note:\(id)" : id
         if let item = LogPages.uuid(id, kind: "check") {
             toggle(item)
         } else if id == LogPages.privateRow {

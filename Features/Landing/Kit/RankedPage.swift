@@ -80,7 +80,8 @@ struct LevelRowLayout: Equatable, Sendable {
     var showsSub: Bool
 
     var titleLines: Int {
-        rect.height >= titleSize * 2.3 + (showsSub ? subSize * 1.3 : 0) ? 2 : 1
+        // Two lines wherever two 17 pt lines fit, so a long name wraps before it goes tiny.
+        rect.height >= min(titleSize * 2.3, 44) + (showsSub ? subSize * 1.3 : 0) ? 2 : 1
     }
 }
 
