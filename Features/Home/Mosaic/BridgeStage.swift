@@ -77,6 +77,8 @@ final class BridgeStage {
     // MARK: Tess (sheet 215)
 
     var tessOpen = false
+    /// Her words are leaving; Home is still under her blur until they are gone.
+    private(set) var tessLeaving = false
     let tessModel = TessLayerModel()
     let listener = SpeechListener()
     var tessHolding = false
@@ -392,7 +394,7 @@ final class BridgeStage {
     /// Hold: her layer opens at once and she listens, on this phone only, until he lets go.
     func holdBegan() {
         guard layerOn, active else { return }
-        if !tessOpen {
+        if !tessOpen || tessLeaving {
             tessTapped()
         }
         tessHolding = true
@@ -442,6 +444,10 @@ final class BridgeStage {
     /// A tap on her: opens her layer (closes it if it is open).
     func tessTapped() {
         guard let model, layerOn, active else { return }
+        if tessLeaving {
+            // Tapped again while she was closing: she opens afresh, with Home still stepped back.
+            tessClosed()
+        }
         if tessOpen {
             closeTess()
         } else {
@@ -452,7 +458,24 @@ final class BridgeStage {
         }
     }
 
+    /// Her words leave first, as they stand. Then Home sharpens, so the two are never read over each other.
     func closeTess() {
+        guard tessOpen else {
+            tessClosed()
+            return
+        }
+        guard !tessLeaving else { return }
+        tessLeaving = true
+        Task {
+            try? await Task.sleep(for: TessBackdrop.leaves)
+            if tessLeaving {
+                tessClosed()
+            }
+        }
+    }
+
+    private func tessClosed() {
+        tessLeaving = false
         tessModel.close()
         tessOpen = false
         if model?.roomTalk.isInLayer == true {

@@ -152,7 +152,10 @@ struct BridgeTess: View {
                 }
                 if stage.tessOpen {
                     TessConversationLayer(model: stage.tessModel, close: { stage.closeTess() },
-                                          answer: { stage.tessAnswer($0) }, send: { stage.tessHeard($0) })
+                                          answer: { stage.tessAnswer($0) }, send: { stage.tessHeard($0) },
+                                          isLeaving: stage.tessLeaving)
+                        // Its words have left by the time it goes.
+                        .transition(.identity)
                 }
                 // The room he was talking to rests beside her while the next thing he says still goes to it.
                 if !stage.tessOpen, let word = model.roomTalk.followWord {
@@ -168,7 +171,8 @@ struct BridgeTess: View {
                         asksClaude: model.asksClaude
                     ),
                     onTap: { stage.tessTapped() },
-                    open: stage.tessOpen,
+                    // She sets off for her corner as soon as he closes her.
+                    open: stage.tessOpen && !stage.tessLeaving,
                     holding: stage.tessHolding,
                     voice: stage.tessVoice,
                     heardAt: stage.tessHeardAt,

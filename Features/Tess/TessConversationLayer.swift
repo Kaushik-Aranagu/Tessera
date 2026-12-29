@@ -20,6 +20,9 @@ struct TessBackdrop: ViewModifier {
     static let tintReducedTransparency = 0.92
     /// How long Home takes to step back far enough to write over it.
     static let settles = Duration.seconds(0.3)
+    /// How long her words take to leave, and the wait before Home comes back, a frame or two longer.
+    static let wordsLeave = 0.18
+    static let leaves = Duration.seconds(wordsLeave + 0.03)
 
     func body(content: Content) -> some View {
         content
@@ -188,6 +191,8 @@ struct TessConversationLayer: View {
     var answer: (String) -> String? = { _ in nil }
     /// Called when he sends typed words: the host answers.
     var send: (String) -> Void = { _ in }
+    /// He closed it: her words go, then the host takes the layer away and Home sharpens.
+    var isLeaving = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -205,6 +210,9 @@ struct TessConversationLayer: View {
             if hasRoom {
                 sheet
                     .transition(.opacity)
+                    .opacity(isLeaving ? 0 : 1)
+                    .tesseraAnimation(.easeOut(duration: TessBackdrop.wordsLeave), value: isLeaving)
+                    .allowsHitTesting(!isLeaving)
             }
             // Masked in the app switcher: the layer's words never sit in a snapshot.
             if scenePhase != .active {
