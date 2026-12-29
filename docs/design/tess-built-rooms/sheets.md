@@ -631,3 +631,9 @@ He can talk to the Deck and the Deck answers as the Deck (`docs/ai/harness/direc
 - Core: nothing new beyond `direct-talk.md`. Ask for rooms' answers under 100 characters when he is in the room. A room supplies one short phrase for what still works without Claude
 - Builder: `RoomVoice(word:state:level:)` is one view used by the room title, the layer and the word beside Tess. `MastheadWords` holds his line and the room's, in the masthead place of `ShellContract`. The layer keeps its left edge and 17/23 pt sizes as built; the Deck's lines are a second style, not a second layout
 - Board: "Talking to the Deck (407)", 11 scenes. Probe: `docs/design/boards/r66/pdk.js` (who before words, letters listen and the word keeps its width, his line stays through the pass, change and Undo, Stop and still reading, thin when it can't answer and Again answers, back to Tess by touch and by voice, read-back fits; paper, black, Reduce Motion)
+
+**What the first app version leaves out (dd688236, Dec 29), and what I decided**
+
+- Tess's words are upright Newsreader, as `TessFont` has them everywhere. Fine for the first version: serif against Figtree still tells the two voices apart. The Oct 15 "no italics" was replaced by the Oct 25 design (`docs/handoff/TESSERA-DESIGN.md`, `landing-contract.md`), which sets Tess in Newsreader italic. That is one change in `TessFont` for the whole app, not something to do only here
+- A changed value isn't in the Deck's color while it dries. Fine for now, since the Undo line says "Deck". Next build
+- Tess doesn't look at the title while the Deck speaks. Fine for now. She must still look at him when a question is passed to her. Next build
