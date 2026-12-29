@@ -184,6 +184,101 @@ extension TrackingJobTests {
         #expect(told.contains("Kind") && told.contains("in out"), "\(told)")
     }
 
+    @Test func whatSheCantDoIsReadSafely() {
+        func part(_ json: String) -> String {
+            RoomJob.part(from: Data(json.utf8))
+        }
+        #expect(part(#"{"part":"remind you at four."}"#) == "remind you at four")
+        #expect(part(#"{"part":"I can't remind\nyou at four"}"#) == "remind you at four")
+        let long = String(repeating: "so ", count: 60)
+        for odd in ["{}", "", "[1]", #"{"part":7}"#, #"{"part":null}"#, #"{"part":" . "}"#, #"{"what":"x"}"#, #"{"part":"\#(long)"}"#] {
+            #expect(part(odd) == "do all of that", "\(odd)")
+        }
+    }
+
+    @Test func nothingGivenIsNeverSaidToBeKept() async throws {
+        let coffee = try keepCoffee()
+        let blank = use("1", "logThing", #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":""}]}"#)
+        let none = use("1", "logThing", #"{"kind":"Coffee","thing":"Coffee","values":[]}"#)
+        for empty in [blank, none] {
+            let (result, brain) = await run("Just had an espresso", [[empty], [use("2", "logThing", Self.one)]])
+            guard case let .logged(records, _) = result else {
+                Issue.record("\(result)")
+                return
+            }
+            let told = String(describing: brain.requestsSeen.last?.messages.last)
+            #expect(records.count == 1 && told.contains("Cups") && told.contains("one he had is 1"), "\(told)")
+            #expect(store.objects(of: coffee).count == 1)
+            undo(records)
+            let (twice, _) = await run("Just had an espresso", [[empty], [empty]])
+            guard case let .refused(refusal, _) = twice else {
+                Issue.record("\(twice)")
+                return
+            }
+            #expect(refusal.line == "Nothing added yet, say cups or kind" && store.objects(of: coffee).isEmpty)
+        }
+        // Left blank with a new kind, it isn't a first entry either.
+        let made = try engine.perform(StartTracking(kind: "Tea", title: "Tea", shape: .entries, fields: [
+            TrackedField(name: "Cups", kind: .number, reads: .total),
+        ], first: [TrackedEntry(values: ["Cups": ""])]), by: .tess)
+        #expect(made.output.entries.isEmpty)
+    }
+
+    @Test func aBlankNeverWipesWhatAThingHolds() async throws {
+        try engine.perform(StartTracking(kind: "Plant", title: "Plants", shape: .things, fields: [
+            TrackedField(name: "Last watered", kind: .date),
+        ], first: [TrackedEntry(title: "Fern", values: ["Last watered": "yesterday"])]), by: .tess)
+        let plant = try #require(store.classDef(named: "Plant"))
+        let fern = try #require(store.objects(of: plant).first)
+        let had = store.value("lastWatered", of: fern)
+        let blank = use("1", "logThing", #"{"kind":"Plant","thing":"Fern","values":[{"field":"Last watered","value":""}]}"#)
+        let (result, _) = await run("I watered the fern", [[blank], [blank]])
+        guard case let .refused(refusal, _) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(refusal.line == "Nothing changed yet, say last watered")
+        #expect(had != nil && store.value("lastWatered", of: fern) == had)
+    }
+
+    @Test func aHeadacheNeedsNoMoreThanThatItHappened() async throws {
+        try engine.perform(StartTracking(kind: "Headache", title: "Headaches", shape: .entries, fields: []), by: .tess)
+        try engine.perform(StartTracking(kind: "Dream", title: "Dreams", shape: .entries,
+                                         fields: [TrackedField(name: "About", kind: .text)]), by: .tess)
+        let (ache, brain) = await run("I've got a headache",
+                                      [[use("1", "logThing", #"{"kind":"Headache","thing":"","values":[]}"#)]])
+        guard case .logged = ache else {
+            Issue.record("\(ache)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 1)
+        // One that keeps more is asked about once, then kept as it is.
+        let dream = [use("2", "logThing", #"{"kind":"Dream","thing":"","values":[]}"#)]
+        let (kept, twice) = await run("I had a dream", [dream, dream])
+        guard case .logged = kept else {
+            Issue.record("\(kept)")
+            return
+        }
+        #expect(twice.requestsSeen.count == 2)
+    }
+
+    @Test func sheDoesNotAskWhetherToAndKeepsTheAppsWordsToHerself() async {
+        let raw = BrainEvent.assistant([Data(#"{"type":"text","text":"no"}"#.utf8)])
+        let (made, _) = await run("Shows I've started", [[.text("Shall I track shows for you"), raw],
+                                                         [use("1", "startTracking", start("Show", "Seasons"))]])
+        guard case .tracking = made else {
+            Issue.record("\(made)")
+            return
+        }
+        let (said, _) = await run("How do I take something out", [[.text("Say which field to remove"), raw],
+                                                                  [.text("Say stop asking for the size")]])
+        guard case .said("Say stop asking for the size") = said else {
+            Issue.record("\(said)")
+            return
+        }
+        #expect(RoomJob.whatIsWrong(with: "Open Fields to see that", sentence: "what's in my fields") == nil)
+    }
+
     @Test func aClaimNeedsNoAlready() {
         for text in ["The app keeps books you lend", "Your books are kept here", "I keep your books", "Tessera tracks loans"] {
             #expect(RoomJob.claimsWhatIsNotKept(text, in: store), "\(text)")

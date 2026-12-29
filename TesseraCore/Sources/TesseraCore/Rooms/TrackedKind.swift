@@ -308,18 +308,31 @@ public enum TrackedKind {
         return (try? Date(text, strategy: .iso8601)) ?? (try? Date(text, strategy: local))
     }
 
+    static func isBlank(_ words: String) -> Bool {
+        words.allSatisfy(\.isWhitespace)
+    }
+
+    /// A moment with nothing in it but when, of a kind that keeps more than that. A kind that keeps only when is whole
+    /// without a word more, and so is one with a name of its own.
+    static func isBare(_ values: [String: String], title: String, of classDef: ClassDef) -> Bool {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard shape(of: classDef) == .entries, name.isEmpty || singular(name) == singular(classDef.name),
+              details(of: classDef).contains(where: { $0.key != whenKey }) else { return false }
+        return !values.contains { !isBlank($0.value) && field($0.key, of: classDef)?.key != whenKey }
+    }
+
     /// Writes an entry's values on an object, refusing a field the kind doesn't have. A choice it doesn't have is added,
     /// when it is a word of his `sentence`.
     static func write(_ values: [String: String], on object: ObjectRecord, of classDef: ClassDef,
                       sentence: String? = nil, in transaction: inout Transaction) throws
     {
-        for (name, words) in values.sorted(by: { $0.key < $1.key }) {
+        // A blank means "not given", so it never wipes what is there.
+        for (name, words) in values.sorted(by: { $0.key < $1.key }) where !isBlank(words) {
             guard var field = field(name, of: classDef) else {
                 let names = details(of: classDef).map(\.name).joined(separator: ", ")
                 throw TrackRefusal(line: "\(classDef.name) has no field called \(name), it has \(names)")
             }
-            if field.kind == .choice, !words.allSatisfy(\.isWhitespace),
-               sameChoice(as: words, among: field.enumOptions) == nil
+            if field.kind == .choice, sameChoice(as: words, among: field.enumOptions) == nil
             {
                 try grow(field, by: words, on: classDef, sentence: sentence, in: &transaction)
                 field = self.field(name, of: classDef) ?? field

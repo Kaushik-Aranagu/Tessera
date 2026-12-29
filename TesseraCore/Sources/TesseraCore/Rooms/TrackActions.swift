@@ -112,7 +112,9 @@ public struct StartTracking: EngineAction {
         if isPrivate {
             try PrivateKinds.mark(classDef, in: &transaction)
         }
-        let entries = try first.map { try TrackedKind.add($0, to: classDef, sentence: sentence, in: &transaction).id }
+        // An entry with nothing in it is a form she left blank, not a coffee he had.
+        let entries = try first.filter { !TrackedKind.isBare($0.values, title: $0.title, of: classDef) }
+            .map { try TrackedKind.add($0, to: classDef, sentence: sentence, in: &transaction).id }
 
         let landed = try starter(classDef, title: roomTitle, fields: made, in: &transaction)
         return Output(kind: classDef.id, room: landed.id, roomName: landed.name, title: roomTitle, entries: entries,
@@ -305,6 +307,9 @@ public struct LogThing: EngineAction {
     public var values: [String: String]
     /// What he said. A choice the kind doesn't have is added only when it is a word of his; nil when he typed it.
     public var sentence: String?
+    /// She was already sent back once for giving nothing. A headache with no more said is then still a headache; a
+    /// coffee with no cups adds nothing up, so it is refused either way.
+    public var isLastTry: Bool?
 
     public init(kind: String, thing: String = "", values: [String: String] = [:], sentence: String? = nil) {
         self.kind = kind
@@ -331,14 +336,45 @@ public struct LogThing: EngineAction {
         // A thing he names is the one he has; a moment is always a new one.
         if TrackedKind.shape(of: classDef) == .things, let object = try existing(of: classDef, in: store) {
             guard !values.isEmpty else { throw TrackRefusal(line: "\(object.title) is already here") }
+            guard values.values.contains(where: { !TrackedKind.isBlank($0) }) else {
+                throw TrackRefusal(line: "Nothing changed yet, say \(Self.asked(of: classDef))")
+            }
             try TrackedKind.write(values, on: object, of: classDef, sentence: sentence, in: &transaction)
             return Output(object: object.id, kind: classDef.id, isNew: false,
                           say: "\(shown(object, store)), updated" + more(classDef, wasPrivate, transaction.ops))
+        }
+        if TrackedKind.isBare(values, title: thing, of: classDef),
+           isLastTry != true || Self.addsUp(classDef, in: RoomBook(store: store, classes: transaction.classes))
+        {
+            throw TrackRefusal(line: "Nothing added yet, say \(Self.asked(of: classDef))")
         }
         let object = try TrackedKind.add(TrackedEntry(title: thing, values: values), to: classDef, sentence: sentence,
                                          in: &transaction)
         return Output(object: object.id, kind: classDef.id, isNew: true,
                       say: "\(shown(object, store)), added" + more(classDef, wasPrivate, transaction.ops))
+    }
+
+    /// "cups or kind": what he could say, the first two it keeps.
+    @MainActor
+    private static func asked(of classDef: ClassDef) -> String {
+        let names = TrackedKind.details(of: classDef).filter { $0.key != TrackedKind.whenKey }.prefix(2)
+            .map { $0.name.lowercased() }
+        return names.isEmpty ? "when" : names.joined(separator: " or ")
+    }
+
+    /// Whether its room adds up a number, so an entry without one counts for nothing.
+    @MainActor
+    private static func addsUp(_ classDef: ClassDef, in book: RoomBook) -> Bool {
+        book.rooms().contains { room in
+            guard let lead = TrackedReading.lead(in: book.document(of: room)), let bind = lead.bind else { return false }
+            return lead.text("agg") == "sum"
+                && RoomDocument.className(of: bind).caseInsensitiveCompare(classDef.name) == .orderedSame
+        }
+    }
+
+    /// Whether a refusal says nothing was given to keep.
+    public nonisolated static func isNothingGiven(_ line: String) -> Bool {
+        line.hasPrefix("Nothing added yet, say ") || line.hasPrefix("Nothing changed yet, say ")
     }
 
     /// What else the change did: the kind left Home, or a choice is new.

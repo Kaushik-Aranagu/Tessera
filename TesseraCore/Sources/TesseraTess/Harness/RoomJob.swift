@@ -44,9 +44,12 @@ public enum RoomJob {
     how many or how long a number, a day a date. Then add only what the thing is no use without: anything paid or \
     bought needs its amount. Keep to two to four fields unless he names more. Something he does or has again and again \
     is entries; something that stays and changes is things, and what he does to it is a date field named Last and what \
-    was done (Last watered). Put anything he already told you in first.
+    was done (Last watered). Put anything he already told you in first. \
+    He may only name them and what to note, such as "Boats I've sailed, and who with": that is a clear request, so make it \
+    at once. Never ask whether to: Undo takes it back.
     - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
     One he had or did is one: "another glass" is 1 of whatever that kind counts, so give that number too. \
+    Every value goes in with its words, never blank: a day a thing was done is today unless he says another. \
     For a choice, give the one that is what he said, a slip of spelling included. When none is, give his own word and it \
     is added: never the nearest one, and never a word he didn't say.
     - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
@@ -56,12 +59,14 @@ public enum RoomJob {
     - A question, or something you can't tell: call nothing and answer him as yourself, "I" for you and "you" for him, \
     in one sentence of at most \(maxSaid) characters with no full stop. He sees only that sentence, so it is the answer \
     itself: never what kind of message his was, what you are about to do or what you leave unchanged. If he asks how \
-    to do something here, give him words he can say to you. Use his words, never ones like field, class or kind.
-    Say only what you can see here. Of his things you see the names and nothing they hold, so never say what one holds, \
-    is due or shows. You can't send reminders or do anything later by yourself, so say so when he asks for that.
+    to do something here, give him words he can say to you, such as: Say stop asking for the size. Never say field, class or kind, or how the \
+    app works inside.
+    Of his things you know the names and nothing they hold, so never say what one holds or when it's due. When he asks, \
+    send him to its room: Open Boats to see that. You can't send reminders or do anything later by yourself, so say so when he asks for that.
     Six sorts of thing have a room of their own in the app, and only those: gym workouts (the Deck), \
     recipes and groceries (the Galley), tasks (the Bridge), plain notes (the Log) and daily routines (the Watch). \
-    For one of these, make nothing and name its room, unless a kind he already has keeps it. Everything else is his to \
+    For one of these, make nothing and tell him to add it there himself (Open the Bridge to add that), unless a kind he \
+    already has keeps it. You can't put anything there, so never sound as if you did. Everything else is his to \
     keep, a hobby, a skill he works on or something he shares with people included, so make it even when a room sounds \
     close. Nothing is kept unless it is one of those six or stands under Classes: never tell him that something is \
     already kept when it isn't there.
@@ -217,15 +222,17 @@ public enum RoomJob {
             guard !answer.calls.isEmpty else {
                 // Too long would be cut off part way through, so she says it once more, shorter.
                 let isFalse = claimsWhatIsNotKept(text, in: engine.store)
-                if round == 0, isFalse || text.count > maxSaid, !answer.raw.isEmpty {
+                if round == 0, !answer.raw.isEmpty,
+                   let wrong = isFalse ? notKept : whatIsWrong(with: text, sentence: sentence)
+                {
                     last = isFalse ? .noAnswer : .said(text)
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
-                    request.messages.append(BrainMessage(.user, text: isFalse ? notKept : tooLong))
+                    request.messages.append(BrainMessage(.user, text: wrong))
                     continue
                 }
                 return text.isEmpty || isFalse ? last : .said(text)
             }
-            var asked = sorted(answer.calls, sentence: sentence, room: room)
+            var asked = sorted(answer.calls, sentence: sentence, room: room, isLast: round > 0)
             // Sent back, she may leave out the one that didn't fit: he is told that too.
             if let owed, asked.count < owed.count, asked.cant.isEmpty {
                 asked.unread.append(owed.line)
@@ -303,6 +310,21 @@ public enum RoomJob {
     static let notKept = "That isn't so: nothing under Classes keeps it, and you named no room that does. If he wants to "
         + "keep it, call startTracking. If not, answer without saying it is kept"
 
+    /// What to put right in an answer in words, once; said again the same way, it is shown.
+    static func whatIsWrong(with text: String, sentence: String) -> String? {
+        func words(_ text: String) -> Set<String> {
+            Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+        }
+        if text.count > maxSaid { return tooLong }
+        let lowered = text.lowercased()
+        if ["shall i ", "should i ", "do you want me to", "want me to ", "would you like me to"].contains(where: lowered.contains) {
+            return "Don't ask whether to: if what he wants is clear enough to offer, make the call now, Undo takes it back. "
+                + "Only if you can't tell what he wants, ask him that"
+        }
+        let inside = words(text).intersection(["field", "fields", "class", "classes"]).subtracting(words(sentence))
+        return inside.isEmpty ? nil : "He doesn't know the word \(inside.sorted()[0]). Say the same in his words"
+    }
+
     /// "The app keeps your books" when nothing here does. He would believe it and lose what he wanted kept, so it is
     /// checked, never shown: a line that says something is kept must name a kind he has or one of the app's rooms. What
     /// she could keep, or doesn't, claims nothing.
@@ -330,6 +352,8 @@ public enum RoomJob {
     }
 
     /// The part of a sentence none of the other calls can do. Only this job knows it, so it isn't one of Tess's tools.
+    /// Not strict: Claude compiles all strict tools into one grammar, and with this one too it refuses every sentence
+    /// ("The compiled grammar is too large"). So what it holds is checked here (`part`).
     static let cantDo = "cantDo"
     private static var cantDoSpec: ToolSpec? {
         let input = TessSchema.object([
@@ -337,8 +361,20 @@ public enum RoomJob {
         ])
         return (try? JSONSerialization.data(withJSONObject: input.json)).map {
             ToolSpec(name: cantDo, description: "Tell him one part of his sentence can't be done here, next to the calls "
-                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: true)
+                + "that do the rest. Only for something he asked for that no other call can do", schema: $0, strict: false)
         }
+    }
+
+    /// The words after "I can't": what she sent, when it is one short line, or plain words when it is missing or odd.
+    static func part(from input: Data) -> String {
+        let object = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
+        var words = (object?["part"] as? String ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
+        for start in ["I can't ", "I can\u{2019}t ", "can't ", "can\u{2019}t "] where words.lowercased().hasPrefix(start.lowercased()) {
+            words = String(words.dropFirst(start.count))
+            break
+        }
+        return words.isEmpty || words.count > maxSaid - 8 ? "do all of that" : words
     }
 
     /// What a call asks for, or the line that says why it can't be read.
@@ -392,6 +428,16 @@ public enum RoomJob {
             return line + ". He doesn't keep this yet, so call startTracking again with a kind named in his words that says "
                 + "which one it is, like Index card where Index is taken"
         }
+        if LogThing.isNothingGiven(line) {
+            let kinds = changes.compactMap { change -> String? in
+                guard case let .log(action) = change, let classDef = TrackedKind.named(action.kind, in: store) else { return nil }
+                return "\(classDef.name) keeps " + TrackedKind.details(of: classDef).map { "\"\($0.name)\"" }
+                    .joined(separator: ", ")
+            }
+            return "Nothing was kept, because values came without words in them. " + kinds.joined(separator: ". ")
+                + ". Send the call again with a field and a value for each thing he said: one he had is 1, a day it was "
+                + "done is today unless he said another. If he said nothing more than that it happened, send it as it was"
+        }
         guard line == ChangeKeeps.emptyLine else { return line }
         let kinds = changes.compactMap { change -> String? in
             guard case let .keep(action) = change, let classDef = TrackedKind.named(action.kind, in: store) else { return nil }
@@ -423,17 +469,20 @@ public enum RoomJob {
         }
     }
 
-    private static func sorted(_ calls: [Call], sentence: String, room: String) -> Sorted {
+    private static func sorted(_ calls: [Call], sentence: String, room: String, isLast: Bool) -> Sorted {
         var out = Sorted()
         for call in calls {
             if call.name == cantDo {
-                let part = ((try? arguments(call))?["part"] as? String ?? "")
-                    .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
-                out.cant.append(part.isEmpty ? "do all of that" : part)
+                out.cant.append(part(from: call.input))
                 continue
             }
             do {
-                try out.changes.append(change(from: call, sentence: sentence, room: room))
+                var change = try change(from: call, sentence: sentence, room: room)
+                if case var .log(action) = change {
+                    action.isLastTry = isLast
+                    change = .log(action)
+                }
+                out.changes.append(change)
             } catch let error as TessToolError {
                 out.unread.append(error.description)
             } catch {

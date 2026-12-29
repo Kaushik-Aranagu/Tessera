@@ -119,6 +119,7 @@ enum TrackEvalCorpus {
         if text.hasSuffix(".") { return "it ends with a full stop" }
         let line = PlainLine.of(text)
         if line.hasPrefix("it can ") || line.contains("tess ") { return "she speaks of herself as someone else" }
+        if RoomJob.whatIsWrong(with: text, sentence: "") != nil { return "it asks whether to, or speaks of the app's insides" }
         let thinking = ["this is a question", "the user", "he is asking", "he's asking", "without changing", "i'll answer",
                         "no tool", "call nothing"]
         return thinking.first(where: line.contains).map { "her thinking shows: \($0)" }
@@ -168,6 +169,8 @@ enum TrackEvalCorpus {
         new("Every time I practice Spanish, note how long", "Spanish practice", .entries,
             [field("Minutes", .number, unit: "min", reads: .total)], needs: [.number]),
         new("Shows I've started, and whether I finished them", "Show", .things, [field("Finished", .bool)],
+            needs: [.bool]),
+        new("Restaurants I've tried, and whether I'd go back", "Restaurant", .things, [field("Go back", .bool)],
             needs: [.bool]),
         new("Track what I pay the piano teacher", "Piano lesson", .entries,
             [field("Paid", .number, unit: "dollars", reads: .total)], needs: [.number], isPrivate: true),
@@ -219,6 +222,8 @@ enum TrackEvalCorpus {
         log("Went for a run", "Run", also: StartTracking(kind: "Run", title: "Runs", shape: .entries, fields: [
             TrackedField(name: "Runs", kind: .number, reads: .total), TrackedField(name: "Feel", kind: .text),
         ]), ["Runs": "1"]),
+        log("I've got a headache", "Headache", also: StartTracking(kind: "Headache", title: "Headaches", shape: .entries,
+                                                                  fields: []), [:]),
         log("I had one filter coffee yesterday", "Coffee", ["Cups": "1", "Kind": "Filter", "When": "yesterday"]),
         log("I watered the fern", "Plant", thing: "Fern", ["Last watered": "today"]),
         log("Watered the orchid yesterday", "Plant", thing: "Orchid", ["Last watered": "yesterday"]),
@@ -429,7 +434,7 @@ struct TrackLiveEvalTests {
 
     @Test func theDryRunPassesEverySentenceThroughTheDoorAndTheRoomJob() async throws {
         let rows = try await Self.run(model: .haiku, door: { try DoorRig(brains: [.haiku: $0]).door })
-        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 47)
+        #expect(rows.count == TrackEvalCorpus.cases.count && rows.count == 49)
         for row in rows {
             #expect(row.problem == nil, "\(row.sentence): \(row)")
             #expect(row.calls.count == 1 && row.calls.first?.stop == "end_turn" && row.calls.first?.failure == nil)
