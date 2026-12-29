@@ -18,6 +18,8 @@ struct TessBackdrop: ViewModifier {
     static let saturation = 1.15
     static let tint = 0.52
     static let tintReducedTransparency = 0.92
+    /// How long Home takes to step back far enough to write over it.
+    static let settles = Duration.seconds(0.3)
 
     func body(content: Content) -> some View {
         content
@@ -192,42 +194,17 @@ struct TessConversationLayer: View {
     @FocusState private var typing: Bool
     /// Set for one change when Shift-Return asks for a new line, so return on its own sends.
     @State private var newlineAllowed = false
+    /// Home has stepped back under her blur. Nothing of hers is written before that, or it prints over Home's words.
+    @State private var hasRoom = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
             // A tap on the blurred Home closes the layer.
             Color.clear.contentShape(Rectangle()).onTapGesture { close() }
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 18) {
-                Text(model.stateLine)
-                    .font(Theme.voice(size: 15))
-                    .foregroundStyle(Theme.Colors.inkTertiary)
-                    .frame(minHeight: 22, alignment: .leading)
-                    .accessibilityHidden(model.stateLine.isEmpty)
-                conversation
-                    // The conversation keeps inside its own room: when the keyboard is up it gives way at its top
-                    // (older lines go first) instead of running over the state line.
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .clipped()
-                    .layoutPriority(-1)
-                if !model.liveSpeech.isEmpty {
-                    Text(model.liveSpeech)
-                        .font(Theme.voice(size: 28).weight(.light))
-                        .foregroundStyle(Theme.Colors.ink)
-                }
-                replies
-                field
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 76)
-            // Her corner needs the 206 pt below; while he types the keyboard takes that room, and the sheet rides
-            // just above it (the keyboard's safe area is kept), so her line, the field and Send stay in sight.
-            .padding(.bottom, typing ? 16 : 206)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .pullGesture { down in
-                if down {
-                    close()
-                }
+            if hasRoom {
+                sheet
+                    .transition(.opacity)
             }
             // Masked in the app switcher: the layer's words never sit in a snapshot.
             if scenePhase != .active {
@@ -241,8 +218,48 @@ struct TessConversationLayer: View {
             close()
             return .handled
         }
+        .task {
+            try? await Task.sleep(for: TessBackdrop.settles)
+            guard !Task.isCancelled else { return }
+            withTesseraAnimation(.easeOut(duration: 0.16), reduceMotion: reduceMotion) { hasRoom = true }
+        }
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Tess")
+    }
+
+    /// What she wrote, his words, the replies and the field.
+    private var sheet: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(model.stateLine)
+                .font(Theme.voice(size: 15))
+                .foregroundStyle(Theme.Colors.inkTertiary)
+                .frame(minHeight: 22, alignment: .leading)
+                .accessibilityHidden(model.stateLine.isEmpty)
+            conversation
+                // The conversation keeps inside its own room: when the keyboard is up it gives way at its top
+                // (older lines go first) instead of running over the state line.
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .clipped()
+                .layoutPriority(-1)
+            if !model.liveSpeech.isEmpty {
+                Text(model.liveSpeech)
+                    .font(Theme.voice(size: 28).weight(.light))
+                    .foregroundStyle(Theme.Colors.ink)
+            }
+            replies
+            field
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 76)
+        // Her corner needs the 206 pt below; while he types the keyboard takes that room, and the sheet rides
+        // just above it (the keyboard's safe area is kept), so her line, the field and Send stay in sight.
+        .padding(.bottom, typing ? 16 : 206)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .pullGesture { down in
+            if down {
+                close()
+            }
+        }
     }
 
     private var conversation: some View {

@@ -284,6 +284,8 @@ struct BottomChrome: View {
             soulKey
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { soulFrame = $0 }
         }
+        // The foot is as wide as the screen and never wider: anything too wide runs off its left, away from her.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .bottomTrailing)
         .padding(.leading, Theme.Spacing.gutter)
         .padding(.trailing, 13)
         .padding(.bottom, 2)

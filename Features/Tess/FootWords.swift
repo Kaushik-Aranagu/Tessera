@@ -250,44 +250,53 @@ struct FootWords: View {
         let isAbove = typeSize.isAccessibilitySize && (spot == .long || isFolded && spot == .beside(form: 0))
         let needs = !isMeasured ? Cleared.nothing : spot == .long ? .room : .foot
         let isShown = isMeasured && cleared.rawValue >= needs.rawValue
-        standing(forms, spot: spot, height: height, isAbove: isAbove, isFolded: isFolded)
-            // Read only in the place it keeps, and only once that place is empty. When a longer line needs more room
-            // it goes from sight at once, so nothing is ever written over what is leaving.
-            .offset(x: isShown || reduceMotion ? 0 : 12)
-            .opacity(isShown ? 1 : 0)
-            .animation(isShown ? MotionPolicy.resolve(.easeOut(duration: FootTurn.arrives), reduceMotion: reduceMotion)
-                : nil, value: isShown)
-            .contentShape(Rectangle())
-            .gesture(TapGesture().onEnded { touched() }, isEnabled: spot == .long)
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                frame = $0
-                foot.say($0, movesActionWord: spot == .long, by: owner)
+        Group {
+            if isMeasured {
+                standing(forms, spot: spot, height: height, isAbove: isAbove, isFolded: isFolded)
+            } else {
+                // Nothing is laid out before its place is known: a long answer on one line is wider than the screen.
+                Color.clear.frame(width: 1, height: 1)
             }
-            .onChange(of: spot) { _, now in foot.say(frame, movesActionWord: now == .long, by: owner) }
-            .onChange(of: text) { rolled = 0 }
-            .onDisappear {
-                foot.say(nil, movesActionWord: false, by: owner)
-                if isRolling {
-                    rolls(false)
-                }
+        }
+        // Read only in the place it keeps, and only once that place is empty. When a longer line needs more room
+        // it goes from sight at once, so nothing is ever written over what is leaving.
+        .offset(x: isShown || reduceMotion ? 0 : 12)
+        .opacity(isShown ? 1 : 0)
+        .animation(isShown ? MotionPolicy.resolve(.easeOut(duration: FootTurn.arrives), reduceMotion: reduceMotion)
+            : nil, value: isShown)
+        .contentShape(Rectangle())
+        .gesture(TapGesture().onEnded { touched() }, isEnabled: spot == .long)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            frame = $0
+            foot.say($0, movesActionWord: spot == .long, by: owner)
+        }
+        .onChange(of: spot) { _, now in foot.say(frame, movesActionWord: now == .long, by: owner) }
+        .onChange(of: text) { rolled = 0 }
+        .onDisappear {
+            foot.say(nil, movesActionWord: false, by: owner)
+            if isRolling {
+                rolls(false)
             }
-            .task(id: needs) {
-                if needs.rawValue > cleared.rawValue {
-                    try? await Task.sleep(for: FootTurn.pause)
-                    guard !Task.isCancelled else { return }
-                }
-                cleared = needs
+        }
+        .task(id: needs) {
+            if needs.rawValue > cleared.rawValue {
+                try? await Task.sleep(for: FootTurn.pause)
+                guard !Task.isCancelled else { return }
             }
-            .background { measure(forms) }
-            // A line with nothing to take back is centered on her; the rest stands on her foot.
-            .frame(minHeight: undo == nil ? BottomChrome.soulHeight : nil)
-            .padding(.bottom, isAbove ? 0
-                : -spot.drop(verb: foot.verb, foot: soul.maxY, height: height, undo: undo != nil))
-            .padding(.leading, isAbove ? Self.margin - Theme.Spacing.gutter : 0)
-            .padding(.trailing, (isAbove ? Self.margin : FootWordsSpot.edge) - 13)
-            .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
-            // Her words, the receipt and Undo stop growing at 28 pt.
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            cleared = needs
+        }
+        .background { measure(forms) }
+        // A line with nothing to take back is centered on her; the rest stands on her foot.
+        .frame(minHeight: undo == nil ? BottomChrome.soulHeight : nil)
+        .padding(.bottom, isAbove ? 0
+            : -spot.drop(verb: foot.verb, foot: soul.maxY, height: height, undo: undo != nil))
+        .padding(.leading, isAbove ? Self.margin - Theme.Spacing.gutter : 0)
+        .padding(.trailing, (isAbove ? Self.margin : FootWordsSpot.edge) - 13)
+        .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
+        // Never wider than the foot, whatever it says, so it can't push her.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+        // Her words, the receipt and Undo stop growing at 28 pt.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     /// The words and their Undo: over each other, or at the largest text sizes the words above her with Undo on her
