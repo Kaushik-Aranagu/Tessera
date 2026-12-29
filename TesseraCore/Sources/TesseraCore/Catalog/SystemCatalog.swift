@@ -154,6 +154,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "targetSets", name: "Target sets", kind: .number),
                       FieldSpec(key: "targetReps", name: "Target reps", kind: .number),
                       FieldSpec(key: "targetWeight", name: "Target weight", kind: .mass, unit: "kg"),
+                      // The weight he picked before starting; it counts while it is still the target.
+                      FieldSpec(key: "pickedWeight", name: "Picked weight", kind: .mass, unit: "kg"),
                       FieldSpec(key: "slot", name: "Slot", kind: .ref, target: .slot),
                       // Left without sets when the workout finished early.
                       FieldSpec(key: "skipped", name: "Skipped", kind: .bool),
@@ -233,7 +235,8 @@ public enum SystemCatalog {
             FieldSpec(key: "until", name: "Until", kind: .date),
             FieldSpec(key: "endedAt", name: "Ended", kind: .date),
         ]),
-        // A step of a routine mode (sheets 323 and 329): "Stretch", 6 minutes, and under it the moves ("Hips", 2 minutes,
+        // A step of a routine mode (sheets 323 and 329): "Stretch", 6 minutes, and under it the moves ("Hips", 2
+        // minutes,
         // "Knee over ankle, breathe out"). A step is a child of its routine; a move is a child of its step.
         ClassSpec(key: .routineStep, name: "Routine Step", parent: .thing, symbol: "figure.cooldown",
                   colorRole: "planning", fields: [
@@ -655,9 +658,11 @@ public enum SystemCatalog {
             FieldSpec(key: "look", name: "Look", kind: .text),
             // JSON array of grants, e.g. ["write Plant.lastWatered"]; reads of the classes a part binds are implicit.
             FieldSpec(key: "reach", name: "Reach", kind: .text),
-            // JSON array of part names he asked for that the kit does not have yet; the install notes read it (R5 builds them).
+            // JSON array of part names he asked for that the kit does not have yet; the install notes read it (R5
+            // builds them).
             FieldSpec(key: "queue", name: "Queued parts", kind: .text),
-            // When he took the room down (Design sheet 371); empty is a room that is up. Nothing it binds to is touched.
+            // When he took the room down (Design sheet 371); empty is a room that is up. Nothing it binds to is
+            // touched.
             FieldSpec(key: "archivedAt", name: "Taken down", kind: .date),
             // Set when a taken-down room is brought back: a replay of how it was made is owed until its first open.
             FieldSpec(key: "restoredAt", name: "Brought back", kind: .date),
@@ -671,7 +676,8 @@ public enum SystemCatalog {
                       // The class (and optionally a query) whose objects the part shows, resolved at render time.
                       FieldSpec(key: "bind", name: "Bind", kind: .text),
                   ]),
-        // A layer on an object's plain page (Design sheets 375 to 378): over a whole class ("every plant's page") or over
+        // A layer on an object's plain page (Design sheets 375 to 378): over a whole class ("every plant's page") or
+        // over
         // one object ("just for the orchid"). Its parts are `roomPart` children, so a patch is the same four ops.
         ClassSpec(key: .pageLayer, name: "Page Layer", parent: .thing, symbol: "doc.text", colorRole: "neutral",
                   fields: [
@@ -703,7 +709,8 @@ public enum SystemCatalog {
                       // Where it lives in the Pantry (a Place) and the section inside it ("Door"); both optional.
                       FieldSpec(key: "place", name: "Place", kind: .ref, target: .place),
                       FieldSpec(key: "section", name: "Section", kind: .text),
-                      // What he told the Pantry by hand (Kitchen actions): in, low or out, and when. A later buy or cook
+                      // What he told the Pantry by hand (Kitchen actions): in, low or out, and when. A later buy or
+                      // cook
                       // is newer than this; the ledger takes whichever fact is later.
                       FieldSpec(key: "stock", name: "Stock", kind: .choice, options: ["in", "low", "out"]),
                       FieldSpec(key: "stockAt", name: "Stock set", kind: .date),
@@ -762,8 +769,10 @@ public enum SystemCatalog {
             FieldSpec(key: "cookedAt", name: "Cooked", kind: .date),
             FieldSpec(key: "note", name: "Note", kind: .text),
         ]),
-        // Food kept from a cook (Design's Galley levels): what it is, when it was cooked, the day it goes out, and the Cook
-        // it came from. Open until it is eaten or thrown out (`doneAt`). Nothing is guessed: no day goes out unless said.
+        // Food kept from a cook (Design's Galley levels): what it is, when it was cooked, the day it goes out, and the
+        // Cook
+        // it came from. Open until it is eaten or thrown out (`doneAt`). Nothing is guessed: no day goes out unless
+        // said.
         ClassSpec(key: .leftover, name: "Leftover", parent: .thing, symbol: "takeoutbag.and.cup.and.straw",
                   colorRole: "health", fields: [
                       FieldSpec(key: "what", name: "What", kind: .text),
@@ -772,7 +781,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "source", name: "From", kind: .ref, target: .cook),
                       FieldSpec(key: "doneAt", name: "Eaten or thrown out", kind: .date),
                   ]),
-        // One batch of dirty dishes that went into the sink together (Design sheet 388). Open while `washedAt` is empty.
+        // One batch of dirty dishes that went into the sink together (Design sheet 388). Open while `washedAt` is
+        // empty.
         // Not private: the count may show anywhere and go to Claude. Nothing resets on its own.
         ClassSpec(key: .sinkLoad, name: "Sink Load", parent: .thing, symbol: "drop.fill", colorRole: "health", fields: [
             FieldSpec(key: "count", name: "Dishes", kind: .number),
