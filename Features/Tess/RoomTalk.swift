@@ -360,7 +360,7 @@ final class RoomTalk {
 
     /// He is still reading: the words stay their whole time again.
     func keepReading() {
-        guard closing != nil, phase != .rest else { return }
+        guard closing != nil, [.said, .passed, .cannot, .stopped].contains(phase) else { return }
         close(after: phase == .cannot || phase == .stopped ? Self.remedyStaysFor : Self.staysFor)
     }
 
