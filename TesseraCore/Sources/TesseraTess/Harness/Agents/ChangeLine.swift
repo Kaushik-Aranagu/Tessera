@@ -132,11 +132,6 @@ public extension ActionEngine {
     func takeBack(all records: [OpRecord]) -> [OpRecord] {
         var unread: Set<UUID> = []
         var skipped: [UUID: [Op]] = [:]
-        let made = Set(records.flatMap(\.ops).compactMap(Self.created))
-        // Something logged since in what one of these started (a set in the workout) goes with it, so that isn't whole.
-        let shared = Set(records.filter { record in
-            record.ops.compactMap(Self.created).contains { holdsMore(than: made, in: $0) }
-        }.map(\.id))
         for record in records.reversed() {
             switch undo(record) {
             case .applied, .nothingToDo: break
@@ -145,69 +140,16 @@ public extension ActionEngine {
             }
         }
         // Judged once all of them are back: what one couldn't put back may be gone with another.
-        for workout in Set(skipped.values.joined().compactMap(workoutPlace)) {
-            keepPlace(in: workout)
-        }
         return records.filter { record in
-            guard !unread.contains(record.id) else { return true }
-            guard let steps = skipped[record.id] else { return false }
-            return shared.contains(record.id) || steps.contains(where: isLeft)
+            unread.contains(record.id) || (skipped[record.id] ?? []).contains(where: isLeft)
         }
     }
 
-    private static func created(_ step: Op) -> UUID? {
-        if case let .create(id, _, _, _) = step {
-            id
-        } else {
-            nil
-        }
-    }
-
-    private func holdsMore(than made: Set<UUID>, in id: UUID) -> Bool {
-        (store.object(id: id)?.children ?? []).contains { child in
-            !child.isDeleted && (!made.contains(child.id) || holdsMore(than: made, in: child.id))
-        }
-    }
-
-    /// Whether a step that couldn't be taken back still shows somewhere. A workout's place (its next set, the rest that
-    /// runs) is written again after every set, so it never matches what the set itself wrote, and it isn't his.
+    /// Whether a step that couldn't be taken back still shows somewhere.
     private func isLeft(_ step: Op) -> Bool {
-        if case .setValue = step, store.object(id: step.objectID).map(\.isDeleted) ?? true {
-            return false
+        if case .setValue = step {
+            return store.object(id: step.objectID).map { !$0.isDeleted } ?? false
         }
-        return workoutPlace(step) == nil
-    }
-
-    /// The open process whose place in its workout `step` would have put back.
-    private func workoutPlace(_ step: Op) -> UUID? {
-        guard case let .setValue(id, field, _, _) = step, let process = store.object(id: id), !process.isDeleted,
-              let processClass = classes[.process], process.classDef?.id == processClass.id,
-              ["resumePoint", "nextStep", "lastTouchedAt"].contains(where: {
-                  ClassResolver.field($0, of: processClass)?.id == field
-              }), workout(of: process) != nil else { return nil }
-        return id
-    }
-
-    private func workout(of process: ObjectRecord) -> ObjectRecord? {
-        guard let workoutClass = classes[.workout] else { return nil }
-        return store.linkedObjects("subject", of: process).first {
-            !$0.isDeleted && $0.classDef.map { ClassResolver.isSubclass($0, of: workoutClass) } == true
-        }
-    }
-
-    /// The workout goes on from the set that is next now. The rest that runs stays, unless its set has gone.
-    private func keepPlace(in process: UUID) {
-        guard let process = store.object(id: process), let workout = workout(of: process) else { return }
-        let progress = WorkoutProgress(of: workout, store: store)
-        var point = progress.resumePoint
-        let extras = ProcessTable(engine: self).process(for: workout)?.resumePoint?.extras ?? [:]
-        let followed = extras.values.compactMap(UUID.init(uuidString:))
-        if followed.allSatisfy({ store.object(id: $0)?.isDeleted == false }) {
-            point.extras = extras
-        }
-        guard let data = try? JSONEncoder().encode(point),
-              let text = String(bytes: data, encoding: .utf8) else { return }
-        try? store.set("resumePoint", to: .text(text), on: process)
-        try? store.set("nextStep", to: progress.nextStep.map(FieldValue.text), on: process)
+        return true
     }
 }
