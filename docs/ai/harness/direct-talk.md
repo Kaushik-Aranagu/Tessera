@@ -31,6 +31,10 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   first ones and counts the rest; what wasn't done always gets its words. A call that worked when made again isn't said
   to have failed, and what it keeps for itself (`remember`, its notebook) isn't said when it fails. One Undo takes back
   all of it, and says so if something couldn't be.
+- Stopping an ask, or starting another before it ends, takes back everything it had changed, also what an expert was
+  still writing for Tess, with the expert's memory of it. Nothing is written and Claude isn't asked again after the
+  stop. The line is "Cancelled, nothing was changed" for Tess and "Stopped, nothing changed" in a room. A page an
+  expert wrote in its own notebook stays. Tests: `StoppedAskTests.swift`.
 - Its words stream straight to him. Tess does not repeat them, so it is one call, not three.
 - In its own room each message asks for an answer under 100 characters, because its words show in the title's place
   (sheet 407). It is a request to Claude, not a limit: the screen must still handle a longer one.

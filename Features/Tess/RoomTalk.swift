@@ -202,7 +202,7 @@ final class RoomTalk {
         case .failed where phase == .passed:
             ended = true
             close(after: Self.staysFor)
-        case .waiting, .speaking, .ghost, .refused, .shell, .failed:
+        case .waiting, .speaking, .ghost, .refused, .tookBack, .shell, .failed:
             break
         }
     }
@@ -237,7 +237,8 @@ final class RoomTalk {
     }
 
     /// He stopped it. His words stay for "Again".
-    func stop() {
+    /// `nothingChanged`: it had started a change, and all of it was taken back.
+    func stop(nothingChanged: Bool = false) {
         guard isBusy else { return }
         turn += 1
         waiting?.cancel()
@@ -248,8 +249,8 @@ final class RoomTalk {
         phase = .stopped
         ended = true
         answered = true
-        words = ["Stopped"]
-        released = 1
+        words = nothingChanged ? ["Stopped,", "nothing", "changed"] : ["Stopped"]
+        released = words.count
         close(after: Self.remedyStaysFor)
     }
 

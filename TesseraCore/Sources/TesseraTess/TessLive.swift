@@ -14,6 +14,9 @@ public final class TessLive {
         public var records: [OpRecord] = []
         /// The changes asked for that couldn't be made, in a few words each ("zercher squat").
         public var refused: [String] = []
+        /// It was stopped after it had changed something: whether all of that was taken back. Nil when it changed
+        /// nothing.
+        public var tookBack: Bool?
         public var line = ""
         public var shell: [ShellIntent] = []
         /// The run could not answer (no key, offline, over the cap): `line` is the phone-made line, never a raw error.
@@ -87,8 +90,10 @@ public final class TessLive {
         upkeep.attach(to: run)
     }
 
-    /// Stops the ask in flight; its answer comes back as "Cancelled".
-    public func cancel() {
+    /// Stops the ask in flight and takes back what it had changed; its answer comes back as "Cancelled". Returns
+    /// whether all of it could be taken back, or nil when it had changed nothing.
+    @discardableResult
+    public func cancel() -> Bool? {
         run.cancel()
     }
 
@@ -140,6 +145,7 @@ public final class TessLive {
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
+            case let .tookBack(whole): answer.tookBack = whole
             case let .refused(names): answer.refused = names
             case let .speaking(speaker):
                 if speaker.isTess, !answer.speaker.isTess {
@@ -166,7 +172,7 @@ public final class TessLive {
             ghosts.enumerated().map { ($0.element, $0.offset) },
             uniquingKeysWith: { first, _ in first }
         )
-        answer.records = engine.store.context.all(OpRecord.self).filter { order[$0.id] != nil }
+        answer.records = engine.store.context.all(OpRecord.self).filter { order[$0.id] != nil && $0.state != .undone }
             .sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
         return answer
     }

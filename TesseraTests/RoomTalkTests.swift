@@ -62,6 +62,9 @@ struct RoomTalkTests {
         #expect(talk.phase == .stopped && talk.turn != turn && talk.question == "how is bench")
         talk.receive(.finished("Too late"))
         #expect(talk.shown == "Stopped")
+        let changed = self.talk()
+        changed.stop(nothingChanged: true)
+        #expect(changed.shown == "Stopped, nothing changed")
     }
 
     @Test func theNextThingHeSaysStillGoesThereOnlyWhereHeWas() {

@@ -13,6 +13,9 @@ public enum TessRunEvent: Sendable, Equatable {
     case ghost(UUID)
     /// The changes asked for that couldn't be made, in a few words each: the whole list so far, so the last one wins.
     case refused([String])
+    /// The run was stopped after it had changed something, and what it changed was taken back: `whole` when all of it
+    /// was. A terminal event follows.
+    case tookBack(whole: Bool)
     /// A call that only changes what is shown (open this, go back): the host plays it, nothing is written.
     case shell(ShellIntent)
     /// Her whole reply.

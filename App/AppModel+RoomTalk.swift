@@ -52,8 +52,8 @@ extension AppModel {
     }
 
     func stopRoomTalk() {
-        roomTalk.stop()
-        tessLive?.cancel()
+        let whole = tessLive?.cancel()
+        roomTalk.stop(nothingChanged: whole == true)
     }
 
     /// "Again", with the same words.
@@ -102,18 +102,31 @@ extension AppModel {
                 return (TessCapture(records: answer.records, line: "", source: .claude), answer.refused, answer.speaker)
             }
             // He stopped it, or it gave up: a change it had started is not kept.
-            for record in answer.records.reversed() where record.state == .pending {
-                _ = try? engine.discard(record)
+            let tookBack = answer.records.isEmpty ? answer.tookBack : engine.takeBack(all: answer.records).isEmpty
+            // "Stopped, nothing changed" is already in its title's place.
+            if let tookBack, talk.phase != .stopped || !tookBack {
+                sayStopped(whole: tookBack, by: to)
             }
+            touch()
             return nothing
         }
         if answer.failed, !answer.speaker.isTess {
             talk.fail(answer.failure, line: answer.line)
         }
+        if let tookBack = answer.tookBack {
+            // It gave up after 12 s: why is in its title's place, and what became of its change is at the foot.
+            sayStopped(whole: tookBack, by: to)
+        }
         tessScreen.answer(answer.shell, on: map)
         // With no answer and nothing changed, its own line already says that nothing was done.
         let refused = answer.failed && answer.records.isEmpty ? [] : answer.refused
         return (TessCapture(records: answer.records, line: answer.line, source: .claude), refused, answer.speaker)
+    }
+
+    /// It stopped after it had started a change.
+    private func sayStopped(whole: Bool, by address: RoomAddress) {
+        let who = address.expert.map { "\($0.title), stopped" } ?? "Stopped"
+        Tessera.TessVoice.shared.say(who + (whole ? " and taken back" : ", but not fully taken back"))
     }
 
     /// The one line for what a talk changed: who, everything done (or the first ones and how many more), and what was
