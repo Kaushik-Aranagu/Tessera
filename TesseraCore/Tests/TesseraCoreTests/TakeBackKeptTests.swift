@@ -89,10 +89,13 @@ struct TakeBackKeptTests {
         let second = try log("Back Squat", 100)
         #expect(engine.takeBack(all: [first]).isEmpty)
         let setClass = try #require(engine.classes[.set])
-        let sets = second.objectIDs.compactMap { store.object(id: $0) }.filter { $0.classDef?.id == setClass.id }
-        #expect(sets.count == 1 && sets.allSatisfy { !$0.isDeleted && $0.parent?.parent?.isDeleted == false })
-        #expect(first.objectIDs.compactMap { store.object(id: $0) }.filter { $0.classDef?.id == setClass.id }
-            .allSatisfy(\.isDeleted))
+        func sets(_ record: OpRecord) -> [ObjectRecord] {
+            record.objectIDs.compactMap { store.object(id: $0) }.filter { $0.classDef?.id == setClass.id }
+        }
+        let kept = sets(second)
+        let gone = sets(first)
+        #expect(kept.count == 1 && kept.first?.isDeleted == false && kept.first?.parent?.parent?.isDeleted == false)
+        #expect(gone.count == 1 && gone.first?.isDeleted == true)
         #expect(process != nil && place()?.focus != nil)
     }
 }
