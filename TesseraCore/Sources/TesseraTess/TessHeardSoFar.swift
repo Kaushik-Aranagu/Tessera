@@ -79,7 +79,7 @@ extension TessGrammar {
         return onKit(kilograms, unit: unit, dial: dial)
     }
 
-    private func onKit(_ kilograms: Double, unit: MassUnit, dial: WeightDial?) -> Double? {
+    func onKit(_ kilograms: Double, unit: MassUnit, dial: WeightDial?) -> Double? {
         // Pounds stay as said, as when they are logged.
         guard unit == .kilograms, let dial, let lightest = dial.detents.first, let heaviest = dial.detents.last else {
             return kilograms
@@ -87,7 +87,7 @@ extension TessGrammar {
         return (lightest - 0.001 ... heaviest + 0.001).contains(kilograms) ? dial.snap(kilograms) : nil
     }
 
-    private static func countable(_ number: Double) -> Double? {
+    static func countable(_ number: Double) -> Double? {
         (1 ... 100).contains(number) ? number : nil
     }
 }
