@@ -195,3 +195,21 @@ struct AskLineTests {
         #expect(AskWords.small(["Remind me to call the dentist about Friday"]) == "remind me to call the dentist")
     }
 }
+
+@MainActor
+struct AskLineEdgeTests {
+    /// The second of the same two sentences is still being read by the phone when the first one's answer is up to be read.
+    @Test func aTwinThatComesLateIsNotAskedAgain() async {
+        let line = AskLine()
+        let first = line.join("add milk", expert: nil, at: .now)
+        let twin = line.join("add milk", expert: nil, at: .now)
+        _ = line.join("how was my week", expert: nil, at: .now)
+        #expect(await line.turn(first))
+        line.leave(first, reading: .seconds(2))
+        #expect(await line.turn(twin) == false)
+    }
+
+    @Test func skipIsAnAskOfItsOwn() {
+        #expect(AskWords.dropped("skip squats") == nil)
+    }
+}
