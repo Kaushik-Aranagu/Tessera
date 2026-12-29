@@ -64,7 +64,8 @@ public enum RoomHistory {
         let later = entries(of: room, engine: engine).filter { $0.at > entry.at }.sorted { $0.at > $1.at }
         for item in later {
             if let record = fork.context.all(OpRecord.self).first(where: { $0.id == item.record }) {
-                copy.undo(record)
+                // A step this build can't read can't be taken out, so there is no telling how the room was.
+                guard copy.undo(record) != .unreadable else { return nil }
             }
         }
         let book = RoomBook(store: fork, classes: classes)

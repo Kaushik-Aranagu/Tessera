@@ -257,9 +257,8 @@ struct MakeAndLogTests {
         #expect(options.contains("Calm") && !options.contains("Wild"))
     }
 
-    /// A build from before `addChoice` reads a history that has one the way this build reads a step it doesn't know: the
-    /// store opens with everything he has, every other change can still be undone, and only the change that holds the
-    /// new step can't. That Undo says it worked and changes nothing, which is the price of going back a build.
+    /// A build reads a history with a step it doesn't know: the store opens with everything he has, every other change
+    /// can still be undone, and Undo of the change that holds the step says no and leaves its mark as it was.
     @Test func anOlderBuildLosesOnlyTheUndoOfThatOneChange() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).sqlite")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -285,8 +284,26 @@ struct MakeAndLogTests {
         #expect(mood.enumOptions.contains("Calm") && thing.title == "Scales")
         #expect(added.ops.isEmpty && !later.ops.isEmpty)
         #expect(engine.undo(later) == .applied && thing.isDeleted)
-        engine.undo(added)
+        #expect(!added.isReadable && later.isReadable)
+        #expect(engine.undo(added) == .unreadable && added.state == .committed)
+        #expect(UndoLog.undo(added.id, engine: engine) == .blocked(line: "Can't put that back"))
         #expect(mood.enumOptions.contains("Calm"))
+        // "Undo" with nothing named stops at it, and takes nothing older back in its place.
+        #expect(engine.undoLatest() == nil && !engine.history().contains { $0.id == ids.added && $0.state == .undone })
+        added.state = .undone
+        #expect(engine.redo(added) == .unreadable && added.state == .undone)
+    }
+
+    @Test func aWordComesBackWithTheDeletedThingThatHoldsIt() throws {
+        let made = try engine.perform(MakeAndLog(), by: .user)
+        let mood = try #require(made.output.kind.ownFields?.first { $0.key == "mood" })
+        let calm = try engine.perform(AddChoice(kind: made.output.kind.id, key: "mood", choice: "Calm"), by: .user)
+        let thing = made.output.first
+        try store.set("mood", to: .choice("Calm"), on: thing)
+        let gone = try engine.perform(DeleteObject(object: thing.id), by: .user)
+        #expect(engine.undo(calm.record) == .applied && !mood.enumOptions.contains("Calm"))
+        #expect(engine.undo(gone.record) == .applied && !thing.isDeleted)
+        #expect(mood.enumOptions.count(where: { $0 == "Calm" }) == 1)
     }
 
     @Test func aFieldAddedLaterGoesUnlessItHoldsSomething() throws {

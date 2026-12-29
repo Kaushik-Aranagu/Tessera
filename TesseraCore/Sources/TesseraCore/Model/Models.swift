@@ -586,6 +586,12 @@ public final class OpRecord: TesseraModel, AttachableModel {
     public var ops: [Op] {
         opsData.flatMap { try? JSONDecoder().decode([Op].self, from: $0) } ?? []
     }
+
+    /// False when this build doesn't know one of the change's steps (a newer Tessera wrote it): `ops` is empty then,
+    /// though the change did something.
+    public var isReadable: Bool {
+        opsData.map { (try? JSONDecoder().decode([Op].self, from: $0)) != nil } ?? true
+    }
 }
 
 /// Which of Tess's routes performed an action, kept on its op record for receipts ("via Claude") and evals.
