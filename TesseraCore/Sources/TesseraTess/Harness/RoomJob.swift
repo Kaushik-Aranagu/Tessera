@@ -39,7 +39,9 @@ public enum RoomJob {
     he does or has again and again is entries; something that stays and changes is things, and what he does to it is a \
     date field named Last and what was done (Last watered). Put anything he already told you in first.
     - Something that happened to, or belongs in, a kind he already has: call logThing, once for each. \
-    One he had or did is one: "another glass" is 1 of whatever that kind counts, so give that number too.
+    One he had or did is one: "another glass" is 1 of whatever that kind counts, so give that number too. \
+    For a choice, give the one that is what he said, a slip of spelling included. When none is, give his own word and it \
+    is added: never the nearest one, and never a word he didn't say.
     - What a kind he already has should keep about each one (note the size too, stop asking for the kind, \
     call cups mugs): call changeKeeps once. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.
@@ -209,7 +211,8 @@ public enum RoomJob {
             }
             let step: Step = switch first.name {
             case "startTracking": start(first, sentence: sentence, engine: engine, pending: pending)
-            case "logThing": log(answer.calls.filter { $0.name == first.name }, engine: engine, pending: pending)
+            case "logThing": log(answer.calls.filter { $0.name == first.name }, sentence: sentence, engine: engine,
+                                 pending: pending)
             case "changeKeeps": keep(first, sentence: sentence, engine: engine, pending: pending)
             default: change(first, sentence: sentence, room: room, picked: picked, engine: engine, pending: pending)
             }
@@ -265,10 +268,10 @@ public enum RoomJob {
     }
 
     /// All of a sentence's entries or none: one that doesn't fit takes back the ones before it.
-    private static func log(_ calls: [Call], engine: ActionEngine, pending: Bool) -> Step {
+    private static func log(_ calls: [Call], sentence: String, engine: ActionEngine, pending: Bool) -> Step {
         attempt {
             guard calls.count <= maxLogged else { throw TessToolError("That's more than \(maxLogged) at once") }
-            let actions = try calls.map { try TessTools.logThingAction(arguments($0)) }
+            let actions = try calls.map { try TessTools.logThingAction(arguments($0), sentence: sentence) }
             try RoomPatcher.settle(engine)
             var records: [OpRecord] = []
             var outputs: [LogThing.Output] = []

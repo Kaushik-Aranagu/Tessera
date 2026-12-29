@@ -398,6 +398,60 @@ struct TrackingJobTests {
         return await (RoomJob.run(sentence: sentence, room: "Chart room", brain: brain, engine: engine), brain)
     }
 
+    @Test func aChoiceItDoesNotHaveIsAddedWithTheEntryInOneUndo() async throws {
+        try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
+            TrackedField(name: "Cups", kind: .number, reads: .total),
+            TrackedField(name: "Kind", kind: .choice, options: ["Flat white", "Espresso"]),
+        ]), by: .tess)
+        let kind = try #require(store.classDef(named: "Coffee"))
+        func options() -> [String] {
+            TrackedKind.field("Kind", of: kind)?.enumOptions ?? []
+        }
+        let had = options(), count = store.objects(of: kind).count
+        let latte = #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":"1"},{"field":"Kind","value":"latte"}]}"#
+        let (result, _) = await run("Had a latte", [[use("1", "logThing", latte)]])
+        guard case let .logged(records, outputs) = result, let output = outputs.first else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(records.count == 1 && options() == had + ["Latte"] && output.say == "Coffee, added, and Latte is new")
+        #expect(store.object(id: output.object).flatMap { store.value("kind", of: $0) } == .choice("Latte"))
+        // Said again it is the same one; only what made it new takes the word out, and not while another says it.
+        let (again, _) = await run("Two more lattes", [[use("2", "logThing", latte.replacingOccurrences(of: "latte", with: "Lattes"))]])
+        guard case let .logged(second, _) = again else {
+            Issue.record("\(again)")
+            return
+        }
+        #expect(options() == had + ["Latte"])
+        #expect(engine.undo(second[0]) == .applied && options() == had + ["Latte"])
+        #expect(engine.undo(records[0]) == .applied && options() == had && store.objects(of: kind).count == count)
+        #expect(engine.redo(records[0]) == .applied && options() == had + ["Latte"])
+        // A word he never said is sent back, never kept as his.
+        let (hers, brain) = await run("Had one", [[use("3", "logThing", latte.replacingOccurrences(of: "latte", with: "Mocha"))],
+                                                  [use("4", "logThing", #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":"1"}]}"#)]])
+        guard case .logged = hers else {
+            Issue.record("\(hers)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 2 && options() == had + ["Latte"])
+        #expect(throws: ActionError.invalidArguments(action: "logThing", reason: StartTracking.secretLine)) {
+            try engine.perform(LogThing(kind: "Coffee", values: ["Kind": "password"]), by: .tess)
+        }
+    }
+
+    @Test func onlyClearlyTheSameWordIsTheChoiceHeHas() {
+        let has = ["Flat white", "Latte", "Cappuccino", "Café crème", "Espresso", "Matcha", "Angel", "Dessert"]
+        for (said, choice) in [("flat-white", "Flat white"), ("flatwhite", "Flat white"), ("LATTES", "Latte"),
+                               ("capuccino", "Cappuccino"), ("cafe creme", "Café crème"), ("flat whites", "Flat white")]
+        {
+            #expect(TrackedKind.sameChoice(as: said, among: has) == choice, "\(said)")
+        }
+        for said in ["late", "latter", "mocha", "angle", "desert", "iced latte", "white", "expresso", "macchiato", ""] {
+            #expect(TrackedKind.sameChoice(as: said, among: has) == nil, "\(said)")
+        }
+        #expect(TrackedKind.sameChoice(as: "Room 2", among: ["Room 1", "Room 3"]) == nil)
+    }
+
     @Test func theSchemasAreStrictWithNoUnions() throws {
         for name in ["startTracking", "logThing", "changeKeeps"] {
             let tool = try #require(TessTools.tool(named: name))

@@ -158,7 +158,7 @@ enum TrackEvalCorpus {
 
         log("Two more, a flat white", "Coffee", ["Cups": "2", "Kind": "Flat white"]),
         log("Just had an espresso", "Coffee", ["Cups": "1", "Kind": "Espresso"]),
-        log("Had a latte", "Coffee", ["Cups": "1"]),
+        log("Had a latte", "Coffee", ["Cups": "1", "Kind": "Latte"]),
         log("Ate a cookie after lunch", "Cookie", also: StartTracking(kind: "Cookie", title: "Cookies", shape: .entries, fields: [
             TrackedField(name: "Cookies", kind: .number, reads: .total),
         ]), ["Cookies": "1"]),

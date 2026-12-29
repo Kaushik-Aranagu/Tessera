@@ -211,6 +211,34 @@ struct PrivateKindsTests {
         #expect(copy.context.all(OpRecord.self).count < live.context.all(OpRecord.self).count)
     }
 
+    @Test func aChoiceAboutMoneyTurnsTheKindPrivateAndItsWordStaysHere() throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let live = try fileStore(dir.appendingPathComponent("tessera.sqlite")) { engine in
+            let store = engine.store
+            let kind = try engine.perform(StartTracking(kind: "Letter", title: "Letters", shape: .entries, fields: [
+                TrackedField(name: "About", kind: .choice, options: ["Family", "Work"]),
+            ]), by: .tess).output.kind
+            let classDef = try #require(store.classDef(id: kind))
+            try engine.perform(LogThing(kind: "Letter", values: ["About": "Quillfeather"]), by: .tess)
+            #expect(!PrivateKinds.holds(classDef))
+            let done = try engine.perform(LogThing(kind: "Letter", values: ["About": "Marblewick mortgage"]), by: .tess)
+            #expect(PrivateKinds.holds(classDef) && done.output.say.hasSuffix("letter is off Home now"))
+            #expect(done.record.summary != done.output.say)
+            engine.undo(done.record)
+            #expect(!PrivateKinds.holds(classDef) && TrackedKind.field("About", of: classDef)?.enumOptions.count == 3)
+            engine.redo(done.record)
+            #expect(PrivateKinds.holds(classDef))
+        }
+        for leavingOut in [false, true] {
+            let file = dir.appendingPathComponent("copy-\(leavingOut).tessera")
+            try TesseraBackup.write(from: live.context, to: file, leavingOutPrivate: leavingOut)
+            #expect(try leaks(file).isEmpty)
+        }
+        let text = try String(decoding: TesseraExport(context: live.context).encoded(), as: UTF8.self)
+        #expect(!Self.words.contains { text.localizedCaseInsensitiveContains($0) })
+    }
+
     @Test(arguments: [true, false])
     func aNoteKeptInOneGoesWithIt(_ isPrivateFirst: Bool) throws {
         let dir = try folder()
