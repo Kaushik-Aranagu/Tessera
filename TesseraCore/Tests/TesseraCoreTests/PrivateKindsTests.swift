@@ -88,6 +88,10 @@ struct PrivateKindsTests {
         #expect(try isPrivate("Meal", TrackedField(name: "Energy", kind: .number, unit: "kcal")))
         #expect(try isPrivate("Morning", TrackedField(name: "How", kind: .choice, options: ["Fine", "Headache"])))
         #expect(try isPrivate("Dinner", TrackedField(name: "Figure", kind: .number), "Track dinners and what they cost"))
+        #expect(try isPrivate("Car loan", TrackedField(name: "Left", kind: .number)))
+        #expect(try isPrivate("Loan", TrackedField(name: "Left", kind: .number)))
+        #expect(try !isPrivate("Book loan", TrackedField(name: "Due back", kind: .date), "Keep track of books I lend"))
+        #expect(try isPrivate("Tool loan", TrackedField(name: "Deposit", kind: .number)))
         #expect(try !isPrivate("Mood", TrackedField(name: "Feeling", kind: .text), "Track my mood"))
         #expect(try !isPrivate("Balance board", TrackedField(name: "Minutes", kind: .number, unit: "min")))
         #expect(try !isPrivate("Vote", TrackedField(name: "Is private", kind: .bool)), "his own yes or no is not the mark")
@@ -205,6 +209,43 @@ struct PrivateKindsTests {
         #expect(kind("Zebrarent payment") == nil && kind("Zebrarent payment", in: live) != nil, "his own store keeps it")
         // The words are in the store itself, so the search above would have found them.
         #expect(copy.context.all(OpRecord.self).count < live.context.all(OpRecord.self).count)
+    }
+
+    @Test(arguments: [true, false])
+    func aNoteKeptInOneGoesWithIt(_ isPrivateFirst: Bool) throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let live = try fileStore(dir.appendingPathComponent("tessera.sqlite")) { engine in
+            let store = engine.store
+            let kind = try engine.perform(StartTracking(kind: "Visit", title: "Visits", shape: .things, fields: [
+                TrackedField(name: "Note", kind: .text), TrackedField(name: isPrivateFirst ? "Price" : "Stars", kind: .number),
+            ]), by: .tess).output.kind
+            let note = try #require(try engine.perform(CreateNote(body: "Quillfeather and Marblewick"), by: .user)
+                .record.objectIDs.first)
+            try engine.perform(CreateNote(body: "Plain words"), by: .user)
+            try engine.perform(KeepNoteAsObject(note: note, kind: kind), by: .user)
+            if !isPrivateFirst {
+                #expect(PrivateWords.labels(in: store.context)[note] == nil)
+                try engine.perform(ChangeKeeps(kind: "Visit", add: [TrackedField(name: "Price", kind: .number)]), by: .tess)
+            }
+            #expect(PrivateWords.labels(in: store.context)[note] == "Private note")
+            #expect(store.object(id: note).flatMap { store.value("body", of: $0)?.stringValue }
+                == "Quillfeather and Marblewick", "his note itself is as he wrote it")
+        }
+        for leavingOut in [false, true] {
+            let file = dir.appendingPathComponent("copy-\(leavingOut).tessera")
+            try TesseraBackup.write(from: live.context, to: file, leavingOutPrivate: leavingOut)
+            #expect(try leaks(file).isEmpty && leaks(file, ["Plain words"]).count == 1)
+        }
+        let text = try String(decoding: TesseraExport(context: live.context).encoded(), as: UTF8.self)
+        #expect(!Self.words.contains { text.localizedCaseInsensitiveContains($0) } && text.contains("Plain words"))
+        // A restore brings the note along with the rest.
+        let storeURL = dir.appendingPathComponent("tessera.sqlite")
+        _ = try TesseraBackup.stageRestore(from: dir.appendingPathComponent("copy-false.tessera"), storeURL: storeURL)
+        defer { TesseraSchema.clearLaunchNote() }
+        #expect(TesseraBackup.applyPendingRestore(to: storeURL, keepIn: dir.appendingPathComponent("Kept")))
+        let now = try ObjectStore(context: TesseraContext(url: storeURL))
+        #expect(now.context.all(ObjectRecord.self).contains { now.value("body", of: $0)?.stringValue == "Quillfeather and Marblewick" })
     }
 
     @Test func oneTakenBackWholeIsInNoCopyEither() throws {

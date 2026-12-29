@@ -23,6 +23,14 @@ public enum PrivateKinds {
         object.classDef.map(holds) ?? false
     }
 
+    /// A note one of its things was kept from: the same words, so it is as private as the thing.
+    static func isSource(_ object: ObjectRecord) -> Bool {
+        (object.incomingLinks ?? []).contains { link in
+            guard let from = link.from, let classDef = from.classDef, holds(classDef) else { return false }
+            return ClassResolver.field(KindRules.sourceNoteKey, of: classDef)?.id == link.fieldID
+        }
+    }
+
     /// Marks a kind, once. Nothing takes the mark away but Undo of what set it.
     static func mark(_ classDef: ClassDef, in transaction: inout Transaction) throws {
         guard !holds(classDef) else { return }
@@ -52,7 +60,7 @@ public enum PrivateKinds {
     /// Whether a thing's title makes other things with that title private. One in a private kind doesn't: tracking what
     /// coffee costs must not hide Coffee on his grocery list. A title that is private in itself still does.
     static func passesTitleOn(_ object: ObjectRecord, lastWeightKg: Double?) -> Bool {
-        !holds(object) || PrivateWords.isPrivateTitle(object.title, lastWeightKg: lastWeightKg)
+        !(holds(object) || isSource(object)) || PrivateWords.isPrivateTitle(object.title, lastWeightKg: lastWeightKg)
     }
 }
 
@@ -137,6 +145,14 @@ public extension PrivateKinds {
         for row in parents {
             if let classID = uuid(row, "classID"), out.kinds.contains(classID), let id = uuid(row, "id") {
                 out.ids.insert(id)
+            }
+        }
+        // The notes its things were kept from hold the same words.
+        for row in try Row.fetchAll(db, sql: """
+        SELECT l.fromID, l.toObjectID FROM link l JOIN fieldDef f ON f.id = l.fieldID WHERE f.key = ?
+        """, arguments: [KindRules.sourceNoteKey]) {
+            if let from = uuid(row, "fromID"), out.ids.contains(from), let note = uuid(row, "toObjectID") {
+                out.ids.insert(note)
             }
         }
         // Any room or page with a part that reads one of them.

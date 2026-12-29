@@ -236,7 +236,7 @@ enum PrivateWords {
         if let label = ObjectPrivacy.label(of: object, in: store, classes: classes) {
             return label
         }
-        if store.value("isPrivate", of: object) == .bool(true)
+        if store.value("isPrivate", of: object) == .bool(true) || PrivateKinds.isSource(object)
             || isPrivateTitle(object.title, lastWeightKg: last)
             || words(of: object, store: store, classes: classes)
             .contains(where: { !isNumberList($0) && isPrivateText($0, lastWeightKg: last) })
