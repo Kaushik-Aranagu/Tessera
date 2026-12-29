@@ -30,3 +30,16 @@ The `release-64d84aff-` recordings: Home into each room, one page, and back. Com
 | Purse | With spends but no income, last month or bills, This month still becomes "Nothing here yet" (`PursePages.thisMonth`, from the code, not seen) | One row, "Spent", with the amount and the count, and keep "About X spent so far" |
 | Galley | One dish on Tonight sits in the middle of an empty page | The dish at the top, then what it needs |
 | Settings | "Colours", and the Claude page is mostly empty with "On" and no name beside it | "Colors"; "Asks Claude" beside "On" |
+
+## Ruling: a watered tree stays where it stands
+
+Now, watering a tree changes its rank, so it and several others swap places at once. A garden doesn't do that, and he finds a tree by where it is.
+
+- **No tree moves because of something he did.** Watering, Undo, Pause and care change only that tree: the rain, the spring, the bloom, one more day of growth in its own place
+- **Places are set once a day.** Rank the trees as they stood when the day began: what was due today, what needed care, and the days counted up to yesterday. Leave out `doneToday` and today's own run, because both change when he waters. The same holds for which 12 trees show
+- **A new day** can bring a new order. It is already in place when the woodland first draws. If the woods are on screen when the day turns, wait until he next opens the Watch
+- **A tree he plants** takes the next free place at the back, and springs up there. If all 12 are taken, it takes the last place. **One he removes** leaves its place empty until the next day
+- **The front is still a hint, not a list.** What is left to do is said by the widget, the Today page and the count, so nothing is lost when a watered tree stays in front
+- **Rows follow the same rule.** On the Today page a watered row stays where it is and only its word turns to "done". It goes below the rest the next time he opens the page
+- **Reduce Motion**: the same, with no rain or spring
+- Builder B: in `RoutinesWoodlandFacts.init(trees:)`, sort by a rank that ignores today, or keep the day's list of ids and sort by that. Tests: watering, then Undo, gives the same ids in the same order all the way through; so does a second watering; the next day's order may differ
