@@ -472,6 +472,12 @@ final class AppModel {
         return land(engine.answer(option, context: captureContext()))
     }
 
+    /// A tap on "No": nothing is saved, and her line says how to say it again.
+    func decline(_ ask: TessHeardSetAsk) -> String {
+        guard let engine = runtime.tess as? TessCaptureEngine else { return "" }
+        return land(engine.decline(ask))
+    }
+
     /// Everything the newest capture changed, drying or just kept.
     var newestCapture: [OpRecord] {
         let records = pendingCapture.map { pendingCaptures + [$0] } ?? lastCaptures + [lastCapture].compactMap(\.self)

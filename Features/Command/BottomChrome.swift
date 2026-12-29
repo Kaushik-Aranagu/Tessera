@@ -210,6 +210,7 @@ struct BottomChrome: View {
                     answerHeard(option)
                 }
             }
+            .onChange(of: HeardSetWalk.shared.declines) { declineHeard() }
         #endif
     }
 
@@ -227,7 +228,7 @@ struct BottomChrome: View {
                     .transition(FootTurn.words(reduceMotion: reduceMotion))
             }
             if !model.isCommandExpanded, let heardAsk {
-                HeardSetWords(ask: heardAsk, answer: answerHeard)
+                HeardSetWords(ask: heardAsk, answer: answerHeard, decline: declineHeard)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                         voice.foot.say($0, movesActionWord: HeardSetWords.movesActionWord($0, verb: voice.foot.verb),
                                        by: askOwner)
@@ -975,7 +976,15 @@ extension BottomChrome {
     }
 
     private func answerHeard(_ option: TessHeardSetAsk.Option) {
-        let line = model.answer(option)
+        heardAnswered(model.answer(option))
+    }
+
+    private func declineHeard() {
+        guard let heardAsk else { return }
+        heardAnswered(model.decline(heardAsk))
+    }
+
+    private func heardAnswered(_ line: String) {
         opens += 1
         withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = nil }
         // Answered or dropped by something said meanwhile: there is nothing to say.
