@@ -99,6 +99,22 @@ struct TonightLiftTests {
         #expect(ledger.tonightLifts(of: workout, unit: .kilograms).last?.planned == 20)
     }
 
+    /// The saved "next step" line has the weight that opens, and follows him set by set.
+    @Test func theNextStepHasTheSameWeight() throws {
+        try train(100)
+        let (workout, entry) = try laidOut(slot: nil)
+        try engine.perform(StartWorkout(workout: workout.id), by: .user)
+        let table = ProcessTable(engine: engine)
+        func line(_ set: Int, _ weight: String) -> String {
+            "Bench Press, set \(set): \(weight) kg × 8"
+        }
+        #expect(table.running()?.nextStep == line(1, "100") && table.running()?.resumePoint?.weight == 100)
+        #expect(ledger.tonightLifts(of: workout, unit: .kilograms)[0].planned == 100)
+        // Set 2 opens at what he just lifted, not at the plan's 80.
+        try engine.perform(LogSet(entry: entry.id, weight: 90, reps: 8), by: .user)
+        #expect(table.running()?.nextStep == line(2, "90") && ledger.prefill(for: entry).weight == 90)
+    }
+
     @Test func aPrivateRoutineGivesNone() throws {
         try engine.perform(RenameObject(object: pushA.id, title: "Lexapro dose"), by: .user)
         #expect(ledger.tonightLifts(of: pushA, unit: .kilograms).isEmpty)
