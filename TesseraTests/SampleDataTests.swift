@@ -27,6 +27,32 @@ struct SampleDataTests {
         #expect(!RecipeBook(store: sample.store, classes: sample.classes).recipes().isEmpty)
     }
 
+    /// The Deck's bar and the workout it opens never disagree: every sample lift, on each routine and on tonight's.
+    @Test func theBarShowsWhatEachLiftOpensAt() throws {
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite())
+        DemoData.prepareSample(sample)
+        func opens(_ workout: ObjectRecord) -> [Double?] {
+            workout.orderedChildren.map { entry in
+                guard let exercise = sample.store.linkedClass("exercise", of: entry) else { return nil }
+                return sample.ledger.prefill(for: entry).weight.map(sample.store.weightDial(for: exercise).snap)
+            }
+        }
+        let tonight = try #require(sample.tonightWorkout())
+        let lifts = sample.ledger.tonightLifts(of: tonight, unit: .kilograms)
+        #expect(lifts.count == tonight.orderedChildren.count && lifts.map(\.planned) == opens(tonight))
+        // Overhead Press: 47.5 on the plan, 50 last time.
+        #expect(lifts.first { $0.name == "Overhead Press" }?.planned == 50)
+        let routines = sample.objects(of: .routine).filter { !$0.orderedChildren.isEmpty }
+        #expect(!routines.isEmpty)
+        for routine in routines {
+            let onRoutine = sample.ledger.tonightLifts(of: routine, unit: .kilograms).map(\.planned)
+            let started = try sample.engine.perform(StartRoutine(routine: routine.id), by: .user)
+            #expect(onRoutine == opens(started.output), "\(routine.title)")
+            sample.engine.undo(started.record)
+        }
+    }
+
     @Test func theSampleHasTendedRoutinesAndAFullPurse() throws {
         let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
                               launchDefaults: .testSuite())

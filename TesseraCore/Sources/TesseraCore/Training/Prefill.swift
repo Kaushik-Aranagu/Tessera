@@ -22,11 +22,31 @@ public struct SetPrefill: Hashable, Sendable {
 
 @MainActor
 public extension TrainingLedger {
+    /// Set 1 when there is a weight he picked or a last time to go on, else nil. A pick wins whether it is more or less
+    /// than last time; a plan's target only when it was raised past last time's heaviest; else last time's set 1.
+    internal func openingSet(target: Double?, reps: Int?, picks: [Double], last: [LoggedSet]) -> SetPrefill? {
+        let first = last.first
+        if let target, picks.contains(where: { abs($0 - target) < 0.001 })
+            || last.map(\.weight).max().map({ target > $0 + 0.001 }) == true
+        {
+            return SetPrefill(weight: target, reps: reps ?? Int(first?.reps.rounded() ?? 8), source: .target)
+        }
+        return first.map { SetPrefill(weight: $0.weight, reps: Int($0.reps.rounded()), source: .lastTime) }
+    }
+
+    /// What set 1 of an entry opens at, whatever has been logged since: `prefill` before its first set.
+    internal func openingWeight(of entry: ObjectRecord) -> Double? {
+        prefill(for: entry, logged: []).weight
+    }
+
     /// The next set for an entry: set 1 opens at the plan's raised target when progression moved the weight up, else
     /// at last time's set 1; later sets keep this session's weight with last time's reps for that position; with no
     /// history, the entry's targets.
     func prefill(for entry: ObjectRecord) -> SetPrefill {
-        let logged = entry.orderedChildren.compactMap(loggedSet)
+        prefill(for: entry, logged: entry.orderedChildren.compactMap(loggedSet))
+    }
+
+    private func prefill(for entry: ObjectRecord, logged: [LoggedSet]) -> SetPrefill {
         let index = logged.count
         let exercise = store.linkedClass("exercise", of: entry)
         let workoutID = classes[.workout].flatMap { store.ancestor(of: entry, ofClass: $0) }?.id
@@ -39,30 +59,24 @@ public extension TrainingLedger {
             let reps = previousTime.map { Int($0.reps.rounded()) } ?? Int(previous.reps.rounded())
             return SetPrefill(weight: previous.weight, reps: reps, source: .thisSession)
         }
-        // A weight he picked for this lift opens set 1 whether it is more or less than last time.
-        if let targetWeight, let slot = store.linkedObjects("slot", of: entry).first,
-           let picked = nextWeight(of: slot, excludingWorkout: workoutID), abs(picked - targetWeight) < 0.001
-        {
-            return SetPrefill(weight: targetWeight, reps: targetReps ?? Int(previousTime?.reps.rounded() ?? 8),
-                              source: .target)
-        }
-        // The same for one picked on the workout itself; an exercise swapped in since has its own target.
-        if let targetWeight, let picked = store.number("pickedWeight", of: entry), abs(picked - targetWeight) < 0.001 {
-            return SetPrefill(weight: targetWeight, reps: targetReps ?? Int(previousTime?.reps.rounded() ?? 8),
-                              source: .target)
-        }
-        // Set 1 with history: the plan's target wins when progression raised the weight, so the dial opens at the new
-        // weight rather than last time's.
-        if index == 0, let targetWeight, let top = lastTime.map(\.weight).max(), targetWeight > top + 0.001 {
-            return SetPrefill(weight: targetWeight, reps: targetReps ?? Int(previousTime?.reps.rounded() ?? 8),
-                              source: .target)
-        }
-        if let previousTime {
-            return SetPrefill(weight: previousTime.weight, reps: Int(previousTime.reps.rounded()), source: .lastTime)
+        // A weight he picked for the routine's slot, or on the workout itself; an exercise swapped in since has its
+        // own.
+        let picks = [
+            store.linkedObjects("slot", of: entry).first.flatMap { nextWeight(of: $0, excludingWorkout: workoutID) },
+            store.number("pickedWeight", of: entry),
+        ]
+        if let opening = openingSet(
+            target: targetWeight,
+            reps: targetReps,
+            picks: picks.compactMap(\.self),
+            last: lastTime
+        ) {
+            return opening
         }
         if targetWeight != nil || targetReps != nil {
             return SetPrefill(
-                weight: targetWeight,
+                // Reps planned and no weight: the light start, as with no plan at all.
+                weight: targetWeight ?? exercise.flatMap { store.startingWeight(for: $0) },
                 reps: targetReps ?? 8,
                 source: .target,
                 // First time only when the weight is our light starting weight; a weight the plan or a person set

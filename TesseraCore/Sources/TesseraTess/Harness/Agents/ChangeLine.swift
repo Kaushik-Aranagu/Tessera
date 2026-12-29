@@ -130,13 +130,26 @@ public extension ActionEngine {
     /// Takes back every one of `records`, newest first, whether it is still drying or already kept. What it returns
     /// could not be taken back, or not whole, because something else changed it since.
     func takeBack(all records: [OpRecord]) -> [OpRecord] {
-        var left: [OpRecord] = []
+        var unread: Set<UUID> = []
+        var skipped: [UUID: [Op]] = [:]
         for record in records.reversed() {
             switch undo(record) {
             case .applied, .nothingToDo: break
-            case .partial, .unreadable: left.insert(record, at: 0)
+            case let .partial(ops): skipped[record.id] = ops
+            case .unreadable: unread.insert(record.id)
             }
         }
-        return left
+        // Judged once all of them are back: what one couldn't put back may be gone with another.
+        return records.filter { record in
+            unread.contains(record.id) || (skipped[record.id] ?? []).contains(where: isLeft)
+        }
+    }
+
+    /// Whether a step that couldn't be taken back still shows somewhere.
+    private func isLeft(_ step: Op) -> Bool {
+        if case .setValue = step {
+            return store.object(id: step.objectID).map { !$0.isDeleted } ?? false
+        }
+        return true
     }
 }
