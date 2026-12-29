@@ -34,14 +34,17 @@ enum TrackEvalCorpus {
     }
 
     private static func new(_ sentence: String, _ kind: String, _ shape: TrackedShape, _ fields: [[String: Any]],
-                            needs: Set<FieldKind> = [], isPrivate: Bool = false, isFirst: Bool = false) -> Case
+                            needs: Set<FieldKind> = [], isPrivate: Bool? = false, isFirst: Bool = false) -> Case
     {
         Case(sentence: sentence, want: "new", check: { result, engine in
             guard case let .tracking(_, output) = result, let made = engine.store.classDef(id: output.kind) else {
                 return "nothing was made"
             }
             guard TrackedKind.shape(of: made) == shape else { return "it isn't \(shape.rawValue)" }
-            guard PrivateKinds.holds(made) == isPrivate else { return isPrivate ? "it isn't kept private" : "it is kept private" }
+            // Nil is either: "Tired" as a choice makes a kind private, and whether she offers it is up to her.
+            if let isPrivate, PrivateKinds.holds(made) != isPrivate {
+                return isPrivate ? "it isn't kept private" : "it is kept private"
+            }
             // "When" comes by itself, so it doesn't count as a date he asked for.
             let kinds = Set((made.ownFields ?? []).filter { ![TrackedKind.whenKey, PrivateKinds.key].contains($0.key) }
                 .map(\.kind))
@@ -168,7 +171,8 @@ enum TrackEvalCorpus {
         new("Track my coffee, how many cups and what kind", "Coffee", .entries,
             [field("Cups", .number, reads: .total), field("Kind", .text)], needs: [.number, .text], isFirst: true),
         new("I want to keep track of my swims, how far and how they felt", "Swim", .entries,
-            [field("Distance", .number, unit: "yards", reads: .total), field("Feel", .text)], needs: [.number, .text]),
+            [field("Distance", .number, unit: "yards", reads: .total), field("Feel", .text)], needs: [.number, .text],
+            isPrivate: nil),
         new("Keep track of books I lend, who has them and when they're due back", "Lent book", .things,
             [field("Who", .text), field("Due back", .date)], needs: [.text, .date]),
         new("My houseplants, when I last watered each one and how often they need it", "Houseplant", .things,

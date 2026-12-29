@@ -108,7 +108,7 @@ public struct StartTracking: EngineAction {
         }
         let isPrivate = [name, roomTitle].contains { TrackedKind.isWalled($0, in: store) }
             || sentence.map(TrackedKind.saysMoneyOrBody) ?? false
-            || checked.contains { TrackedKind.isPrivate($0.0, of: [name, roomTitle], in: store) }
+            || checked.contains { TrackedKind.isPrivate($0.0, in: store) }
         if isPrivate {
             try PrivateKinds.mark(classDef, in: &transaction)
         }

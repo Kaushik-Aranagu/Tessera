@@ -97,25 +97,6 @@ struct PrivateKindsTests {
         #expect(try !isPrivate("Vote", TrackedField(name: "Is private", kind: .bool)), "his own yes or no is not the mark")
     }
 
-    @Test func howASwimFeltIsNoHealthFactButPainIs() throws {
-        func isPrivate(_ kind: String, _ options: [String], name: String = "Felt") throws -> Bool {
-            try engine.perform(StartTracking(kind: kind, title: kind, shape: .entries, fields: [
-                TrackedField(name: name, kind: .choice, options: options),
-            ], sentence: "I want to keep track of my swims, how far and how they felt"), by: .tess).output.isPrivate
-        }
-        #expect(try !isPrivate("Swim", ["Great", "Good", "Okay", "Tired", "Bad"]))
-        #expect(try !isPrivate("Ride", ["Strong", "Sore", "Very tired"]))
-        #expect(try isPrivate("Row", ["Good", "Knee pain"]))
-        #expect(try isPrivate("Hike", ["Good", "Tired and sick"]))
-        #expect(try isPrivate("Climb", ["Yes", "No"], name: "Tired"))
-        #expect(try isPrivate("Mood", ["Good", "Tired"]), "there the feelings are what it keeps")
-        // A word added by saying it goes by the same rule.
-        let swim = try #require(store.classDef(named: "Swim")), ride = try #require(store.classDef(named: "Ride"))
-        try engine.perform(LogThing(kind: "Swim", values: ["Felt": "Exhausted"], sentence: "A swim, exhausted"), by: .tess)
-        try engine.perform(LogThing(kind: "Ride", values: ["Felt": "Sick"], sentence: "A ride, sick"), by: .tess)
-        #expect(!PrivateKinds.holds(swim) && PrivateKinds.holds(ride))
-    }
-
     @Test func itsOwnRoomReadsItByName() throws {
         try engine.perform(Self.rent, by: .tess)
         let bind = RoomBind(store: store, classes: engine.classes)

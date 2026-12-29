@@ -112,25 +112,9 @@ public enum TrackedKind {
             || words.contains { walledWords.contains($0) && !($0 == "loan" && isLent) }
     }
 
-    /// How something left him feeling. Beside a swim it says how the swim went, so as a choice it isn't a health fact.
-    /// Pain, sickness, sleep and anything measured still are.
-    private static let feelings: Set<String> = ["tired", "sleepy", "exhausted", "drained", "energy", "rested", "sore"]
-
-    /// Whether a choice makes its kind private. A feeling does only where the feelings are what it keeps ("Mood").
-    static func isPrivate(choice: String, of names: [String], in store: ObjectStore) -> Bool {
-        guard isWalled(choice, in: store) else { return false }
-        func words(_ text: String) -> [String] {
-            text.split { !$0.isLetter && !$0.isNumber }.map { singular(String($0)) }
-        }
-        let about = Set(["feeling", "feel", "mood", "emotion", "body", "day", "morning", "night"].map(singular))
-        let plain = words(choice).filter { !feelings.contains($0) }.joined(separator: " ")
-        return !about.isDisjoint(with: names.flatMap(words)) || isWalled(plain, in: store)
-    }
-
-    /// Whether a field makes its kind (`names`: what the kind and its room are called) private: its name, its unit or
-    /// one of its choices.
-    static func isPrivate(_ field: TrackedField, of names: [String], in store: ObjectStore) -> Bool {
-        isWalled(field.name, in: store) || field.options.contains { isPrivate(choice: $0, of: names, in: store) }
+    /// Whether a field makes its kind private: its name, its unit or one of its choices.
+    static func isPrivate(_ field: TrackedField, in store: ObjectStore) -> Bool {
+        ([field.name] + field.options).contains { isWalled($0, in: store) }
             || field.unit.map { saysMoneyOrBody($0) || Locale.commonISOCurrencyCodes.contains($0.uppercased()) } ?? false
     }
 
@@ -287,7 +271,7 @@ public enum TrackedKind {
             throw TrackRefusal(line: "\(field.name) holds \(maxGrownOptions) short choices")
         }
         try transaction.addChoice(KindRules.capitalized(word), to: own, on: classDef)
-        if isPrivate(choice: word, of: [classDef.name], in: transaction.store) {
+        if isWalled(word, in: transaction.store) {
             try PrivateKinds.mark(classDef, in: &transaction)
         }
     }
