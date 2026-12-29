@@ -17,6 +17,22 @@ extension AppModel {
         var failure: ClaudeFailure?
     }
 
+    /// What an ask learns on its way. Several can be under way, so each has its own and none reads another's.
+    @MainActor
+    final class AskFacts {
+        var saved = TessLive.Saved()
+        var source: TessCapture.Source?
+        var failure: ClaudeFailure?
+        /// He stopped it, or what he said next did.
+        var wasStopped = false
+
+        func take(_ answer: TessLive.Answer) {
+            saved = answer.saved
+            failure = answer.failure
+            wasStopped = answer.wasStopped
+        }
+    }
+
     /// What one ask changed.
     struct LandedAsk {
         let records: [OpRecord]
@@ -53,8 +69,9 @@ extension AppModel {
         let map = tessScreen.read?()
         guard let live = tessLive else {
             onTurn()
-            let line = await ask(said, to: to, map: map, at: nil)
-            return Asked(line: line, saved: tessSaved, source: lastAnswerSource, failure: claudeFailure)
+            let facts = AskFacts()
+            let line = await ask(said, to: to, map: map, at: nil, into: facts)
+            return Asked(line: line, saved: facts.saved, source: facts.source, failure: claudeFailure)
         }
         let line = live.run.line
         if AskWords.isStop(said), line.isBusy || !line.waiting.isEmpty {
@@ -84,10 +101,11 @@ extension AppModel {
             }
         }
         var answer = Asked(toRoom: to?.expert != nil)
-        answer.line = await ask(said, to: to, map: map, at: place)
-        answer.saved = tessSaved
-        answer.source = lastAnswerSource
-        answer.failure = place.isRunning ? live.lastFailure : claudeFailure
+        let facts = AskFacts()
+        answer.line = await ask(said, to: to, map: map, at: place, into: facts)
+        answer.saved = facts.saved
+        answer.source = facts.source
+        answer.failure = place.isRunning ? facts.failure : claudeFailure
         guard !place.isOut || !answer.line.isEmpty else {
             line.leave(place)
             answer.isQuiet = true
@@ -97,7 +115,12 @@ extension AppModel {
             // The phone did it alone, out of turn.
             onTurn()
         }
-        finish(place, answer, on: line)
+        if facts.wasStopped {
+            // Nothing to read, and nothing of Claude's: what he said instead starts right away.
+            line.leave(place)
+        } else {
+            finish(place, answer, on: line)
+        }
         return answer
     }
 

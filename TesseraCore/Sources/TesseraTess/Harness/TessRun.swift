@@ -63,6 +63,8 @@ public final class TessRun {
     /// that failed saves the question and not the phone's line; a key-shaped ask saves neither.
     final class SavedTurns: @unchecked Sendable {
         var kept = Set<TessConversation.Role>()
+        /// He stopped it, or what he said next did: Claude had no part in its ending.
+        var wasStopped = false
     }
 
     /// What an ask and every expert it asked have changed so far, in order, noted the moment each change is made: a
@@ -254,6 +256,7 @@ public final class TessRun {
     @discardableResult
     public func cancel() -> Bool? {
         guard let active = current, !active.done else { return nil }
+        active.saved.wasStopped = true
         active.task?.cancel()
         stopping = active.task
         let whole = takeBack(active)
@@ -269,6 +272,7 @@ public final class TessRun {
     @discardableResult
     func replace(line: (_ whole: Bool?) -> String) -> Bool {
         guard let old = current, !old.done else { return false }
+        old.saved.wasStopped = true
         old.task?.cancel()
         stopping = old.task
         let whole = takeBack(old)

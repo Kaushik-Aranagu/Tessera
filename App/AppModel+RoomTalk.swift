@@ -72,10 +72,10 @@ extension AppModel {
 
     /// Asks the room and lands what it changed. Returns the line someone still has to say: Tess's after a pass, or
     /// nothing when the room said its own.
-    func landRoom(_ to: RoomAddress, turn: Int, map: TessScreenMap?) async -> String {
+    func landRoom(_ to: RoomAddress, turn: Int, map: TessScreenMap?, into facts: AskFacts) async -> String {
         // He stopped it while the phone's own grammar was still reading.
         guard roomTalk.turn == turn, roomTalk.phase == .thinking else { return "" }
-        let (result, refused, speaker) = await askRoom(to, map: map)
+        let (result, refused, speaker) = await askRoom(to, map: map, into: facts)
         let line = land(result)
         if roomTalk.answered || line.isEmpty {
             sayChange(result.records, refused: refused, by: speaker)
@@ -83,18 +83,29 @@ extension AppModel {
         return line
     }
 
-    func askRoom(_ to: RoomAddress, map: TessScreenMap?) async -> (TessCapture, refused: [String], TessSpeaker) {
+    func askRoom(_ to: RoomAddress, map: TessScreenMap?,
+                 into facts: AskFacts) async -> (TessCapture, refused: [String], TessSpeaker)
+    {
         let nothing = (TessCapture(records: [], line: "", source: .claude), refused: [String](), TessSpeaker.tess)
         guard let live = tessLive else { return nothing }
         let talk = roomTalk
         let turn = talk.turn
-        talk.giveUp = { [weak live] in live?.cancel() }
+        var gaveUp = false
+        talk.giveUp = { [weak live] in
+            gaveUp = true
+            live?.cancel()
+        }
         let answer = await live.ask(to, frame: map?.frame) { event in
             if talk.turn == turn {
                 talk.receive(event)
             }
         }
-        tessSaved = answer.saved
+        facts.take(answer)
+        if gaveUp {
+            // After 12 s with no word Claude can't be reached, so what waits isn't tried either.
+            facts.failure = .timeout
+            facts.wasStopped = false
+        }
         guard talk.turn == turn else {
             // He put the words away before they ended: the answer stands, and nobody says it again.
             guard answer.failed else {

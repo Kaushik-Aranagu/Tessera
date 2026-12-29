@@ -331,9 +331,10 @@ final class AppModel {
     @ObservationIgnored var landedAsks: [LandedAsk] = []
 
     /// `to` is who it is said to, from where he was when he said it, and `map` the screen as it was then.
-    func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?) async -> String {
+    func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?,
+             into facts: AskFacts) async -> String
+    {
         commitCapture()
-        tessSaved = TessLive.Saved()
         let rises = askMove.risesNext
         askMove.risesNext = nil
         let phrase = to?.expert == nil ? said : to?.text ?? said
@@ -389,7 +390,8 @@ final class AppModel {
         {
             if let to, to.expert != nil {
                 lastAnswerSource = .claude
-                return await landRoom(to, turn: talk ?? roomTalk.turn, map: map)
+                facts.source = .claude
+                return await landRoom(to, turn: talk ?? roomTalk.turn, map: map, into: facts)
             }
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
@@ -398,9 +400,10 @@ final class AppModel {
             }
             commitCapture()
             isAskingClaude = asksClaude
-            result = await live.capture(phrase, frame: map?.frame)
-            tessSaved = live.lastSaved
-            tessScreen.answer(live.lastShell, on: map)
+            let answer = await live.ask(RoomAddress(expert: nil, text: phrase), frame: map?.frame)
+            result = TessCapture(records: answer.records, line: answer.line, source: .claude)
+            facts.take(answer)
+            tessScreen.answer(answer.shell, on: map)
         }
         // While an earlier ask is still with Claude, its line stays.
         if place?.isRunning ?? true || tessLive?.run.line.places.contains(where: \.isRunning) != true {
@@ -410,6 +413,7 @@ final class AppModel {
         // earlier ask keeps its words.
         putAway(talk)
         lastAnswerSource = result.source
+        facts.source = result.source
         return land(result)
     }
 
@@ -440,8 +444,6 @@ final class AppModel {
     @ObservationIgnored var tessLive: TessLive?
     /// What Tess knows about the screen he is on, and how her view changes play on it (`TessScreenMap`).
     @ObservationIgnored let tessScreen = TessScreen()
-    /// Which lines of the last ask the engine already saved in the conversation; her layer saves the rest.
-    @ObservationIgnored var tessSaved = TessLive.Saved()
     /// The room he is talking to, and what it is saying (sheet 407).
     let roomTalk = RoomTalk()
     /// His own words going to where they wait, and up again.

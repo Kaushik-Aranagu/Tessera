@@ -27,6 +27,8 @@ public final class TessLive {
         public var speaker: TessSpeaker = .tess
         /// Why, when it failed because of Claude (the key, the network, the cap); nil for anything else.
         public var failure: ClaudeFailure?
+        /// He stopped it, or what he said next did, so there is no failure of Claude's to look for.
+        public var wasStopped = false
         /// Which of its two lines the run saved in the conversation (`TessRun` is the one that saves an ask).
         public var saved = Saved()
     }
@@ -165,7 +167,9 @@ public final class TessLive {
             case .waiting, .words: break
             }
         }
-        if answer.failed {
+        answer.wasStopped = turns.wasStopped
+        if answer.failed, !answer.wasStopped {
+            // The trace's last call is this ask's only when the ask ran to its end.
             answer.failure = await failure()
         }
         answer.saved = Saved(question: turns.kept.contains(.user), reply: turns.kept.contains(.tess))

@@ -233,7 +233,8 @@ struct AskLineTests {
 
 @MainActor
 struct AskLineEdgeTests {
-    /// The second of the same two sentences is still being read by the phone when the first one's answer is up to be read.
+    /// The second of the same two sentences is still being read by the phone when the first one's answer is up to be
+    /// read.
     @Test func aTwinThatComesLateIsNotAskedAgain() async {
         let line = AskLine()
         let first = line.join("add milk", expert: nil, at: .now)

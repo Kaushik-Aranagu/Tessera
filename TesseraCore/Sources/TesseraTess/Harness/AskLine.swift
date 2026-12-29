@@ -120,7 +120,7 @@ public final class AskLine {
             if place.isRunning {
                 return true
             }
-            if let twin = place.twin, twin.isOut || !places.contains(where: { $0 === twin }) {
+            if let twin = place.twin, twin.isOut || twin.isDone || !places.contains(where: { $0 === twin }) {
                 // The first one was taken out, or has landed already: nothing is asked twice.
                 place.isOut = true
             } else if hasTurn(place.twin ?? place) {
@@ -284,7 +284,7 @@ public enum AskWords {
     /// "Never mind the gym": the words that name the ask to take out; nil when it is about something else.
     public static func dropped(_ text: String) -> [String]? {
         guard !isStop(text),
-              let match = plain(text).wholeMatch(of: /(?:never ?mind|forget|skip)(?: about)? (.+)/) else { return nil }
+              let match = plain(text).wholeMatch(of: /(?:never ?mind|forget)(?: about)? (.+)/) else { return nil }
         let small: Set = ["the", "that", "my", "a", "an", "one", "about", "thing"]
         let named = match.1.split(separator: " ").map(String.init).filter { !small.contains($0) }
         return named.isEmpty ? nil : named
