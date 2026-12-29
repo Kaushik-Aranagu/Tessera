@@ -498,7 +498,7 @@ struct TrackLiveEvalTests {
 
     /// The room tools as Claude last took them, live. Only Claude can say whether a set is too large together (one more
     /// small tool once made it refuse every sentence, and its free token count takes a set its answers refuse).
-    static let takenByClaude = "1f3fec396286f1ba"
+    static let takenByClaude = "a457b2a245332d5e"
 
     @Test func claudeHasTakenTheRoomToolsAsTheyAre() throws {
         /// Names, shapes and which are strict; the words in them don't change the size.
