@@ -57,6 +57,8 @@ struct ShellView<Room: RoomContent>: View {
                             shown: shown[place]?.id,
                             changing: navigator.change != nil
                         ))
+                        .modifier(TessLineRoom(place: place, rect: rect.offsetBy(dx: dx, dy: 0),
+                                               screen: proxy.size))
                         .modifier(BackPull(place: place, amount: pullAmount, reduceMotion: reduceMotion))
                         .allowsHitTesting(shown[place] != nil && !busy.contains(place))
                         // Live only when seen: a place with no content (the dial or glyph merged away) draws nothing.

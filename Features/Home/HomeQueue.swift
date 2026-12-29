@@ -27,17 +27,29 @@ final class TessVoice {
     }
 
     private(set) var note: Note?
+    /// Where the words beside her stand now (global), nil when there are none: the room under them makes way
+    /// (`TessLineRoom`), so no two words ever overlap.
+    var lineFrame: CGRect?
 
-    /// Shows `text` for 4 s (with UNDO when there's an op to undo). `holds` overrides how long it stays.
+    /// Shows `text` for 4 s, longer when it takes longer to read (with UNDO when there's an op to undo). `holds`
+    /// overrides how long it stays.
     func say(_ text: String, undo: OpRecord? = nil, holds: Duration? = nil, takeBack: (() -> Void)? = nil) {
         let note = Note(text: text, undo: undo, takeBack: takeBack)
         self.note = note
         Task { @MainActor in
-            try? await Task.sleep(for: Self.hold(undo: undo != nil || takeBack != nil, holds: holds))
+            try? await Task.sleep(for: Self.hold(undo: undo != nil || takeBack != nil,
+                                                 holds: holds ?? Self.reading(text)))
             if self.note?.id == note.id {
                 self.note = nil
             }
         }
+    }
+
+    /// The time a long line needs, at 0.35 s a word and at most 15 s; nil when the usual 4 s is enough. A line with
+    /// something to take back already has 10 s.
+    static func reading(_ text: String) -> Duration? {
+        let seconds = min(15, Double(text.split(separator: " ").count) * 0.35)
+        return seconds > 4 ? .seconds(seconds) : nil
     }
 
     /// How long a line stays: a line with something to take back 10 s (M37), a plain line 4 s, or `holds`. Under

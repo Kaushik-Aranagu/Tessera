@@ -60,6 +60,13 @@ struct BottomChrome: View {
     static let rowHeight: CGFloat = 48
     /// The soul's centre sits this far above the bottom of the chrome; the mode column starts above it.
     static let soulLift: CGFloat = 54
+    /// Her touch box beside the line: a short line is centered on it.
+    static let soulHeight: CGFloat = 64
+
+    /// Her words need the room under them. The hold hint is short and stays for days, so nothing makes way for it.
+    private var makesRoom: Bool {
+        line != nil || canUndo || setAsk != nil || liftAsk != nil
+    }
 
     private var holdHintWords: String {
         model.session != nil ? "Hold me to tell me a set" : "Hold me to talk"
@@ -187,7 +194,8 @@ struct BottomChrome: View {
     // One line per capture: Tess's reply wins; there are no generic fallbacks. UNDO stays while there's a capture.
 
     private var resting: some View {
-        HStack(alignment: .center, spacing: Theme.Spacing.m) {
+        // Her line grows up from beside her; she stays where she is however long it is.
+        HStack(alignment: .bottom, spacing: Theme.Spacing.m) {
             if !model.isCommandExpanded, line != nil || canUndo || setAsk != nil || liftAsk != nil || holdHint == 1 {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let liftAsk {
@@ -234,7 +242,7 @@ struct BottomChrome: View {
                             Text(line).lineLimit(1)
                             Text(line)
                                 .multilineTextAlignment(.leading)
-                                .lineLimit(3)
+                                .lineLimit(typeSize.isAccessibilitySize ? 5 : 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .font(Theme.voice)
@@ -248,20 +256,31 @@ struct BottomChrome: View {
                     }
                 }
                 .padding(.vertical, Theme.Spacing.xs)
+                .frame(minHeight: Self.soulHeight)
+                // A touch on her words never reaches what stood under them.
+                .contentShape(Rectangle())
+                .gesture(TapGesture(), isEnabled: makesRoom)
+                .onGeometryChange(for: CGRect?.self) { [makesRoom] in
+                    makesRoom ? $0.frame(in: .global) : nil
+                } action: { voice.lineFrame = $0 }
+                .onDisappear { voice.lineFrame = nil }
                 .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
                 .transition(.offset(x: 12).combined(with: .opacity))
             }
             if !model.isCommandExpanded, line == nil, !canUndo, setAsk == nil, liftAsk == nil, holdHint != 1 {
-                if let word = model.roomTalk.followWord {
-                    RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
-                } else {
-                    // The corner Tess says whether Claude is behind her (the key's presence only).
-                    Text(TessLayerModel.statusLine(keyPresent: model.claudeKeyPresent))
-                        .font(Theme.voice(size: 12))
-                        .foregroundStyle(Theme.Colors.inkSecondary)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("tess.claudeStatus")
+                Group {
+                    if let word = model.roomTalk.followWord {
+                        RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
+                    } else {
+                        // The corner Tess says whether Claude is behind her (the key's presence only).
+                        Text(TessLayerModel.statusLine(keyPresent: model.claudeKeyPresent))
+                            .font(Theme.voice(size: 12))
+                            .foregroundStyle(Theme.Colors.inkSecondary)
+                            .lineLimit(1)
+                            .accessibilityIdentifier("tess.claudeStatus")
+                    }
                 }
+                .frame(minHeight: Self.soulHeight)
             }
             soulKey
         }
@@ -289,7 +308,7 @@ struct BottomChrome: View {
             .brightness(model.soul.isBright ? 0.08 : 0)
             .tesseraAnimation(.easeOut(duration: model.soul.isBright ? 0.25 : 0.6), value: model.soul.isBright)
             .frame(width: 46, height: 40)
-            .frame(width: 64, height: 64)
+            .frame(width: Self.soulHeight, height: Self.soulHeight)
             .contentShape(Rectangle())
             .opacity(model.isCommandExpanded ? 0 : 1)
             // Feedback on touch-down, so the double-tap wait never reads as lag.
@@ -902,7 +921,7 @@ extension BottomChrome {
         replyCount += 1
         let shown = replyCount
         Task { @MainActor in
-            try? await Task.sleep(for: TessVoice.hold(undo: canUndo, holds: .seconds(4)))
+            try? await Task.sleep(for: TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text) ?? .seconds(4)))
             guard replyCount == shown else { return }
             withTesseraAnimation(reduceMotion: reduceMotion) { reply = nil }
         }
