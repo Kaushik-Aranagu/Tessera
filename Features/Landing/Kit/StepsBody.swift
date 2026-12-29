@@ -64,7 +64,7 @@ struct StepsBodyView: View {
                         .foregroundStyle(Theme.Colors.inkSecondary)
                 }
                 ForEach(Array(data.steps.enumerated()), id: \.offset) { index, step in
-                    row(index, step, scale: scale)
+                    row(index, step, scale: scale).endsAboveTess()
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -275,14 +275,16 @@ struct StartTrackingTests {
         #expect(refusal(again) == "Coffee is already here, so add to it instead")
         #expect(refusal(StartTracking(kind: "Recipe", title: "Recipes", shape: .things, fields: []))
             == "Tessera already keeps recipes")
-        for walled in ["Salary", "Bills", "Headaches", "Body weight"] {
-            #expect(refusal(StartTracking(kind: walled, title: walled, shape: .entries, fields: []))
-                == StartTracking.wallLine, "\(walled)")
+        for secret in ["Password", "Door code", "PIN", "Wifi passcode", "SSN"] {
+            #expect(refusal(StartTracking(kind: secret, title: secret, shape: .things, fields: []))
+                == StartTracking.secretLine, "\(secret)")
+            #expect(refusal(StartTracking(kind: "Site", title: "Sites", shape: .things,
+                                          fields: [TrackedField(name: secret, kind: .text)])) == StartTracking.secretLine)
         }
-        #expect(refusal(StartTracking(kind: "Password", title: "Passwords", shape: .things, fields: []))
+        #expect(refusal(StartTracking(kind: "Site", title: "Sites", shape: .things,
+                                      fields: [TrackedField(name: "Note", kind: .text)],
+                                      first: [TrackedEntry(title: "Bank", values: ["Note": "password is hunter2"])]))
             == StartTracking.secretLine)
-        #expect(refusal(StartTracking(kind: "Film", title: "Films", shape: .things,
-                                      fields: [TrackedField(name: "Price", kind: .number)])) == StartTracking.wallLine)
         #expect(!TrackedKind.isWalled("Balance board", in: store) && !TrackedKind.isWalled("Mood", in: store))
         #expect(refusal(StartTracking(kind: "Mood", title: "Moods", shape: .entries,
                                       fields: [TrackedField(name: "Feeling", kind: .choice, options: ["Good"])])) != nil)
@@ -396,6 +398,116 @@ struct TrackingJobTests {
         return await (RoomJob.run(sentence: sentence, room: "Chart room", brain: brain, engine: engine), brain)
     }
 
+    @Test func aChoiceItDoesNotHaveIsAddedWithTheEntryInOneUndo() async throws {
+        try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
+            TrackedField(name: "Cups", kind: .number, reads: .total),
+            TrackedField(name: "Kind", kind: .choice, options: ["Flat white", "Espresso"]),
+        ]), by: .tess)
+        let kind = try #require(store.classDef(named: "Coffee"))
+        func options() -> [String] {
+            TrackedKind.field("Kind", of: kind)?.enumOptions ?? []
+        }
+        let had = options(), count = store.objects(of: kind).count
+        let latte = #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":"1"},{"field":"Kind","value":"latte"}]}"#
+        let (result, _) = await run("Had a latte", [[use("1", "logThing", latte)]])
+        guard case let .logged(records, outputs) = result, let output = outputs.first else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(records.count == 1 && options() == had + ["Latte"] && output.say == "Coffee, added, and Latte is new")
+        #expect(store.object(id: output.object).flatMap { store.value("kind", of: $0) } == .choice("Latte"))
+        // Said again it is the same one; only what made it new takes the word out, and not while another says it.
+        let (again, _) = await run("Two more lattes", [[use("2", "logThing", latte.replacingOccurrences(of: "latte", with: "Lattes"))]])
+        guard case let .logged(second, _) = again else {
+            Issue.record("\(again)")
+            return
+        }
+        #expect(options() == had + ["Latte"])
+        #expect(engine.undo(second[0]) == .applied && options() == had + ["Latte"])
+        #expect(engine.undo(records[0]) == .applied && options() == had && store.objects(of: kind).count == count)
+        #expect(engine.redo(records[0]) == .applied && options() == had + ["Latte"])
+        // A word he never said is sent back, never kept as his.
+        let (hers, brain) = await run("Had one", [[use("3", "logThing", latte.replacingOccurrences(of: "latte", with: "Mocha"))],
+                                                  [use("4", "logThing", #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":"1"}]}"#)]])
+        guard case .logged = hers else {
+            Issue.record("\(hers)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 2 && options() == had + ["Latte"])
+        #expect(throws: ActionError.invalidArguments(action: "logThing", reason: StartTracking.secretLine)) {
+            try engine.perform(LogThing(kind: "Coffee", values: ["Kind": "password"]), by: .tess)
+        }
+    }
+
+    @Test func sheNeverSaysSomethingIsKeptThatIsNot() async {
+        #expect(RoomJob.claimsWhatIsNotKept("The app already keeps books you lend", in: store))
+        #expect(RoomJob.claimsWhatIsNotKept("You already have that", in: store))
+        #expect(!RoomJob.claimsWhatIsNotKept("Recipes are already kept in the Galley", in: store))
+        #expect(!RoomJob.claimsWhatIsNotKept("I can keep anything you name", in: store))
+        let raw = BrainEvent.assistant([Data(#"{"type":"text","text":"no"}"#.utf8)])
+        let claim = BrainEvent.text("The app already keeps your coffee")
+        // Told it isn't so, she makes it.
+        let (made, brain) = await run("Track my coffee", [[claim, raw], [use("1", "startTracking", Self.coffee)]])
+        guard case .tracking = made else {
+            Issue.record("\(made)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 2)
+        // Now it is so, and the same words are true.
+        let (now, _) = await run("Track my coffee", [[claim, raw]])
+        guard case .said = now else {
+            Issue.record("\(now)")
+            return
+        }
+        // Said twice when it isn't so, it is still never shown.
+        let tea = BrainEvent.text("The app already keeps your tea")
+        let (twice, _) = await run("Track my tea", [[tea, raw], [tea, raw]])
+        guard case .noAnswer = twice else {
+            Issue.record("\(twice)")
+            return
+        }
+    }
+
+    @Test func aChangeInTwoCallsIsOneChange() async throws {
+        try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
+            TrackedField(name: "Cups", kind: .number, reads: .total), TrackedField(name: "Kind", kind: .text),
+        ]), by: .tess)
+        let add = #"""
+        {"kind":"Coffee","add":[{"name":"Where","kind":"text","unit":"","options":[],"reads":"none","word":""}],
+         "out":[],"back":[],"rename":[]}
+        """#
+        let out = #"{"kind":"Coffee","add":[],"out":["Kind"],"back":[],"rename":[]}"#
+        let (result, _) = await run("Keep where, and drop the kind",
+                                    [[use("1", "changeKeeps", add), use("2", "changeKeeps", out)]])
+        guard case let .keeping(record, _) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        let book = RoomBook(store: store, classes: engine.classes)
+        let bind = RoomBind(store: store, classes: engine.classes)
+        func names() throws -> Set<String> {
+            let room = try #require(book.room(named: "Coffee"))
+            let pages = try #require(TrackedPages(book.document(of: room), bind: bind))
+            return Set(pages.keeps.filter { !$0.isOut }.map(\.name))
+        }
+        #expect(try names() == ["Cups", "When", "Where"])
+        engine.undo(record)
+        #expect(try names() == ["Cups", "Kind", "When"])
+    }
+
+    @Test func onlyClearlyTheSameWordIsTheChoiceHeHas() {
+        let has = ["Flat white", "Latte", "Cappuccino", "Café crème", "Espresso", "Matcha", "Angel", "Dessert"]
+        for (said, choice) in [("flat-white", "Flat white"), ("flatwhite", "Flat white"), ("LATTES", "Latte"),
+                               ("capuccino", "Cappuccino"), ("cafe creme", "Café crème"), ("flat whites", "Flat white")]
+        {
+            #expect(TrackedKind.sameChoice(as: said, among: has) == choice, "\(said)")
+        }
+        for said in ["late", "latter", "mocha", "angle", "desert", "iced latte", "white", "expresso", "macchiato", ""] {
+            #expect(TrackedKind.sameChoice(as: said, among: has) == nil, "\(said)")
+        }
+        #expect(TrackedKind.sameChoice(as: "Room 2", among: ["Room 1", "Room 3"]) == nil)
+    }
+
     @Test func theSchemasAreStrictWithNoUnions() throws {
         for name in ["startTracking", "logThing", "changeKeeps"] {
             let tool = try #require(TessTools.tool(named: name))
@@ -451,15 +563,15 @@ struct TrackingJobTests {
         }
     }
 
-    @Test func aWallIsHisAnswerAndIsNeverSentBackToBeWorkedAround() async {
-        let priced = Self.coffee.replacingOccurrences(of: #""name":"Cups""#, with: #""name":"Price""#)
-            .replacingOccurrences(of: #""field":"Cups""#, with: #""field":"Price""#)
-        let (result, brain) = await run("Track my coffee and what it costs", [[use("1", "startTracking", priced)]])
+    @Test func aSecretIsRefusedOutrightAndIsNeverSentBackToBeWorkedAround() async {
+        let coded = Self.coffee.replacingOccurrences(of: #""name":"Cups""#, with: #""name":"Password""#)
+            .replacingOccurrences(of: #""field":"Cups""#, with: #""field":"Password""#)
+        let (result, brain) = await run("Track my logins", [[use("1", "startTracking", coded)]])
         guard case let .refused(refusal, _) = result else {
             Issue.record("\(result)")
             return
         }
-        #expect(refusal.line == StartTracking.wallLine && brain.requestsSeen.count == 1)
+        #expect(refusal.line == StartTracking.secretLine && brain.requestsSeen.count == 1)
     }
 
     @Test func aSentenceChangesWhatItKeepsAndIsInTheRoomsHistory() async throws {
@@ -490,6 +602,16 @@ struct TrackingJobTests {
             Issue.record("\(said)")
             return
         }
+        // The room shows one short line with no full stop, so one that is too long is asked for once more.
+        let long = String(repeating: "Anything at all that you would like to keep ", count: 3)
+        let (short, asked) = await run("What can you keep?", [
+            [.text(long), .assistant([Data(#"{"type":"text","text":"long"}"#.utf8)])], [.text("Anything you name.")],
+        ])
+        guard case .said("Anything you name") = short else {
+            Issue.record("\(short)")
+            return
+        }
+        #expect(asked.requestsSeen.count == 2)
         let brain = ScriptedBrain(.haiku, rounds: [[use("1", "startTracking", Self.coffee),
                                                     .failed(.offline)]])
         let result = await RoomJob.run(sentence: "Track my coffee", room: "Chart room", brain: brain, engine: engine)
@@ -513,6 +635,6 @@ struct TrackingJobTests {
         }
         #expect(text.contains("- Plant:") && text.contains("lastWatered (date)") && text.contains("He has Fern"))
         #expect(text.contains("It is 20"))
-        #expect(request.tools.map(\.name) == RoomJob.toolNames)
+        #expect(request.tools.map(\.name) == RoomJob.toolNames + [RoomJob.cantDo])
     }
 }

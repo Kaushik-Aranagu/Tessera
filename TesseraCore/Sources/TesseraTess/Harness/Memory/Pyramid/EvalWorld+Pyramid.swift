@@ -9,10 +9,10 @@ public extension EvalWorld {
     func pyramidLeaves() -> [PyramidLeaf] {
         var leaves: [PyramidLeaf] = []
         func add(_ kind: String, _ index: Int, _ at: Date, _ text: String, _ stats: [String: Double],
-                 taint: Taint = .claudeSafe)
+                 taint: Taint = .claudeSafe, name: String? = nil)
         {
             leaves.append(PyramidLeaf(id: "\(kind)-\(index)", at: at, kind: kind, text: text, taint: taint,
-                                      stats: stats))
+                                      stats: stats, name: name))
         }
         for (index, workout) in workouts.enumerated() where !workout.isDeleted {
             let volume = workout.sets.reduce(0.0) { $0 + $1.weight * Double($1.reps) }
@@ -21,10 +21,11 @@ public extension EvalWorld {
             let text = workout.isPrivate ? "Private workout" : "\(workout.routine): \(lifts.joined(separator: ", "))"
             // Nor its numbers: private workouts never reach Claude, so they add nothing to a claude-safe total.
             add("workout", index, workout.start, text,
-                workout.isPrivate ? [:] : ["workouts": 1, "sets": Double(workout.sets.count), "volumeKg": volume])
+                workout.isPrivate ? [:] : ["workouts": 1, "sets": Double(workout.sets.count), "volumeKg": volume],
+                name: workout.isPrivate ? nil : workout.routine)
         }
         for (index, cook) in cooks.enumerated() {
-            add("cook", index, cook.day, "Cooked \(cook.recipe)", ["cooks": 1])
+            add("cook", index, cook.day, "Cooked \(cook.recipe)", ["cooks": 1], name: cook.recipe)
         }
         for (index, spend) in spends.enumerated() where !spend.isReversed {
             let amount = Double(spend.cents) / 100

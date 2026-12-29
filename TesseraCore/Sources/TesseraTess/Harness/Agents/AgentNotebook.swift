@@ -74,9 +74,9 @@ public struct AgentNotebook {
         case notFound = "That text isn't on the page."
     }
 
-    /// Whether text may be kept at all: never a key, a secret word or a word of a private thing.
+    /// Whether text may not be kept: the same rule as an episode (`AgentEpisodes.isWalled`).
     func isWalled(_ text: String) -> Bool {
-        !Wall.judge(text, in: store).isDisjoint(with: [.key, .secret, .privateWord])
+        AgentEpisodes.isWalled(text, lab: scope.policy == .lab, in: store)
     }
 
     func write(_ path: String, body text: String, to existing: ObjectRecord? = nil) throws {
@@ -183,7 +183,9 @@ public struct AgentNotebook {
         ]
         return ToolSpec(name: name, description: "Your own notebook: pages you keep for yourself between runs, under "
             + "your /memories/ folder. Keep what helps next time (how he likes things), never what is in his record.",
-            schema: (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data("{}".utf8))
+            schema: (try? JSONSerialization.data(withJSONObject: schema, options: [.sortedKeys])) ?? Data(
+                "{}".utf8
+            ))
     }
 
     /// Runs one notebook command. Never throws: a refusal is the text the model reads.

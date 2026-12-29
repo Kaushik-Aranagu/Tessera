@@ -6,15 +6,14 @@ import SwiftUI
 // Motion).
 
 extension Theme.Colors.Accent {
+    // Made once: a color made anew never equals the last one, so a screen that reads one each time it is asked for
+    // always looks changed, and the shell redraws it without end (the freeze of Dec 26).
+
     /// The Chart room's slate (the 241 slate token): 34506F light, A7BCD6 dark.
-    static var chart: Color {
-        Color(light: 0x34506F, dark: 0xA7BCD6)
-    }
+    static let chart = Color(light: 0x34506F, dark: 0xA7BCD6)
 
     /// The wine the top item and a reach line wear: 9A2541 light, EE8E9C dark.
-    static var wine: Color {
-        Color(light: 0x9A2541, dark: 0xEE8E9C)
-    }
+    static let wine = Color(light: 0x9A2541, dark: 0xEE8E9C)
 }
 
 /// The places' parts: a place's top-level nodes, one after another.
@@ -25,6 +24,7 @@ struct PartsView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(tree.nodes) { node in
                 PartView(node: node, accent: tree.accent)
+                    .endsAboveTess()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

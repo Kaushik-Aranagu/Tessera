@@ -17,6 +17,8 @@ final class TessLayerModel {
         var names: [String]
         /// Who answered this line of hers: Claude or the phone's own routes (nil for lines she says first).
         var answeredBy: AnswerSource?
+        /// The room that said it ("Deck"), when it wasn't Tess (sheet 407).
+        var speaker: String?
     }
 
     /// Who answered a reply, for the one small line under it on her sheet.
@@ -105,7 +107,10 @@ final class TessLayerModel {
     // MARK: Opening
 
     /// Opens the conversation: today's earlier turns from the store, then her opening line and at most three replies.
-    func open(engine: ActionEngine, classes: [SystemCatalog.Key: ClassDef], facts: MosaicFacts?, now: Date = .now) {
+    /// `roomTitle` gives an expert's room name ("Training" is the Deck).
+    func open(engine: ActionEngine, classes: [SystemCatalog.Key: ClassDef], facts: MosaicFacts?, now: Date = .now,
+              roomTitle: (String) -> String = { $0 })
+    {
         let conversation = TessConversation(store: engine.store, classes: classes)
         self.conversation = conversation
         conversation.expire(now: now)
@@ -113,7 +118,8 @@ final class TessLayerModel {
         lastTurnAt = conversation.turns().last?.createdAt
         lines = conversation.turns().map { turn in
             Line(id: turn.id, role: conversation.role(of: turn), text: conversation.text(of: turn),
-                 date: turn.createdAt, names: conversation.about(turn).compactMap { $0.title.isEmpty ? nil : $0.title })
+                 date: turn.createdAt, names: conversation.about(turn).compactMap { $0.title.isEmpty ? nil : $0.title },
+                 speaker: conversation.speaker(of: turn).map(roomTitle))
         }
         openingMarker = TessTimeMarker.openingMarker(last: lastTurnAt, now: now)
         guard let facts,
@@ -148,22 +154,43 @@ final class TessLayerModel {
 
     // MARK: Turns
 
-    /// What he said (typed, picked or spoken): stored filtered, shown as he said it.
-    func hear(_ text: String, about: [ObjectRecord] = [], at date: Date = .now) {
+    /// What he said (typed, picked or spoken): shown as he said it. A line that is asked goes unstored: `answer` saves
+    /// it once it is known whether the engine did.
+    func hear(_ text: String, about: [ObjectRecord] = [], at date: Date = .now, stored: Bool = true) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        let row = conversation?.append(role: .user, text: clean, about: about, at: date)
+        let row = stored ? conversation?.append(role: .user, text: clean, about: about, at: date) : nil
         lines.append(Line(id: row?.id ?? UUID(), role: .user, text: clean, date: date, names: []))
         replies = []
         draft = ""
         lastTurnAt = date
     }
 
+    /// The answer to something he said here. The engine saves an ask that reached it; only the lines it didn't save
+    /// (the phone's grammar answered, or the run failed) are saved from here, so none is stored twice.
+    func answer(_ line: String, to asked: String, at date: Date, saved: TessLive.Saved, by source: AnswerSource?) {
+        if !saved.question {
+            conversation?.append(role: .user, text: asked, at: date)
+        }
+        say(line, names: [], answeredBy: source, stored: !saved.reply)
+    }
+
+    /// The room's last answer becomes an earlier line, before the next thing he says.
+    func keep(_ talk: RoomTalk, at date: Date = .now) {
+        guard talk.isInLayer else { return }
+        if talk.phase != .cannot, talk.phase != .stopped, !talk.shown.isEmpty {
+            lines.append(Line(id: UUID(), role: .tess, text: talk.shown, date: date, names: [], speaker: talk.title))
+        }
+        if !talk.tessLine.isEmpty {
+            lines.append(Line(id: UUID(), role: .tess, text: talk.tessLine, date: date, names: []))
+        }
+    }
+
     /// One line of hers: stored, shown with its words arriving, and the earlier mention of a name in it brightens.
     func say(_ text: String, names: [String], about: [ObjectRecord] = [], at date: Date = .now,
-             answeredBy: AnswerSource? = nil)
+             answeredBy: AnswerSource? = nil, stored: Bool = true)
     {
-        let row = conversation?.append(role: .tess, text: text, about: about, at: date)
+        let row = stored ? conversation?.append(role: .tess, text: text, about: about, at: date) : nil
         let line = Line(id: row?.id ?? UUID(), role: .tess, text: text, date: date, names: names,
                         answeredBy: answeredBy)
         let earlier = lines.map(\.text)

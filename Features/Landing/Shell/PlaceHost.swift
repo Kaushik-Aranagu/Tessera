@@ -43,7 +43,7 @@ private struct PlaceRenderer: View {
     var body: some View {
         switch content.payload {
         case let .title(text, accent):
-            FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
+            SpokenRoomTitle(text: text, accent: accent)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .frame(width: size.width, height: size.height, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -94,7 +94,7 @@ private struct PlaceRenderer: View {
         case let .glyph(item, color):
             LandingGlyph(item: item, color: color, formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)
         case let .dial(doors):
-            ShellDial(doors: doors, reelFrom: reduceMotion ? [] : style.reelFrom, navigator: navigator, act: act)
+            ShellDial(doors: doors, navigator: navigator, act: act)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .summary(door):
             DoorSummary(door: door, ownMove: false)
@@ -124,7 +124,7 @@ private struct PlaceRenderer: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .action(steps, accent):
             LandingActionWord(action: footAction(steps), accent: accent,
-                              arrival: style.context == .route && style.move != .untouched ? 0.42 : nil)
+                              arrival: ShellTiming.footArrival(style))
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
     }
@@ -187,6 +187,33 @@ private struct PlaceRenderer: View {
     }
 }
 
+/// The room's name. While the room listens or speaks its letters are its voice (sheet 407), in the same place and at
+/// the size the name is drawn at rest, which its place holds back at large text sizes.
+private struct SpokenRoomTitle: View {
+    let text: String
+    let accent: Color
+
+    @Environment(\.roomTalk) private var talk
+    @State private var width: CGFloat?
+
+    var body: some View {
+        let speaking = talk.flatMap { $0.shows(in: text) ? $0 : nil }
+        FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .opacity(speaking == nil ? 1 : 0)
+            // One word is there at a time: they never fade through each other.
+            .animation(nil, value: speaking == nil)
+            .accessibilityHidden(speaking != nil)
+            .overlay(alignment: .leading) {
+                if let speaking {
+                    RoomVoice(word: text, phase: speaking.phase, talk: speaking, size: 40, color: accent, fits: width)
+                        .fixedSize()
+                        .transition(.identity)
+                }
+            }
+    }
+}
+
 /// The keystone place holding the word wall. Under the simulator's `-shellProbe` it also shows a token made once per
 /// view identity, so a UI test can tell the keystone was kept (same token) from recreated (a new one).
 private struct ShellKeystone: View {
@@ -240,38 +267,15 @@ private struct ShellSceneKeystone: View {
     }
 }
 
-/// The dial place: the landing dial bound to the navigator's focus, with the reel over it when the doors change.
+/// The dial place: the landing dial bound to the navigator's focus.
 private struct ShellDial: View {
     let doors: [DialDoor]
-    let reelFrom: [String]
     let navigator: ShellNavigator
     let act: (ShellIntent) -> Void
 
-    @State private var shown = false
-
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            DoorsDial(
-                doors: doors,
-                focus: navigator.binding(\.dialFocus),
-                open: { act(.openDoor($0.id)) },
-                style: .landing
-            )
+        DoorsDial(doors: doors, focus: navigator.binding(\.dialFocus), open: { act(.openDoor($0.id)) }, style: .landing)
             .frame(width: 160)
-            .opacity(reelFrom.isEmpty || shown ? 1 : 0)
-            if !reelFrom.isEmpty {
-                DialReel(from: reelFrom, to: doors.map(\.name))
-            }
-        }
-        .onAppear {
-            guard !reelFrom.isEmpty else { return }
-            withAnimation(MotionPolicy.resolve(
-                .easeOut(duration: 0.14).delay(ShellTiming.reel - 0.14),
-                reduceMotion: false
-            )) {
-                shown = true
-            }
-        }
     }
 }
 
@@ -300,6 +304,7 @@ private struct ShellPage: View {
                         .accessibilityLabel(row.detail.isEmpty ? row.title : "\(row.title), \(row.detail)")
                         // Sheets 294, 295: a row crossing the top or bottom edge rolls over it.
                         .modifier(PageRowRoll(active: scrolls))
+                        .endsAboveTess()
                 }
             }
         }

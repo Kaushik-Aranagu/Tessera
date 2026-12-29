@@ -18,6 +18,11 @@ struct TessBackdrop: ViewModifier {
     static let saturation = 1.15
     static let tint = 0.52
     static let tintReducedTransparency = 0.92
+    /// How long Home takes to step back far enough to write over it.
+    static let settles = Duration.seconds(0.3)
+    /// How long her words take to leave, and the wait before Home comes back, a frame or two longer.
+    static let wordsLeave = 0.18
+    static let leaves = Duration.seconds(wordsLeave + 0.03)
 
     func body(content: Content) -> some View {
         content
@@ -186,48 +191,28 @@ struct TessConversationLayer: View {
     var answer: (String) -> String? = { _ in nil }
     /// Called when he sends typed words: the host answers.
     var send: (String) -> Void = { _ in }
+    /// He closed it: her words go, then the host takes the layer away and Home sharpens.
+    var isLeaving = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var typing: Bool
     /// Set for one change when Shift-Return asks for a new line, so return on its own sends.
     @State private var newlineAllowed = false
+    /// Home has stepped back under her blur. Nothing of hers is written before that, or it prints over Home's words.
+    @State private var hasRoom = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
             // A tap on the blurred Home closes the layer.
             Color.clear.contentShape(Rectangle()).onTapGesture { close() }
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 18) {
-                Text(model.stateLine)
-                    .font(Theme.voice(size: 15))
-                    .foregroundStyle(Theme.Colors.inkTertiary)
-                    .frame(minHeight: 22, alignment: .leading)
-                    .accessibilityHidden(model.stateLine.isEmpty)
-                conversation
-                    // The conversation keeps inside its own room: when the keyboard is up it gives way at its top
-                    // (older lines go first) instead of running over the state line.
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .clipped()
-                    .layoutPriority(-1)
-                if !model.liveSpeech.isEmpty {
-                    Text(model.liveSpeech)
-                        .font(Theme.voice(size: 28).weight(.light))
-                        .foregroundStyle(Theme.Colors.ink)
-                }
-                replies
-                field
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 76)
-            // Her corner needs the 206 pt below; while he types the keyboard takes that room, and the sheet rides
-            // just above it (the keyboard's safe area is kept), so her line, the field and Send stay in sight.
-            .padding(.bottom, typing ? 16 : 206)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-            .pullGesture { down in
-                if down {
-                    close()
-                }
+            if hasRoom {
+                sheet
+                    .transition(.opacity)
+                    .opacity(isLeaving ? 0 : 1)
+                    .tesseraAnimation(.easeOut(duration: TessBackdrop.wordsLeave), value: isLeaving)
+                    .allowsHitTesting(!isLeaving)
             }
             // Masked in the app switcher: the layer's words never sit in a snapshot.
             if scenePhase != .active {
@@ -241,8 +226,48 @@ struct TessConversationLayer: View {
             close()
             return .handled
         }
+        .task {
+            try? await Task.sleep(for: TessBackdrop.settles)
+            guard !Task.isCancelled else { return }
+            withTesseraAnimation(.easeOut(duration: 0.16), reduceMotion: reduceMotion) { hasRoom = true }
+        }
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Tess")
+    }
+
+    /// What she wrote, his words, the replies and the field.
+    private var sheet: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(model.stateLine)
+                .font(Theme.voice(size: 15))
+                .foregroundStyle(Theme.Colors.inkTertiary)
+                .frame(minHeight: 22, alignment: .leading)
+                .accessibilityHidden(model.stateLine.isEmpty)
+            conversation
+                // The conversation keeps inside its own room: when the keyboard is up it gives way at its top
+                // (older lines go first) instead of running over the state line.
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .clipped()
+                .layoutPriority(-1)
+            if !model.liveSpeech.isEmpty {
+                Text(model.liveSpeech)
+                    .font(Theme.voice(size: 28).weight(.light))
+                    .foregroundStyle(Theme.Colors.ink)
+            }
+            replies
+            field
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 76)
+        // Her corner needs the 206 pt below; while he types the keyboard takes that room, and the sheet rides
+        // just above it (the keyboard's safe area is kept), so her line, the field and Send stay in sight.
+        .padding(.bottom, typing ? 16 : 206)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .pullGesture { down in
+            if down {
+                close()
+            }
+        }
     }
 
     private var conversation: some View {
@@ -264,6 +289,9 @@ struct TessConversationLayer: View {
             if let marker = model.openingMarker {
                 timeMarker(marker)
             }
+            if app.roomTalk.isInLayer {
+                RoomAnswer(talk: app.roomTalk, stop: { app.stopRoomTalk() }, again: { app.askRoomAgain() })
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -280,6 +308,18 @@ struct TessConversationLayer: View {
     @ViewBuilder
     private func lineView(_ line: TessLayerModel.Line, newest: Bool) -> some View {
         switch line.role {
+        case .tess where line.speaker != nil:
+            // A room said this one: its name over its words, upright, in its color.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(line.speaker ?? "")
+                    .font(Theme.voice(size: 17).weight(.bold))
+                Text(ShownLine.unstopped(line.text, between: ", "))
+                    .font(Theme.voice(size: 17))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(RoomTalk.color(line.speaker ?? ""))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("The \(line.speaker ?? ""). \(line.text)")
         case .tess:
             VStack(alignment: .leading, spacing: 4) {
                 TessLineView(line: line, font: newest ? TessFont.newest : TessFont.inLayer,
@@ -367,7 +407,7 @@ struct TessConversationLayer: View {
     private func submit() {
         let text = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        model.hear(text)
+        model.draft = ""
         send(text)
     }
 }

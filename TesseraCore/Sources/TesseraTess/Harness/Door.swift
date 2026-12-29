@@ -53,14 +53,16 @@ public final class Door {
     // MARK: Pack
 
     /// The request for a rung: the job's request plus the fragments that rung may carry, as one more text block on
-    /// the last user message.
+    /// the ask: the last thing said, not the tool results after it. In every round of a run it is the same block in the
+    /// same place, so nothing already sent changes. The API ties her thinking to what came before it and can refuse
+    /// (a 400) a request that sends the thinking back after a change.
     func pack(_ job: DoorJob, policy: DoorPolicy, onClaude: Bool) -> BrainRequest {
         var request = job.request
         let text = job.fragments.filter { policy.allows($0, onClaude: onClaude) }.map(\.text)
         guard !text.isEmpty else { return request }
         let block = BrainContent.text(text.joined(separator: "\n"))
-        if let last = request.messages.indices.last, request.messages[last].role == .user {
-            request.messages[last].content.append(block)
+        if let ask = request.messages.lastIndex(where: \.isAsk) {
+            request.messages[ask].content.append(block)
         } else {
             request.messages.append(BrainMessage(.user, [block]))
         }
@@ -308,6 +310,11 @@ public final class Door {
                 rung.outcome = .cancelled
                 // A cancelled rung may have been billed up to what was held for it: it is recorded at that estimate.
                 rung.usage.costNano = max(rung.usage.costNano, job.estimateNano)
+            }
+            if rung.reservation != nil, rung.status == 200, rung.outcome != .works, rung.usage.costNano == 0 {
+                // A reply that broke off or was refused here never said what it used, but it was billed: it is recorded
+                // at its estimate, so the cap never counts short.
+                rung.usage.costNano = job.estimateNano
             }
             if let held = rung.reservation {
                 ledger.settle(held)

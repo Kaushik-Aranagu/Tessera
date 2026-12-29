@@ -6,7 +6,7 @@ import XCTest
 final class PageTurnUITests: SimulatorOnlyTestCase {
     func testATurningPageSwipesBetweenTabsAndStaysInSettings() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-openLink", "review"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-review"]
         app.launch()
         dismissNotificationAsk()
         // A cold first launch after an install can take a while to draw.
@@ -37,7 +37,7 @@ final class PageTurnUITests: SimulatorOnlyTestCase {
     /// Design on #1184: with Turn picked, a vertical drag that starts on a Review row still scrolls Settings.
     func testAVerticalDragFromARowStillScrolls() {
         let app = XCUIApplication()
-        app.launchArguments = ["-demo", "-demoTime", "18:10", "-openLink", "review"]
+        app.launchArguments = ["-demo", "-demoTime", "18:10", "-review"]
         app.launch()
         dismissNotificationAsk()
         // A cold first launch after an install can take a while to draw.

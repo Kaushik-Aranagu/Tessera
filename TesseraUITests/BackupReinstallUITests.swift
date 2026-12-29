@@ -5,7 +5,7 @@ import XCTest
 final class BackupReinstallUITests: SimulatorOnlyTestCase {
     func testFreshInstallOffersRestore() {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetDemo", "-openLink", "review"]
+        app.launchArguments = ["-resetDemo", "-review"]
         app.launch()
         openSettings(app)
         let backups = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Backups")).firstMatch

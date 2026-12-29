@@ -133,4 +133,21 @@ struct SettingsLandingTests {
         }
         #expect(SettingsLandingWords.cards(Self.facts(backup: nil))[0].big == "Not read yet")
     }
+
+    /// With no backup, Settings must never read as if there were one (Design, Dec 29). The line is Core's own.
+    @MainActor @Test func noBackupNeverReadsAsBackedUp() {
+        let none = BackupKeeper.lastLine(copies: [], now: Date(timeIntervalSince1970: 0))
+        let facts = Self.facts(backup: none)
+        let card = SettingsLandingWords.cards(facts)[0]
+        #expect(card.big == "Not backed up")
+        #expect(card.middle == "Open to make one")
+        #expect(SettingsLandingWords.needs(facts, switcher: 0, opened: [:]).last == "No backup yet")
+    }
+
+    @Test func aBackupReadsAsBackedUpWithItsDay() {
+        let card = SettingsLandingWords.cards(Self.facts())[0]
+        #expect(card.big == "Backed up")
+        #expect(card.middle == "Last one tonight")
+        #expect(SettingsLandingWords.needs(Self.facts(), switcher: 0, opened: [:]).last == "Backup tonight")
+    }
 }

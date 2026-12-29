@@ -29,11 +29,11 @@ public struct TakeDownRoom: EngineAction {
     }
 
     public func summary(in store: ObjectStore) -> String {
-        "Took down \(store.object(id: room)?.title ?? "a room")"
+        "Took down \(PrivateKinds.shownTitle(of: room, in: store) ?? "a room")"
     }
 
     public func receipt(in store: ObjectStore) -> String? {
-        "\(store.object(id: room)?.title ?? "Room"), taken down"
+        "\(PrivateKinds.shownTitle(of: room, in: store) ?? "Room"), taken down"
     }
 }
 
@@ -63,11 +63,11 @@ public struct BringBackRoom: EngineAction {
     }
 
     public func summary(in store: ObjectStore) -> String {
-        "Brought back \(store.object(id: room)?.title ?? "a room")"
+        "Brought back \(PrivateKinds.shownTitle(of: room, in: store) ?? "a room")"
     }
 
     public func receipt(in store: ObjectStore) -> String? {
-        "\(store.object(id: room)?.title ?? "Room"), back"
+        "\(PrivateKinds.shownTitle(of: room, in: store) ?? "Room"), back"
     }
 }
 

@@ -84,8 +84,8 @@ final class ReviewChoices {
                       "Blurred": "The tabs beside the current one soften into a blur"],
                readiness: .live),
         // Off and Eyes only until the mouth is drawn (Builder A's #1125 reads it).
-        Choice(id: "tessFace", name: "Tess has eyes", values: ["Off", "Eyes"], defaultValue: "Off",
-               says: ["Off": "Tess is a plain mark, as now", "Eyes": "Tess has eyes"],
+        Choice(id: "tessFace", name: "Tess has eyes", values: ["Off", "Eyes"], defaultValue: "Eyes",
+               says: ["Off": "Tess is a plain mark", "Eyes": "Tess has eyes, as now"],
                readiness: .live),
         Choice(id: "planMyDay", name: "Plan my day, Claude wording", values: ["Off", "On"], defaultValue: "Off",
                says: ["Off": "The morning plan in Tess's own words, as now",
@@ -155,14 +155,6 @@ final class ReviewChoices {
                says: ["Off": "Home is the same on a trip",
                       "On": "Mark a trip away and Home shows only that trip on its days"],
                readiness: .live),
-        // Sheet 199: Home as a sentence, a picture of the day and three rows. Off leaves Home as it is.
-        Choice(id: "homeMosaic",
-               name: "Mosaic",
-               values: ["Off", "On"],
-               defaultValue: "Off",
-               says: ["Off": "Home is as it is now",
-                      "On": "Home is three lines about your day, a mosaic of it, and what's next. It wins over Home v2 when both are On"],
-               readiness: .live),
         Choice(id: "homeMosaicMoments",
                name: "Mosaic moments",
                values: ["Off", "On"],
@@ -170,17 +162,13 @@ final class ReviewChoices {
                says: ["Off": "The mosaic keeps to its mood",
                       "On": "Now and then the mosaic shows snow, a word about what is next, Tess, or a finished tile. Needs Mosaic moods"],
                readiness: .live),
-        Choice(id: "homeAppsList", name: "Apps list", values: ["Off", "On"], defaultValue: "Off",
+        Choice(id: "homeAppsList", name: "Apps list", values: ["Off", "On"], defaultValue: "On",
                says: ["Off": "No apps list under Next", "On": "Your apps list under Next on the Mosaic Home"],
                readiness: .live),
-        // Sheet 200: the three lines as a departure board. Needs Mosaic On.
-        Choice(id: "homeMosaicMoods", name: "Mosaic moods", values: ["Off", "On"], defaultValue: "Off",
+        // Sheet 200: the three lines as a departure board.
+        Choice(id: "homeMosaicMoods", name: "Mosaic moods", values: ["Off", "On"], defaultValue: "On",
                says: ["Off": "The three lines change at once",
-                      "On": "When the day turns, each letter clicks forward to its new word. Needs Mosaic On"],
-               readiness: .live),
-        Choice(id: "homeV2", name: "Home v2", values: ["Off", "On"], defaultValue: "Off",
-               says: ["Off": "Home pages sideways: Review, Today, Training",
-                      "On": "One Home page, with your apps as thin lines along the bottom"],
+                      "On": "When the day turns, each letter clicks forward to its new word"],
                readiness: .live),
         Choice(id: "tasksApp", name: "Tasks app", values: ["Off", "On"], defaultValue: "Off",
                says: ["Off": "Tasks live on Home and in lists, as now",
@@ -443,7 +431,7 @@ final class ReviewChoices {
         ("Kitchen", ["pantryState", "canCookShelf", "weekStrip", "repeatItems", "usuallyLine", "aisleOrder"]),
         ("Cooking", ["cookTimerVoice", "handsFreeCook", "parallelSteps", "cookNotes", "cookDouble", "fixRecipe"]),
         ("Connected", ["planMyDay", "shutdown", "quietInterrupts", "quietHoursV2", "calendar", "health"]),
-        ("Shown", ["sampleData", "landingPages", "homeV2", "areasShown", "classInspector", "tasksApp"]),
+        ("Shown", ["sampleData", "landingPages", "areasShown", "classInspector", "tasksApp"]),
         (
             "Notes and lists",
             ["notesMargin", "notesLinkSuggest", "listsMargin", "listsLeadByDue", "twinsV2", "depthOnWheels"]
@@ -457,8 +445,11 @@ final class ReviewChoices {
         // Kitchen is full at six, so Pantry levels and the shop run get their own page.
         ("Kitchen v2", ["kitchenRoomsV2", "pantryLevelsV2", "shopV2", "linkFetch", "galleyCookMode", "galleyShopMode"]),
         ("Safe keeping", ["walledPageV2", "backupsV2", "undoLogV2"]),
-        ("Home mosaic", ["homeMosaic", "homeMosaicMoods", "homeMosaicMoments", "homeAppsList"]),
-        ("Home faces", ["homeFace.now", "homeFace.gallery", "homeFace.weather", "homeFace.workout", "homeFaceTurn", "routineMode"]),
+        ("Home mosaic", ["homeMosaicMoods", "homeMosaicMoments", "homeAppsList"]),
+        (
+            "Home faces",
+            ["homeFace.now", "homeFace.gallery", "homeFace.weather", "homeFace.workout", "homeFaceTurn", "routineMode"]
+        ),
         // The harness switches (lab or strict policy, the playbook director, asks) get their own page.
         ("Tess", ["tessLabPolicy", "tessDirectorPlaybook", "tessAsks", "chartRoom"]),
     ]
@@ -524,8 +515,7 @@ final class ReviewChoices {
         return choice.defaultValue
     }
 
-    /// What a choice reads as shipped: a feature flag is On (the Home v2 layout is the one Off, Mosaic wins), else
-    /// today's default.
+    /// What a choice reads as shipped: a feature flag is On, else today's default.
     func shippedValue(of choice: Choice) -> String {
         guard usesFlags, FeatureFlagStore.isFlag(choice.id) else { return choice.defaultValue }
         return FeatureFlagStore.shippedOff.contains(choice.id) ? "Off" : "On"

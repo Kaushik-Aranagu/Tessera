@@ -49,9 +49,9 @@ enum RoutinesLandingWords {
     }
 
     /// "Morning, 14 days, usually 6:40, 22 min" (seven or more runs). Nothing here counts a streak or a miss.
-    static func usualLine(name: String, days: Int, startMinuteOfDay: Int, lengthMinutes: Int) -> String {
-        "\(name), \(days) \(days == 1 ? "day" : "days"), usually \(clock(startMinuteOfDay)), "
-            + HouseTime.minutes(lengthMinutes)
+    static func usualLine(name: String, days: Int, startMinuteOfDay: Int, lengthMinutes: Int?) -> String {
+        "\(name), \(days) \(days == 1 ? "day" : "days"), usually \(clock(startMinuteOfDay))"
+            + (lengthMinutes.map { ", \(HouseTime.minutes($0))" } ?? "")
     }
 
     /// "Morning, done at 6:58"; skipped steps change nothing.
@@ -63,15 +63,15 @@ enum RoutinesLandingWords {
     static func railValue(days: Int?, startMinuteOfDay: Int?, lengthMinutes: Int?, count: Int,
                           workout: Bool) -> String
     {
-        guard let days, let startMinuteOfDay, let lengthMinutes else { return countWords(count, workout: workout) }
-        return "\(days) \(days == 1 ? "day" : "days"), usually \(clock(startMinuteOfDay)), "
-            + HouseTime.minutes(lengthMinutes)
+        guard let days, let startMinuteOfDay else { return countWords(count, workout: workout) }
+        return "\(days) \(days == 1 ? "day" : "days"), usually \(clock(startMinuteOfDay))"
+            + (lengthMinutes.map { ", \(HouseTime.minutes($0))" } ?? "")
     }
 
     /// Read aloud: "Morning. Ran 14 of the last 30 days. Usually starts 6:40. Usually 22 minutes."
-    static func spokenLine(name: String, days: Int, startMinuteOfDay: Int, lengthMinutes: Int) -> String {
-        "\(name). Ran \(days) of the last 30 days. Usually starts \(clock(startMinuteOfDay)). "
-            + "Usually \(lengthMinutes == 1 ? "1 minute" : "\(lengthMinutes) minutes")"
+    static func spokenLine(name: String, days: Int, startMinuteOfDay: Int, lengthMinutes: Int?) -> String {
+        "\(name). Ran \(days) of the last 30 days. Usually starts \(clock(startMinuteOfDay))"
+            + (lengthMinutes.map { ". Usually \($0 == 1 ? "1 minute" : "\($0) minutes")" } ?? "")
     }
 
     /// "Morning is running. Step: Shoes on. 4 minutes on this step."

@@ -16,6 +16,8 @@ public struct MadeRooms {
         public let made: Date
         /// The last time he opened it; when he made it, until then.
         public let opened: Date
+        /// It keeps money or something about his body: in the Chart room's dial, never on Home.
+        public let isPrivate: Bool
     }
 
     public nonisolated static let onHome = 5
@@ -32,16 +34,19 @@ public struct MadeRooms {
                 let shown = document.part("title")?.text("text") ?? room.title
                 return Room(id: room.id, name: room.title, title: shown, color: document.color,
                             fact: TrackedReading.read(document, bind: bind)?.fact ?? "", made: room.createdAt,
-                            opened: opened[room.id] ?? room.createdAt)
+                            opened: opened[room.id] ?? room.createdAt,
+                            isPrivate: PrivateKinds.isPrivate(document, in: bind.store))
             }
             .sorted { ($0.made, $0.id.uuidString) < ($1.made, $1.id.uuidString) }
     }
 
     /// The rows Home's dial shows after Purse: the five he opened last, still in the order made, so none moves.
+    /// Never a private one.
     public var home: [Room] {
-        guard all.count > Self.onHome else { return all }
-        let kept = Set(recent.prefix(Self.onHome).map(\.id))
-        return all.filter { kept.contains($0.id) }
+        let shown = all.filter { !$0.isPrivate }
+        guard shown.count > Self.onHome else { return shown }
+        let kept = Set(recent.filter { !$0.isPrivate }.prefix(Self.onHome).map(\.id))
+        return shown.filter { kept.contains($0.id) }
     }
 
     /// The Chart room's own dial: last opened first.

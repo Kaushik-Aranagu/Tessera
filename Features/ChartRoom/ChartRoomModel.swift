@@ -1151,16 +1151,20 @@ final class ChartRoomModel {
             flights = output.found
             left = output.left
             // The room on screen while it is empty, else the kind's own.
-            let patch = ChartPatch(room: output.roomName, say: "\(output.title), made", ops: [], heard: sentence)
+            let patch = ChartPatch(room: output.roomName, say: output.say, ops: [], heard: sentence)
             stage(patch, records: [record], before: before, after: storedDocument(output.roomName) ?? before)
-        case let .logged(records, _):
-            let line = records.count == 1 ? records.first?.receipt : nil
+        case let .logged(records, outputs):
+            let line = outputs.count == 1 ? outputs.first?.say : nil
             stage(ChartPatch(room: before.name, say: line ?? "\(records.count) added", ops: [], heard: sentence),
                   records: records, before: before, after: before)
         case let .keeping(record, output):
             // What it keeps changed: a new detail, or one taken out or back.
             stage(ChartPatch(room: before.name, say: output.say, ops: [], heard: sentence),
                   records: [record], before: before, after: storedDocument() ?? before)
+        case let .together(records, say, room):
+            // Two things from one sentence: one ghost, one line, one Undo. A new kind's room opens, as it does alone.
+            stage(ChartPatch(room: room ?? before.name, say: say, ops: [], heard: sentence),
+                  records: records, before: before, after: storedDocument(room) ?? before)
         case let .said(line):
             note = RoomNote(line: PartText.shown(line), button: nil, patch: nil)
         case let .refused(refusal, queued):

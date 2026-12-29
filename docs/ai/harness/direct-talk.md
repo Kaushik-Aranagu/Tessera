@@ -1,0 +1,82 @@
+# Talking to a room's expert directly
+
+Kaushik, Dec 29: "task or room or domain specific experts and manager and coordinators that can be talked to". The plan
+is "Tess and her experts: the agent plan"; he said "the plans sounds good. go ahead" the same day. This is its first
+piece: the Deck answers as itself and remembers. It replaces the October reading in `agents.md` that only Tess talks
+to him. Tess can still ask the rooms (`ask_agent`), unchanged.
+
+Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`, small hooks in `TessRun`,
+`TessConversation` and `TessLive`. Tests: `DirectTalkTests.swift`.
+
+## 1. Who a sentence is said to
+
+`TessLive.address(sentence, frame:)` runs on the phone, with no model, before the capture grammar. In order:
+
+1. **By name.** "Ask the Deck how bench went", "Deck, what's next", "hey Deck", "talk to the Deck", "back to Tess".
+   "Add deck screws to the list" and "go to the deck" are not addresses.
+2. **A follow-up.** The expert just talked to keeps the turn for 5 minutes, while he is still where that talk began.
+3. **The room on screen.** In the Deck's room, a question needs no name.
+4. **Tess**, for everything else. A command about something on screen, a look change and a question about how the app
+   works stay with her even in the Deck's room.
+
+`TessRun.directAgents` lists who can be talked to. Only Training (the Deck) for now; the code holds for every room.
+
+## 2. How the expert answers
+
+- As itself: its personality, a role for talking to him directly, its expertise pack (Training's was written in October
+  and never sent until now), its notebook, its beliefs and its last episodes.
+- With its own tools and memory scope. Changes land as pending rows with Undo, like hers.
+- Its words stream straight to him. Tess does not repeat them, so it is one call, not three.
+- In its own room each message asks for an answer under 100 characters, because its words show in the title's place
+  (sheet 407). It is a request to Claude, not a limit: the screen must still handle a longer one.
+- Something outside its room goes to Tess through `hand_to_tess`, in the same answer and with no extra call.
+
+A **sitting** is one unbroken talk. Its messages stay in memory exactly as sent and only ever grow, because the newest
+Claude models refuse edited history. It ends after 30 quiet minutes, 40 messages, a policy change or Clear. The next one
+starts from the store.
+
+## 3. What is remembered, and where
+
+| What | Where | Kept |
+|---|---|---|
+| The talk going on now | Memory only | The sitting |
+| Each exchange | The expert's episode (600 characters a side) | 90 days |
+| What the expert wants to keep | Its notebook | Until it deletes it |
+| Who said each line | `Tess Turn`, role `expert:Training` | 7 days |
+
+No class or field was added. A build that doesn't know the mark reads such a turn as Tess's.
+
+**Tess is told.** Her pack carries the last three direct exchanges from the past day. They are never in her own history,
+so she doesn't take the Deck's words for hers.
+
+**The Deck is told too.** After a recent exchange with Tess, its next message carries that exchange in the words he used, by
+the same rule as her own history: under lab everything but a key goes, under strict a masked turn stays on the phone.
+
+**A wall that was in the way.** Episodes and notebooks refused weights, body facts and private words, so the Deck could
+not keep "you weighed 82.4 kg" or a sore shoulder. Under lab, while `ClaudeSees.everything` is on (his Oct 27 ruling),
+they now refuse only a key or a password with its value. Both classes stay out of every backup, copy and export.
+Strict is unchanged.
+
+## 4. What the app does
+
+Written from sheet 407 (`docs/design/tess-built-rooms/sheets.md`, PR #1503). Not yet compiled or run on the Mac.
+
+- `AppModel.ask` reads `live.address` first. The phone's grammar gets the words without the address; for Tess it gets
+  the whole phrase. If the grammar understood nothing and a room was named, `landRoom` asks that room.
+- `RoomTalk` (`Features/Tess/RoomTalk.swift`) holds what the screen shows: who speaks, the words, the times (0.5 s, 4 s,
+  gives up at 12 s; words stay 9 s; the room keeps the talk for 5 minutes).
+- In the room itself its title word is the voice (`RoomVoice`) and the words show in the masthead (`RoomMasthead`).
+  Holding Tess there listens for the room. Anywhere else the answer shows in Tess's layer (`RoomAnswer`), and the room's
+  name rests beside Tess afterwards (`RoomFollowWord`); a touch goes back to Tess.
+- The engine stores the turns of a talk with a room. `TessLayerModel` stores only lines to and from Tess.
+- `-talkWalk ask|talk|hand|change|slow|off|nokey|home|homehand` plays each scene on the simulator with made-up words. Nothing
+  is sent and no key is read.
+
+Not done: a value the Deck changes is not drawn in the Deck's color while it dries. Tess's own lines stay upright.
+
+## 5. Not proven
+
+- Nothing here has run against Claude. The tests use scripted answers.
+- Whether the Deck answers better than Tess alone. Ask both the same training questions and compare before a second
+  room is added.
+- A sentence can still go to the wrong one. Count how often `hand_to_tess` is used and how often he says "back to Tess".

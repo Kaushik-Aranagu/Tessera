@@ -16,8 +16,24 @@ public final class TessLive {
         public var shell: [ShellIntent] = []
         /// The run could not answer (no key, offline, over the cap): `line` is the phone-made line, never a raw error.
         public var failed = false
+        /// Who said `line`: Tess, or the room expert that was talked to.
+        public var speaker: TessSpeaker = .tess
         /// Why, when it failed because of Claude (the key, the network, the cap); nil for anything else.
         public var failure: ClaudeFailure?
+        /// Which of its two lines the run saved in the conversation (`TessRun` is the one that saves an ask).
+        public var saved = Saved()
+    }
+
+    /// What is already in the conversation after an ask: the question, and the line that answered it. Whoever shows
+    /// the ask saves only what is missing here.
+    public struct Saved: Equatable, Sendable {
+        public var question = false
+        public var reply = false
+
+        public init(question: Bool = false, reply: Bool = false) {
+            self.question = question
+            self.reply = reply
+        }
     }
 
     public let run: TessRun
@@ -30,6 +46,8 @@ public final class TessLive {
     public private(set) var lastFailure: ClaudeFailure?
     /// The view changes the last ask called for (open this, go back); the host's navigator plays them.
     public private(set) var lastShell: [ShellIntent] = []
+    /// What the last ask saved in the conversation.
+    public private(set) var lastSaved = Saved()
 
     /// - keys: where the Claude key lives (`SystemKeychain` in the app, a fake in tests).
     /// - asksClaude: the one switch "Tess asks Claude", read at every call.
@@ -108,13 +126,19 @@ public final class TessLive {
         return RoomAnswer(result: result, failure: failure)
     }
 
-    private func collect(_ events: AsyncStream<TessRunEvent>) async -> Answer {
+    private func collect(_ events: AsyncStream<TessRunEvent>,
+                         onEvent: (TessRunEvent) -> Void = { _ in }) async -> Answer
+    {
+        // The ask just started is still the run's current one here; a later ask gets its own.
+        let turns = run.savedTurns
         var answer = Answer()
         var ghosts: [UUID] = []
         for await event in events {
+            onEvent(event)
             switch event {
             case let .ghost(id): ghosts.append(id)
             case let .shell(intent): answer.shell.append(intent)
+            case let .speaking(speaker): answer.speaker = speaker
             case let .finished(text): answer.line = text
             case let .failed(line):
                 answer.line = line
@@ -125,6 +149,8 @@ public final class TessLive {
         if answer.failed {
             answer.failure = await failure()
         }
+        answer.saved = Saved(question: turns.kept.contains(.user), reply: turns.kept.contains(.tess))
+        lastSaved = answer.saved
         lastFailure = answer.failure
         lastShell = answer.shell
         let wanted = Set(ghosts)
@@ -142,6 +168,35 @@ public final class TessLive {
         let spans = await door.trace.all().filter { $0.kind == .brain }
         guard let last = spans.last else { return door.asksClaude() ? nil : nil }
         return ClaudeFailure(outcome: last.outcome.split(separator: " ").first.map(String.init) ?? last.outcome)
+    }
+
+    /// Who a sentence is said to, and the words left once the address is gone. The host asks before the phone's own
+    /// grammar has its turn, and gives the grammar `text`.
+    public func address(_ sentence: String, frame: TessFrame?) -> RoomAddress {
+        run.address(sentence, frame: frame)
+    }
+
+    /// The expert whose room this is, when it can be talked to ("deck"): there it needs no name.
+    public func expert(inRoom room: String) -> TessSpeaker? {
+        run.experts.first { $0.title.lowercased() == room.lowercased() }.map(TessSpeaker.init)
+    }
+
+    /// He is talking to Tess again ("Back to Tess", or a touch on the word beside her): the next thing said needs no
+    /// name to reach her. The expert's memory of the talk stays.
+    public func backToTess() {
+        run.talkingTo = nil
+    }
+
+    /// Says it to whoever `address` named: a room's expert answers as itself, anything else goes to Tess as before.
+    /// `onEvent` sees each event as it comes, so the screen can show who is speaking and the words as they arrive.
+    public func ask(_ address: RoomAddress, frame: TessFrame?,
+                    onEvent: (TessRunEvent) -> Void = { _ in }) async -> Answer
+    {
+        if let expert = address.expert {
+            return await collect(run.ask(address.text, to: expert, frame: frame), onEvent: onEvent)
+        }
+        guard let frame else { return await ask(address.text) }
+        return await ask(address.text, frame: frame)
     }
 
     /// As a capture the Ask bar already lands: ghost rows dry, the line is shown, Undo takes them back.

@@ -150,6 +150,24 @@ public struct Transaction {
         store.invalidateCaches()
     }
 
+    /// Lets a choice field of a user class hold one more word and logs it. Returns the word as the field has it: the one
+    /// already there when only the case differs, and then nothing changes.
+    @discardableResult
+    public mutating func addChoice(_ choice: String, to field: FieldDef, on classDef: ClassDef) throws -> String {
+        guard classDef.systemKey == nil else { throw ActionError.builtInClass(classDef.name) }
+        let word = choice.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard field.owner === classDef, field.kind == .choice, !word.isEmpty else {
+            throw ObjectStore.StoreError.unknownField(field.name)
+        }
+        if let has = field.enumOptions.first(where: { $0.caseInsensitiveCompare(word) == .orderedSame }) {
+            return has
+        }
+        ops.append(.addChoice(classID: classDef.id, field: field.id, choice: word))
+        field.enumOptions.append(word)
+        store.invalidateCaches()
+        return word
+    }
+
     /// Soft-deletes the object and its children; undo restores them.
     public mutating func delete(_ object: ObjectRecord) {
         guard !object.isDeleted else { return }

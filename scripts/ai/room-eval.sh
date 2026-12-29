@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The live run of the Chart room's 20-sentence eval (RoomEvalCorpus), or with --set track the 30 sentences about
+# The live run of the Chart room's 20-sentence eval (RoomEvalCorpus), or with --set track the 49 sentences about
 # keeping track of things (TrackEvalCorpus): each sentence goes through the room job, and every
 # call goes through the Door and its ledger. Writes eval-runs/<date>-<set>-<model>.json.
 #
@@ -20,6 +20,7 @@ phone=""
 yes=""
 out=""
 dry=0
+first=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --model) model="$2"; shift 2 ;;
@@ -27,6 +28,7 @@ while [ $# -gt 0 ]; do
     --his-yes) yes="$2"; shift 2 ;;
     --phone-spent) phone="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
+    --first) first="$2"; shift 2 ;;
     --dry) dry=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -58,6 +60,8 @@ export TESSERA_ROOM_PHONE_SPENT="$phone"
 export TESSERA_ROOM_YES="$yes"
 [ -n "$out" ] && export TESSERA_ROOM_OUT="$out"
 [ "$dry" = 1 ] && export TESSERA_ROOM_DRY=1
+# Only the first N sentences of the track set: --first 1 asks whether Claude takes the tools at all.
+[ -n "$first" ] && export TESSERA_ROOM_FIRST="$first"
 
 suite=RoomLiveEvalTests
 [ "$set" = track ] && suite=TrackLiveEvalTests

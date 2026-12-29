@@ -218,6 +218,94 @@ struct MakeAndLogTests {
         #expect(fields(kind.id)[1].name == "MOOD")
     }
 
+    @Test func aChoiceAddedLaterIsOneStepAndUndoTakesOnlyThatWord() throws {
+        let made = try engine.perform(MakeAndLog(), by: .user)
+        let id = made.output.kind.id
+        let mood = try #require(made.output.kind.ownFields?.first { $0.key == "mood" })
+        let start = mood.enumOptions
+        let calm = try engine.perform(AddChoice(kind: id, key: "mood", choice: " Calm "), by: .user)
+        #expect(calm.record.ops == [.addChoice(classID: id, field: mood.id, choice: "Calm")])
+        #expect(JSONDecoderRoundTrip.ops(calm.record.ops) == calm.record.ops)
+        try engine.perform(AddChoice(kind: id, key: "mood", choice: "Wild"), by: .user)
+        #expect(mood.enumOptions == start + ["Calm", "Wild"])
+        // Another case is the word it has, and no op.
+        let same = try engine.perform(AddChoice(kind: id, key: "mood", choice: "calm"), by: .user)
+        #expect(same.output == "Calm" && same.record.ops.isEmpty)
+        #expect(engine.undo(calm.record) == .applied && mood.enumOptions == start + ["Wild"])
+        #expect(engine.redo(calm.record) == .applied && Set(mood.enumOptions) == Set(start + ["Calm", "Wild"]))
+        // Something he has says it: undoing the step leaves the word.
+        try store.set("mood", to: .choice("Calm"), on: made.output.first)
+        #expect(engine.undo(calm.record) == .applied && mood.enumOptions.contains("Calm"))
+        let task = try #require(engine.classes[.task])
+        #expect(throws: ActionError.builtInClass(task.name)) {
+            try engine.perform(AddChoice(kind: task.id, key: "due", choice: "Soon"), by: .user)
+        }
+        #expect(throws: ObjectStore.StoreError.self) {
+            try engine.perform(AddChoice(kind: id, key: "minutes", choice: "Soon"), by: .user)
+        }
+    }
+
+    @Test func anAddedChoiceOutlivesUndoAndRedoOfItsClass() throws {
+        let made = try engine.perform(MakeAndLog(), by: .user)
+        let id = made.output.kind.id
+        try engine.perform(AddChoice(kind: id, key: "mood", choice: "Calm"), by: .user)
+        let gone = try engine.perform(AddChoice(kind: id, key: "mood", choice: "Wild"), by: .user)
+        engine.undo(gone.record)
+        #expect(engine.undo(made.record) == .applied && store.classDef(id: id) == nil)
+        #expect(engine.redo(made.record) == .applied)
+        let options = try #require(store.classDef(id: id)?.ownFields?.first { $0.key == "mood" }).enumOptions
+        #expect(options.contains("Calm") && !options.contains("Wild"))
+    }
+
+    /// A build reads a history with a step it doesn't know: the store opens with everything he has, every other change
+    /// can still be undone, and Undo of the change that holds the step says no and leaves its mark as it was.
+    @Test func anOlderBuildLosesOnlyTheUndoOfThatOneChange() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let ids: (kind: UUID, added: UUID, later: UUID, thing: UUID)
+        do {
+            let store = try ObjectStore(context: TesseraContext(url: url))
+            let engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+            let made = try engine.perform(MakeAndLog(), by: .user)
+            let added = try engine.perform(AddChoice(kind: made.output.kind.id, key: "mood", choice: "Calm"), by: .user)
+            let later = try engine.perform(LogThing(kind: made.output.kind.id, title: "Scales"), by: .user)
+            let json = try String(decoding: #require(added.record.opsData), as: UTF8.self)
+            #expect(json.contains("addChoice"))
+            added.record.opsData = Data(json.replacingOccurrences(of: "addChoice", with: "aStepItDoesNotKnow").utf8)
+            ids = (made.output.kind.id, added.record.id, later.record.id, later.output.id)
+            try store.context.save()
+        }
+        let store = try ObjectStore(context: TesseraContext(url: url))
+        let engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+        let added = try #require(store.context.operations[ids.added])
+        let later = try #require(store.context.operations[ids.later])
+        let thing = try #require(store.object(id: ids.thing))
+        let mood = try #require(store.classDef(id: ids.kind)?.ownFields?.first { $0.key == "mood" })
+        #expect(mood.enumOptions.contains("Calm") && thing.title == "Scales")
+        #expect(added.ops.isEmpty && !later.ops.isEmpty)
+        #expect(engine.undo(later) == .applied && thing.isDeleted)
+        #expect(!added.isReadable && later.isReadable)
+        #expect(engine.undo(added) == .unreadable && added.state == .committed)
+        #expect(UndoLog.undo(added.id, engine: engine) == .blocked(line: "Can't put that back"))
+        #expect(mood.enumOptions.contains("Calm"))
+        // "Undo" with nothing named stops at it, and takes nothing older back in its place.
+        #expect(engine.undoLatest() == nil && !engine.history().contains { $0.id == ids.added && $0.state == .undone })
+        added.state = .undone
+        #expect(engine.redo(added) == .unreadable && added.state == .undone)
+    }
+
+    @Test func aWordComesBackWithTheDeletedThingThatHoldsIt() throws {
+        let made = try engine.perform(MakeAndLog(), by: .user)
+        let mood = try #require(made.output.kind.ownFields?.first { $0.key == "mood" })
+        let calm = try engine.perform(AddChoice(kind: made.output.kind.id, key: "mood", choice: "Calm"), by: .user)
+        let thing = made.output.first
+        try store.set("mood", to: .choice("Calm"), on: thing)
+        let gone = try engine.perform(DeleteObject(object: thing.id), by: .user)
+        #expect(engine.undo(calm.record) == .applied && !mood.enumOptions.contains("Calm"))
+        #expect(engine.undo(gone.record) == .applied && !thing.isDeleted)
+        #expect(mood.enumOptions.count(where: { $0 == "Calm" }) == 1)
+    }
+
     @Test func aFieldAddedLaterGoesUnlessItHoldsSomething() throws {
         let made = try engine.perform(MakeAndLog(), by: .user)
         let id = made.output.kind.id
@@ -265,5 +353,30 @@ private struct RenameField: EngineAction {
 
     func summary(in _: ObjectStore) -> String {
         "Renamed"
+    }
+}
+
+private enum JSONDecoderRoundTrip {
+    static func ops(_ ops: [Op]) -> [Op]? {
+        (try? JSONEncoder().encode(ops)).flatMap { try? JSONDecoder().decode([Op].self, from: $0) }
+    }
+}
+
+private struct AddChoice: EngineAction {
+    static let descriptor = ActionDescriptor(name: "testAddChoice", summary: "Test", parameters: [],
+                                             isOfferedToModel: false)
+    var kind: UUID
+    var key: String
+    var choice: String
+
+    func apply(_ transaction: inout Transaction) throws -> String {
+        guard let classDef = transaction.store.classDef(id: kind),
+              let field = classDef.ownFields?.first(where: { $0.key == key })
+        else { throw ActionError.objectNotFound(kind) }
+        return try transaction.addChoice(choice, to: field, on: classDef)
+    }
+
+    func summary(in _: ObjectStore) -> String {
+        "Choice added"
     }
 }

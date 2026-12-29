@@ -71,13 +71,14 @@ enum Choice {
         value("cookNotes", options: ["Off", "On"], default: "Off", defaults: defaults) == "On"
     }
 
-    /// Tess's face: "Off" (default) is the plain mark, "Eyes" gives her eyes. Only what is drawn is offered; the mouth
+    /// Tess's face: "Eyes" (default since Dec 26, 2026) gives her eyes, "Off" is the plain mark. Only what is drawn is
+    /// offered; the mouth
     /// comes back as a third option in the change that draws it. A stored "Eyes and mouth" from an earlier build still
     /// reads as eyes.
     static let tessFaceOffered = ["Off", "Eyes"]
 
     static func tessHasEyes(defaults: UserDefaults = .standard) -> Bool {
-        value("tessFace", options: tessFaceOffered + ["Eyes and mouth"], default: "Off", defaults: defaults) != "Off"
+        value("tessFace", options: tessFaceOffered + ["Eyes and mouth"], default: "Eyes", defaults: defaults) != "Off"
     }
 
     /// The calorie line on an exercise's sheet: Off by default.

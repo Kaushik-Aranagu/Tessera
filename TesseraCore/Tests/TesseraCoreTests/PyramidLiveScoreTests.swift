@@ -49,6 +49,10 @@ struct PyramidLiveScoreTests {
         var dropped: [String: Int]
         var wordsByLevel: [String: Int]
         var samples: [String]
+        /// Each node with no gist, and why.
+        var missed: [String: String]
+        /// The most tokens a written gist's reply took, by node: past 700 it was cut off before Dec 29.
+        var outTokens: [String: Int]
     }
 
     struct Report: Codable {
@@ -135,13 +139,16 @@ struct PyramidLiveScoreTests {
         var gists = PyramidGists()
         var stopped = false
         var summary = GistSummary(nodes: wanted.count, written: 0, sentences: 0, dropped: [:], wordsByLevel: [:],
-                                  samples: [])
+                                  samples: [], missed: [:], outTokens: [:])
         for path in wanted {
             if capReached() {
                 stopped = true
                 break
             }
-            if let gist = await distiller.distill(path, in: pyramid, gists: gists, policy: policy) {
+            let written = await distiller.write(path, in: pyramid, gists: gists, policy: policy)
+            summary.outTokens[path] = written.usage.outTokens
+            switch written.result {
+            case let .success(gist):
                 gists[path, gist.policy] = gist
                 summary.written += 1
                 summary.sentences += gist.sentences.count
@@ -154,7 +161,8 @@ struct PyramidLiveScoreTests {
                 if summary.samples.count < 12, level != "day" || summary.samples.count < 4 {
                     summary.samples.append("\(path): " + gist.sentences.map(\.text).joined(separator: " "))
                 }
-            } else {
+            case let .failure(why):
+                summary.missed[path] = "\(why)"
                 summary.dropped["noGist", default: 0] += 1
             }
             try settle()

@@ -24,7 +24,9 @@ struct ChecksBody: ItemBodyKind {
     static let rowMax: CGFloat = 52
 
     func rowHeight(in height: CGFloat) -> CGFloat {
-        min(Self.rowMax, max(Self.rowMin, height / CGFloat(max(lines.count, 1))))
+        // Only whole rows show: the ones that fit share the height, and the rest scroll in.
+        let shown = max(1, min(lines.count, Int(height / Self.rowMin)))
+        return min(Self.rowMax, max(Self.rowMin, height / CGFloat(shown)))
     }
 
     func render(in frame: CGRect, scale: CGFloat) -> ElementRender {
@@ -65,6 +67,7 @@ struct ChecksBodyView: View {
                     ForEach(data.lines) { line in
                         CheckRow(line: line) { open("check:\(line.id.uuidString)") }
                             .frame(minHeight: height)
+                            .endsAboveTess()
                     }
                 }
             }
@@ -86,7 +89,7 @@ private struct CheckRow: View {
         Button(action: toggle) {
             HStack(spacing: ChecksBody.tickGap) {
                 ZStack {
-                    CheckTick().stroke(Theme.Colors.ink.opacity(0.18), style: style)
+                    CheckTick().stroke(Theme.Colors.inkTertiary, style: style)
                     CheckTick().trim(from: 0, to: line.done ? 1 : 0).stroke(Theme.Colors.RankInk.done, style: style)
                         .animation(pen(line.done ? 0.16 : 0.2), value: line.done)
                 }
@@ -173,6 +176,7 @@ struct TextBodyView: View {
                 .font(.custom("Figtree", fixedSize: TextBody.textSize * scale))
                 .lineSpacing(6)
                 .foregroundStyle(Theme.Colors.ink)
+                .linesEndAboveTess()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)

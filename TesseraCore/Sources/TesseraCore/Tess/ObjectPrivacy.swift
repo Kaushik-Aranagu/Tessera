@@ -200,6 +200,12 @@ public enum ObjectPrivacy {
     /// export all ask this, so a thing reads private everywhere or nowhere ("Lexapro cake" is "Private recipe" on a
     /// screen and in a file alike).
     public static func isPrivateTitle(_ text: String, lastWeightKg: Double?) -> Bool {
+        PrivateAnswers.titles.answer(text, lastWeightKg: lastWeightKg) {
+            judgeTitle(text, lastWeightKg: lastWeightKg)
+        }
+    }
+
+    private static func judgeTitle(_ text: String, lastWeightKg: Double?) -> Bool {
         if text == SecretWords.title {
             return true
         }
@@ -216,8 +222,9 @@ public enum ObjectPrivacy {
             return true
         }
         return hasTitleWord(text) || isDoctorName(text)
-            // A bare medicine is a health fact: "lexapro", "advil", "take melatonin".
-            || EngineWall.isHealth(text, lastWeightKg: lastWeightKg)
+            // A bare medicine is a health fact: "lexapro", "advil", "take melatonin". (The other half of
+            // `EngineWall.isHealth`, a body fact, was just asked by `isPrivateText`.)
+            || EngineWall.isMedicine(text)
     }
 
     /// The text after a grocery amount that opens it ("2 kg rice" then the rest), or nil when it does not open with
@@ -305,6 +312,8 @@ public enum ObjectPrivacy {
     }
 
     static func isPrivateText(_ text: String, lastWeightKg: Double?) -> Bool {
-        !text.isEmpty && (SecretWords.mentions(text) || PrivateFacts.isWalled(text, lastWeightKg: lastWeightKg))
+        !text.isEmpty && PrivateAnswers.texts.answer(text, lastWeightKg: lastWeightKg) {
+            SecretWords.mentions(text) || PrivateFacts.isWalled(text, lastWeightKg: lastWeightKg)
+        }
     }
 }

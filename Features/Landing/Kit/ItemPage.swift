@@ -14,6 +14,8 @@ struct ItemFact: Equatable, Sendable {
     var label: String
     /// Money reads "about" small before the number.
     var about = false
+    /// A best: its number is gold, wherever the page was opened from.
+    var isBest = false
 }
 
 /// What the item page carries.
@@ -97,6 +99,10 @@ enum ItemBody: Equatable, Sendable {
     /// Log: a list's checks, or a plain note's words.
     case checks(ChecksBody)
     case text(TextBody)
+    /// Watch: this week, Monday first, then what a routine usually is.
+    case week(WeekBody)
+    /// Purse: a kind's newest spends.
+    case ledger(LedgerBody)
 
     var name: String {
         switch self {
@@ -106,6 +112,8 @@ enum ItemBody: Equatable, Sendable {
         case .steps: StepsBody.name
         case .checks: ChecksBody.name
         case .text: TextBody.name
+        case .week: WeekBody.name
+        case .ledger: LedgerBody.name
         }
     }
 
@@ -117,6 +125,8 @@ enum ItemBody: Equatable, Sendable {
         case let .steps(body): body.render(in: frame, scale: scale)
         case let .checks(body): body.render(in: frame, scale: scale)
         case let .text(body): body.render(in: frame, scale: scale)
+        case let .week(body): body.render(in: frame, scale: scale)
+        case let .ledger(body): body.render(in: frame, scale: scale)
         }
     }
 }
@@ -142,6 +152,7 @@ struct ItemPage: View {
             ZStack(alignment: .topLeading) {
                 FactsRow(facts: data.facts, accent: data.accent)
                     .frame(width: facts.width, height: facts.height, alignment: .topLeading)
+                    .endsAboveTess()
                     .offset(y: settled || !settle ? 0 : -8)
                     .blur(radius: settled || !settle ? 0 : 2)
                     .opacity(settled || !settle ? 1 : 0)
@@ -166,7 +177,7 @@ struct ItemPage: View {
     }
 }
 
-/// Three facts in columns of 1.2 : 1 : 1; the first number wears the room colour.
+/// Three facts in columns of 1.2 : 1 : 1; the first number wears the room colour, a best is gold.
 struct FactsRow: View {
     let facts: [ItemFact]
     let accent: Color
@@ -181,7 +192,7 @@ struct FactsRow: View {
                 ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                     Group {
                         if facts.indices.contains(index) {
-                            FactCell(fact: facts[index], color: index == 0 ? accent : Theme.Colors.ink, scale: scale,
+                            FactCell(fact: facts[index], color: color(facts[index], at: index), scale: scale,
                                      weight: index == 0 ? .regular : .light)
                         } else {
                             Color.clear
@@ -193,6 +204,13 @@ struct FactsRow: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func color(_ fact: ItemFact, at index: Int) -> Color {
+        if fact.isBest {
+            return Theme.Colors.RankInk.best
+        }
+        return index == 0 ? accent : Theme.Colors.ink
     }
 }
 
@@ -213,8 +231,6 @@ private struct FactCell: View {
                 Text(fact.number)
                     .font(.custom("Outfit", fixedSize: ItemPageLayout.numberSize * scale).weight(weight))
                     .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                 if !fact.unit.isEmpty {
                     Text(fact.unit)
                         .font(.custom("Outfit", fixedSize: max(10, ItemPageLayout.numberSize * scale * 0.5))
@@ -222,7 +238,9 @@ private struct FactCell: View {
                         .foregroundStyle(Theme.Colors.ink)
                 }
             }
+            // The whole figure shrinks to its column, so two facts never run into each other at large text.
             .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .fixedSize(horizontal: false, vertical: true)
             Text(fact.label)
                 .font(.custom("Figtree", fixedSize: ItemPageLayout.labelSize).weight(.semibold))
@@ -230,6 +248,8 @@ private struct FactCell: View {
                 .tracking(1.05)
                 .foregroundStyle(Theme.Colors.RankInk.planned)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
+        .padding(.trailing, 8)
     }
 }

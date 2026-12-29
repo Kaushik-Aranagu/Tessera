@@ -88,6 +88,8 @@ final class SpeechListener {
     /// first mic or speech prompt can never leave a live listen.
     func start(hold: Bool) async -> Refusal? {
         guard state == .idle else { return nil }
+        // The scripted talk scenes (simulator only) use no microphone, so iOS never asks over a recording.
+        guard !LaunchFlags.has("-talkWalk") else { return nil }
         holdMode = hold
         state = .asking
         attempt += 1

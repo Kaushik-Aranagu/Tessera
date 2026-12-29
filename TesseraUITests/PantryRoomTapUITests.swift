@@ -15,8 +15,9 @@ final class PantryRoomTapUITests: SimulatorOnlyTestCase {
         return app
     }
 
-    /// A name no earlier run has used, so a thing kept from another run never answers for this one.
-    private let thing = "Eggs\(Int(Date().timeIntervalSince1970) % 100_000)"
+    /// A name no other test or run has used, so a thing kept from one never answers for another. (XCTest makes both
+    /// tests in the same second, so the time alone gave them one name.)
+    private let thing = "Eggs\(Int.random(in: 100_000 ... 999_999))"
 
     private func addEggs(_ app: XCUIApplication) -> XCUIElement {
         app.buttons["Add a thing"].tap()
@@ -30,6 +31,8 @@ final class PantryRoomTapUITests: SimulatorOnlyTestCase {
             turns += 1
         }
         XCTAssertTrue(row.exists, "The new thing is a row")
+        // It drops into its column; a tap counts once it has landed.
+        sleep(3)
         return row
     }
 

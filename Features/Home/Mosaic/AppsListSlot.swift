@@ -72,6 +72,12 @@ enum AppsListRows {
     /// into the Log (sheet 280), so it has no row of its own; To do stays until Tasks has another door.
     static let order: [AppSummaryApp?] = [.notes, nil, .training, .kitchen, .routines, .money, .tasks]
 
+    /// The focus fact's forms, longest first. An edit keeps its time: "edited at" goes before the time does.
+    static func forms(_ summary: String) -> [String] {
+        let timed = summary.components(separatedBy: ", edited at ")
+        return timed.count == 2 ? [summary, "\(timed[0]), \(timed[1])"] : FitLine.cuts(summary)
+    }
+
     static func make(_ lines: [AppSummaryLine], weather: String = "", engine: ActionEngine? = nil) -> [Row] {
         var rows: [Row] = order.map { app in
             guard let app else { return Row(app: .tasks, summary: weather, opens: nil, extra: .lookout) }
@@ -89,6 +95,17 @@ enum AppsListRows {
         }
         rows.append(Row(app: .tasks, summary: "", opens: nil, extra: .settings))
         return rows
+    }
+
+    /// The Watch row leaves out the workout the Deck row already names.
+    @MainActor
+    static func nameOnce(_ rows: inout [Row], part: HomeSentence.RoutinesPart, name: String?) {
+        guard let name, part.facts.top.step == nil,
+              let watch = rows.firstIndex(where: { $0.app == .routines && $0.extra == nil }),
+              RoutinesOnce.names(rows[watch].summary, name),
+              rows.contains(where: { $0.app == .training && $0.summary.hasPrefix(name) }) else { return }
+        let next = RoutinesOnce.other(than: name, lines: part.facts.lines)
+        rows[watch] = Row(app: .routines, summary: next.isEmpty ? quiet : next, opens: rows[watch].opens)
     }
 
     /// A fact that fits one short line: cut at a word edge, never with an ellipsis.
@@ -249,10 +266,17 @@ struct AppsListSlot: View {
         .task(id: "\(model.revision)-\(Calendar.current.startOfDay(for: AppClock.now).timeIntervalSince1970)") {
             // The loaders run on this refresh only (a change in the model or the day), never per frame.
             let now = AppClock.now
-            rows = AppsListRows.make(AppSummaryLines.lines(
+            await PrivateWarmUp.wait(for: model.store)
+            guard !Task.isCancelled else { return }
+            let part = RoutinesPartCache.part(model: model, now: now)
+            var made = AppsListRows.make(AppSummaryLines.lines(
                 engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: now),
-                routines: .make(engine: model.engine, now: now), now: now
+                routines: part, now: now
             ), engine: model.engine)
+            AppsListRows.nameOnce(&made, part: part, name: RoutinesOnce.trainingName(
+                engine: model.engine, plan: model.plan, now: now
+            ))
+            rows = made
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Apps")
@@ -303,7 +327,7 @@ struct AppsListSlot: View {
             // ink 2, cut on whole words.
             ZStack(alignment: .leading) {
                 if isMiddle, !row.summary.isEmpty {
-                    FitLine(forms: FitLine.cuts(row.summary), size: 15, color: Theme.Colors.inkSecondary)
+                    FitLine(forms: AppsListRows.forms(row.summary), size: 15, color: Theme.Colors.inkSecondary)
                         .frame(width: 192, alignment: .leading)
                         .id(row.id)
                         .transition(.offset(y: reduceMotion ? 0 : 6))
@@ -315,6 +339,17 @@ struct AppsListSlot: View {
                     .foregroundStyle(isMiddle ? row.accent : Theme.Colors.inkSecondary)
                     .blur(radius: isMiddle || reduceMotion ? 0 : 1.6)
                     .lineLimit(1)
+                    // Where "Deck" stands, so it can lift out of the dial when it answers (sheet 407).
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                        if row.app == .training, row.extra == nil {
+                            model.roomTalk.dialFrame = abs(offset) <= 1 ? frame : nil
+                        }
+                    }
+                    .onDisappear {
+                        if row.app == .training, row.extra == nil {
+                            model.roomTalk.dialFrame = nil
+                        }
+                    }
                     .frame(width: 160, alignment: .trailing)
                     .offset(x: 194)
             }

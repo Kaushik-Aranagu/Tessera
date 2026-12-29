@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Settings › Home (sheet 199): "What Home shows." with the Mosaic and Apps list switches, in the Review row style.
-/// Drawn only while the Mosaic Home is On, so Settings reads as today with the switch Off.
+/// Settings › Home (sheet 199): "What Home shows." with the Apps list switch and the mosaic's faces, in the Review row
+/// style.
 struct HomeSettingsSection: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var flips = 0
 
     var body: some View {
-        let ids = [HomeMosaic.choiceID, HomeMosaic.appsListID]
+        let ids = [HomeMosaic.appsListID]
         let rows = ids.compactMap { id in ReviewChoices.all.first { $0.id == id } }
         let faces = (MosaicFaceKind.allCases.map(\.switchID) + [HomeMosaic.faceTurnID])
             .compactMap { id in ReviewChoices.all.first { $0.id == id } }

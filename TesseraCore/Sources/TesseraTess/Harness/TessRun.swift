@@ -59,9 +59,17 @@ public final class TessRun {
         var passed: Set<String> = []
     }
 
+    /// Which lines of an ask this run wrote to the conversation, so whoever shows the ask saves only the rest. A run
+    /// that failed saves the question and not the phone's line; a key-shaped ask saves neither.
+    final class SavedTurns: @unchecked Sendable {
+        var kept = Set<TessConversation.Role>()
+    }
+
     private final class Active: @unchecked Sendable {
         let id = UUID()
         let text: String
+        /// Who it was said to: the same words to someone else are a new ask.
+        let to: String
         let startedAt: Date
         var task: Task<Void, Never>?
         var buffer: [TessRunEvent] = []
@@ -69,9 +77,11 @@ public final class TessRun {
         var done = false
         /// A full stop held back from the live words: shown only if more words follow it (ShownLine).
         var heldStop = false
+        let saved = SavedTurns()
 
-        init(text: String, startedAt: Date) {
+        init(text: String, to: String, startedAt: Date) {
             self.text = text
+            self.to = to
             self.startedAt = startedAt
         }
     }
@@ -81,6 +91,15 @@ public final class TessRun {
     /// How many more beliefs `remember` may keep in this run; nil is no limit beyond the phrase's ghost budget. The
     /// 4 am reflection sets it (at most five a night).
     public var remembersLeft: Int?
+    /// The room experts he can talk to directly, by agent name (direct-talk.md): the Deck first.
+    public var directAgents: Set<String> = [AgentSpec.training.name]
+    /// The conversation with an expert in progress, and who the last answer came from when it wasn't Tess.
+    var sitting: RoomSitting?
+    var talkingTo: String?
+    /// Set on an expert's run when it passed the ask to Tess.
+    private(set) var handedOver = false
+    /// The last reply's message exactly as the API sent it, for a sitting to go on from.
+    private(set) var lastWords: [BrainContent] = []
     private var current: Active?
     /// The memory slice for the run in flight, built on its first recall or path read.
     private var memory: (runID: UUID, index: MemoryIndex)?
@@ -132,6 +151,21 @@ public final class TessRun {
         self.runs = runs
     }
 
+    /// What the ask just started writes to the conversation; it fills as the run goes.
+    var savedTurns: SavedTurns {
+        current?.saved ?? SavedTurns()
+    }
+
+    /// Writes one turn of the ask in flight. A run that was stopped or replaced marks nothing: its line isn't shown.
+    func keep(_ role: TessConversation.Role, _ text: String, about: [ObjectRecord], at date: Date,
+              speaker: String? = nil)
+    {
+        _ = conversation.append(role: role, text: text, about: about, at: date, speaker: speaker)
+        if !Task.isCancelled {
+            current?.saved.kept.insert(role)
+        }
+    }
+
     // MARK: Ask
 
     /// Where an ask comes from: a plain screen line (the old way), or the frame of where he is with the tool pick made
@@ -140,6 +174,17 @@ public final class TessRun {
         var screen: String?
         var frame: TessFrame?
         var pick: ToolPicker.Pick?
+        /// The room expert it is said to; nil is Tess.
+        var expert: AgentSpec?
+    }
+
+    /// Says something to a room's expert (`address(_:frame:)`), who answers as itself. If it passes the ask on, Tess
+    /// answers in the same stream.
+    public func ask(_ text: String, to expert: AgentSpec, frame: TessFrame? = nil,
+                    about: [ObjectRecord] = []) -> AsyncStream<TessRunEvent>
+    {
+        let shown = frame.map { $0.aboutIDs.compactMap { engine.store.object(id: $0) }.filter { !$0.isDeleted } }
+        return start(text, about: shown ?? about, context: Context(frame: frame, expert: expert))
     }
 
     /// Starts a run from the frame (where he is). The picker chooses the calls and the rung; a short command about the
@@ -157,7 +202,8 @@ public final class TessRun {
     }
 
     private func start(_ text: String, about: [ObjectRecord], context: Context) -> AsyncStream<TessRunEvent> {
-        if let active = current, !active.done, active.text == text,
+        let to = context.expert?.name ?? agent.name
+        if let active = current, !active.done, active.text == text, active.to == to,
            now().timeIntervalSince(active.startedAt) < Self.sameAskWindow
         {
             return subscribe(active)
@@ -170,7 +216,7 @@ public final class TessRun {
             }
             old.subscribers = [:]
         }
-        let active = Active(text: text, startedAt: now())
+        let active = Active(text: text, to: to, startedAt: now())
         current = active
         let stream = subscribe(active)
         active.task = Task { [weak self] in
@@ -394,6 +440,9 @@ public final class TessRun {
             // it goes to Claude under lab only.
             fragments.append(PackFragment("Today: \(digest)", taint: .deviceOnly))
         }
+        if ask != nil, let told = toldLine() {
+            fragments.append(told)
+        }
         for (index, object) in about.enumerated() where !object.isDeleted {
             let handle = "o\(index + 1)"
             handles[handle] = object.id
@@ -434,7 +483,7 @@ public final class TessRun {
     }
 
     private func history() -> [BrainMessage] {
-        conversation.forClaude(asksClaude: door.asksClaude()).map {
+        conversation.forClaude(asksClaude: door.asksClaude(), everything: door.policy() == .lab).map {
             BrainMessage($0.role == .user ? .user : .assistant, text: $0.text)
         }
     }
@@ -448,11 +497,33 @@ public final class TessRun {
         if looksLikeClaudeKey(text) {
             return emit(.failed(Self.keyLine), active)
         }
+        var context = context
+        if let expert = context.expert {
+            emit(.speaking(TessSpeaker(expert)), active)
+            let end = await talk(to: expert, text, about: about, context: context) { [weak self] event in
+                self?.emit(event, active)
+            }
+            switch end {
+            case let .reply(reply): return emit(.finished(reply), active)
+            case let .phone(line):
+                if !Task.isCancelled {
+                    emit(.failed(line), active)
+                }
+                return
+            case .handed:
+                emit(.speaking(.tess), active)
+                if let frame = context.frame {
+                    context.pick = ToolPicker.pick(text, frame: frame, agent: agent,
+                                                   looks: SettingsStore(engine: engine).read().looks)
+                }
+            }
+        }
+        talkingTo = nil
         // A bound call runs with no model at all: the frame filled every input.
         if let bound = context.pick?.bound {
-            _ = conversation.append(role: .user, text: text, about: about, at: now())
+            keep(.user, text, about: about, at: now())
             let line = await runBound(bound, frame: context.frame, active: active)
-            _ = conversation.append(role: .tess, text: line.reply, about: about, at: now())
+            keep(.tess, line.reply, about: about, at: now())
             return emit(line.failed ? .failed(line.reply) : .finished(line.reply), active)
         }
         let claudeOn = flagOn() && door.asksClaude()
@@ -462,7 +533,7 @@ public final class TessRun {
         let pack = pack(about: about, screen: context.screen, withTools: claudeOn, frame: context.frame,
                         pick: context.pick, ask: text)
         let messages = history() + [BrainMessage(.user, text: text)]
-        _ = conversation.append(role: .user, text: text, about: about, at: now())
+        keep(.user, text, about: about, at: now())
         var state = TessRunState(startedAt: now(), askText: text, aboutIDs: about.map(\.id), messages: messages)
         runs.save(state, now: now())
         let outcome = await rounds(&state, plan: plan, pack: pack, runID: state.id) { [weak self] event in
@@ -505,7 +576,7 @@ public final class TessRun {
         case let .reply(reply):
             state.status = .finished
             // Her reply is a stored turn, naming what the ask was about; a failed run stores nothing.
-            _ = conversation.append(role: .tess, text: reply, about: about, at: now())
+            keep(.tess, reply, about: about, at: now())
         case .phone:
             state.status = .failed
         }
@@ -624,6 +695,9 @@ public final class TessRun {
                 state.toolResults[use.id] = result.text
                 runs.save(state, now: now())
             }
+            if handedOver {
+                return .phone("")
+            }
             if let failure, uses.isEmpty {
                 return .phone(Self.line(for: failure, onlyDevice: plan.ladder == [.appleOnDevice]))
             }
@@ -643,6 +717,7 @@ public final class TessRun {
                 continue
             }
             if uses.isEmpty {
+                lastWords = assistantContent
                 return state.words.isEmpty ? .phone(Self.noAnswer) : .reply(state.words)
             }
             if state.round == Self.maxRounds {
@@ -748,6 +823,9 @@ public final class TessRun {
                 sink(.ghost(ghost))
             }
             result = (answer.text, answer.isError)
+        case Self.handToTess:
+            handedOver = true
+            result = ("Tess has it", false)
         case AgentNotebook.name:
             // Its own notebook only: the scope's folder, the policy's pages.
             result = AgentNotebook(engine: engine, scope: MemoryScope(agent, policy: door.policy()), now: now())
@@ -997,12 +1075,7 @@ public final class TessRun {
     public func resumeInterrupted() async {
         for var state in runs.all(now: now()) where state.status == .running {
             // A run older than ten minutes is not picked up again: the moment has passed.
-            guard now().timeIntervalSince(state.startedAt) <= Self.resumeWindow else {
-                state.status = .dropped
-                runs.save(state, now: now())
-                continue
-            }
-            guard let last = state.messages.last else {
+            guard now().timeIntervalSince(state.startedAt) <= Self.resumeWindow, let last = state.messages.last else {
                 state.status = .dropped
                 runs.save(state, now: now())
                 continue
@@ -1063,6 +1136,10 @@ public final class TessRun {
                 }))
                 state.round += 1
             }
+            // The pack is built again below and is not the one she was thinking about (the screen has gone). The API
+            // can
+            // refuse thinking whose context changed, so the run goes on from what was said and done, without it.
+            state.messages = state.messages.compactMap(\.withoutThinking)
             let claudeOn = flagOn() && door.asksClaude()
             let plan = claudeOn ? pickRung(state.askText) : RungPlan.deviceOnly
             let pack = pack(about: about, screen: nil, withTools: claudeOn)

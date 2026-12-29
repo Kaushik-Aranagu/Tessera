@@ -117,7 +117,6 @@ extension StartTrackingTests {
         func renaming(_ field: String, _ name: String) -> String? {
             refusal(ChangeKeeps(kind: "Coffee", rename: [.init(field, to: name)]))
         }
-        #expect(renaming("Cups", "Price") == StartTracking.wallLine)
         #expect(renaming("Cups", "Password") == StartTracking.secretLine)
         #expect(renaming("Cups", "kind") == "Coffee already keeps kind")
         #expect(renaming("Cups", "cups") == "It's called cups already")
@@ -129,8 +128,8 @@ extension StartTrackingTests {
     @Test func whatItCannotKeepIsSaidPlainly() throws {
         try engine.perform(coffee, by: .tess)
         #expect(refusal(ChangeKeeps(kind: "Coffee", out: ["when"])) == "When is kept for every one")
-        #expect(refusal(ChangeKeeps(kind: "Coffee", add: [TrackedField(name: "Price", kind: .number)]))
-            == StartTracking.wallLine)
+        #expect(refusal(ChangeKeeps(kind: "Coffee", add: [TrackedField(name: "Door code", kind: .text)]))
+            == StartTracking.secretLine)
         #expect(refusal(ChangeKeeps(kind: "Coffee", add: [TrackedField(name: "Cups", kind: .number)]))
             == "Coffee already keeps cups")
         #expect(refusal(ChangeKeeps(kind: "Coffee", out: ["Size"])) == "Coffee doesn't keep size")

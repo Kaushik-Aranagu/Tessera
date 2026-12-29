@@ -62,6 +62,55 @@ struct DeckRowsTests {
         #expect(opened == [.route(.classDef(Self.bench)), .page])
     }
 
+    /// The landing and the board go to the Deck's own pages; only what has no level yet opens an old page.
+    @Test func landingTapsGoToTheDecksOwnPages() {
+        let deck = DeckRoomContent.room
+        let bench = TrainingWallTarget.exercise(Self.bench).id, row = TrainingWallTarget.exercise(Self.row).id
+        let push = TrainingWallTarget.routine(UUID()).id
+        let lift = DeckItem(title: "Bench", line: "", facts: [], sets: SetsBody(lines: [], lastTime: ""))
+        var pages = DeckPages()
+        pages.items = [bench: lift, row: lift]
+        pages.doors = [
+            "today": DeckDoorPage(line: "", rows: [LevelRow(id: "\(bench)#t0", title: "Bench")]),
+            "bests": DeckDoorPage(line: "", rows: [LevelRow(id: "best:\(Self.row.uuidString)#b", title: "Row")]),
+            "library": DeckDoorPage(line: "", rows: [LevelRow(id: push, title: "Push A")]),
+        ]
+        func path(_ id: String) -> [ShellRoute]? {
+            DeckRouting.path(to: id, pages: pages)
+        }
+        #expect(path("today") == [.door(deck, "today")])
+        #expect(path("page#2") == [.door(deck, "today")])
+        #expect(path("week") == [.door(deck, "week")])
+        #expect(path("yesterday") == [.door(deck, "week")])
+        #expect(path(bench) == [.door(deck, "today"), .item(deck, "today", "\(bench)#t0")])
+        #expect(path("best:\(Self.row.uuidString)") == [
+            .door(deck, "bests"),
+            .item(deck, "bests", "best:\(Self.row.uuidString)#b"),
+        ])
+        #expect(path(push) == [.door(deck, "library"), .item(deck, "library", push)])
+        #expect(path(TrainingWallTarget.exercise(UUID()).id) == nil, "a lift never done has no page yet")
+        #expect(path(TrainingWallTarget.routine(UUID()).id) == nil)
+    }
+
+    @Test func onlyTapsWithNoLevelOpenAnOldPage() {
+        let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        var opened: [TrainingGo] = []
+        let actions = DeckActions(model: model) { opened.append($0) }
+        let navigator = ShellNavigator(root: .landing(DeckRoomContent.room))
+        DeckRouting.open("today", navigator: navigator, actions: actions)
+        #expect(navigator.route == .door(DeckRoomContent.room, "today"))
+        navigator.pop()
+        DeckRouting.step("log", navigator: navigator, actions: actions)
+        #expect(navigator.route == .door(DeckRoomContent.room, "week"))
+        #expect(opened.isEmpty)
+        DeckRouting.open("more:library", navigator: navigator, actions: actions)
+        #expect(opened == [.library])
+        navigator.pop()
+        DeckRouting.step("library", navigator: navigator, actions: actions)
+        #expect(opened == [.library, .library], "no routine yet: the old library can make one")
+    }
+
     @Test func pickingUpTheWorkoutCallsTheHook() {
         let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
                              launchDefaults: .testSuite())

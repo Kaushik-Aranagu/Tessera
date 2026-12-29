@@ -5,14 +5,14 @@ import Testing
 
 @MainActor
 struct HomeMosaicTests {
-    @Test func switchesDefaultOff() {
-        for id in [HomeMosaic.choiceID, HomeMosaic.appsListID] {
+    @Test func theRealHomeIsTheDefaultInADemoToo() {
+        for id in [HomeMosaic.moodsID, HomeMosaic.appsListID] {
             let choice = ReviewChoices.all.first { $0.id == id }
-            #expect(choice?.defaultValue == "Off")
+            #expect(choice?.defaultValue == "On")
             #expect(choice?.readiness == .live)
         }
-        #expect(!HomeMosaic.isOn)
-        #expect(!HomeMosaic.appsListIsOn)
+        #expect(HomeMosaic.moodsIsOn)
+        #expect(HomeMosaic.appsListIsOn)
     }
 
     @Test func sentenceKeepsTheFirstThreeClauses() {

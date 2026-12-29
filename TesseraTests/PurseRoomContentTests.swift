@@ -13,7 +13,8 @@ struct PurseRoomContentTests {
         let plan = PlaceMove.plan(from: landing, to: door)
         #expect(plan[.keystone] == .untouched)
         #expect(plan[.title] == .untouched)
-        #expect(plan[.caption] == .untouched)
+        // Each door says its own caption, and its own foot.
+        #expect(plan[.caption] == .move)
         #expect(plan[.actionWord] == .untouched)
         #expect(plan[.navWord] == .move)
         #expect(plan[.doorTitle] == .enter)
@@ -42,17 +43,16 @@ struct PurseRoomContentTests {
         }
     }
 
-    @Test func thePageHoldsNoFigureAndNoWalledKind() {
+    @Test func aWalledRowShowsNoFigureAndNoName() {
         let screen = PurseRoomContent(facts: Self.facts).screen(for: .door("purse", "this month"), state: RoomState())
-        guard case let .list(rows)? = screen[.page]?.payload else {
+        guard case let .ranked(page)? = screen[.page]?.payload else {
             Issue.record("the This month door has a page")
             return
         }
-        #expect(rows.contains { $0.isPrivate && $0.title == "Private spend" })
-        for row in rows {
-            #expect(!MoneyWall.looksLikeAmount(row.title))
+        #expect(page.rows.contains { $0.isPrivate && $0.title == "Private spend" })
+        for row in page.rows where row.isPrivate {
+            #expect(row.value.isEmpty && !row.about)
         }
-        #expect(!rows.contains { $0.title.contains("Gifts") })
     }
 
     @Test func turningTheDialMovesTheSummaryNotTheChart() {
@@ -95,10 +95,10 @@ struct PurseRoomContentTests {
             DialDoor(id: "this month", name: "This month", color: .green, label: "Indices", lines: ["2 indices"]),
             DialDoor(id: "kinds", name: "Kinds", color: .green, label: "Indices", lines: ["1 index"]),
         ]
-        facts.rows = ["this month": [
-            ShellRow(id: "1", title: "Lunch", detail: "Oct 24"),
-            ShellRow(id: "2", title: "Private spend", detail: "Oct 23", isPrivate: true),
-        ]]
+        facts.pages = ["this month": .init(line: "About 40 spent so far", rows: [
+            LevelRow(id: "1", title: "Lunch", value: "12"),
+            LevelRow(id: "2", title: "Private spend", isPrivate: true),
+        ])]
         return facts
     }
 }

@@ -6,7 +6,9 @@ import TesseraCore
 /// on the phone only, in no copy.
 ///
 /// Walls, as her turns have them:
-/// - A key-shaped line, a secret word or a word of a private thing is stored as a placeholder and held back.
+/// - A key-shaped line is always stored as a placeholder and held back. So is a password with its value.
+/// - A secret word, a word of a private thing or a body number is too, except under lab while Claude sees everything
+///   (`ClaudeSees`): there a lift's kilograms or a sore shoulder is what a training expert has to remember.
 /// - Anything about a money, health, body or calendar thing is held back under strict.
 /// - An exchange under lab is read only under lab.
 @MainActor
@@ -40,10 +42,18 @@ public struct AgentEpisodes {
             .sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }
     }
 
+    /// Whether an agent's own memory (an episode, a notebook page) must refuse text.
+    static func isWalled(_ text: String, lab: Bool, in store: ObjectStore) -> Bool {
+        if lab, ClaudeSees.everything {
+            return looksLikeClaudeKey(text) || SecretWords.hasValue(text)
+        }
+        return !Wall.judge(text, in: store).isDisjoint(with: [.key, .secret, .privateWord])
+    }
+
     /// The words as they may be kept: a walled line becomes the placeholder.
-    func kept(_ text: String) -> (text: String, walled: Bool) {
+    func kept(_ text: String, lab: Bool) -> (text: String, walled: Bool) {
         let trimmed = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxCharacters))
-        let walled = !Wall.judge(trimmed, in: store).isDisjoint(with: [.key, .secret, .privateWord])
+        let walled = Self.isWalled(trimmed, lab: lab, in: store)
         return walled ? (TessConversation.placeholder, true) : (trimmed, false)
     }
 
@@ -54,7 +64,7 @@ public struct AgentEpisodes {
     {
         guard let episodeClass = engine.classes[.agentEpisode] else { return nil }
         expire(now: date)
-        let asked = kept(ask), said = kept(report)
+        let asked = kept(ask, lab: lab), said = kept(report, lab: lab)
         let classes = engine.classes
         let sensitive = about.contains { TessAskRouter.isUnnameable($0, classes: classes) }
         let held = asked.walled || said.walled || (sensitive && !lab)

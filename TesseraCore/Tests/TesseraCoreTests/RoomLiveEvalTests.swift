@@ -190,7 +190,7 @@ struct RoomLiveEvalTests {
         func throughDoor(_ scripted: any Brain) -> Door {
             let router = BrainRouter { id in
                 guard id == model else { return nil }
-                return dry ? scripted : ClaudeBrain(model: model == .sonnet ? .sonnet : .haiku)
+                return dry ? scripted : ClaudeBrain(model: model == .sonnet ? .sonnet : .haiku, resendsLoose: false)
             }
             let made = Door(ledger: ledger, sentLog: sentLog, trace: RunTrace(url: nil), router: router,
                             policy: { .lab }, asksClaude: { true })
@@ -263,7 +263,7 @@ struct RoomLiveEvalTests {
                 row.refusal = refusal.line
                 row.queued = refusal.queue
                 row.offerMatched = refusal.offer.map { RoomEvalCorpus.matches($0, item) } ?? false
-            case .noAnswer, .said, .tracking, .logged, .keeping:
+            case .noAnswer, .said, .tracking, .logged, .keeping, .together:
                 break
             }
             rows.append(row)

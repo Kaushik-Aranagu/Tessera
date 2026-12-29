@@ -37,6 +37,16 @@ struct WorkoutSessionTests {
         #expect(RestActivityController.attributes(for: plain).workoutTitle == "Push Day A")
     }
 
+    /// Closing a finished workout leaves the Deck nothing to pick up, on either workout screen.
+    @Test func leavingAFinishedWorkoutEndsIt() throws {
+        let (model, session) = try startedSession()
+        session.logSet()
+        session.finish()
+        #expect(session.finishedAt != nil && model.session != nil, "the Done page still shows it")
+        model.leaveFinished(session)
+        #expect(model.session == nil && !model.isWorkoutPresented)
+    }
+
     /// Gym day: after every set hit the top of the range, the live dial opens at the raised weight, not last week's.
     @Test func aRaisedTargetOpensTheLiveDial() throws {
         let routine = try #require(model.todaysRoutine())

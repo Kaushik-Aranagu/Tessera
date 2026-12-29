@@ -152,7 +152,7 @@ final class AppModel {
         soul.mode
     }
 
-    /// "Tess has eyes": the review switch "Tess has eyes" (Off by default; its UserDefaults key is `review.tessFace`),
+    /// "Tess has eyes": the review switch "Tess has eyes" (on by default; its UserDefaults key is `review.tessFace`),
     /// or the simulator's `-tessEyes` flag (LaunchFlags is simulator-only, so never on the phone).
     var tessHasEyes: Bool {
         LaunchFlags.has("-tessEyes") || Choice.tessHasEyes()
@@ -322,8 +322,20 @@ final class AppModel {
 
     /// Ask Tess: the grammar or on-device model turns the phrase into pending actions (ghost rows), which dry after
     /// `captureDryTime` unless tapped or dropped. Returns Tess's one line.
-    func ask(_ phrase: String) async -> String {
+    func ask(_ said: String) async -> String {
         commitCapture()
+        tessSaved = TessLive.Saved()
+        let to = addressee(said)
+        let phrase = to?.expert == nil ? said : to?.text ?? said
+        if let to, to.expert == nil, to.text.isEmpty, !said.isEmpty {
+            backToTess()
+            roomTalk.close()
+            lastAnswerSource = nil
+            return "I'm here"
+        }
+        if let to {
+            beginRoomTalk(said, to: to)
+        }
         #if DEBUG
             // `-askingClaudeDemo` (simulator only, for recordings): the line shows for 3 s as if a request had left,
             // through the same flag Core's willSend sets. Nothing is sent; no key is involved.
@@ -336,33 +348,45 @@ final class AppModel {
         if let name = OpenByName.asked(phrase), let room = MadeRooms(engine: engine).named(name),
            tessScreen.openMade?(room.id) == true
         {
+            roomTalk.close()
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""
         }
         // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
-        if tessScreen.hear?(phrase) == true {
+        // Said to another room by name ("ask the Deck ..."), it goes there.
+        if to?.expert == nil, tessScreen.hear?(phrase) == true {
+            roomTalk.close()
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""
         }
-        if let routed = routedWrite(phrase) {
+        if !phrase.isEmpty, let routed = routedWrite(phrase) {
+            roomTalk.close()
             lastAnswerSource = nil
             return routed
         } // Write anywhere (135 part 5)
-        var result = await runtime.tess.capture(phrase, context: captureContext())
+        var result = phrase.isEmpty ? TessCapture(records: [], line: "", source: .none)
+            : await runtime.tess.capture(phrase, context: captureContext())
         // The phone's grammar and model understood nothing: a question or a free sentence goes to Tess herself.
         if let live = tessLive, result.source == .none, result.records.isEmpty, result.asking == nil,
            !result.isRefusal
         {
+            if let to, to.expert != nil {
+                lastAnswerSource = .claude
+                return await landRoom(to)
+            }
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
             isAskingClaude = asksClaude
             let map = tessScreen.read?()
             result = await live.capture(phrase, frame: map?.frame)
+            tessSaved = live.lastSaved
             tessScreen.answer(live.lastShell, on: map)
         }
         isAskingClaude = false
+        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer.
+        roomTalk.close()
         lastAnswerSource = result.source
         return land(result)
     }
@@ -394,6 +418,10 @@ final class AppModel {
     @ObservationIgnored var tessLive: TessLive?
     /// What Tess knows about the screen he is on, and how her view changes play on it (`TessScreenMap`).
     @ObservationIgnored let tessScreen = TessScreen()
+    /// Which lines of the last ask the engine already saved in the conversation; her layer saves the rest.
+    @ObservationIgnored var tessSaved = TessLive.Saved()
+    /// The room he is talking to, and what it is saying (sheet 407).
+    let roomTalk = RoomTalk()
 
     /// The open set-count ask ("2 × 10: 2 sets, or 2 kg?"), if the last phrase raised one.
     var pendingSetAsk: TessSetCountAsk? {

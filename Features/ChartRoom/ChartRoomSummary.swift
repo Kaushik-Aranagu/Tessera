@@ -8,6 +8,10 @@ enum ChartRoomSummary {
     static let unnamed = "Chart room"
     static let unnamedLine = "Say what it's for"
 
+    /// The six colors of things he makes, each made once so it equals itself.
+    private static let made = RoomColor.roles.filter { RoomKit.madeColors.contains($0.key) }
+        .mapValues { Color(light: $0.light, dark: $0.dark ?? $0.light) }
+
     /// The Theme colour of a colour role (never a hex in a room's document).
     static func color(_ role: String) -> Color {
         switch role {
@@ -23,7 +27,7 @@ enum ChartRoomSummary {
         case "rain": Theme.Colors.Accent.rain
         // The six for things he makes (sheet 397), from Core's table.
         case let role where RoomKit.madeColors.contains(role):
-            RoomColor.roles[role].map { Color(light: $0.light, dark: $0.dark ?? $0.light) } ?? Theme.Colors.Accent.chart
+            made[role] ?? Theme.Colors.Accent.chart
         default: Theme.Colors.Accent.chart
         }
     }

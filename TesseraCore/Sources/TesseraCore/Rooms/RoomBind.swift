@@ -50,12 +50,13 @@ public struct RoomBind {
         let labelClasses = PrivateWords.systemClasses(in: store.context)
         var rows = store.objects(of: classDef).map { object -> Row in
             var values: [String: FieldValue] = [:]
-            for field in ClassResolver.effectiveFields(of: classDef) {
+            for field in ClassResolver.effectiveFields(of: classDef) where field.key != PrivateKinds.key {
                 if let value = store.value(field.key, of: object) {
                     values[field.key] = value
                 }
             }
-            let label = ObjectPrivacy.shownLabel(of: object, in: store, classes: labelClasses)
+            // A private kind's own room is the one place its things go by name.
+            let label = PrivateKinds.holds(object) ? nil : ObjectPrivacy.shownLabel(of: object, in: store, classes: labelClasses)
             return Row(id: object.id, title: label ?? object.title, values: values, isPrivate: label != nil)
         }
         if let sort = part.text("sort") {

@@ -78,7 +78,7 @@ struct RoutinesWoodlandLandingPage: View {
                 withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) { selected = id }
             }
         }, water: { id in
-            WatchActions.watered(facts.trees.first { $0.id == id }?.name ?? "It")
+            WatchActions.water(id, name: facts.trees.first { $0.id == id }?.name ?? "It", model: model)
         }, waterRequest: waterRequest)
             .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height)
             .accessibilityLabel("Your woodland")
@@ -93,7 +93,7 @@ struct RoutinesWoodlandLandingPage: View {
             .init(verb: step.verb, object: step.object) {
                 if step.id == "water", let target {
                     waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
-                    WatchActions.watered(target.name)
+                    WatchActions.water(target.id, name: target.name, model: model)
                 } else if step.id == "pause" {
                     WatchActions.togglePause(model: model)
                 }
@@ -159,7 +159,8 @@ enum WatchWords {
     /// Never "N of M".
     static func needs(_ time: WatchTime, _ entries: [Entry]) -> [String] {
         let mine = entries.filter { ($0.due || $0.done) && WatchTime.of(minute: $0.minute ?? 1080) == time }
-        let open = mine.filter { !$0.done }.sorted { ($0.minute ?? 1080) < ($1.minute ?? 1080) }
+        // One with a time comes first: that is what is next.
+        let open = mine.filter { !$0.done }.sorted { ($0.minute ?? .max) < ($1.minute ?? .max) }
         let done = mine.count - open.count
         let first: String = if let next = open.first {
             next.minute.map { "\(next.name), \(RoutinesLandingWords.clock($0))" } ?? next.name
@@ -170,7 +171,7 @@ enum WatchWords {
         }
         var parts: [String] = []
         if !open.isEmpty {
-            parts.append("\(open.count) to tend")
+            parts.append("\(open.count) \(time.phrase)")
         }
         if done > 0 {
             parts.append("\(done) done")

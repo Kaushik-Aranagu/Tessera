@@ -885,20 +885,8 @@ extension WorkoutContent {
 
     /// The workout is already finished (FinishWorkout ran on the hold); leaving drops it into today on Home.
     private func leaveFinished() {
-        if FinishWords.isOn, let finished = session.finishedAt {
-            let label = ObjectPrivacy.shownLabel(of: session.workout, in: model.store, classes: model.classes)
-            FinishMoment.shared.record(
-                name: session.workout.title,
-                privateLabel: label ?? (session.isPrivate ? session.shownTitle : nil),
-                setCount: session.summary.sets,
-                duration: finished.timeIntervalSince(session.startedAt),
-                routineID: model.store.linkedObjects("routine", of: session.workout).first?.id
-            )
-        }
         let finishedWorkout = session.workout
-        model.isWorkoutPresented = false
-        model.session = nil
-        model.touch()
+        model.leaveFinished(session)
         // Live v2: the workout lands on its finished page when pages v2 is on (the flourish above already ran).
         if LiveV2.isOn, PagesV2Switch.isOn {
             model.open(.object(finishedWorkout.id), .deeper)

@@ -8,6 +8,8 @@ struct WorkoutCover: View {
     @Environment(AppModel.self) private var model
     /// The keystone's slot on the Deck, so the screen grows from it (sheet 330); empty falls back to a plain open.
     var from: CGRect = ModeOpenFrames.keystone
+    /// The workout this opened with: a finished one leaves the model as the cover closes, and stays drawn until then.
+    @State private var opened: WorkoutSession?
 
     static var isChalkOn: Bool {
         // On by default; the old screen only when it is explicitly turned off (the `workoutMode.chalk` default set to
@@ -22,12 +24,33 @@ struct WorkoutCover: View {
     }
 
     var body: some View {
-        if Self.isChalkOn, let session = model.session {
+        if Self.isChalkOn, let session = model.session ?? opened {
             WorkoutModeHost(session: session)
                 .modeGrow(from: from)
+                .onAppear { opened = session }
         } else {
             WorkoutModeView()
         }
+    }
+}
+
+extension AppModel {
+    /// The workout is already finished (FinishWorkout ran on the hold or the last set); leaving drops it into today on
+    /// Home.
+    func leaveFinished(_ session: WorkoutSession) {
+        if FinishWords.isOn, let finished = session.finishedAt {
+            let label = ObjectPrivacy.shownLabel(of: session.workout, in: store, classes: classes)
+            FinishMoment.shared.record(
+                name: session.workout.title,
+                privateLabel: label ?? (session.isPrivate ? session.shownTitle : nil),
+                setCount: session.summary.sets,
+                duration: finished.timeIntervalSince(session.startedAt),
+                routineID: store.linkedObjects("routine", of: session.workout).first?.id
+            )
+        }
+        isWorkoutPresented = false
+        self.session = nil
+        touch()
     }
 }
 
@@ -61,7 +84,16 @@ struct WorkoutModeHost: View {
 
     private var actions: WorkoutModeActions {
         WorkoutModeActions(
-            close: { model.isWorkoutPresented = false },
+            close: {
+                // The title leaves a running workout running; once it is finished, closing ends it for good, so the
+                // Deck
+                // has nothing left to pick up.
+                if session.finishedAt == nil {
+                    model.isWorkoutPresented = false
+                } else {
+                    model.leaveFinished(session)
+                }
+            },
             logged: { liftID, weight, reps in log(liftID: liftID, weight: weight, reps: reps) },
             finished: { session.finish() },
             undone: {
