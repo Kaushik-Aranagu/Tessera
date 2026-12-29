@@ -20,6 +20,9 @@ enum FootWordsSpot: Equatable {
     /// Undo's touch area, and how much of it tucks under the line above it.
     static let undoHeight: CGFloat = 44
     static let tuck: CGFloat = 6
+    /// The room Undo needs when it stands alone, and the most its empty line above may take.
+    static let undoWidth: CGFloat = 60
+    static let foldedHeight: CGFloat = 40
 
     /// `widths` are the forms' one-line widths, longest first; `beside` the room next to the action word; `row` the
     /// room across the whole foot; `height` one line's height.
@@ -126,11 +129,14 @@ struct FootWords: View {
     let soul: CGRect
     /// Takes back what the line says; nil when there is nothing to take back.
     let undo: (() -> Void)?
-    /// He touched a longer answer: it goes, and the action word is back.
+    /// He touched a longer answer with nothing to take back: it goes, and the action word is back.
     let dismiss: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sizes: [String: CGSize] = [:]
+    /// The long answer he touched away: only its Undo stays, for the rest of its time.
+    @State private var folded: String?
     @State private var frame: CGRect?
     @State private var owner = UUID()
     private let foot = TessVoice.shared.foot
@@ -139,21 +145,34 @@ struct FootWords: View {
         let forms = FootWordsSpot.forms(text)
         let measured = forms.compactMap { sizes[$0] }
         let line = measured.first?.height ?? 26
+        let isFolded = folded == text && undo != nil
         // Level with the action word: both stand in the taller one's height.
-        let height = max(line, foot.verb?.height ?? 0)
+        let height = isFolded ? min(FootWordsSpot.foldedHeight, foot.verb?.height ?? line)
+            : max(line, foot.verb?.height ?? 0)
         let right = soul.maxX + 13 - FootWordsSpot.edge
         let row = right - Theme.Spacing.gutter
         let beside = foot.verb.map { right - $0.maxX - FootWordsSpot.clear } ?? row
         let isMeasured = measured.count == forms.count && !soul.isEmpty
         let spot = isMeasured
-            ? FootWordsSpot.choose(widths: measured.map(\.width), undo: undo != nil, beside: beside, row: row,
-                                   height: height)
+            ? FootWordsSpot.choose(
+                widths: isFolded ? [FootWordsSpot.undoWidth] : measured.map(\.width),
+                undo: undo != nil,
+                beside: beside,
+                row: row,
+                height: height
+            )
             : .beside(form: 0)
         VStack(alignment: .trailing, spacing: 0) {
-            words(forms, spot: spot, height: height)
+            if isFolded {
+                // Undo keeps its place under the line that was there.
+                Color.clear.frame(width: 1, height: height)
+            } else {
+                words(forms, spot: spot, height: height)
+            }
             if let undo {
                 Button("Undo", action: undo)
                     .buttonStyle(InkLabelWordStyle.undo)
+                    .accessibilityHint(isFolded ? text : "")
                     .undoDries(id: text)
                     .padding(.top, -FootWordsSpot.tuck)
             }
@@ -161,7 +180,7 @@ struct FootWords: View {
         // Reads only once it is measured, so it never shows in a place it then leaves.
         .opacity(isMeasured ? 1 : 0)
         .contentShape(Rectangle())
-        .gesture(TapGesture().onEnded { dismiss() }, isEnabled: spot == .long)
+        .gesture(TapGesture().onEnded { touched() }, isEnabled: spot == .long)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
             frame = $0
             foot.say($0, movesActionWord: spot == .long, by: owner)
@@ -174,6 +193,15 @@ struct FootWords: View {
         .padding(.bottom, -spot.drop(verb: foot.verb, foot: soul.maxY, height: height, undo: undo != nil))
         .padding(.trailing, FootWordsSpot.edge - 13 - BottomChrome.soulHeight - Theme.Spacing.m)
         .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
+    }
+
+    /// A stray touch never loses the way back: with an Undo, only the words go.
+    private func touched() {
+        guard undo != nil else {
+            dismiss()
+            return
+        }
+        withTesseraAnimation(reduceMotion: reduceMotion) { folded = text }
     }
 
     private func words(_ forms: [String], spot: FootWordsSpot, height: CGFloat) -> some View {

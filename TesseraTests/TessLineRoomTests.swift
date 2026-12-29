@@ -83,5 +83,13 @@ struct TessLineRoomTests {
         #expect(TessVoice.reading("Logged") == nil)
         #expect(TessVoice.reading(Array(repeating: "word", count: 20).joined(separator: " ")) == .seconds(7))
         #expect(TessVoice.reading(Array(repeating: "word", count: 200).joined(separator: " ")) == .seconds(15))
+        // A line with an Undo keeps its 10 s, however short it is to read.
+        #expect(TessVoice.reading(Array(repeating: "word", count: 20).joined(separator: " "), undo: true) == nil)
+    }
+
+    @Test func undoAloneStillFitsBesideTheActionWord() {
+        let spot = FootWordsSpot.choose(widths: [FootWordsSpot.undoWidth], undo: true, beside: 120, row: 284,
+                                        height: FootWordsSpot.foldedHeight)
+        #expect(spot == .beside(form: 0))
     }
 }

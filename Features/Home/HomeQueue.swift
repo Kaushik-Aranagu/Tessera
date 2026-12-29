@@ -37,18 +37,21 @@ final class TessVoice {
         self.note = note
         Task { @MainActor in
             try? await Task.sleep(for: Self.hold(undo: undo != nil || takeBack != nil,
-                                                 holds: holds ?? Self.reading(text)))
+                                                 holds: holds ?? Self.reading(
+                                                     text,
+                                                     undo: undo != nil || takeBack != nil
+                                                 )))
             if self.note?.id == note.id {
                 self.note = nil
             }
         }
     }
 
-    /// The time a long line needs, at 0.35 s a word and at most 15 s; nil when the usual 4 s is enough. A line with
-    /// something to take back already has 10 s.
-    static func reading(_ text: String) -> Duration? {
+    /// The time a long line needs, at 0.35 s a word and at most 15 s; nil when its usual time is enough (4 s, or the
+    /// 10 s of a line with something to take back, which is never made shorter).
+    static func reading(_ text: String, undo: Bool = false) -> Duration? {
         let seconds = min(15, Double(text.split(separator: " ").count) * 0.35)
-        return seconds > 4 ? .seconds(seconds) : nil
+        return seconds > (undo ? 10 : 4) ? .seconds(seconds) : nil
     }
 
     /// How long a line stays: a line with something to take back 10 s (M37), a plain line 4 s, or `holds`. Under

@@ -922,7 +922,7 @@ extension BottomChrome {
         replyCount += 1
         let shown = replyCount
         Task { @MainActor in
-            try? await Task.sleep(for: TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text) ?? .seconds(4)))
+            try? await Task.sleep(for: TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text, undo: canUndo)))
             guard replyCount == shown else { return }
             withTesseraAnimation(reduceMotion: reduceMotion) { reply = nil }
         }
