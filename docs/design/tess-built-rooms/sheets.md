@@ -681,7 +681,7 @@ He says "note the size too", then "move the gym to six" while the first is still
 - **"Never mind the gym"** takes a waiting ask out; its line leaves in 180 ms and nothing else is said. A correction ("no, seven") is not a second ask: it replaces the one it corrects, as built
 - **If Tess has to ask him something** about the first, the next thing he says answers her, and the second goes on waiting
 - **If the first gets no answer** because Claude can't be reached, the second isn't tried: "Again / both, with the same words". If only the first can't be done, she says so and the second goes ahead
-- **Closing Tessera** drops what was waiting. It is never done later behind his back. The layer shows his words with "not done, Tessera closed"
+- **Closing Tessera** keeps a waiting ask but never runs it (coordinator, Dec 29). When the app opens again, the action word of the first page is "Go on / move the gym to six". It stays until he touches it, asks for something else or opens another page, and it's gone the next day, when "to six" may mean something else. In the layer his line says "Not done yet, move the gym to six", and a touch on it does the same. With more waiting: "move the gym to six, and 1 more", and one touch does them in order
 - The Deck and every other room's voice work the same way. A waiting line is always ink 2, never the room's color, since nobody has answered it yet
 - Reduce Motion: his words are simply in the waiting place. VoiceOver says "Heard, next: move the gym to six" once
 - Not drawn on the board; the words and places above are the whole of it
