@@ -190,7 +190,8 @@ struct RoomLiveEvalTests {
         func throughDoor(_ scripted: any Brain) -> Door {
             let router = BrainRouter { id in
                 guard id == model else { return nil }
-                return dry ? scripted : ClaudeBrain(model: model == .sonnet ? .sonnet : .haiku, resendsLoose: false)
+                return dry ? scripted : ClaudeBrain(model: model == .sonnet ? .sonnet : .haiku, resendsLoose: false,
+                                                    sendsStrict: env["TESSERA_ROOM_LOOSE"] != "1")
             }
             let made = Door(ledger: ledger, sentLog: sentLog, trace: RunTrace(url: nil), router: router,
                             policy: { .lab }, asksClaude: { true })

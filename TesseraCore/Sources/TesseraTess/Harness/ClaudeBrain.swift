@@ -40,6 +40,8 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
     fileprivate let url: URL
     /// Off in the live evals, so a set of tools Claude refuses fails there instead of being quietly mended.
     private let resendsLoose: Bool
+    /// Off in a live eval that asks how she does with no tool strict.
+    private let sendsStrict: Bool
 
     public var id: BrainID {
         switch model {
@@ -63,13 +65,15 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
         keys: any TessKeychain = SystemKeychain(),
         session: URLSession = ClaudeBrain.makeSession(),
         url: URL = ClaudeBrain.endpoint,
-        resendsLoose: Bool = true
+        resendsLoose: Bool = true,
+        sendsStrict: Bool = true
     ) {
         self.model = model
         self.keys = keys
         self.session = session
         self.url = url
         self.resendsLoose = resendsLoose
+        self.sendsStrict = sendsStrict
     }
 
     public var isAvailable: Bool {
@@ -284,7 +288,7 @@ public final class ClaudeBrain: Brain, @unchecked Sendable {
         }
         var body: Data
         do {
-            body = try Self.body(for: request, model: model, stream: true)
+            body = try Self.body(for: request, model: model, stream: true, strict: sendsStrict)
         } catch {
             continuation.yield(.failed(.other))
             continuation.finish()

@@ -29,6 +29,7 @@ while [ $# -gt 0 ]; do
     --phone-spent) phone="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --first) first="$2"; shift 2 ;;
+    --loose) export TESSERA_ROOM_LOOSE=1; shift ;; # no tool strict
     --dry) dry=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac

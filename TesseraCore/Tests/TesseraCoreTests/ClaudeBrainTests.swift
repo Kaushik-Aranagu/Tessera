@@ -189,6 +189,13 @@ struct ClaudeBrainTests {
         #expect(BrainStub.bodies.count == 1)
     }
 
+    @Test func withStrictOffNoToolIsStrict() async throws {
+        BrainStub.script([.init(body: answer("Hi"))])
+        _ = await collect(ClaudeBrain(model: .haiku, keys: InMemoryKeychain(Self.key), session: BrainStub.session(),
+                                      sendsStrict: false), withTool)
+        #expect(try BrainStub.bodies.map(strictCount) == [0])
+    }
+
     // MARK: Body
 
     @Test func theSameRequestIsAlwaysTheSameBytes() throws {
