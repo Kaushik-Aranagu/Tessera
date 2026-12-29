@@ -15,6 +15,9 @@ public enum RoomJob {
     static let maxLogged = 10
     /// The most characters her answer in words may have: the room shows it on one short line and cuts a longer one.
     static let maxSaid = 80
+    /// What she is asked to stay under, as she counts by feel; the second time shorter still.
+    static let askedSaid = 70
+    static let askedAgain = 60
 
     public enum Result: Sendable {
         case applied(OpRecord, PatchRoom.Output)
@@ -57,7 +60,7 @@ public enum RoomJob {
     goes under out. Renaming a field is a rename, never one out and one in.
     - How the room looks or what it shows: call patchRoom once.
     - A question, or something you can't tell: call nothing and answer him as yourself, "I" for you and "you" for him, \
-    in one sentence of at most \(maxSaid) characters with no full stop. He sees only that sentence, so it is the answer \
+    in one sentence of at most \(askedSaid) characters with no full stop. He sees only that sentence, so it is the answer \
     itself: never what kind of message his was, what you are about to do or what you leave unchanged. If he asks how \
     to do something here, give him words he can say to you, such as: Say stop asking for the size. Never say field, class or kind, or how the \
     app works inside.
@@ -214,35 +217,55 @@ public enum RoomJob {
         var last = Result.noAnswer
         // What the first answer asked for, when it was sent back, and why.
         var owed: (count: Int, line: String)?
+        // The calls of a first answer that logged nothing when he said something happened.
+        var held: [Call] = []
         for round in 0 ..< 2 {
-            let answer = await ask(brain, request)
+            var answer = await ask(brain, request)
             // He stopped it while she was thinking: nothing is written, whatever came back.
             guard !Task.isCancelled else { return .noAnswer }
             let text = ShownLine.unstopped(answer.text, between: ", ")
+            let both = merged(answer.calls, after: held)
+            answer.calls = both.calls
             guard !answer.calls.isEmpty else {
                 // Too long would be cut off part way through, so she says it once more, shorter.
                 let isFalse = claimsWhatIsNotKept(text, in: engine.store)
                 if round == 0, !answer.raw.isEmpty,
                    let wrong = isFalse ? notKept : whatIsWrong(with: text, sentence: sentence)
+                   ?? (saysItHappened(sentence) ? askToLogOrSay : nil)
                 {
-                    last = isFalse ? .noAnswer : .said(text)
+                    last = isFalse ? .noAnswer : .said(whole(text))
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
                     request.messages.append(BrainMessage(.user, text: wrong))
                     continue
                 }
-                return text.isEmpty || isFalse ? last : .said(text)
+                return text.isEmpty || isFalse ? last : .said(whole(text))
             }
             var asked = sorted(answer.calls, sentence: sentence, room: room, isLast: round > 0)
             // Sent back, she may leave out the one that didn't fit: he is told that too.
             if let owed, asked.count < owed.count, asked.cant.isEmpty {
                 asked.unread.append(owed.line)
             }
+            let isUnlogged = asked.unread.isEmpty && !asked.isLogged && saysItHappened(sentence)
+            if isUnlogged, round == 0 {
+                held = answer.calls
+                request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
+                request.messages.append(BrainMessage(.user, answer.calls.map {
+                    .toolResult(id: $0.id, content: askToLog, isError: true)
+                }))
+                continue
+            }
+            if isUnlogged, !asked.changes.isEmpty {
+                asked.unread.append(nothingLogged)
+            }
+            if both.isShort {
+                asked.unread.append(leftOut)
+            }
             let step: Step
             if asked.changes.isEmpty, asked.unread.isEmpty, !asked.cant.isEmpty {
                 // Nothing to do beside it, so her words are the answer.
                 let line = !text.isEmpty && text.count <= maxSaid && !claimsWhatIsNotKept(text, in: engine.store) ? text
                     : "I can't \(asked.cant[0])"
-                step = .done(.said(line))
+                step = .done(.said(isUnlogged ? andNothingLogged(line) : line))
             } else if asked.isOneSort {
                 step = single(asked.changes, sentence: sentence, room: room, picked: picked, engine: engine,
                               pending: pending)
@@ -306,7 +329,7 @@ public enum RoomJob {
         }
     }
 
-    static let tooLong = "That is too long to show. Say only the answer, in at most \(maxSaid) characters"
+    static let tooLong = "That is too long to show. Say only the answer, in at most \(askedAgain) characters"
     static let notKept = "That isn't so: nothing under Classes keeps it, and you named no room that does. If he wants to "
         + "keep it, call startTracking. If not, answer without saying it is kept"
 
@@ -465,6 +488,17 @@ public enum RoomJob {
         /// How many things he asked for.
         var count: Int {
             changes.count + cant.count + unread.count
+        }
+
+        /// Something that happened is in it: an entry, or a new kind's first.
+        var isLogged: Bool {
+            changes.contains {
+                switch $0 {
+                case .log: true
+                case let .start(action): !action.first.isEmpty
+                default: false
+                }
+            }
         }
 
         /// One sort only goes its own way, with its own words.

@@ -184,6 +184,127 @@ extension TrackingJobTests {
         #expect(told.contains("Kind") && told.contains("in out"), "\(told)")
     }
 
+    @Test func whatHappenedIsNeverLeftOutSilently() async throws {
+        let coffee = try keepCoffee()
+        let sentence = "Note the size of each coffee too, and I just had a large"
+        let keep = use("1", "changeKeeps", Self.size)
+        // Asked once, she sends only the log: both are done.
+        let (both, brain) = await run(sentence, [[keep], [use("2", "logThing", Self.large)]])
+        guard case let .together(records, say, _) = both else {
+            Issue.record("\(both)")
+            return
+        }
+        #expect(say == "Size added and Coffee added" && brain.requestsSeen.count == 2)
+        #expect(store.objects(of: coffee).count == 1)
+        undo(records)
+        // Still not logged, or no whole answer the second time: the size is added and he is told.
+        for second in [[keep], [BrainEvent.failed(.timeout)], [.text("I added the size")]] {
+            let (told, _) = await run(sentence, [[keep], second])
+            guard case let .together(records, say, _) = told else {
+                Issue.record("\(told)")
+                return
+            }
+            #expect(say == "Size added, but not the rest: nothing was logged", "\(say)")
+            #expect(records.count == 1 && store.objects(of: coffee).isEmpty)
+            undo(records)
+        }
+        // Beside something she can't do, that is said too.
+        let cant = use("3", "cantDo", #"{"part":"remind you at six"}"#)
+        let (said, _) = await run("I just had a large, and remind me at six", [[cant], [cant]])
+        guard case .said("I can't remind you at six, and nothing was logged") = said else {
+            Issue.record("\(said)")
+            return
+        }
+    }
+
+    @Test func onlyWhatHappenedCountsAsHappened() {
+        for sentence in ["Just had an espresso", "Note the size too, and I just had a large", "Watered the fern, and remind me",
+                         "I had an espresso, and start keeping my umbrellas", "Went for a run", "Ate a cookie after lunch",
+                         "I\u{2019}ve just finished the blue one"] {
+            #expect(RoomJob.saysItHappened(sentence), "\(sentence)")
+        }
+        for sentence in ["Borrowed tools, and who has them", "Films I've seen and what I'd score them", "I just want to track swims",
+                         "Keep where I had each coffee, and drop the kind", "Shows I've started, and whether I finished them",
+                         "Note every time I practice", "I need a list of plants", "Stop asking what kind of coffee",
+                         "I started swimming, keep my swims", "Used books I buy"] {
+            #expect(!RoomJob.saysItHappened(sentence), "\(sentence)")
+        }
+    }
+
+    @Test func aQuestionNeverCountsAsHappened() {
+        for sentence in ["Did the fern get water today?", "did the fern get water today", "Did my orchid get water this week",
+                         "did I water the fern", "Did I just water the fern", "Did we have coffee yesterday",
+                         "did the fern and the orchid get water", "did the fern, the orchid and the basil get water",
+                         "Have I had a coffee today", "When did I last water the fern", "How many coffees have I had",
+                         "how many did I have and did the fern get water", "Watered the fern today?", "I had one already?",
+                         "I watered the fern, didn't I", "I had two coffees, right", "Had the fern been watered",
+                         "did it rain", "Did anyone water the plants", "What was the coffee I just had", "Tess, did the fern get water",
+                         "Note how many I just had", "watered the fern yet", "Did my fern die"] {
+            #expect(!RoomJob.saysItHappened(sentence), "\(sentence)")
+        }
+        for sentence in ["Did 5 km", "Did my stretches", "Did my stretches this morning", "I did the dishes", "I just did my stretches",
+                         "I just had a latte, how many is that today?", "Did the fern get water? I just had a latte",
+                         "How many is that, I just had one", "Had a latte and did I water the fern"] {
+            #expect(RoomJob.saysItHappened(sentence), "\(sentence)")
+        }
+    }
+
+    @Test func whatHeOnlyAskedAboutIsNotSentBackToBeLogged() async {
+        let (result, brain) = await run("Did the fern get water today", [[.text("I can't see that, open Plants to check"),
+                                                                          .assistant([Data(#"{"type":"text","text":"x"}"#.utf8)])]])
+        guard case .said = result else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 1)
+    }
+
+    @Test func aNewKindIsNotLostWhenSheSendsOnlyTheOther() async throws {
+        let coffee = try keepCoffee()
+        let sentence = "Track my swims and my runs, and I just had a large"
+        let swims = use("1", "startTracking", start("Swim", "Laps")), runs = use("2", "startTracking", start("Run", "Miles"))
+        let log = use("3", "logThing", Self.one)
+        for second in [[use("4", "startTracking", start("Run", "Miles")), log], [use("4", "startTracking", start("Swims", "Laps")), log],
+                       [log]] {
+            let (result, _) = await run(sentence, [[swims, runs], second])
+            guard case let .together(records, _, _) = result else {
+                Issue.record("\(result)")
+                return
+            }
+            #expect(records.count == 3 && store.objects(of: coffee).count == 1)
+            #expect(TrackedKind.all(in: store).count == 3)
+            undo(records)
+        }
+        // Under another name it can't be told which of the two she left out: he is told that one is.
+        let (result, _) = await run(sentence, [[swims, runs], [use("4", "startTracking", start("Lap", "Miles")), log]])
+        guard case let .together(records, say, _) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(records.count == 2 && say.contains("not the rest"), "\(say)")
+    }
+
+    @Test func anAnswerIsNeverCutInsideAWord() async {
+        let raw = BrainEvent.assistant([Data(#"{"type":"text","text":"no"}"#.utf8)])
+        let long = "Say what to leave out and I will stop asking for it from then on whenever you add coffee"
+        let (short, brain) = await run("How do I take something out?", [[.text(long), raw], [.text("Say stop asking the kind")]])
+        guard case .said("Say stop asking the kind") = short else {
+            Issue.record("\(short)")
+            return
+        }
+        let told = String(describing: brain.requestsSeen.last?.messages.last)
+        #expect(told.contains("at most 60"))
+        let (twice, _) = await run("How do I take something out?", [[.text(long), raw], [.text(long)]])
+        guard case let .said(line) = twice else {
+            Issue.record("\(twice)")
+            return
+        }
+        #expect(line == "Say what to leave out and I will stop asking for it from then on whenever you\u{2026}")
+        #expect(line.count <= RoomJob.maxSaid)
+        let exact = String(repeating: "a", count: 74) + " bbbbb"
+        #expect(RoomJob.whole(exact) == exact)
+    }
+
     @Test func whatSheCantDoIsReadSafely() {
         func part(_ json: String) -> String {
             RoomJob.part(from: Data(json.utf8))
