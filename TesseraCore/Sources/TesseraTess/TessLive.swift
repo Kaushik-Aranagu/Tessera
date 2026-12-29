@@ -85,21 +85,6 @@ public final class TessLive {
         await collect(run.ask(phrase, frame: frame))
     }
 
-    /// Who a sentence is said to, and the words left once the address is gone. The host asks before the phone's own
-    /// grammar has its turn, and gives the grammar `text`.
-    public func address(_ sentence: String, frame: TessFrame?) -> RoomAddress {
-        run.address(sentence, frame: frame)
-    }
-
-    /// Says it to whoever `address` named: a room's expert answers as itself, anything else goes to Tess as before.
-    public func ask(_ address: RoomAddress, frame: TessFrame?) async -> Answer {
-        if let expert = address.expert {
-            return await collect(run.ask(address.text, to: expert, frame: frame))
-        }
-        guard let frame else { return await ask(address.text) }
-        return await ask(address.text, frame: frame)
-    }
-
     private func collect(_ events: AsyncStream<TessRunEvent>) async -> Answer {
         var answer = Answer()
         var ghosts: [UUID] = []
@@ -135,6 +120,21 @@ public final class TessLive {
         let spans = await door.trace.all().filter { $0.kind == .brain }
         guard let last = spans.last else { return door.asksClaude() ? nil : nil }
         return ClaudeFailure(outcome: last.outcome.split(separator: " ").first.map(String.init) ?? last.outcome)
+    }
+
+    /// Who a sentence is said to, and the words left once the address is gone. The host asks before the phone's own
+    /// grammar has its turn, and gives the grammar `text`.
+    public func address(_ sentence: String, frame: TessFrame?) -> RoomAddress {
+        run.address(sentence, frame: frame)
+    }
+
+    /// Says it to whoever `address` named: a room's expert answers as itself, anything else goes to Tess as before.
+    public func ask(_ address: RoomAddress, frame: TessFrame?) async -> Answer {
+        if let expert = address.expert {
+            return await collect(run.ask(address.text, to: expert, frame: frame))
+        }
+        guard let frame else { return await ask(address.text) }
+        return await ask(address.text, frame: frame)
     }
 
     /// As a capture the Ask bar already lands: ghost rows dry, the line is shown, Undo takes them back.
