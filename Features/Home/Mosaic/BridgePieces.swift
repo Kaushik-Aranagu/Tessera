@@ -12,28 +12,30 @@ struct BridgeBoard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        MosaicSentence(
-            pickedClauses: stage.momentClause
-                .map { [$0] }, // Never nil: the board's own fallback would read his words on the first frame.
-            dayClauses: stage.dayClauses ?? [],
-            onDoor: { clause, frame in
-                stage.doorwayFrom(frame) {
-                    DaySentence.open(clause, model: model, openLink: { stage.present($0) })
-                }
-            },
-            noticeList: stage.notices,
-            onRoom: { app, frame in
-                stage.doorwayFrom(frame) { stage.openRoomWord(app) }
-            },
-            onSky: { stage.playDusk() },
-            facts: stage.facts,
-            paused: !stage.active || stage.link != nil,
-            onAnnouncement: { stage.announce($0) }
-        )
-        // Until the first refresh has read Core's loaders the sentence waits (no flicker between the fallback and
-        // the real lines).
-        .opacity(stage.dayClauses == nil ? 0 : 1)
-        .accessibilityHidden(stage.dayClauses == nil)
+        // The board is only made once the first refresh has read Core's loaders: made any earlier, it would say "A
+        // quiet day" and then flip to the real lines.
+        ZStack(alignment: .topTrailing) {
+            if stage.dayClauses != nil {
+                MosaicSentence(
+                    pickedClauses: stage.momentClause
+                        .map { [$0] },
+                    dayClauses: stage.dayClauses,
+                    onDoor: { clause, frame in
+                        stage.doorwayFrom(frame) {
+                            DaySentence.open(clause, model: model, openLink: { stage.present($0) })
+                        }
+                    },
+                    noticeList: stage.notices,
+                    onRoom: { app, frame in
+                        stage.doorwayFrom(frame) { stage.openRoomWord(app) }
+                    },
+                    onSky: { stage.playDusk() },
+                    facts: stage.facts,
+                    paused: !stage.active || stage.link != nil,
+                    onAnnouncement: { stage.announce($0) }
+                )
+            }
+        }
         .mosaicShield()
         .frame(width: BridgePlace.board.width, alignment: .topTrailing)
         .frame(maxHeight: BridgePlace.board.height + 18, alignment: .top)

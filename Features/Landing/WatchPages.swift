@@ -206,7 +206,7 @@ enum WatchPages {
             row.sub = rhythm(item)
             // Every row has a value: the next day it is due, else when it was last done.
             row.value = nextDay(item, after: now, calendar: calendar).map { String($0.prefix(3)) }
-                ?? item.lastRun.map { String(dayWord($0, now: now, calendar: calendar).prefix(6)) } ?? "new"
+                ?? item.lastRun.map { short(dayWord($0, now: now, calendar: calendar)) } ?? "new"
         } else if let minute = item.minute {
             let time = RoutinesLandingWords.clock(minute)
             row.value = String(time.prefix { $0 != " " })
@@ -267,6 +267,11 @@ enum WatchPages {
             }
         }
         return nil
+    }
+
+    /// A weekday at three letters, a date whole: a value never shows half a word.
+    private static func short(_ word: String) -> String {
+        word.contains(" ") ? word : String(word.prefix(3))
     }
 
     /// "Tuesday" within the past six days; older than that, "Nov 26".

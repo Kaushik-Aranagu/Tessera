@@ -33,6 +33,11 @@ struct HomeThing: Identifiable, Equatable {
     /// Kept from last time while the fresh pick is read: shown, never tapped or struck.
     var stale = false
 
+    /// What he reads. The copy kept from last time and the fresh pick of the same words are one card: no roll.
+    var look: String {
+        "\(kind.rawValue)|\(big)|\(mid)"
+    }
+
     var accentColor: Color {
         switch accent {
         case .ink: Theme.Colors.ink
@@ -241,7 +246,7 @@ struct HomeOneThing: View {
     {
         ZStack(alignment: .topLeading) {
             content()
-                .id(thing.id)
+                .id(thing.look)
                 // Through the motion policy: under Reduce Motion each becomes the short crossfade.
                 .transition(.asymmetric(
                     insertion: AnyTransition.modifier(
