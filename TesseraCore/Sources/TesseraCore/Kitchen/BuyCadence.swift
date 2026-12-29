@@ -36,7 +36,7 @@ public struct BuyCadence {
         var seen = Set<Date>()
         var buys: [Date] = []
         for record in engine.store.context.all(OpRecord.self)
-            where record.action == "checkListItem" && record.state == .committed
+            where ["checkListItem", "checkListItems"].contains(record.action) && record.state == .committed
             && TaskStory.handActors.contains(record.actor)
             && record.objectIDs.contains(where: items.contains)
             && record.ops.contains(where: { op in

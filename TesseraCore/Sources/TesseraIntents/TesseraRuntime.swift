@@ -150,6 +150,7 @@ public enum TesseraIntentsCatalog {
         "createList": "in-app only for now (Tess \"list: …\" is kitchen slice 9)",
         "addListItem": "in-app only for now (Tess \"buy milk\" is kitchen slice 9)",
         "checkListItem": "in-app only: lists",
+        "checkListItems": "in-app only: the Galley's To get, torn off whole",
         "moveListItem": "in-app only: lists",
         "renameListSection": "in-app only: lists",
         "clearDoneItems": "in-app only: lists",
