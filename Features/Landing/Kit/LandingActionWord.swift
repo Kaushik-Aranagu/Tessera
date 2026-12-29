@@ -80,8 +80,11 @@ struct LandingActionWord: View {
         // The old and the new pair share the slot for a moment, so they stand in one place, never one under the other.
         ZStack(alignment: alignment) {
             pair
-                .id(current)
-                .transition(reduceMotion ? .opacity : .asymmetric(
+                .id("\(current).\(step.verb)")
+                .transition(reduceMotion ? .asymmetric(
+                    insertion: .opacity.animation(MotionPolicy.reducedMotionFade.delay(ShellTiming.reducedFade)),
+                    removal: .opacity.animation(MotionPolicy.reducedMotionFade)
+                ) : .asymmetric(
                     insertion: .offset(x: 24 * CGFloat(direction), y: 0).combined(with: .opacity)
                         .animation(.easeOut(duration: Self.arrives).delay(Self.leaves)),
                     removal: .offset(x: -16 * CGFloat(direction), y: 0).combined(with: .opacity)
@@ -91,7 +94,9 @@ struct LandingActionWord: View {
         .offset(x: arrived || arrival == nil || reduceMotion ? 0 : -16)
         .opacity(arrived || arrival == nil ? 1 : 0)
         .animation(arrival.map {
-            MotionPolicy.resolve(.easeOut(duration: Self.arrives).delay($0), reduceMotion: reduceMotion)
+            // Reduce Motion fades too, but still one after the other.
+            reduceMotion ? MotionPolicy.reducedMotionFade.delay(ShellTiming.reducedFade)
+                : .easeOut(duration: Self.arrives).delay($0)
         }, value: arrived)
         .frame(width: 220, height: Self.slot, alignment: alignment)
         .offset(x: max(-18, min(18, pull / 3)))
@@ -162,6 +167,7 @@ struct LandingActionWord: View {
                 Text(step.object)
                     .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
                     .foregroundStyle(Theme.Colors.inkSecondary)
+                    .contentTransition(.identity)
                     .lineLimit(1)
                     .frame(height: objectHeight, alignment: .leading)
                     // Only this small line leaves for a one-line Undo, and only when the two would come close. It keeps

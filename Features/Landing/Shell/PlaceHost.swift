@@ -125,8 +125,7 @@ private struct PlaceRenderer: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .action(steps, accent):
             LandingActionWord(action: footAction(steps), accent: accent,
-                              arrival: style.context == .route && style.move != .untouched ? ShellTiming
-                                  .footArrive : nil)
+                              arrival: ShellTiming.footArrival(style))
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
     }

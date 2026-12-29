@@ -288,6 +288,17 @@ enum ShellTiming {
     static let roomArrive = 0.2
     /// The foot's new verb and object arrive once the old pair has left (0.22 s).
     static let footArrive = 0.24
+
+    /// How long a new foot waits: on a new page always, and inside a room when one word takes another's place ("Stop"
+    /// for "Say"), so the two are never drawn over each other. Nil when nothing was there or nothing changed.
+    static func footArrival(_ style: PlaceStyle) -> Double? {
+        switch style.context {
+        case .route: style.move == .untouched ? nil : footArrive
+        case .state: style.move == .move || style.move == .collapseAndForm ? footArrive : nil
+        case .opening, .merge: nil
+        }
+    }
+
     /// The door summary comes in after the rest (560 ms keeps the change inside 1 s).
     static let summaryDelay = 0.56
     /// The opening: places in order, 30 ms apart, 0.3 s each, so every word is readable within half a second.

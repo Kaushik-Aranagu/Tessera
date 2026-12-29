@@ -68,6 +68,15 @@ struct TessLineRoomTests {
             == .beside(form: 0))
     }
 
+    @Test func theOldFootLeavesBeforeTheNewOneArrives() throws {
+        for context in [MoveContext.state, .route] {
+            let wait = try #require(ShellTiming.footArrival(PlaceStyle(move: .move, context: context)))
+            #expect(wait >= 0.22, "the old word takes 0.22 s to leave")
+        }
+        #expect(ShellTiming.footArrival(PlaceStyle(move: .untouched, context: .route)) == nil)
+        #expect(ShellTiming.footArrival(PlaceStyle(move: .enter, context: .state)) == nil, "nothing to wait for")
+    }
+
     @Test func anOldViewLeavingKeepsWhatTheNewOneSaid() {
         let places = FootPlaces()
         let old = UUID(), new = UUID()
