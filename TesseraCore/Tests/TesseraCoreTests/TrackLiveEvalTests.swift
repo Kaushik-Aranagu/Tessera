@@ -436,6 +436,20 @@ struct TrackLiveEvalTests {
         }
     }
 
+    @Test func theSameSentenceIsSentAsTheSameBytes() throws {
+        // Claude compiles the tools once and reads a cached start again only when they come back unchanged: a
+        // dictionary written in another order is a new schema, and he waits for it each time he speaks.
+        func sent() throws -> Data {
+            let ask = try RoomJob.request(sentence: "Had a latte", room: "Chart room", engine: Self.startEngine(),
+                                          now: Date(timeIntervalSince1970: 1_790_000_000))
+            return try ClaudeBrain.body(for: ask, model: .haiku, stream: true)
+        }
+        let first = try sent()
+        for _ in 0 ..< 8 {
+            #expect(try sent() == first)
+        }
+    }
+
     @Test func theReportSaysWhyThereWasNoAnswer() async throws {
         let engine = try Self.startEngine()
         func why(_ rounds: [[BrainEvent]]) async -> [CallSeen] {
