@@ -513,7 +513,7 @@ final class BridgeStage {
             tessModel.offer(["That's all"])
             return line.isEmpty ? nil : line
         }
-        switch reply {
+        return switch reply {
         case "Show me": "Here it is"
         default: "Okay"
         }

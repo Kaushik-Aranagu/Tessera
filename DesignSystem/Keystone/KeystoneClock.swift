@@ -64,7 +64,7 @@ final class KeystoneClock {
         pace = .still
     }
 
-    fileprivate func tick(_ link: CADisplayLink) {
+    private func tick(_ link: CADisplayLink) {
         guard let piece else { return stop() }
         let seconds = last.map { min(max(link.targetTimestamp - $0, 0), Self.longest) }
             ?? link.targetTimestamp - link.timestamp
