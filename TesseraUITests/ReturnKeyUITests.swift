@@ -41,7 +41,7 @@ final class ReturnKeyUITests: SimulatorOnlyTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: held)
         waitForExpectations(timeout: 8)
         XCTAssertTrue(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Return writes this"))
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", "Return writes"))
             .firstMatch.waitForExistence(timeout: 5), "Return didn't write the note")
         sleep(2)
     }

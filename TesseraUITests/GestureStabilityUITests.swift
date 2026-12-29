@@ -85,7 +85,12 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
 
     /// A diagonal drag is a scroll, not a swipe: it never opens anything on the Watch.
     func testADiagonalDragIsAScrollNotASwipe() {
-        let app = launch("review")
+        var app = launch("review")
+        // The first launch after an install fills in the sample and starts Home again, which drops the launch link.
+        if !leave(app, "watch").waitForExistence(timeout: 20) {
+            app.terminate()
+            app = launch("review")
+        }
         waitOpen(app, "review", "watch")
         wiggle(app, dx: -80, dy: -70)
         sleep(1)
