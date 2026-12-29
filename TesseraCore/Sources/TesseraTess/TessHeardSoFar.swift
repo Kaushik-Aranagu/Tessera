@@ -45,7 +45,7 @@ extension TessGrammar {
     }
 
     func heardSoFar(_ words: String, entry: ObjectRecord, context: TessContext) -> TessHeardSoFar {
-        let text = Self.normalize(TessSpoken.numbers(words)).replacing(/^(?: log | logged | did) /, with: "")
+        let text = Self.normalize(TessSpoken.numbers(words)).replacing(/^(?:log|logged|did)\s/, with: "")
         // "just 6", "8 reps": the reps alone.
         if let match = text.firstMatch(of: /^(?:just |only )(\d+)(?: reps?)?$|^(\d+) reps?$/) {
             return TessHeardSoFar(reps: (match.1 ?? match.2).flatMap { Double($0) }.flatMap(Self.countable))
