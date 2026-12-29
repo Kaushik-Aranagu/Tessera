@@ -83,10 +83,19 @@ struct TakeBackKeptTests {
         #expect(task.title == "Swim")
     }
 
-    /// The engine takes the whole workout with the set that started it, so a set logged since goes too: he is told.
-    @Test func aSetThatStartedTheWorkoutIsNotSaidToGoCleanly() throws {
+    /// The first set also started the workout: it goes, and what was logged since stays with its workout.
+    @Test func aSetThatStartedTheWorkoutGoesAlone() throws {
         let first = try log("Bench Press", 80)
-        _ = try log("Back Squat", 100)
-        #expect(engine.takeBack(all: [first]).map(\.id) == [first.id])
+        let second = try log("Back Squat", 100)
+        #expect(engine.takeBack(all: [first]).isEmpty)
+        let setClass = try #require(engine.classes[.set])
+        func sets(_ record: OpRecord) -> [ObjectRecord] {
+            record.objectIDs.compactMap { store.object(id: $0) }.filter { $0.classDef?.id == setClass.id }
+        }
+        let kept = sets(second)
+        let gone = sets(first)
+        #expect(kept.count == 1 && kept.first?.isDeleted == false && kept.first?.parent?.parent?.isDeleted == false)
+        #expect(gone.count == 1 && gone.first?.isDeleted == true)
+        #expect(process != nil && place()?.focus != nil)
     }
 }
