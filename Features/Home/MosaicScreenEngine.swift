@@ -57,6 +57,12 @@ final class MosaicScreenEngine {
     private var morphStart: TimeInterval = -10
     /// During an announcement the rim samples the background, never the words.
     var rimSamplesLight = true
+    /// The picture runs on past the window by itself (the evening), so its edge is never a mirror of it.
+    var continues = false
+    /// The page's color as the tiles are mixed toward it: under the evening it comes out of the light grade exactly.
+    private var page: MosaicTriple = (1, 1, 1)
+    /// What the edge warms toward before it becomes the page; nil goes straight there.
+    var rimWarmth: MosaicTriple?
 
     // The moving light and a moment's sway and swell, in absolute tile coordinates.
     var overlay: ((_ column: Int, _ row: Int, _ time: TimeInterval, _ colour: MosaicTriple) -> MosaicTriple)?
@@ -211,6 +217,7 @@ final class MosaicScreenEngine {
         }
         easeWindow(dt: dt)
         liveCore = core
+        page = continues ? MosaicColour.lightUngrade(ground, ground: ground) : ground
         springLean(dt: dt)
         if let flight, time - flight.start >= 0.7 {
             land(flight, at: time)
@@ -478,7 +485,7 @@ final class MosaicScreenEngine {
         guard rimLevel > 0 else { return nil }
         // A tile beyond the window's edge reads the scene mirrored across it; one inside (a rounded corner's cut) its
         // own.
-        let source = core.contains(column: column, row: row) ? (column: column, row: row)
+        let source = continues || core.contains(column: column, row: row) ? (column: column, row: row)
             : mirrored(column: column, row: row, core: core)
         guard let sourceIndex = regionIndex(column: source.column, row: source.row) else { return nil }
         let own = grid.index(column: column, row: row)
@@ -496,14 +503,17 @@ final class MosaicScreenEngine {
         }
         // The page's colour rises into the scene's across the edge, in whole solid tiles.
         if rimLevel < 1 {
-            scene = MosaicColour.mix(ground, scene, rimLevel)
+            if let rimWarmth {
+                scene = MosaicColour.mix(scene, rimWarmth, min((1 - rimLevel) * 1.2, 1))
+            }
+            scene = MosaicColour.mix(page, scene, rimLevel)
         }
         // Under words the mosaic keeps a fifth of itself, feathering back over 5 tiles: the words always read.
         if let kept = shield[own] {
-            scene = MosaicColour.mix(ground, scene, kept)
+            scene = MosaicColour.mix(page, scene, kept)
         }
         if !ignoringGap, let gap = signGap(at: own) {
-            scene = MosaicColour.mix(scene, ground, gap)
+            scene = MosaicColour.mix(scene, page, gap)
         }
         var scale = 1.0
         var offset = leaning ? lean[ownIndex] : .zero
@@ -773,28 +783,6 @@ struct MosaicScreenFlight: Equatable {
 }
 
 // MARK: - The sign
-
-/// What Home asks the mosaic to build: the kind of sign, where its top-left tile sits on the screen grid, and its
-/// colours. Only the share and the kind are data; a sign never carries an amount or a name.
-struct MosaicSignRequest: Equatable {
-    var kind: ThingSignKind
-    var share: Double = 0.5
-    var column: Int
-    var row: Int
-    var accent: MosaicTriple
-    var alt: MosaicTriple?
-    /// Which thing this is: a new one collapses the old sign and lends again, even of the same kind.
-    var token = ""
-
-    /// The same sign: where it sits may move with the scroll without lending again.
-    func isSameSign(as other: Self) -> Bool {
-        kind == other.kind && share == other.share && token == other.token
-    }
-
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.isSameSign(as: rhs) && lhs.column == rhs.column && lhs.row == rhs.row
-    }
-}
 
 extension MosaicScreenEngine {
     /// A new request collapses the old sign where it stands, then 140 ms later lends the mosaic's tiles to the new one.

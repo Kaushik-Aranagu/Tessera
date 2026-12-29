@@ -2,18 +2,18 @@ import Foundation
 import TesseraCore
 
 // Home 236 v2.1: the mosaic as a stack of faces. Each face is a picture the mosaic window shows, and each grows to the
-// left from the right margin by its own width in tiles. Faces, in order: Now (the board's latest announcement played as
-// pixels), Gallery (pixel scenes by time, weather and place type), Weather, Workout. More apps come later.
+// left from the right margin by its own width in tiles. Faces, in order: Evening (the rest of
+// the day, sheet 407), Now (the board's latest announcement played as pixels), Gallery (pixel scenes by time, weather and place type), Weather, Workout. More apps come later.
 // Privacy: no money, health, body or calories ever reach a face; a private item is its masked label; none of a face's
 // numbers or words is stored, logged or backed up (a face is a value in memory, rebuilt each minute).
 
 enum MosaicFaceKind: String, CaseIterable, Equatable, Sendable {
-    case now, gallery, weather, workout
+    case evening, now, gallery, weather, workout
 
     /// Width in tiles; the face grows left from the right margin.
     var width: Int {
         switch self {
-        case .now, .gallery: 88
+        case .evening, .now, .gallery: 88
         case .weather: 84
         case .workout: 72
         }
@@ -26,6 +26,7 @@ enum MosaicFaceKind: String, CaseIterable, Equatable, Sendable {
 
     var name: String {
         switch self {
+        case .evening: "Evening"
         case .now: "Now"
         case .gallery: "Gallery"
         case .weather: "Weather"
@@ -36,7 +37,7 @@ enum MosaicFaceKind: String, CaseIterable, Equatable, Sendable {
     /// The room a tap opens, when the face has no more particular one (Now opens its announcement's room).
     var room: HomeLink {
         switch self {
-        case .now, .gallery, .weather: .today
+        case .evening, .now, .gallery, .weather: .today
         case .workout: .training
         }
     }
@@ -151,6 +152,7 @@ struct MosaicWorkoutReading: Equatable {
 /// never Codable.
 struct MosaicFace: Equatable {
     var kind: MosaicFaceKind
+    var evening: EveningFacts?
     var scenery: MosaicScenery?
     var now: MosaicNowReading?
     var weather: MosaicWeatherReading?
@@ -166,7 +168,7 @@ struct MosaicFace: Equatable {
         switch kind {
         case .workout: workout != nil
         case .now: now != nil
-        case .gallery, .weather: false
+        case .evening, .gallery, .weather: false
         }
     }
 
@@ -178,6 +180,7 @@ struct MosaicFace: Equatable {
     /// What VoiceOver says for the face: words only, no numbers it should not have.
     var spoken: String {
         switch kind {
+        case .evening: "The rest of the day"
         case .now: "Now. The latest on the board, drawn"
         case .gallery: "Gallery. A picture of the hour"
         case .weather: weather.map { "Weather. \($0.temperature) degrees" } ?? "Weather"
@@ -188,6 +191,7 @@ struct MosaicFace: Equatable {
 
 /// What a page hands the stack when it refreshes.
 struct MosaicFaceInputs {
+    var evening: EveningFacts?
     var scenery: MosaicScenery?
     var announcement: MosaicNowReading?
     var weather: MosaicWeatherReading?
@@ -206,6 +210,8 @@ enum MosaicFaceStack {
         MosaicFaceKind.allCases.compactMap { kind in
             guard on(kind) else { return nil }
             switch kind {
+            case .evening:
+                return inputs.evening.map { MosaicFace(kind: kind, evening: $0) }
             case .now:
                 return inputs.announcement.map { MosaicFace(kind: kind, now: $0) }
             case .gallery:

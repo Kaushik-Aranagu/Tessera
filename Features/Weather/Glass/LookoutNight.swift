@@ -33,9 +33,7 @@ struct LookoutNight: Equatable {
         points = [Point(offset: 0, date: now, temperature: snapshot.temperature,
                         rain: Self.beads(snapshot.kind) ? 0.9 : 0, fall: falling ? 0.9 : 0,
                         kind: snapshot.kind, isNight: snapshot.night)]
-        let morning = calendar.nextDate(after: now.addingTimeInterval(Self.shortest * 3600),
-                                        matching: DateComponents(hour: Self.morning), matchingPolicy: .nextTime)
-        let end = min(morning ?? .distantFuture, now.addingTimeInterval(Self.longest * 3600))
+        let end = Self.end(after: now, calendar: calendar)
         for hour in snapshot.ahead.isEmpty ? snapshot.hours : snapshot.ahead {
             guard hour.date > now, hour.date <= end else { continue }
             let amount = Self.amount(hour)
@@ -43,6 +41,13 @@ struct LookoutNight: Equatable {
                                 temperature: hour.temperature, rain: Self.isSnow(hour.kind) ? 0 : amount,
                                 fall: amount, kind: hour.kind, isNight: hour.isNight))
         }
+    }
+
+    /// The last moment a finger can pull to: the next morning, or as far as it reaches. The Bridge ends there too.
+    static func end(after now: Date, calendar: Calendar = .current) -> Date {
+        let morning = calendar.nextDate(after: now.addingTimeInterval(shortest * 3600),
+                                        matching: DateComponents(hour: morning), matchingPolicy: .nextTime)
+        return min(morning ?? .distantFuture, now.addingTimeInterval(longest * 3600))
     }
 
     var span: Double {

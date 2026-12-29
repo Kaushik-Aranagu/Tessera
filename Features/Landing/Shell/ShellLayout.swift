@@ -23,8 +23,8 @@ enum ShellLayout {
             [.title, .navWord, .doorTitle, .keystone, .caption, .page, .actionWord, .tess]
         case .bridge:
             // Bridge (sheet 283 v4): the Settings word holds the Title's place, the Departure board the Switcher's;
-            // the apps dial takes the whole doors band; the foot holds the undo line. The Nav word, Caption and
-            // Glyph are kept and empty there.
+            // the apps dial takes the whole doors band; the foot holds the undo line. The mosaic's hour
+            // is said in the Caption. The Nav word and Glyph are kept and empty there.
             [.title, .navWord, .switcher, .keystone, .caption, .widget, .glyph, .dial, .actionWord, .tess]
         }
     }

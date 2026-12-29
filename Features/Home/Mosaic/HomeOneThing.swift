@@ -32,6 +32,8 @@ struct HomeThing: Identifiable, Equatable {
     var target: OneThing.Target
     /// "Pack the charger, done." or "Private, done.": the one Undo line.
     var undoLine: String?
+    /// When it starts, for a thing with a time.
+    var startsAt: Date?
     /// Kept from last time while the fresh pick is read: shown, never tapped or struck.
     var stale = false
 
@@ -91,6 +93,7 @@ struct HomeThing: Identifiable, Equatable {
         }
         target = thing.target
         undoLine = thing.undoLine
+        startsAt = thing.startsAt
     }
 }
 
@@ -99,10 +102,16 @@ enum HomeThings {
     /// Core's ranked things for the space. The weather stays out until it is real (Apple weather is not entitled yet,
     /// and
     /// a sample would read as a fact); birthdays have no source on the phone yet.
-    static func make(model: AppModel, facts: MosaicFacts, routines: HomeSentence.RoutinesPart) -> [HomeThing] {
+    /// `ahead` is every thing with a time from now to the next morning (sheet 407).
+    static func make(model: AppModel, facts: MosaicFacts, routines: HomeSentence.RoutinesPart)
+        -> (ranked: [HomeThing], ahead: [HomeThing])
+    {
         let unit = MassUnit(rawValue: model.displayUnits.unit(for: .weight) ?? "") ?? .kilograms
-        return OneThings.ranked(engine: model.engine, facts: facts, plan: model.plan, routines: routines, unit: unit)
-            .map(HomeThing.init)
+        let ranked = OneThings.ranked(engine: model.engine, facts: facts, plan: model.plan, routines: routines,
+                                      unit: unit)
+        let ahead = OneThings.ahead(engine: model.engine, ranked: ranked, now: facts.now,
+                                    until: LookoutNight.end(after: facts.now))
+        return (ranked.map(HomeThing.init), ahead.map(HomeThing.init))
     }
 }
 

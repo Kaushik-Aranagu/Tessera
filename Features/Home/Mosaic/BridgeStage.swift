@@ -52,6 +52,8 @@ final class BridgeStage {
     var notices: [HomeNotice] = []
     /// Sheet 213: the things that take turns in the space under the mosaic.
     var things: [HomeThing] = []
+    /// Sheet 407: every thing with a time from now to the next morning, for the evening's hours.
+    var ahead: [HomeThing] = []
     /// The 72 pt sign slot's global frame (from the thing space) and the sign the mosaic builds in it.
     var signSlot: CGRect = .zero
     /// Sheet 214: the scene Core's picker chose for now (nil: the mood stripes).
@@ -107,13 +109,20 @@ final class BridgeStage {
         let phase = MosaicScenePicker.phase(read)
         let pick = MosaicScenePicker.pick(backdrop, facts: read, place: nil, weather: nil)
         gallery = MosaicGallery.sequence(backdrop: backdrop, pick: pick, phase: phase)
+        let night = LookoutNight(LiveWeather.shared.snapshot(now: read.now))
+        let isMadeUp = LiveWeather.shared.current(now: read.now) == nil && !SampleData.isOn
         let workout = model.session.flatMap { session -> MosaicWorkoutReading? in
             guard session.finishedAt == nil else { return nil }
             return MosaicWorkoutReading(startedAt: session.startedAt, restEndsAt: session.restEndsAt,
                                         restTotal: session.restTotal)
         }
         faces.update(
-            MosaicFaceInputs(scenery: gallery.first, announcement: announcement,
+            // A sample's rain is drawn only over sample days: over his own it would read as a fact.
+            MosaicFaceInputs(evening: EveningFacts(now: read.now, sunrise: read.sunrise, sunset: read.sunset,
+                                                   things: ahead.compactMap { thing in
+                                                       thing.startsAt.map { (thing.id, $0) }
+                                                   }, night: isMadeUp ? nil : night),
+                             scenery: gallery.first, announcement: announcement,
                              weather: LiveWeather.shared.mosaic(now: now), workout: workout),
             sequence: gallery, on: { MosaicFaceStack.isOn($0) }, now: now
         )
@@ -147,7 +156,7 @@ final class BridgeStage {
         let at = AppClock.now
         let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
-        things = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        (things, ahead) = HomeThings.make(model: model, facts: read, routines: routinesPart)
         HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
@@ -261,6 +270,10 @@ final class BridgeStage {
     /// "Sunset": the mosaic washes to dusk, holds for five seconds, and comes back.
     func playDusk() {
         guard layerOn, active else { return }
+        // The evening shows the sunset itself.
+        if faces.current?.kind == .evening, let facts, faces.evening.look(at: facts.sunset, for: 5) {
+            return
+        }
         dusk = true
         duskTask?.cancel()
         duskTask = Task { @MainActor in
@@ -271,6 +284,12 @@ final class BridgeStage {
     }
 
     // MARK: The one thing
+
+    /// The thing at the hour he is looking at, while he looks (sheet 407).
+    var hourThing: HomeThing? {
+        guard faces.current?.kind == .evening, let id = faces.evening.thing else { return nil }
+        return ahead.first { $0.id == id }
+    }
 
     /// The hold finished a task: the op lands, the one Undo line speaks its shown label, and the next thing comes in.
     func finishThing(_ thing: HomeThing) -> Bool {
@@ -285,8 +304,8 @@ final class BridgeStage {
 
     /// Sheet 213: the sign for the thing now showing, in its accent. A task's accent is ink, so it does not wash.
     var signSpec: MosaicSignSpec? {
-        guard things.indices.contains(thingIndex) else { return nil }
-        let thing = things[thingIndex]
+        guard let thing = hourThing ?? (things.indices.contains(thingIndex) ? things[thingIndex] : nil)
+        else { return nil }
         let alt: Color? = thing.accent == .birthday ? Color(light: 0xB0466A, dark: 0xE07A9A) : nil
         return MosaicSignSpec(kind: ThingSignKind(thing.kind), accent: thing.accentColor, alt: alt,
                               washes: thing.accent != .ink, slot: signSlot, token: thing.id)
@@ -294,6 +313,11 @@ final class BridgeStage {
 
     /// A swipe on the space: the next thing (left) or the previous (right), wrapping; whether the page turned.
     func turnThing(_ dx: CGFloat) -> Bool {
+        if hourThing != nil {
+            // Back to now, where the things take turns.
+            faces.evening.goBack()
+            return true
+        }
         guard let step = OneThingSwipe.step(index: thingIndex, count: things.count, dx: dx) else { return false }
         thingIndex = step.entering
         return true
@@ -605,6 +629,7 @@ final class BridgeStage {
             // After two minutes or more away the space is back on its first thing.
             if let left = thingsLeftAt, Date().timeIntervalSince(left) >= MosaicPager.awaySeconds {
                 thingIndex = 0
+                faces.goHome()
             }
             thingsLeftAt = nil
             pager.returned(at: Date())
@@ -620,7 +645,7 @@ final class BridgeStage {
         faces.tick(now: now, environment: .init(
             reduceMotion: reduceMotion, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
             quiet: MosaicMomentMapping.isQuiet(now), turnsByItself: HomeMosaic.facesTurnByThemselves,
-            paused: !active || link != nil || moment != nil || tessOpen || !onScreen
+            paused: !active || link != nil || moment != nil || tessOpen || !onScreen || faces.evening.isAway
         ))
     }
 }

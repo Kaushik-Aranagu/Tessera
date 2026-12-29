@@ -74,12 +74,36 @@ struct BridgeMosaicCore: View {
     }
 }
 
+/// The line under the mosaic while it shows the evening: how to use it, or the hour he pulled to and what is still
+/// ahead from there. Empty under every other face. VoiceOver hears it as the mosaic's own value.
+struct BridgeCaption: View {
+    let stage: BridgeStage
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if stage.layerOn, stage.moment == nil, stage.faces.current?.kind == .evening,
+               let line = stage.faces.evening.line
+            {
+                FitLine(forms: FitLine.cuts(line), size: 15, color: Theme.Colors.inkSecondary)
+                    .mosaicShield()
+            }
+        }
+        .frame(width: LandingPlace.caption.frame.width, height: LandingPlace.caption.frame.height, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The one-thing box in the widget place (24, 412, 354 x 200), one thing at a time.
 struct BridgeOneThing: View {
     @Bindable var stage: BridgeStage
 
     var body: some View {
-        HomeOneThing(things: stage.things, index: $stage.thingIndex, turn: { stage.turnThing($0) },
+        // While he looks at another hour it holds that hour's thing.
+        let hours = stage.hourThing.map { [$0] }
+        HomeOneThing(things: hours ?? stage.things, index: hours == nil ? $stage.thingIndex : .constant(0),
+                     turn: { stage.turnThing($0) },
                      done: { stage.finishThing($0) }, open: { stage.openThing($0) }, onSlot: { stage.signSlot = $0 })
             .frame(width: BridgePlace.widget.width, height: BridgePlace.widget.height)
             .mosaicShield()

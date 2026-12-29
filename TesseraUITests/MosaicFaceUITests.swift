@@ -22,7 +22,7 @@ final class MosaicFaceUITests: SimulatorOnlyTestCase {
             "-review.homeFaceTurn",
             "Off",
         ]
-        for kind in ["now", "gallery", "weather", "workout"] where !faces.contains(kind) {
+        for kind in ["evening", "now", "gallery", "weather", "workout"] where !faces.contains(kind) {
             arguments += ["-review.homeFace.\(kind)", "Off"]
         }
         app.launchArguments = arguments
