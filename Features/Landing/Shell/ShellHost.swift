@@ -245,8 +245,11 @@ struct RootShellHost: View {
                 model.tessScreen.openMade = nil
             }
             // A room only speaks from its own page: leaving puts its words away.
-            .onChange(of: navigator.route.room, initial: true) { _, room in
+            .onChange(of: navigator.route.room, initial: true) { before, room in
                 model.closeRoomTalk()
+                if before != room {
+                    model.leaveOffer()
+                }
                 model.roomTalk.room = room
                 model.roomTalk.openSettings = {
                     model.closeRoomTalk()
@@ -308,7 +311,8 @@ struct RootShellHost: View {
         return RootShellContent(
             rooms: rooms,
             flips: flips,
-            foot: model.roomTalk.foot.map { (model.roomTalk.title.lowercased(), $0) }
+            foot: model.askFoot(in: current).map { (current, $0) }
+                ?? model.roomTalk.foot.map { (model.roomTalk.title.lowercased(), $0) }
         )
     }
 
@@ -411,7 +415,8 @@ struct RootShellHost: View {
     private func handle(_ intent: ShellIntent) {
         if case let .action(id) = intent, let act = RoomTalk.FootAction(rawValue: id) {
             switch act {
-            case .stop: model.stopRoomTalk()
+            case .stop: model.stopAsk()
+            case .goOn: model.goOn()
             case .again: model.askRoomAgain()
             case .key: model.roomTalk.openSettings()
             }

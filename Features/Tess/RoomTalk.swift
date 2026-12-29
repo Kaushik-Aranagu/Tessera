@@ -65,8 +65,6 @@ final class RoomTalk {
     @ObservationIgnored private(set) var answered = false
     /// Goes up whenever the talk moves on: an event from an older turn is dropped.
     @ObservationIgnored private(set) var turn = 0
-    /// The turn he was already told wasn't finished, so its own end doesn't say it a second way.
-    @ObservationIgnored var told: Int?
     @ObservationIgnored private(set) var address: RoomAddress?
     /// Where his question sits (global), for the flight, and where "Deck" sits on Home's dial, for the rise.
     @ObservationIgnored var questionFrame = CGRect.zero

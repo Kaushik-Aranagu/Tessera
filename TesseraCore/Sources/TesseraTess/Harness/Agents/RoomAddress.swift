@@ -38,6 +38,11 @@ public struct RoomAddress: Sendable, Equatable {
     /// What was said, without the address. Empty when the person only asked to talk ("talk to the Deck").
     public var text: String
 
+    public init(expert: AgentSpec?, text: String) {
+        self.expert = expert
+        self.text = text
+    }
+
     /// Room names that are also everyday verbs or nouns: these need "ask the ..." or a comma after the name.
     static let everydayWords: Set<String> = ["watch", "log", "body"]
 

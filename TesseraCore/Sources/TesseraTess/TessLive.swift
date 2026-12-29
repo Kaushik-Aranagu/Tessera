@@ -85,7 +85,9 @@ public final class TessLive {
                     asksClaude: asksClaude)
         let runs = TessRunStore(url: folder.map { $0.appendingPathComponent("tess-runs.json") })
         run = TessRun(door: door, engine: engine, conversation: TessConversation(store: store, classes: engine.classes),
-                      trace: trace, runs: runs)
+                      trace: trace, runs: runs,
+                      line: AskLine(url: store.context.url == nil ? nil
+                          : folder?.appendingPathComponent("tess-waiting.json")))
         // A store held only in memory (Sample data, a store that couldn't open) is not his: nothing learned from it is
         // written beside his.
         upkeep = TessUpkeep(engine: engine, trace: trace, folder: store.context.url == nil ? nil : folder)

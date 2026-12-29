@@ -31,7 +31,17 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   first ones and counts the rest; what wasn't done always gets its words. A call that worked when made again isn't said
   to have failed, and what it keeps for itself (`remember`, its notebook) isn't said when it fails. One Undo takes back
   all of it, and says so if something couldn't be.
-- Stopping an ask, or starting another before it ends, takes back everything it had changed, also what an expert was
+- Several at once: what he says while an earlier ask is going waits in `AskLine` (one on `TessRun`), in order, and starts
+  once the one before has landed and been up for 2.5 s. What the phone does by itself never waits. Who it is for and the
+  screen it means are taken when he says it. The same words within 10 s are done once.
+  - Stop ends the one being done, takes its changes back, and holds the rest: "Go on" for 10 s.
+  - "No, make it eggs" or "no, seven" stands in for the one just before; "never mind the gym" takes out the one it
+    names. Only clear words count (`AskWords`): anything else waits, and Tess, who sees both, puts it right.
+  - A question of hers holds the line up to 20 s, so what he says next answers her.
+  - If Claude can't be reached the rest isn't tried: "Again, both, with the same words".
+  - What waits is kept in `tess-waiting.json` (this phone only, no key or secret word, never in a backup). After a
+    restart it is offered, never run, and it is gone the next day. Tests: `AskLineTests.swift`.
+- Stopping an ask, or starting another past the line, takes back everything it had changed, also what an expert was
   still writing for Tess, with the expert's memory of it. Nothing is written and Claude isn't asked again after the
   stop. An ask that another one stopped is always named: "Didn't finish “add milk”, say it again if you still want
   it". After a stop the line is "Cancelled, nothing was changed" for Tess and "Stopped, nothing changed" in a room. A page an

@@ -41,6 +41,8 @@ struct BottomChrome: View {
     @State private var drying: CGFloat = 0
     @State private var dryTask: Task<Void, Never>?
     @State private var isBusy = false
+    /// How many things he said are still being done.
+    @State private var asks = 0
 
     enum Layer { case modes, write, speak, talk }
 
@@ -417,11 +419,14 @@ struct BottomChrome: View {
                     .transition(.opacity)
             }
             if layer == .talk, model.roomTalk.isInLayer {
-                RoomAnswer(talk: model.roomTalk, showsQuestion: true, stop: { model.stopRoomTalk() },
-                           again: { model.askRoomAgain() })
-                    .padding(.horizontal, Theme.Spacing.gutter)
-                    .padding(.bottom, Theme.Spacing.xl)
-                    .transition(.opacity)
+                VStack(alignment: .leading, spacing: 12) {
+                    RoomAnswer(talk: model.roomTalk, showsQuestion: true, stop: { model.stopAsk() },
+                               again: { model.askRoomAgain() })
+                    WaitingAsks(line: model.askLine) { model.goOn() }
+                }
+                .padding(.horizontal, Theme.Spacing.gutter)
+                .padding(.bottom, Theme.Spacing.xl)
+                .transition(.opacity)
             }
             ForEach(Array(Self.modes.enumerated()), id: \.offset) { index, mode in
                 ModeRow(word: mode.word, seed: mode.seed, color: SoulColor.of(index),
@@ -555,30 +560,43 @@ extension BottomChrome {
         // silent.
         // What he says to a room is that room's to answer, his best lift included; a secret word still stays here.
         let site = SecretWords.mentions(text) ? nil : model.roomSite(for: text)
-        if let site {
-            showTalk(site)
-        } else {
-            model.closeRoomTalk(forNext: true)
+        asks += 1
+        if site == nil {
+            model.restRoomTalk()
+        }
+        let waits = model.askLine?.isBusy == true
+        if waits {
+            // His words go to where they wait: her surface makes room for the one being answered.
+            letGo()
         }
         let isQuestion = site == nil && Self.answersOnThePhone(text)
-        let answer = isQuestion ? CommandInterpreter(model: model).run(text) : await model.ask(text)
+        let answer = isQuestion ? CommandInterpreter(model: model).run(text) : await model.asked(text) {
+            if let site, !isSpeaking(besides: text) {
+                showTalk(site)
+            }
+        }.line
+        asks -= 1
         // A doubtful set count waits for a tap on one of its two answers (Core's set guard).
         let asked = isQuestion ? nil : model.pendingSetAsk
         let lift = isQuestion ? nil : model.pendingDatedLift
-        ghost = nil
-        drying = 0
-        // When the engine says to keep them (Claude unreachable, a walled phrase offline, Core's `keepsWords`), his
-        // words stay in the Ask for the retry, and Tess's line says why. A question answered here never keeps them.
-        model.commandDraft = AskCopy.keepsDraft(isQuestion ? false : model.lastKeepsWords) ? model.commandDraft : ""
-        withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
-            // A room answering away from its own page stays up until he closes it.
-            if !model.roomTalk.isInLayer {
-                model.isCommandExpanded = false
+        // He has said more since: only this answer's line is shown, and the surface stays as he has it.
+        if !waits, asks == 0, !isSpeaking(besides: text) {
+            ghost = nil
+            drying = 0
+            // When the engine says to keep them (Claude unreachable, a walled phrase offline, Core's `keepsWords`), his
+            // words stay in the Ask for the retry, and Tess's line says why. A question answered here never keeps them.
+            let keeps = AskCopy.keepsDraft(isQuestion ? false : model.lastKeepsWords)
+            model.commandDraft = keeps ? model.commandDraft : ""
+            withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
+                // A room answering away from its own page stays up until he closes it.
+                if !model.roomTalk.isInLayer {
+                    model.isCommandExpanded = false
+                }
+                // At rest the soul is small: `.done` would multiply its dabs into mud, so it brightens instead.
+                model.soul.handle(.committed)
             }
-            // At rest the soul is small: `.done` would multiply its dabs into mud, so it brightens instead.
-            model.soul.handle(.committed)
         }
-        isBusy = false
+        isBusy = asks > 0
         if site != nil, answer.isEmpty || model.roomTalk.answered {
             return
         }
@@ -588,6 +606,27 @@ extension BottomChrome {
             withTesseraAnimation(reduceMotion: reduceMotion) { liftAsk = lift }
         } else if !answer.isEmpty { // Empty: the room he is in took it and answers there.
             say(answer, capture: isQuestion ? nil : model.pendingCapture?.id)
+        }
+    }
+
+    /// He is saying something else by now, or it is still drying.
+    private func isSpeaking(besides text: String) -> Bool {
+        listener.state != .idle || voiceGhost.map { $0.clean != text } ?? false
+    }
+
+    /// His words are on their way to the waiting place: her surface closes, unless a room is answering in it.
+    private func letGo() {
+        ghost = nil
+        voiceGhost = nil
+        drying = 0
+        focused = false
+        model.commandDraft = ""
+        withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
+            if model.roomTalk.isInLayer {
+                layer = .talk
+            } else {
+                model.isCommandExpanded = false
+            }
         }
     }
 
@@ -770,8 +809,9 @@ extension BottomChrome {
     private func speak(hold: Bool, byItself: Bool = false) {
         refusal = nil
         voiceGhost = nil
-        if hold, let room = model.expertHere() {
-            model.closeRoomTalk(forNext: true)
+        // A room still at an earlier ask keeps its title for that: then his words come up where they always do.
+        if hold, !model.roomTalk.isBusy, let room = model.expertHere() {
+            model.closeRoomTalk()
             model.roomTalk.isStill = reduceMotion
             model.roomTalk.listen(in: room.title)
         }
@@ -861,7 +901,9 @@ extension BottomChrome {
             guard !Task.isCancelled, voiceGhost != nil else { return }
             // The ghost stays on screen until the commit closes the surface.
             await commit(clean)
-            voiceGhost = nil
+            if voiceGhost?.clean == clean {
+                voiceGhost = nil
+            }
         }
     }
 

@@ -161,4 +161,39 @@ struct RoomTalkTests {
         model.discardCapture()
         #expect(made[same ? 0 : 1].state == .undone && model.pendingCapture == nil)
     }
+
+    /// What waits or was held is the foot's action word, before the room's own.
+    @Test func aWaitingAskIsTheFootsSmallLine() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let live = TessLive(engine: model.engine, keys: EmptyKeychain(), asksClaude: { false })
+        model.tessLive = live
+        func words(_ content: SlotContent?) -> String? {
+            guard case let .action(steps, _) = content?.payload, let step = steps.first else { return nil }
+            return "\(step.verb) \(step.object)"
+        }
+        #expect(model.askFoot(in: "deck") == nil)
+        let first = try #require(live.run.lineUp("note the size too"))
+        try #require(await live.run.line.turn(first))
+        _ = live.run.lineUp("Then move the gym to six")
+        #expect(words(model.askFoot(in: "deck")) == "Stop then move the gym to six")
+        _ = live.run.lineUp("add milk")
+        #expect(words(model.askFoot(in: "deck")) == "Stop then move the gym to six, and 1 more")
+        model.stopAsk()
+        #expect(words(model.askFoot(in: "deck")) == "Go on move the gym to six, and 1 more")
+        model.leaveOffer()
+        #expect(model.askFoot(in: "deck") == nil)
+    }
+}
+
+private struct EmptyKeychain: TessKeychain {
+    func read() -> String? {
+        nil
+    }
+
+    func save(_: String) -> Bool {
+        false
+    }
+
+    func delete() {}
 }

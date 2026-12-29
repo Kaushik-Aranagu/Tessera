@@ -491,33 +491,48 @@ final class BridgeStage {
         }
     }
 
-    /// Typed words: she answers on the phone, with one plain reply to end it.
+    /// Typed words: she answers on the phone, with one plain reply to end it. Said while she is still at an
+    /// earlier one, they wait at the bottom of the conversation and take their place in it when their turn comes.
     func tessHeard(_ text: String) {
+        hear(text) { await $0.asked(text, onTurn: $1) }
+    }
+
+    /// "Go on" or "Again" in the layer: what was held, in order.
+    func tessGoesOn() {
+        for ask in model?.tessLive?.run.line.takeOffer() ?? [] {
+            hear(ask.text) { await $0.asked(ask, onTurn: $1) }
+        }
+    }
+
+    private func hear(_ text: String,
+                      by ask: @escaping @MainActor (AppModel, @escaping @MainActor () -> Void) async -> AppModel.Asked)
+    {
         guard let model else { return }
         let talk = model.roomTalk
-        let toRoom = model.roomSite(for: text) != nil
-        // The room's last answer joins the lines above, and what he says now goes under it.
-        tessModel.keep(talk)
-        if let unfinished = model.closeRoomTalk(forNext: true) {
-            tessModel.say(unfinished, names: [])
-        }
         let asked = Date()
-        tessModel.hear(text, at: asked, stored: false)
+        tessModel.draft = ""
         Task {
-            let line = await model.ask(text)
-            if toRoom {
+            let answer = await ask(model) { [weak self] in
+                // The room's last answer joins the lines above, and what he says now goes under it.
+                if !talk.isBusy {
+                    self?.tessModel.keep(talk)
+                    talk.close()
+                }
+                self?.tessModel.hear(text, at: asked, stored: false)
+            }
+            guard !answer.isQuiet else { return }
+            if answer.toRoom {
                 // The room said its own (or he stopped it, or closed the layer): its words are on screen already.
-                guard !talk.isInLayer, !line.isEmpty else {
+                guard !talk.isInLayer, !answer.line.isEmpty else {
                     if tessOpen, talk.isInLayer {
                         tessModel.offer(["That's all"])
                     }
                     return
                 }
             }
-            tessModel.answer(line.isEmpty ? "Got it" : line, to: text, at: asked, saved: model.tessSaved,
-                             by: TessLayerModel.AnswerSource(model.lastAnswerSource,
-                                                             keyPresent: model.claudeKeyPresent,
-                                                             failure: model.claudeFailure))
+            tessModel.answer(answer.line.isEmpty ? "Got it" : answer.line, to: text, at: asked, saved: answer.saved,
+                             by: TessLayerModel.AnswerSource(answer.source, keyPresent: model.claudeKeyPresent,
+                                                             failure: answer.failure))
             tessModel.offer(["That's all"])
         }
     }

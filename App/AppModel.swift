@@ -322,21 +322,30 @@ final class AppModel {
 
     /// Ask Tess: the grammar or on-device model turns the phrase into pending actions (ghost rows), which dry after
     /// `captureDryTime` unless tapped or dropped. Returns Tess's one line.
+    /// Said while an earlier one is still going, it waits its turn (`asked`).
     func ask(_ said: String) async -> String {
+        await asked(said).line
+    }
+
+    /// Each ask that landed, for the Undo that comes back.
+    @ObservationIgnored var landedAsks: [LandedAsk] = []
+
+    /// `to` is who it is said to, from where he was when he said it, and `map` the screen as it was then.
+    func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?) async -> String {
         commitCapture()
         tessSaved = TessLive.Saved()
-        let to = addressee(said)
         let phrase = to?.expert == nil ? said : to?.text ?? said
         if let to, to.expert == nil, to.text.isEmpty, !said.isEmpty {
             backToTess()
-            roomTalk.close()
+            restRoomTalk()
             lastAnswerSource = nil
             return "I'm here"
         }
         if let to {
             beginRoomTalk(said, to: to)
         }
-        let talk = roomTalk.turn
+        // Set only when this ask is the room's own; nil leaves a room that is still at an earlier one alone.
+        let talk = to?.expert == nil ? nil : roomTalk.turn
         #if DEBUG
             // `-askingClaudeDemo` (simulator only, for recordings): the line shows for 3 s as if a request had left,
             // through the same flag Core's willSend sets. Nothing is sent; no key is involved.
@@ -349,7 +358,7 @@ final class AppModel {
         if let name = OpenByName.asked(phrase), let room = MadeRooms(engine: engine).named(name),
            tessScreen.openMade?(room.id) == true
         {
-            roomTalk.close()
+            putAway(talk)
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""
@@ -357,13 +366,13 @@ final class AppModel {
         // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
         // Said to another room by name ("ask the Deck ..."), it goes there.
         if to?.expert == nil, tessScreen.hear?(phrase) == true {
-            roomTalk.close()
+            putAway(talk)
             lastAnswerSource = nil
             lastKeepsWords = false
             return ""
         }
         if !phrase.isEmpty, let routed = routedWrite(phrase) {
-            roomTalk.close()
+            putAway(talk)
             lastAnswerSource = nil
             return routed
         } // Write anywhere (135 part 5)
@@ -375,22 +384,26 @@ final class AppModel {
         {
             if let to, to.expert != nil {
                 lastAnswerSource = .claude
-                return await landRoom(to, turn: talk)
+                return await landRoom(to, turn: talk ?? roomTalk.turn, map: map)
             }
             // "Asking Claude." shows only when the Door may really send; with Claude off she still answers on the
             // phone.
+            if let place, await !live.run.line.turn(place) {
+                return ""
+            }
+            commitCapture()
             isAskingClaude = asksClaude
-            let map = tessScreen.read?()
             result = await live.capture(phrase, frame: map?.frame)
             tessSaved = live.lastSaved
             tessScreen.answer(live.lastShell, on: map)
         }
-        isAskingClaude = false
-        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer. A room he has
-        // spoken to since keeps its talk.
-        if roomTalk.turn == talk {
-            roomTalk.close()
+        // While an earlier ask is still with Claude, its line stays.
+        if place?.isRunning ?? true || tessLive?.run.line.places.contains(where: \.isRunning) != true {
+            isAskingClaude = false
         }
+        // The phone's own grammar read it (a set, a task): there is nothing for the room to answer. A room still at an
+        // earlier ask keeps its words.
+        putAway(talk)
         lastAnswerSource = result.source
         return land(result)
     }
@@ -459,6 +472,7 @@ final class AppModel {
             if let earlier = pendingCapture, !pending.contains(where: { $0.id == earlier.id }) {
                 commitCapture()
             }
+            landed(pending)
             pendingCaptures = pending
             pendingCapture = first
             let id = first.id
@@ -923,7 +937,7 @@ extension AppModel {
             return
         }
         claudeFlags.cancelAsking()
-        tessLive?.cancel()
+        stopAsk()
     }
 }
 

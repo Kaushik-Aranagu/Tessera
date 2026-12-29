@@ -20,6 +20,7 @@
     /// - home: asked from Home, in Tess's layer, then its word rests beside her
     /// - change: asked on a door page, with the Undo line a change gets; nothing is really changed
     /// - homehand: the same, passed to Tess
+    /// - burst, burststop, homeburst: two things said quickly (`AskLineWalk`)
     @MainActor
     enum RoomTalkWalk {
         static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
@@ -43,6 +44,9 @@
                                             on: model.tessScreen.read?())
                     await wait(2.5)
                 }
+            }
+            if AskLineWalk.plays(scene) {
+                return await AskLineWalk.play(scene, model, stage: stage)
             }
             let question = switch scene {
             case "hand", "homehand": "what should I cook tonight"

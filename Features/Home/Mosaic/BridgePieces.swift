@@ -154,6 +154,7 @@ struct BridgeTess: View {
                 if stage.tessOpen {
                     TessConversationLayer(model: stage.tessModel, close: { stage.closeTess() },
                                           answer: { stage.tessAnswer($0) }, send: { stage.tessHeard($0) },
+                                          goOn: { stage.tessGoesOn() },
                                           isLeaving: stage.tessLeaving)
                         // Its words have left by the time it goes.
                         .transition(.identity)

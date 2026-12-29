@@ -199,7 +199,7 @@ struct RoomVoice: View {
 
 extension RoomTalk {
     enum FootAction: String {
-        case stop = "talk.stop", again = "talk.again", key = "talk.key"
+        case stop = "talk.stop", again = "talk.again", key = "talk.key", goOn = "talk.goOn"
     }
 
     /// The foot's action while it thinks for long or can't answer, in its own room; nil leaves the room's.

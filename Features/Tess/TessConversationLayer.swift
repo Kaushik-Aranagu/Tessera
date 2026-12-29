@@ -204,6 +204,8 @@ struct TessConversationLayer: View {
     var answer: (String) -> String? = { _ in nil }
     /// Called when he sends typed words: the host answers.
     var send: (String) -> Void = { _ in }
+    /// He lets what was held go on.
+    var goOn: () -> Void = {}
     /// He closed it: her words go, then the host takes the layer away and Home sharpens.
     var isLeaving = false
 
@@ -303,8 +305,9 @@ struct TessConversationLayer: View {
                 timeMarker(marker)
             }
             if app.roomTalk.isInLayer {
-                RoomAnswer(talk: app.roomTalk, stop: { app.stopRoomTalk() }, again: { app.askRoomAgain() })
+                RoomAnswer(talk: app.roomTalk, stop: { app.stopAsk() }, again: { app.askRoomAgain() })
             }
+            WaitingAsks(line: app.askLine, goOn: goOn)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
