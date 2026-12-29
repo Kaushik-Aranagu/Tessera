@@ -135,7 +135,7 @@ struct SettingsLandingTests {
     }
 
     /// With no backup, Settings must never read as if there were one (Design, Dec 29). The line is Core's own.
-    @Test func noBackupNeverReadsAsBackedUp() {
+    @MainActor @Test func noBackupNeverReadsAsBackedUp() {
         let none = BackupKeeper.lastLine(copies: [], now: Date(timeIntervalSince1970: 0))
         let facts = Self.facts(backup: none)
         let card = SettingsLandingWords.cards(facts)[0]
