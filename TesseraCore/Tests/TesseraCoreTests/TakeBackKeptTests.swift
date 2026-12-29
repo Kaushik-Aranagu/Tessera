@@ -31,7 +31,8 @@ struct TakeBackKeptTests {
         let workout = try #require(store.linkedObjects("subject", of: process).first)
         let setClass = try #require(engine.classes[.set])
         let set = try #require(record.objectIDs.first { store.object(id: $0)?.classDef?.id == setClass.id })
-        var point = WorkoutProgress(of: workout, store: store).resumePoint
+        var point = WorkoutProgress(of: workout, ledger: TrainingLedger(store: store, classes: engine.classes))
+            .resumePoint
         point.extras = ["restEndsAt": "800000000.0", "restTotal": "120.0", "restAfterSet": set.uuidString]
         try store.set("resumePoint", to: point.encoded.map(FieldValue.text), on: process)
     }
