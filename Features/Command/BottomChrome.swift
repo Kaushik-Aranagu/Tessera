@@ -1078,12 +1078,10 @@ extension BottomChrome {
             voice.undo(note, in: model, reduceMotion: reduceMotion)
         case .capture(.discard):
             // Still wet: the ghost goes and nothing is written.
-            model.discardCapture()
-            say(UndoCopy.takenBack(after: shown.text))
+            say(model.discardCapture() ? UndoCopy.takenBack(after: shown.text) : UndoCopy.stays)
         case .capture(.undo):
-            model.undoLastCapture()
             // A capture's UNDO says what it took back too, thing first (Design on #995).
-            say(UndoCopy.takenBack(after: shown.text))
+            say(model.undoLastCapture() ? UndoCopy.takenBack(after: shown.text) : UndoCopy.stays)
         }
         undos += 1
     }

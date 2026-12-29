@@ -121,7 +121,7 @@ extension AppModel {
                 return (TessCapture(records: answer.records, line: "", source: .claude), answer.refused, answer.speaker)
             }
             // He stopped it, or it gave up: a change it had started is not kept.
-            let tookBack = answer.records.isEmpty ? answer.tookBack : engine.takeBack(all: answer.records).isEmpty
+            let tookBack = answer.records.isEmpty ? answer.tookBack : takeBack(all: answer.records).isEmpty
             // "Stopped, nothing changed" is already in its title's place.
             if answer.replaced {
                 Tessera.TessVoice.shared.say(answer.line)
@@ -163,7 +163,7 @@ extension AppModel {
         Tessera.TessVoice.shared.say(line, takeBack: { [weak self] in
             guard let self else { return }
             let left = takeBack(all: done)
-            Tessera.TessVoice.shared.say(ChangeLine.takenBack(who: who, records: done, left: left))
+            Tessera.TessVoice.shared.say(UndoCopy.takenBack(who: who, records: done, left: left))
         })
     }
 }
