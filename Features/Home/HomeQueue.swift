@@ -105,6 +105,15 @@ final class TessVoice {
         }
     }
 
+    /// A capture's line with its Undo. By record, so something said since is never taken back in its place.
+    func say(_ text: String, taking changes: [OpRecord], in model: AppModel, holds: Duration? = nil) {
+        say(text, holds: holds, takeBack: { [weak self, model] in
+            let left = model.takeBack(all: changes)
+            self?.say(left.isEmpty ? UndoCopy.takenBack(after: text)
+                : ChangeLine.takenBack(who: nil, records: changes, left: left))
+        })
+    }
+
     /// Core's overnight lines (the 04:00 roll, a workout wrapped up while away) show once, beside her (late-night
     /// #13). The empty wrap-up's UNDO brings the workout back (QA L2).
     func sayOvernight(in model: AppModel) {

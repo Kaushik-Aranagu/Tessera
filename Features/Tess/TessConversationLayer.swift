@@ -223,11 +223,15 @@ struct TessConversationLayer: View {
             Color.clear.contentShape(Rectangle()).onTapGesture { close() }
                 .accessibilityHidden(true)
             if hasRoom {
-                sheet
-                    .transition(.opacity)
-                    .opacity(isLeaving ? 0 : 1)
-                    .tesseraAnimation(.easeOut(duration: TessBackdrop.wordsLeave), value: isLeaving)
-                    .allowsHitTesting(!isLeaving)
+                GeometryReader { proxy in
+                    // Only the keyboard is left of the safe area here. Its height moves the sheet, not whether he is
+                    // typing: the two don't change at the same moment, and the words sank onto her in between.
+                    sheet.padding(.bottom, Self.foot(keyboard: proxy.safeAreaInsets.bottom))
+                }
+                .transition(.opacity)
+                .opacity(isLeaving ? 0 : 1)
+                .tesseraAnimation(.easeOut(duration: TessBackdrop.wordsLeave), value: isLeaving)
+                .allowsHitTesting(!isLeaving)
             }
             // Masked in the app switcher: the layer's words never sit in a snapshot.
             if scenePhase != .active {
@@ -248,6 +252,12 @@ struct TessConversationLayer: View {
         }
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Tess")
+    }
+
+    /// What the sheet keeps free over the keyboard: 16 pt when that covers her, and never less than the 206 pt she
+    /// needs from the foot of the screen.
+    static func foot(keyboard: CGFloat) -> CGFloat {
+        max(16, 206 - keyboard)
     }
 
     /// What she wrote, his words, the replies and the field.
@@ -275,9 +285,6 @@ struct TessConversationLayer: View {
         }
         .padding(.horizontal, 28)
         .padding(.top, 76)
-        // Her corner needs the 206 pt below; while he types the keyboard takes that room, and the sheet rides
-        // just above it (the keyboard's safe area is kept), so her line, the field and Send stay in sight.
-        .padding(.bottom, typing ? 16 : 206)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .pullGesture { down in
             if down {
@@ -435,19 +442,24 @@ private struct FlowReplies: View {
     let replies: [String]
     let picked: String?
     let choose: (String) -> Void
+    private static let touch: CGFloat = 44
 
     var body: some View {
-        TessFlow(spacing: 22, lineSpacing: 6) {
+        TessFlow(spacing: 22, lineSpacing: 0) {
             ForEach(replies, id: \.self) { reply in
                 Button { choose(reply) } label: {
                     Text(reply)
                         .font(Theme.voice(size: 17))
                         .foregroundStyle(picked == reply ? Theme.Colors.tess : Theme.Colors.ink)
                         .fixedSize()
+                        .frame(minWidth: Self.touch, minHeight: Self.touch, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .frame(minHeight: 26, alignment: .leading)
+        .frame(minHeight: Self.touch, alignment: .leading)
+        // The touch areas reach into the space around the words, so nothing moves for them.
+        .padding(.vertical, (26 - Self.touch) / 2)
     }
 }

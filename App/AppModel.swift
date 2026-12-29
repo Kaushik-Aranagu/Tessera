@@ -461,6 +461,24 @@ final class AppModel {
         return land(result)
     }
 
+    /// "80 for 8?", when "848" was heard in a workout: nothing is saved until he answers.
+    var pendingHeardSet: TessHeardSetAsk? {
+        (runtime.tess as? TessCaptureEngine)?.pendingHeardSet
+    }
+
+    /// A tap on one of its sets: lands like a capture and returns Tess's line.
+    func answer(_ option: TessHeardSetAsk.Option) -> String {
+        guard let engine = runtime.tess as? TessCaptureEngine else { return "" }
+        return land(engine.answer(option, context: captureContext()))
+    }
+
+    /// Everything the newest capture changed, drying or just kept.
+    var newestCapture: [OpRecord] {
+        let records = pendingCapture.map { pendingCaptures + [$0] } ?? lastCaptures + [lastCapture].compactMap(\.self)
+        var seen = Set<UUID>()
+        return records.filter { seen.insert($0.id).inserted }
+    }
+
     /// LOG or NOT NOW on the dated-lift ask: lands like a capture and returns Tess's line.
     func answer(_ choice: TessDatedLiftAsk.Choice) -> String {
         guard let engine = runtime.tess as? TessCaptureEngine else { return "" }

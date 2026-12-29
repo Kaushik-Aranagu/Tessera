@@ -22,6 +22,8 @@ struct BottomChrome: View {
     @State private var undos = 0
     /// The open set-count ask, drawn beside the soul until he taps an answer or says something new.
     @State private var setAsk: TessSetCountAsk?
+    /// "80 for 8?", up until he answers it or a minute has gone.
+    @State private var heardAsk: TessHeardSetAsk?
     private let voice = Tessera.TessVoice.shared
     /// Her touch box on the screen, which her words stand beside.
     @State private var soulFrame = CGRect.zero
@@ -73,7 +75,7 @@ struct BottomChrome: View {
 
     /// An open ask needs the room under it. The hold hint is short and stays for days, so nothing makes way for it.
     private var isAsking: Bool {
-        setAsk != nil || liftAsk != nil
+        setAsk != nil || liftAsk != nil || heardAsk != nil
     }
 
     private var holdHintWords: String {
@@ -146,7 +148,7 @@ struct BottomChrome: View {
             }
         }
         // An ask beside her owns the page while it waits (tess-motion.md §8, §15).
-        .onChange(of: setAsk != nil || liftAsk != nil) { _, waiting in
+        .onChange(of: isAsking) { _, waiting in
             model.soul.handle(waiting ? .askWaiting : .askAnswered)
         }
         // Sheet 407: in its own room, holding her speaks to the room, and its title listens.
@@ -163,7 +165,14 @@ struct BottomChrome: View {
         .onChange(of: model.session == nil) { _, ended in
             if ended {
                 setAsk = nil
+                heardAsk = nil
             }
+        }
+        .task(id: heardAsk) {
+            guard heardAsk != nil else { return }
+            try? await Task.sleep(for: HeardSetWords.stays)
+            guard !Task.isCancelled else { return }
+            withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = nil }
         }
         .onDisappear {
             askLeft()
@@ -190,6 +199,18 @@ struct BottomChrome: View {
         .tesseraFeedback(trigger: model.soul.isBright) { _, lit in lit ? .made : nil }
         .tesseraFeedback(.undo, trigger: undos)
         .onChange(of: model.processNotes, initial: true) { voice.sayOvernight(in: model) }
+        #if DEBUG
+            .onChange(of: HeardSetWalk.shared.says) { _, words in
+                guard let words else { return }
+                HeardSetWalk.shared.says = nil
+                Task { await commit(words) }
+            }
+            .onChange(of: HeardSetWalk.shared.taps) {
+                if let option = heardAsk?.options.first {
+                    answerHeard(option)
+                }
+            }
+        #endif
     }
 
     // MARK: Rest
@@ -201,11 +222,23 @@ struct BottomChrome: View {
         ZStack(alignment: .bottomTrailing) {
             if !model.isCommandExpanded, !isAsking, let line {
                 FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, isHers: reply != nil,
-                          dismiss: letGo,
+                          dismiss: letLineGo,
                           rolls: lineRolls)
                     .transition(FootTurn.words(reduceMotion: reduceMotion))
             }
-            if !model.isCommandExpanded, isAsking || (line == nil && holdHint == 1) {
+            if !model.isCommandExpanded, let heardAsk {
+                HeardSetWords(ask: heardAsk, answer: answerHeard)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        voice.foot.say($0, movesActionWord: HeardSetWords.movesActionWord($0, verb: voice.foot.verb),
+                                       by: askOwner)
+                    }
+                    .onDisappear { voice.foot.say(nil, movesActionWord: false, by: askOwner) }
+                    .frame(minHeight: Self.soulHeight)
+                    .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
+                    .padding(.trailing, Self.besideHer)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .transition(FootTurn.ask(reduceMotion: reduceMotion))
+            } else if !model.isCommandExpanded, isAsking || (line == nil && holdHint == 1) {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let liftAsk {
                         // "Bench 80 × 8 for Monday?" with LOG · NOT NOW as label words.
@@ -258,7 +291,7 @@ struct BottomChrome: View {
                 .padding(.trailing, Self.besideHer)
                 .transition(FootTurn.ask(reduceMotion: reduceMotion))
             }
-            if !model.isCommandExpanded, line == nil, !canUndo, setAsk == nil, liftAsk == nil, holdHint != 1 {
+            if !model.isCommandExpanded, line == nil, !canUndo, !isAsking, holdHint != 1 {
                 Group {
                     if let word = model.roomTalk.followWord {
                         RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
@@ -574,6 +607,8 @@ extension BottomChrome {
         // A doubtful set count waits for a tap on one of its two answers (Core's set guard).
         let asked = isQuestion ? nil : model.pendingSetAsk
         let lift = isQuestion ? nil : model.pendingDatedLift
+        // The set he may have said. An empty answer says nothing about it, so it stays up.
+        let heard = isQuestion ? nil : model.pendingHeardSet
         // He has said more since: only this answer's line is shown, and the surface stays as he has it.
         if !waits, asks == 0, !isSpeaking(besides: text) {
             ghost = nil
@@ -595,6 +630,11 @@ extension BottomChrome {
         if site != nil, answer.isEmpty || model.roomTalk.answered {
             return
         }
+        if let heard, answer.isEmpty || answer == heard.line {
+            withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = heard }
+            return
+        }
+        heardAsk = nil
         if let asked {
             withTesseraAnimation(reduceMotion: reduceMotion) { setAsk = asked }
         } else if let lift {
@@ -757,9 +797,10 @@ extension BottomChrome {
     /// An ask can't wait off screen (tess-motion.md §14 `askLeft`): leaving with one open lets it go, or the router
     /// would keep refusing the lens. Emitted here because the ask's onChange won't run once the view is gone.
     private func askLeft() {
-        guard setAsk != nil || liftAsk != nil else { return }
+        guard isAsking else { return }
         setAsk = nil
         liftAsk = nil
+        heardAsk = nil
         model.soul.handle(.askAnswered)
     }
 
@@ -933,6 +974,16 @@ extension BottomChrome {
         }
     }
 
+    private func answerHeard(_ option: TessHeardSetAsk.Option) {
+        let line = model.answer(option)
+        opens += 1
+        withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = nil }
+        // Answered or dropped by something said meanwhile: there is nothing to say.
+        if !line.isEmpty {
+            say(line, capture: model.pendingCapture?.id)
+        }
+    }
+
     #if DEBUG
         /// `-tessScript`: plays open → Write → type → Return so the flow can be recorded without touch automation.
         private func playScript() {
@@ -973,7 +1024,7 @@ extension BottomChrome {
     }
 
     /// He touched a longer answer: it goes, and the room's action word is back.
-    private func letGo() {
+    private func letLineGo() {
         if model.launchNote != nil {
             TesseraSchema.clearLaunchNote()
         }
@@ -1005,19 +1056,9 @@ extension BottomChrome {
 
     /// He went Home with a capture's Undo still up: its line goes with him, for the rest of its time.
     private func carryReply() {
-        guard let shown = slot, case let .capture(state)? = shown.undo, replyLeavesAt > .now else { return }
-        let records = switch state {
-        case .discard: model.pendingCaptures + [model.pendingCapture].compactMap(\.self)
-        case .undo: model.lastCaptures + [model.lastCapture].compactMap(\.self)
-        }
-        var seen = Set<UUID>()
-        let changes = records.filter { seen.insert($0.id).inserted }
-        voice.say(shown.text, holds: ContinuousClock.now.duration(to: replyLeavesAt), takeBack: { [model, voice] in
-            // By record, so something said since is never taken back in its place.
-            let left = model.takeBack(all: changes)
-            voice.say(left.isEmpty ? UndoCopy.takenBack(after: shown.text)
-                : ChangeLine.takenBack(who: nil, records: changes, left: left))
-        })
+        guard let shown = slot, case .capture? = shown.undo, replyLeavesAt > .now else { return }
+        voice.say(shown.text, taking: model.newestCapture, in: model,
+                  holds: ContinuousClock.now.duration(to: replyLeavesAt))
     }
 
     /// Home's last action (done, moved) first, else the last capture.
