@@ -32,6 +32,20 @@ struct HeardSetTapTests {
         #expect(voice.note?.text.lowercased().hasSuffix("taken back") == true)
     }
 
+    @Test func aNoSavesNothingAndEndsTheQuestion() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        HeardSetWalk.lift(model)
+        let entry = try #require(model.session?.currentEntry)
+        #expect(await model.ask("848") == "80 for 8?")
+        let ask = try #require(model.pendingHeardSet)
+        #expect(!model.decline(ask).isEmpty)
+        #expect(model.pendingHeardSet == nil)
+        #expect(entry.orderedChildren.count == 1)
+        #expect(model.pendingCapture == nil)
+        #expect(model.decline(ask).isEmpty, "a second tap says nothing")
+    }
+
     @Test(arguments: [
         ("80 for 8?", ["80 for 8"], "", ["80 for 8"]),
         ("Romanian Deadlift 80 for 8?", ["80 for 8"], "Romanian Deadlift", ["80 for 8"]),

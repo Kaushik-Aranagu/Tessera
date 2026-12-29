@@ -253,7 +253,7 @@ extension AppModel {
             Tessera.TessVoice.shared.say(line, holds: .seconds(4), takeBack: { [weak self] in
                 guard let self else { return }
                 let kept = takeBack(all: left)
-                Tessera.TessVoice.shared.say(ChangeLine.takenBack(who: nil, records: left, left: kept))
+                Tessera.TessVoice.shared.say(UndoCopy.takenBack(who: nil, records: left, left: kept))
             })
         }
     }

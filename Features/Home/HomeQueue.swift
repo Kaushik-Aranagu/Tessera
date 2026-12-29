@@ -110,7 +110,7 @@ final class TessVoice {
         say(text, holds: holds, takeBack: { [weak self, model] in
             let left = model.takeBack(all: changes)
             self?.say(left.isEmpty ? UndoCopy.takenBack(after: text)
-                : ChangeLine.takenBack(who: nil, records: changes, left: left))
+                : UndoCopy.takenBack(who: nil, records: changes, left: left))
         })
     }
 

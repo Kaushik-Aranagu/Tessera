@@ -513,7 +513,11 @@ final class BridgeStage {
             tessModel.offer(["That's all"])
             return line.isEmpty ? nil : line
         }
-        switch reply {
+        if let model, reply == HeardSetWords.noWord, let ask = model.pendingHeardSet {
+            tessModel.offer(["That's all"])
+            return model.decline(ask)
+        }
+        return switch reply {
         case "Show me": "Here it is"
         default: "Okay"
         }
@@ -580,7 +584,7 @@ final class BridgeStage {
             tessModel.offer(["That's all"])
             return
         }
-        let words = ask.options.map(\.words)
+        let words = ask.options.prefix(2).map(\.words) + [HeardSetWords.noWord]
         tessModel.offer(words)
         Task {
             try? await Task.sleep(for: HeardSetWords.stays)
