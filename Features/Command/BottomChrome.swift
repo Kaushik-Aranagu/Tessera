@@ -682,7 +682,7 @@ extension BottomChrome {
                     .onSubmit(dry)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .disabled(ghost != nil)
+                    .disabled(ghost != nil).saysAsk(.draft)
                     .padding(.bottom, 6)
                     .onKeyPress(.escape) {
                         close()

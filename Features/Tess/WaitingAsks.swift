@@ -9,11 +9,18 @@ struct WaitingAsks: View {
     /// He lets what was held go on.
     let goOn: () -> Void
 
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Those on screen. One whose turn has come goes at once, because the same words stand among the lines above in the
+    /// same moment; one he took out leaves in 180 ms.
+    @State private var shown: [AskLine.Place] = []
+
     var body: some View {
         if let line {
             VStack(alignment: .leading, spacing: 12) {
-                ForEach(line.waiting, id: \.id) { place in
-                    words(place.id == line.waiting.first?.id ? "Next, \(place.text)" : place.text)
+                ForEach(shown, id: \.id) { place in
+                    words(place.id == shown.first?.id ? "Next, \(place.text)" : place.text)
+                        .modifier(AskLanding(from: start(of: place), size: 17))
                         .transition(.opacity)
                 }
                 if let offer = line.offer {
@@ -28,8 +35,23 @@ struct WaitingAsks: View {
                     .transition(.opacity)
                 }
             }
-            .tesseraAnimation(.easeOut(duration: 0.18), value: line.waiting.map(\.id))
             .tesseraAnimation(.easeOut(duration: 0.18), value: line.offer)
+            .onChange(of: line.waiting.map(\.id), initial: true) { show(line.waiting) }
+        }
+    }
+
+    private func start(of place: AskLine.Place) -> AskMove.Start? {
+        model.askMove.landing.flatMap { $0.id == place.id ? $0.from : nil }
+    }
+
+    private func show(_ waiting: [AskLine.Place]) {
+        let left = shown.filter { old in !waiting.contains { $0 === old } }
+        if left.contains(where: \.isOut) {
+            withTesseraAnimation(.easeOut(duration: 0.18), reduceMotion: reduceMotion) { shown = waiting }
+        } else {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) { shown = waiting }
         }
     }
 

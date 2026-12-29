@@ -67,20 +67,20 @@ extension AppModel {
         guard let place = live.run.lineUp(said, expert: to?.expert?.name) else { return Asked(isQuiet: true) }
         let waits = line.waiting.contains { $0 === place }
         if waits {
-            heard(said)
+            // With one there already, the small line has its words, and his go in behind them.
+            heard(said, at: place, joins: line.waiting.count > 1)
+            place.onTurn = onTurn
         } else {
             onTurn()
         }
-        var isOn = !waits
         if to?.expert != nil {
             // A room has one place for its words, so nothing of this one shows before its turn.
             guard place.twin == nil, await line.turn(place) else {
                 line.leave(place)
                 return Asked(isQuiet: true, toRoom: true)
             }
-            if !isOn {
-                onTurn()
-                isOn = true
+            if waits {
+                askMove.risesNext = AskMove.then
             }
         }
         var answer = Asked(toRoom: to?.expert != nil)
@@ -93,7 +93,8 @@ extension AppModel {
             answer.isQuiet = true
             return answer
         }
-        if !isOn {
+        if waits, !place.isRunning {
+            // The phone did it alone, out of turn.
             onTurn()
         }
         finish(place, answer, on: line)
@@ -124,7 +125,14 @@ extension AppModel {
     }
 
     /// The sign that it was heard: his words move to where they wait, with one light tap.
-    private func heard(_ said: String) {
+    private func heard(_ said: String, at place: AskLine.Place, joins: Bool) {
+        let isRoomBusy = roomTalk.isBusy && roomTalk.site == .room
+        askMove.waits(said, id: place.id, smallLine: Tessera.TessVoice.shared.foot.smallLine, joins: joins,
+                      isReady: isRoomBusy && roomTalk.slow != .no)
+        if roomTalk.phase == .listening {
+            // He said it to a room's own page: the page is there again once his words have left it.
+            roomTalk.close()
+        }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         AccessibilityNotification.Announcement("Heard, next: \(said)").post()
     }
@@ -148,14 +156,21 @@ extension AppModel {
 
     /// He touched "Go on" or "Again" at a room's foot: what was held, in order. A line of Tess's is said beside her.
     func goOn() {
-        for held in askLine?.takeOffer() ?? [] {
+        for (index, held) in (askLine?.takeOffer() ?? []).enumerated() {
             Task {
+                // The words he touched are the ones that go up.
+                askMove.risesNext = index == 0 ? 0 : nil
                 let answer = await asked(held)
                 if !answer.isQuiet, !answer.line.isEmpty, !(answer.toRoom && roomTalk.answered) {
                     Tessera.TessVoice.shared.say(answer.line)
                 }
             }
         }
+    }
+
+    /// The app is in front again, maybe on another day.
+    func dropOldAsks() {
+        askLine?.dropOld()
     }
 
     /// He opened another page: an offer from the one before goes.

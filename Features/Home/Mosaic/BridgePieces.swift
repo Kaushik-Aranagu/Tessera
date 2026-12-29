@@ -139,6 +139,10 @@ struct BridgeTess: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var hasFoot: Bool {
+        model.askFoot(in: BridgeRoomContent.room) != nil
+    }
+
     var body: some View {
         if stage.layerOn, HomeMosaic.appsListIsOn {
             ZStack {
@@ -187,7 +191,8 @@ struct BridgeTess: View {
                         .transition(.asymmetric(insertion: reduceMotion ? .opacity : .identity, removal: .opacity))
                 }
                 TessLayer(
-                    thoughts: model.roomTalk.followWord != nil ? [] : TessThoughts.lines(
+                    // His own waiting words at the foot need the room her thoughts would take.
+                    thoughts: model.roomTalk.followWord != nil || hasFoot ? [] : TessThoughts.lines(
                         facts: stage.facts,
                         asksClaude: model.asksClaude
                     ),

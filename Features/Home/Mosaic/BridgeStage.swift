@@ -497,6 +497,14 @@ final class BridgeStage {
         hear(text) { await $0.asked(text, onTurn: $1) }
     }
 
+    /// "Go on" at Home's foot: Tess's layer opens, since her answer comes there, and what was held is done.
+    func goesOn() {
+        if !tessOpen || tessLeaving {
+            tessTapped()
+        }
+        tessGoesOn()
+    }
+
     /// "Go on" or "Again" in the layer: what was held, in order.
     func tessGoesOn() {
         for ask in model?.tessLive?.run.line.takeOffer() ?? [] {

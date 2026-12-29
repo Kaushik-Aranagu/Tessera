@@ -129,6 +129,10 @@ final class FootPlaces {
         verbs.last?.frame
     }
 
+    /// The small line under the action word (global), whether or not it has words now; nil at sizes with no room for
+    /// one.
+    @ObservationIgnored var smallLine: CGRect?
+
     /// The room's color, as its action word wears it: "Undo" wears it too.
     var color: Color? {
         verbs.last?.color

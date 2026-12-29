@@ -1,44 +1,67 @@
 #if DEBUG
-    import Foundation
+    import SwiftUI
     import TesseraCore
     import TesseraTess
+    import UIKit
 
-    /// `-talkWalk burst|burststop|homeburst`: two things said quickly, through the app's real line, with a made-up
-    /// brain in Claude's place. No key is read and nothing is sent. Simulator only (`LaunchFlags`), on demo data.
+    /// `-talkWalk burst|burststop|homeburst|homeagain`: two things said quickly, through the app's real line, with a
+    /// made-up brain in Claude's place. No key is read and nothing is sent. Simulator only (`LaunchFlags`), on demo
+    /// data.
     ///
     /// - burst: in the Deck, the second waits at the foot ("Stop, then ...") and is answered after the first
     /// - burststop: the same, he stops the first, "Go on" stands for a while, and he touches it
     /// - homeburst: in Tess's layer on Home, "Next, ..." under the first
+    /// - homeagain: Home after the app was closed with one waiting: "Go on" at the foot, and he touches it
     @MainActor
     enum AskLineWalk {
         static func plays(_ scene: String) -> Bool {
-            ["burst", "burststop", "homeburst"].contains(scene)
+            ["burst", "burststop", "homeburst", "homeagain"].contains(scene)
         }
 
         static func play(_ scene: String, _ model: AppModel, stage: BridgeStage) async {
             let stops = scene == "burststop"
-            let brain = MadeUpBrain([
+            let brain = MadeUpBrain(scene == "homeagain" ? [(2.5, "The gym is at six now")] : [
                 (stops ? 30 : 6, "Better than the week before, 80 kg for 8"),
                 (2.5, "Squats, 3 sets of 5 at 100 kg, then rows"),
             ])
             model.tessLive = TessLive(engine: model.engine, keys: NoKey(), asksClaude: { true },
                                       router: BrainRouter { _ in brain })
             let asks = ["how did bench go last week", "what should I lift after that"]
+            if scene == "homeagain" {
+                model.askLine?.reopened(with: ["move the gym to six"])
+                await wait(5)
+                stage.goesOn()
+                return
+            }
             if scene == "homeburst" {
-                stage.tessHeard("ask the Deck \(asks[0])")
-                await wait(2)
-                stage.tessHeard("ask the Deck \(asks[1])")
+                await write("ask the Deck \(asks[0])", stage)
+                await wait(1.5)
+                await write("ask the Deck \(asks[1])", stage)
                 return
             }
             Task { await model.asked(asks[0]) }
-            await wait(2)
+            await wait(1.5)
+            // His second one, written in her surface, so its way to the foot can be seen.
+            model.commandDraft = asks[1]
+            model.isCommandExpanded = true
+            await wait(1.2)
+            model.commandDraft = ""
             Task { await model.asked(asks[1]) }
+            withTesseraAnimation(Theme.Motion.house, reduceMotion: UIAccessibility.isReduceMotionEnabled) {
+                model.isCommandExpanded = false
+            }
             if stops {
                 await wait(2.5)
                 model.stopAsk()
                 await wait(4)
                 model.goOn()
             }
+        }
+
+        private static func write(_ text: String, _ stage: BridgeStage) async {
+            stage.tessModel.draft = text
+            await wait(0.8)
+            stage.tessHeard(text)
         }
 
         private static func wait(_ seconds: Double) async {

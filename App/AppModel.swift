@@ -334,6 +334,8 @@ final class AppModel {
     func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?) async -> String {
         commitCapture()
         tessSaved = TessLive.Saved()
+        let rises = askMove.risesNext
+        askMove.risesNext = nil
         let phrase = to?.expert == nil ? said : to?.text ?? said
         if let to, to.expert == nil, to.text.isEmpty, !said.isEmpty {
             backToTess()
@@ -343,6 +345,9 @@ final class AppModel {
         }
         if let to {
             beginRoomTalk(said, to: to)
+            if let rises, to.expert != nil, roomTalk.site == .room {
+                askMove.rises(said, inset: rises, smallLine: Tessera.TessVoice.shared.foot.smallLine)
+            }
         }
         // Set only when this ask is the room's own; nil leaves a room that is still at an earlier one alone.
         let talk = to?.expert == nil ? nil : roomTalk.turn
@@ -439,6 +444,8 @@ final class AppModel {
     @ObservationIgnored var tessSaved = TessLive.Saved()
     /// The room he is talking to, and what it is saying (sheet 407).
     let roomTalk = RoomTalk()
+    /// His own words going to where they wait, and up again.
+    let askMove = AskMove()
 
     /// The open set-count ask ("2 × 10: 2 sets, or 2 kg?"), if the last phrase raised one.
     var pendingSetAsk: TessSetCountAsk? {

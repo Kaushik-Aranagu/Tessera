@@ -23,8 +23,14 @@ public final class AskLine {
         public internal(set) var isRunning = false
         /// Its answer is out and what it changed has landed; it keeps its place only so the answer can be read.
         public internal(set) var isDone = false
+        /// Runs in the same moment it leaves `waiting` for its turn, so his line is never off the screen in between.
+        public var onTurn: (@MainActor () -> Void)?
         let at: Date
         fileprivate var wake: CheckedContinuation<Void, Never>?
+        /// It has asked for its turn and waits for it.
+        var isAsleep: Bool {
+            wake != nil
+        }
 
         init(text: String, expert: String?, twin: Place?, at: Date) {
             self.text = text
@@ -111,11 +117,14 @@ public final class AskLine {
     /// Waits until everything said before it has landed. False when it was taken out while it waited.
     public func turn(_ place: Place) async -> Bool {
         while !place.isOut {
+            if place.isRunning {
+                return true
+            }
             if let twin = place.twin, twin.isOut || !places.contains(where: { $0 === twin }) {
                 // The first one was taken out, or has landed already: nothing is asked twice.
                 place.isOut = true
             } else if hasTurn(place.twin ?? place) {
-                place.isRunning = true
+                start(place)
                 save()
                 return true
             } else {
@@ -174,6 +183,20 @@ public final class AskLine {
         return offer?.asks ?? []
     }
 
+    #if DEBUG
+        /// As if the app had been closed with these waiting (a recording on the simulator). Nothing is kept on file.
+        public func reopened(with texts: [String]) {
+            offer = Offer(why: .closed, asks: texts.map { Held(text: $0, expert: nil, at: .now) })
+        }
+    #endif
+
+    /// The day has turned: what was kept from yesterday goes.
+    public func dropOld(now: Date = .now, calendar: Calendar = .current) {
+        guard let offer, offer.why == .closed,
+              !offer.asks.allSatisfy({ calendar.isDate($0.at, inSameDayAs: now) }) else { return }
+        takeOffer()
+    }
+
     func out(_ place: Place) {
         place.isOut = true
         changed()
@@ -184,8 +207,17 @@ public final class AskLine {
             && !places.contains { $0.isRunning && $0 !== place && $0.twin !== place }
     }
 
+    private func start(_ place: Place) {
+        guard !place.isRunning else { return }
+        place.isRunning = true
+        place.onTurn?()
+    }
+
     private func changed() {
         for place in places {
+            if place.wake != nil, place.twin == nil, !place.isOut, hasTurn(place) {
+                start(place)
+            }
             place.wake?.resume()
             place.wake = nil
         }

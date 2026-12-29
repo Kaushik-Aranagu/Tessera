@@ -268,6 +268,7 @@ struct TessConversationLayer: View {
                 Text(model.liveSpeech)
                     .font(Theme.voice(size: 28).weight(.light))
                     .foregroundStyle(Theme.Colors.ink)
+                    .saysAsk(.live)
             }
             replies
             field
@@ -404,6 +405,7 @@ struct TessConversationLayer: View {
                     model.draft = String(new.dropLast())
                     submit()
                 }
+                .saysAsk(.field)
                 .accessibilityLabel("Type to Tess")
                 .accessibilityIdentifier("tess.field")
             Button("Send") { submit() }

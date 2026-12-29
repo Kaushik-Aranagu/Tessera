@@ -3,6 +3,7 @@ import Foundation
 import TesseraCore
 import TesseraTess
 import Testing
+import UIKit
 
 /// Sheet 407: what the screen shows while he talks to a room, from the engine's events alone.
 @MainActor
@@ -183,6 +184,30 @@ struct RoomTalkTests {
         #expect(words(model.askFoot(in: "deck")) == "Go on move the gym to six, and 1 more")
         model.leaveOffer()
         #expect(model.askFoot(in: "deck") == nil)
+        // After a restart it stands on Home, in place of Home's own Undo, and nowhere else.
+        live.run.line.reopened(with: ["move the gym to six"])
+        let foot = try #require(model.askFoot(in: BridgeRoomContent.room))
+        let shell = RootShellContent(rooms: [BridgeRoomContent.room: BridgeRoomContent()],
+                                     foot: (BridgeRoomContent.room, foot))
+        let screen = shell.screen(for: .landing(BridgeRoomContent.room), state: RoomState())
+        #expect(words(screen.slots[.actionWord]) == "Go on move the gym to six")
+    }
+
+    @Test func hisWordsGoFromWhereHeSaidThem() async throws {
+        let move = AskMove()
+        let line = CGRect(x: 24, y: 800, width: 220, height: 18)
+        move.waits("add milk", id: UUID(), smallLine: line, joins: false, isReady: true)
+        #expect(move.flight == nil, "nothing on screen to come from")
+        move.stands(.field, at: CGRect(x: 28, y: 640, width: 300, height: 24))
+        move.stands(.live, at: CGRect(x: 28, y: 500, width: 300, height: 36))
+        move.left(.live)
+        let id = UUID()
+        move.waits("Then move the gym to six.", id: id, smallLine: line, joins: false, isReady: true)
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        #expect(move.flight?.text == "move the gym to six" && move.flight?.from.frame.minY == 500)
+        #expect(move.landing?.id == id && move.hidesSmallLine && !move.hidesQuestion)
+        try await Task.sleep(for: .seconds(0.6))
+        #expect(move.flight == nil && move.landing == nil && !move.hidesSmallLine)
     }
 }
 

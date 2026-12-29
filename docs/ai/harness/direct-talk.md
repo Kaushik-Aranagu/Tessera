@@ -41,6 +41,10 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   - If Claude can't be reached the rest isn't tried: "Again, both, with the same words".
   - What waits is kept in `tess-waiting.json` (this phone only, no key or secret word, never in a backup). After a
     restart it is offered, never run, and it is gone the next day. Tests: `AskLineTests.swift`.
+  - On screen (`AskMove.swift`): his words go from where he said them to where they wait in 300 ms. In a room their turn
+    takes them back up to the title's place; in Tess's layer "Next," goes and the line stays. With Reduce Motion they are
+    simply there. After a restart "Go on" is at Home's foot, in place of Undo until he touches it, asks something or
+    opens a room; the touch opens Tess's layer, where the answer comes.
 - Stopping an ask, or starting another past the line, takes back everything it had changed, also what an expert was
   still writing for Tess, with the expert's memory of it. Nothing is written and Claude isn't asked again after the
   stop. An ask that another one stopped is always named: "Didn't finish “add milk”, say it again if you still want

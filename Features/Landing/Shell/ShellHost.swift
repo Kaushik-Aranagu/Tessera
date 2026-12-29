@@ -218,6 +218,7 @@ struct RootShellHost: View {
             .overlay { RoomMasthead(talk: model.roomTalk) { model.closeRoomTalk() } }
             .overlay { tess(driver) }
             .overlay { flight }
+            .modifier(AskFlying(move: model.askMove, isInLayer: stage.tessOpen || model.roomTalk.isInLayer))
             .modifier(BridgeDoors(stage: stage))
             .background {
                 ForEach(Array(drivers.keys.sorted()), id: \.self) { id in
@@ -276,6 +277,7 @@ struct RootShellHost: View {
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     cache.invalidate(navigator.route.room)
+                    model.dropOldAsks()
                 }
             }
     }
@@ -416,7 +418,12 @@ struct RootShellHost: View {
         if case let .action(id) = intent, let act = RoomTalk.FootAction(rawValue: id) {
             switch act {
             case .stop: model.stopAsk()
-            case .goOn: model.goOn()
+            case .goOn:
+                if onBridge, stage.layerOn {
+                    stage.goesOn()
+                } else {
+                    model.goOn()
+                }
             case .again: model.askRoomAgain()
             case .key: model.roomTalk.openSettings()
             }

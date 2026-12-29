@@ -146,6 +146,41 @@ struct AskLineTests {
         #expect(ContinuousClock.now - start >= .milliseconds(290))
     }
 
+    @Test func hisLineIsNeverGoneBetweenWaitingAndItsTurn() async {
+        let line = AskLine()
+        let first = line.join("note the size", expert: nil, at: .now)
+        #expect(await line.turn(first))
+        let second = line.join("move the gym to six", expert: nil, at: .now)
+        var turns = 0
+        second.onTurn = {
+            turns += 1
+            #expect(line.waiting.isEmpty)
+        }
+        let turn = Task { await line.turn(second) }
+        while !second.isAsleep {
+            await Task.yield()
+        }
+        #expect(turns == 0)
+        line.leave(first)
+        // In the same moment, with nothing awaited in between.
+        #expect(turns == 1 && second.isRunning && line.waiting.isEmpty)
+        #expect(await turn.value)
+        #expect(turns == 1)
+    }
+
+    @Test func whatWasKeptGoesWhenTheDayTurns() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
+        let noon = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now))
+        let line = AskLine(url: url)
+        #expect(await line.turn(line.join("note the size", expert: nil, at: noon)))
+        _ = line.join("move the gym to six", expert: nil, at: noon)
+        let again = AskLine(url: url, now: noon)
+        again.dropOld(now: noon.addingTimeInterval(3600))
+        #expect(again.offer != nil)
+        again.dropOld(now: noon.addingTimeInterval(86400))
+        #expect(again.offer == nil && !FileManager.default.fileExists(atPath: url.path))
+    }
+
     @Test func closingTheAppKeepsWhatWaitedAndNeverRunsIt() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
         let noon = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now))
