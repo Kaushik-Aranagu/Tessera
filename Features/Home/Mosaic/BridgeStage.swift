@@ -404,6 +404,9 @@ final class BridgeStage {
                 self?.tessSpoke(text)
             }
         }
+        if let model {
+            listener.lexicon = model.spokenNames()
+        }
         Task {
             if let refusal = await listener.start(hold: true) {
                 tessHolding = false

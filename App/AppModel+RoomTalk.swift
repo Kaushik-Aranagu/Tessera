@@ -27,6 +27,15 @@ extension AppModel {
         return expertHere()?.agent == expert.name ? .room : .layer
     }
 
+    /// The names a listen should hear right: what is on screen, then his own (exercises, foods, what he made).
+    func spokenNames() -> VoiceLexicon {
+        VoiceLexicon(
+            engine: engine,
+            frame: tessScreen.read?()?.frame,
+            experts: tessLive?.run.experts.map(\.title) ?? []
+        )
+    }
+
     /// He said something to a room: its title starts to think. Said to Tess instead, a room that was listening stops.
     func beginRoomTalk(_ said: String, to: RoomAddress) {
         guard let expert = to.expert else {
