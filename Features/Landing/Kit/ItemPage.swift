@@ -99,6 +99,10 @@ enum ItemBody: Equatable, Sendable {
     /// Log: a list's checks, or a plain note's words.
     case checks(ChecksBody)
     case text(TextBody)
+    /// Watch: this week, Monday first, then what a routine usually is.
+    case week(WeekBody)
+    /// Purse: a kind's newest spends.
+    case ledger(LedgerBody)
 
     var name: String {
         switch self {
@@ -108,6 +112,8 @@ enum ItemBody: Equatable, Sendable {
         case .steps: StepsBody.name
         case .checks: ChecksBody.name
         case .text: TextBody.name
+        case .week: WeekBody.name
+        case .ledger: LedgerBody.name
         }
     }
 
@@ -119,6 +125,8 @@ enum ItemBody: Equatable, Sendable {
         case let .steps(body): body.render(in: frame, scale: scale)
         case let .checks(body): body.render(in: frame, scale: scale)
         case let .text(body): body.render(in: frame, scale: scale)
+        case let .week(body): body.render(in: frame, scale: scale)
+        case let .ledger(body): body.render(in: frame, scale: scale)
         }
     }
 }
@@ -222,8 +230,6 @@ private struct FactCell: View {
                 Text(fact.number)
                     .font(.custom("Outfit", fixedSize: ItemPageLayout.numberSize * scale).weight(weight))
                     .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
                 if !fact.unit.isEmpty {
                     Text(fact.unit)
                         .font(.custom("Outfit", fixedSize: max(10, ItemPageLayout.numberSize * scale * 0.5))
@@ -231,7 +237,9 @@ private struct FactCell: View {
                         .foregroundStyle(Theme.Colors.ink)
                 }
             }
+            // The whole figure shrinks to its column, so two facts never run into each other at large text.
             .lineLimit(1)
+            .minimumScaleFactor(0.5)
             .fixedSize(horizontal: false, vertical: true)
             Text(fact.label)
                 .font(.custom("Figtree", fixedSize: ItemPageLayout.labelSize).weight(.semibold))
@@ -239,6 +247,8 @@ private struct FactCell: View {
                 .tracking(1.05)
                 .foregroundStyle(Theme.Colors.RankInk.planned)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
+        .padding(.trailing, 8)
     }
 }

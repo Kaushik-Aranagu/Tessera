@@ -45,7 +45,7 @@ public extension ClassResolver {
         {
             map[key] = .kitchen
         }
-        for key in [SystemCatalog.Key.spend, .pool, .inflow, .poolMove, .rateNote] {
+        for key in RoomKit.moneyClassKeys {
             map[key] = .money
         }
         // A routine is a Routines thing, as the app's Home reads it; Training keeps workouts, exercises and plans.

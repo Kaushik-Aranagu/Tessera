@@ -141,6 +141,8 @@ public enum RoutinesLanding {
         if let usual = RoutineUsual.line(name: item.name, runs: item.runs, calendar: calendar) {
             return usual
         }
+        // Planted, with no steps yet: its name is all there is to say.
+        guard item.count > 0 else { return item.name }
         let unit = item.isWorkout ? "exercise" : "step"
         return "\(item.name), \(item.count) \(unit)\(item.count == 1 ? "" : "s")"
     }

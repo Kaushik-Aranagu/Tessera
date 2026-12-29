@@ -128,21 +128,33 @@ final class BridgeStage {
 
     private static let backShownKey = "homeMosaic.backShown"
 
+    /// The last one thing, for the frames before the first pick is read; whether there was one.
+    func showLastThing() -> Bool {
+        guard let model, things.isEmpty,
+              let last = HomeLastThing.load(isSample: model.isSample, now: AppClock.now) else { return false }
+        things = [last]
+        return true
+    }
+
     /// Asks Core's picker what the day looks like now; "Welcome back" shows once per absence.
     func refreshPick() {
         guard let model else { return }
         let at = AppClock.now
-        let routinesPart = HomeSentence.RoutinesPart.make(engine: model.engine, now: at)
+        let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
         things = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
         updateFaces(backdrop: backdrop, read: read, at: at)
         thingIndex = min(thingIndex, max(things.count - 1, 0))
-        dayClauses = HomeMosaic.firstThree(HomeSentence.compose(HomeSentence.inputs(
+        var day = HomeSentence.inputs(
             engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: at),
             routines: routinesPart, now: at
-        )))
+        )
+        RoutinesOnce.apply(&day, name: RoutinesOnce.trainingName(engine: model.engine, plan: model.plan, now: at),
+                           part: routinesPart)
+        dayClauses = HomeMosaic.firstThree(HomeSentence.compose(day))
         guard HomeMosaic.moodsIsOn else {
             pick = nil
             // The plain 199 mosaic still needs the day's facts.
@@ -165,7 +177,7 @@ final class BridgeStage {
         facts = read
         notices = HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
                                      moneyDue: .next(engine: model.engine, now: now),
-                                     routines: .make(engine: model.engine, now: now))
+                                     routines: routinesPart)
         if next != pick {
             pick = next
         }

@@ -85,7 +85,8 @@ struct RecipesRoomBoard {
             return Item(id: recipe.id, name: title,
                         shown: isPrivate ? ObjectPrivacy.recipeLabel : KitchenText
                             .short(RecipeBook.shortName(ofTitle: title)),
-                        isPrivate: isPrivate, minutes: book.totalMinutes(recipe).map { Int($0.rounded()) },
+                        isPrivate: isPrivate, // No time is no number, never 0.
+                        minutes: book.totalMinutes(recipe).map { Int($0.rounded()) }.flatMap { $0 > 0 ? $0 : nil },
                         isPinned: pins.contains(recipe.id), shorts: shorts.map { $0.lowercased() },
                         lows: lows.map { $0.lowercased() }, uses: uses.map { $0.lowercased() },
                         plannedFor: planned[recipe.id], shortNames: shortNames)

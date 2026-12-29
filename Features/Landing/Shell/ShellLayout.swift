@@ -290,9 +290,9 @@ enum ShellTiming {
     static let footArrive = 0.24
     /// The door summary comes in after the rest (560 ms keeps the change inside 1 s).
     static let summaryDelay = 0.56
-    /// The opening: places in order, 80 ms apart, 0.5 s each.
-    static let openingStagger = 0.08
-    static let openingSeconds = 0.5
+    /// The opening: places in order, 30 ms apart, 0.3 s each, so every word is readable within half a second.
+    static let openingStagger = 0.03
+    static let openingSeconds = 0.3
 
     /// When a place's entry has finished, so it takes touches again.
     static func entryEnd(_ place: Place, move: PlaceMove, merging: Bool, splitting: Bool) -> Double {

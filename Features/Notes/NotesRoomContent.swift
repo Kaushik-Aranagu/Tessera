@@ -235,18 +235,27 @@ extension NotesRoomContent.Facts {
         var facts = Self()
         facts.now = now
         facts.words = open.enumerated().map { index, note in
-            WallWord(id: note.id.uuidString, text: NotesLandingPage.short(note.title),
-                     weight: 1 - Double(index) / Double(max(open.count, 1)))
+            NotesWallWords.word(note, weight: 1 - Double(index) / Double(max(open.count, 1)),
+                                store: store, classes: classes)
         }
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
         let pages = LogPages.load(model: model, now: now)
-        var doors = [DialDoor(id: "all", name: "All notes", count: open.isEmpty ? nil : "\(open.count)",
+        // The count and lines are the All notes page's own, so the dial and the page agree.
+        let all = pages.doors["all"]?.rows ?? []
+        var doors = [DialDoor(id: "all", name: "All notes", count: all.isEmpty ? nil : "\(all.count)",
                               color: Theme.Colors.ink,
-                              label: open.first.map { "Newest \(NotesCopy.when($0.updatedAt, now: now))" },
-                              lines: open.prefix(3).map { NotesLandingPage.short($0.title) })]
-        if let pinned = pages.doors["pinned"], !pinned.rows.isEmpty {
-            doors.append(DialDoor(id: "pinned", name: "Pinned", count: "\(pinned.rows.count)",
-                                  color: NotesRoomContent.violet, lines: pinned.rows.prefix(3).map(\.title)))
+                              label: open.first
+                                  .map { "Newest \(NotesCopy.when($0.updatedAt, now: now, spoken: true))" },
+                              lines: all.prefix(3).map { NotesLandingPage.phrase($0.title) })]
+        for (id, name, color) in [
+            ("tess", "From Tess", Theme.Colors.tess),
+            ("pinned", "Pinned", NotesRoomContent.violet),
+            ("mentions", "Mentions", Theme.Colors.ink),
+        ] {
+            let rows = pages.doors[id]?.rows ?? []
+            doors.append(DialDoor(id: id, name: name, count: rows.isEmpty ? nil : "\(rows.count)", color: color,
+                                  lines: rows.isEmpty ? ["Nothing yet"]
+                                      : rows.prefix(3).map { NotesLandingPage.phrase($0.title) }))
         }
         if hidden > 0 || lists.hasPrivate {
             doors.append(DialDoor(id: "private", name: "Private", count: hidden > 0 ? "\(hidden)" : nil, color: slate,
@@ -255,12 +264,17 @@ extension NotesRoomContent.Facts {
         facts.doors = doors
         let top = Array(lists.things.prefix(2).map(\.name))
         facts.sentence = notes.isEmpty ? "Write the first thing down"
-            : NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
+            // Two short words that fit beside the switcher, never a sentence cut off.
+            : top.first.map { "Mostly \($0)" }
+            ?? NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
         facts.openDates = open.map(\.updatedAt)
-        facts.widget = open.prefix(4).map { note in
-            WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.short(note.title).uppercased(),
-                       middle: "Written \(NotesCopy.when(note.updatedAt, now: now))",
-                       small: "Tap to open it", strikeable: false)
+        facts.widget = open.prefix(4).enumerated().map { index, note in
+            WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title).uppercased(),
+                       // Short enough to stay whole at large text.
+                       middle: GalleyPages.capitalized(NotesCopy.when(note.updatedAt, now: now, spoken: true)),
+                       small: "Tap to open it",
+                       bigColor: WordWallView.color(WordWallLayout.colorIndex(index), scheme: scheme),
+                       strikeable: false)
         }
         facts.pages = pages
         return facts

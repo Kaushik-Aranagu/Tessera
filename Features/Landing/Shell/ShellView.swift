@@ -147,7 +147,7 @@ struct ShellView<Room: RoomContent>: View {
         }
     }
 
-    /// The opening: places in order, 80 ms apart, each rising 10 pt from 95% (sheet 283).
+    /// The opening: places in order, 30 ms apart, each rising 10 pt from 95% (sheet 283).
     private func open(_ screen: Screen) {
         appliedRoute = navigator.route
         layout = screen.layout

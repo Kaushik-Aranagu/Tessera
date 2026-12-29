@@ -73,6 +73,8 @@ extension LogPages {
         var item: Item
         var changed: Date
         var pinned: Bool
+        var mentions = false
+        var fromTess = false
     }
 
     @MainActor
@@ -89,6 +91,16 @@ extension LogPages {
         let pinned = entries.filter(\.pinned)
 
         var pages = Self()
+        let mentioning = entries.filter(\.mentions)
+        let fromTess = entries.filter(\.fromTess)
+        pages.doors["mentions"] = Door(
+            line: mentioning.isEmpty ? "Nothing here yet" : "\(count(mentioning.count, "note")) with a link",
+            rows: mentioning.map(\.row)
+        )
+        pages.doors["tess"] = Door(
+            line: fromTess.isEmpty ? "Nothing here yet" : "\(fromTess.count) Tess kept for you to sort",
+            rows: fromTess.map(\.row)
+        )
         pages.doors["all"] = Door(
             line: entries.isEmpty ? "Nothing here yet" : "\(count(entries.count, "note")), newest first",
             rows: entries.map(\.row)
@@ -117,17 +129,18 @@ extension LogPages {
         let body = store.value("body", of: note)?.stringValue ?? note.title
         let title = note.title.replacingOccurrences(of: "@", with: "")
         let when = when(note.updatedAt, now: now)
-        let rest = rest(of: body)
-        let sub = store.isKeptToSort(note) ? "To sort" : rest.isEmpty ? "A note" : rest
         let text = body.replacingOccurrences(of: "@", with: "")
         let words = text.split(whereSeparator: \.isWhitespace).count
+        // What the note is, not its first line cut off.
+        let sub = store.isKeptToSort(note) ? "To sort" : "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count
         return Entry(
             row: LevelRow(id: id, title: title, value: when, sub: sub),
             item: Item(kind: .note(note.id, text: text), title: title, line: "A note, \(when)",
                        facts: [ItemFact(number: "\(words)", label: words == 1 ? "Word" : "Words"),
                                ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")]),
-            changed: note.updatedAt, pinned: store.value("pinned", of: note) == .bool(true)
+            changed: note.updatedAt, pinned: store.value("pinned", of: note) == .bool(true),
+            mentions: body.contains("@"), fromTess: store.isKeptToSort(note)
         )
     }
 

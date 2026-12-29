@@ -279,6 +279,9 @@ enum PrivateWords {
     }
 
     static func fullState(in context: TesseraContext, store: ObjectStore, lastKg last: Double?) -> LabelState {
+        for answers in [PrivateAnswers.titles, .texts] {
+            answers.forget(weightsOtherThan: last)
+        }
         let classes = systemClasses(in: context)
         let records = context.all(ObjectRecord.self).filter { !$0.isClassObject }
         var direct: [UUID: String] = [:]

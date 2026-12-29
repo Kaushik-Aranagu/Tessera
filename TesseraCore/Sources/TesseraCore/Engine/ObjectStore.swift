@@ -87,7 +87,14 @@ public struct ObjectStore {
             .flatMap { $0.objects ?? [] }
             .filter { !$0.isDeleted && !$0.isClassObject && !classObjectIDs.contains($0.id) }
             // Ties (same instant) break by id: UUIDv7 ids sort by creation.
-            .sorted { ($0.createdAt, $0.sortIndex, $0.id.uuidString) < ($1.createdAt, $1.sortIndex, $1.id.uuidString) }
+            // Compared one at a time: a tuple would write both ids out as text for every pair.
+            .sorted { one, two in
+                if one.createdAt != two.createdAt {
+                    return one.createdAt < two.createdAt
+                }
+                return one.sortIndex != two.sortIndex ? one.sortIndex < two.sortIndex
+                    : one.id.uuidString < two.id.uuidString
+            }
     }
 
     public func object(id: UUID) -> ObjectRecord? {

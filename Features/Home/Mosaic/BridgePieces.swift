@@ -12,32 +12,36 @@ struct BridgeBoard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        MosaicSentence(pickedClauses: stage.momentClause.map { [$0] }, dayClauses: stage.dayClauses,
-                       onDoor: { clause, frame in
-                           stage.doorwayFrom(frame) {
-                               DaySentence.open(clause, model: model, openLink: { stage.present($0) })
-                           }
-                       },
-                       noticeList: stage.notices,
-                       onRoom: { app, frame in
-                           stage.doorwayFrom(frame) { stage.openRoomWord(app) }
-                       },
-                       onSky: { stage.playDusk() },
-                       facts: stage.facts,
-                       paused: !stage.active || stage.link != nil,
-                       onAnnouncement: { stage.announce($0) })
-            // Until the first refresh has read Core's loaders the sentence waits (no flicker between the fallback and
-            // the real lines).
-            .opacity(stage.dayClauses == nil ? 0 : 1)
-            .accessibilityHidden(stage.dayClauses == nil)
-            .mosaicShield()
-            .frame(width: BridgePlace.board.width, alignment: .topTrailing)
-            .frame(maxHeight: BridgePlace.board.height + 18, alignment: .top)
-            // Nothing draws past the board's place (Kaushik, Oct 26: every element keeps inside its boundary).
-            .clipped()
-            .offset(y: -8)
-            // The board's rows are fixed 30 pt flaps: its type stops at xLarge so rows never overlap at AX5.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        MosaicSentence(
+            pickedClauses: stage.momentClause
+                .map { [$0] }, // Never nil: the board's own fallback would read his words on the first frame.
+            dayClauses: stage.dayClauses ?? [],
+            onDoor: { clause, frame in
+                stage.doorwayFrom(frame) {
+                    DaySentence.open(clause, model: model, openLink: { stage.present($0) })
+                }
+            },
+            noticeList: stage.notices,
+            onRoom: { app, frame in
+                stage.doorwayFrom(frame) { stage.openRoomWord(app) }
+            },
+            onSky: { stage.playDusk() },
+            facts: stage.facts,
+            paused: !stage.active || stage.link != nil,
+            onAnnouncement: { stage.announce($0) }
+        )
+        // Until the first refresh has read Core's loaders the sentence waits (no flicker between the fallback and
+        // the real lines).
+        .opacity(stage.dayClauses == nil ? 0 : 1)
+        .accessibilityHidden(stage.dayClauses == nil)
+        .mosaicShield()
+        .frame(width: BridgePlace.board.width, alignment: .topTrailing)
+        .frame(maxHeight: BridgePlace.board.height + 18, alignment: .top)
+        // Nothing draws past the board's place (Kaushik, Oct 26: every element keeps inside its boundary).
+        .clipped()
+        .offset(y: -8)
+        // The board's rows are fixed 30 pt flaps: its type stops at xLarge so rows never overlap at AX5.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
 
@@ -217,7 +221,13 @@ struct BridgeLife: ViewModifier {
                     }
                 }
             )
-            .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) { stage.refreshPick() }
+            .task(id: Int(AppClock.now.timeIntervalSince1970 / 60) &+ model.revision) {
+                // Last time's words go up first. The read waits until the private words are judged, off this thread.
+                _ = stage.showLastThing()
+                await PrivateWarmUp.wait(for: model.store)
+                guard !Task.isCancelled else { return }
+                stage.refreshPick()
+            }
             .task {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(250))

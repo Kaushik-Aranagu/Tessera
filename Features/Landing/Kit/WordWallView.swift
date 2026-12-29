@@ -25,7 +25,7 @@ struct WordWallView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let bricks = WordWallLayout.pack(words: arranged, size: proxy.size, advance: WordWallMeasure.advance)
+            let bricks = WordWallMemo.pack(arranged, size: proxy.size)
             ZStack(alignment: .topLeading) {
                 ForEach(bricks) { brick in
                     Button { open(brick.wordID) } label: {
@@ -48,6 +48,7 @@ struct WordWallView: View {
                         weight: 0
                     )))
                     .accessibilityHint("Opens it")
+                    .accessibilityHidden(brick.isHidden)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -69,7 +70,12 @@ struct WordWallView: View {
     }
 
     private func color(_ index: Int) -> Color {
-        Color(hex: (scheme == .dark ? Self.dark : Self.light)[index % WordWallLayout.colorCount])
+        Self.color(index, scheme: scheme)
+    }
+
+    /// The color of a brick's slot, for a room that names one of its words elsewhere.
+    static func color(_ index: Int, scheme: ColorScheme) -> Color {
+        Color(hex: (scheme == .dark ? dark : light)[index % WordWallLayout.colorCount])
     }
 
     /// One flip every 5 s (0.8 s long); a swap and re-pack every 40 s. Nothing runs under Reduce Motion.
@@ -91,6 +97,31 @@ struct WordWallView: View {
             try? await Task.sleep(for: .seconds(0.8))
             flipping = nil
         }
+    }
+}
+
+/// The last few walls packed, so a flip or a redraw never packs again.
+@MainActor
+enum WordWallMemo {
+    private struct Key: Hashable {
+        let words: [WallWord]
+        let width: CGFloat
+        let height: CGFloat
+    }
+
+    private static var kept: [Key: [WallBrick]] = [:]
+
+    static func pack(_ words: [WallWord], size: CGSize) -> [WallBrick] {
+        let key = Key(words: words, width: size.width, height: size.height)
+        if let hit = kept[key] {
+            return hit
+        }
+        let bricks = WordWallLayout.pack(words: words, size: size, advance: WordWallMeasure.advance)
+        if kept.count > 12 {
+            kept.removeAll()
+        }
+        kept[key] = bricks
+        return bricks
     }
 }
 

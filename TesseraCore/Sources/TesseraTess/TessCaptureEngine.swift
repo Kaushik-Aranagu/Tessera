@@ -46,6 +46,10 @@ public final class TessCaptureEngine: TessCapturing {
                 return answer(ask, choice, context: context)
             }
         }
+        // A new weight changes which numbers are his weight: those are judged off the main thread before it is written.
+        if let kilograms = BodyWeight.kilograms(in: phrase), kilograms != BodyWeight.lastKg(in: engine.store) {
+            await engine.store.warmPrivateWords(weighing: kilograms)
+        }
         let result = await router.run(TessRequest(text: phrase, context: context, use: .capture))
         switch result.asking {
         case let .setCount(ask)?:

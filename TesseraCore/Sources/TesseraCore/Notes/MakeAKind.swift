@@ -144,25 +144,12 @@ public struct MakeKind: EngineAction {
         let thing = try transaction.classDef(.thing)
         let classDef = transaction.createClass(name: name, parent: thing, symbolName: thing.symbolName,
                                                colorRole: thing.colorRole)
-        var taken = Set(ClassResolver.effectiveFields(of: classDef).map(\.key))
-        for (index, field) in names.enumerated() {
-            var key = KindRules.key(for: field)
-            var suffix = 2
-            while taken.contains(key) {
-                key = KindRules.key(for: field) + String(suffix)
-                suffix += 1
-            }
-            taken.insert(key)
-            let def = FieldDef(name: field, key: key, kind: .text, sortIndex: index)
-            def.owner = classDef
-            store.context.insert(def)
+        for field in names {
+            try transaction.createField(field, kind: .text, on: classDef)
         }
         // Additive, outside the 6-field limit: where an object kept from a note points back to it.
-        let source = FieldDef(name: "Source note", key: KindRules.sourceNoteKey, kind: .ref, sortIndex: names.count)
-        source.targetClassID = try transaction.classDef(.note).id
-        source.owner = classDef
-        store.context.insert(source)
-        store.invalidateCaches()
+        try transaction.createField("Source note", kind: .ref, on: classDef, key: KindRules.sourceNoteKey,
+                                    target: transaction.classDef(.note))
         return classDef
     }
 

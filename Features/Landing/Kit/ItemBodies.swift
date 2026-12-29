@@ -263,6 +263,8 @@ struct ItemBodyView: View {
         case let .steps(data): StepsBodyView(data: data, accent: accent)
         case let .checks(data): ChecksBodyView(data: data, open: open)
         case let .text(data): TextBodyView(data: data)
+        case let .week(data): WeekBodyView(data: data, accent: accent)
+        case let .ledger(data): LedgerBodyView(data: data, open: open)
         }
     }
 }
