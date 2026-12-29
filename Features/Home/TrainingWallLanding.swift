@@ -83,12 +83,12 @@ struct TrainingWallLanding: View {
                         switcherIndex: $switcherIndex, switcherVerticalIndex: $switcherVerticalIndex,
                         needs: facts.deck.needs.indices.contains(switcherIndex) ? facts.deck.needs[switcherIndex] : [],
                         keystone: {
-                            LandingKeystone(label: DeckRoomContent.boardLabel) {
+                            LandingKeystone(label: "The board") {
                                 TrainingBlackboard(board: facts.deck.board, openToday: { goTo(.page) },
                                                    openLift: { goTo(.route(.classDef($0))) })
                             }
                         },
-                        caption: DeckRoomContent.caption,
+                        caption: ["Tap a number to open the lift. Swipe left to wipe"],
                         widget: facts.deck.widget, widgetIndex: $widgetIndex,
                         openWidget: { actions.item($0.id) },
                         glyph: { item in

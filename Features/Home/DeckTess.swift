@@ -4,13 +4,13 @@ import TesseraCore
 /// What Tess can't read off the Deck's rows by themselves (docs/ai/harness/tess-screen.md).
 @MainActor
 enum DeckTess {
-    static func hook(model: AppModel, board: TrainingBoard, now: Date = AppClock.now,
+    static func hook(model: AppModel, bar: DeckBarFacts, now: Date = AppClock.now,
                      calendar: Calendar = .current) -> TessRoomHook
     {
         TessRoomHook(
             shown: { id, _ in shown(id, model: model, now: now, calendar: calendar) },
-            keystone: board.bests.map { best in
-                TessShown(id: TrainingWallTarget.exercise(best.id).id, name: best.lift, kind: "lift")
+            keystone: bar.lifts.map { lift in
+                TessShown(id: TrainingWallTarget.exercise(lift.exercise).id, name: lift.name, kind: "lift")
             }
         )
     }

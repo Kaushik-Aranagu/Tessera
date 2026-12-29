@@ -77,15 +77,15 @@ struct ShellTessTests {
         model.isWorkoutPresented = false
     }
 
-    @Test func aLiftOnTheBoardIsALiftAndOpensByItsTargetID() {
+    @Test func aLiftOnTheBarIsALiftAndOpensByItsTargetID() {
         let id = UUID()
-        let board = TrainingBoard(headline: "Push today", detail: "", week: [],
-                                  bests: [BoardBest(id: id, lift: "Bench", number: "80 kg")])
+        let bar = DeckBarFacts(lifts: [DeckBarLift(id: UUID(), exercise: id, name: "Bench", kind: .bar, planned: 80,
+                                                   sets: 3, reps: 5, unit: .kilograms)])
         let model = model()
         // Wednesday, Dec 30, 2026, at noon: Monday is past and nothing was done on it, so its row names nothing.
         let calendar = Calendar.current
         let wednesday = calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 12)) ?? .now
-        let hook = DeckTess.hook(model: model, board: board, now: wednesday)
+        let hook = DeckTess.hook(model: model, bar: bar, now: wednesday)
         #expect(hook.keystone == [TessShown(id: "x:\(id.uuidString)", name: "Bench", kind: "lift")])
         #expect(hook.shown("x:\(id.uuidString)#t0", .page)?.kind == "lift")
         #expect(hook.shown("best:\(id.uuidString)", .page)?.kind == "lift")
@@ -93,7 +93,7 @@ struct ShellTessTests {
         // On the Monday itself the same row is today's planned workout.
         let monday = calendar.date(byAdding: .day, value: -2, to: wednesday) ?? .now
         let planned = DeckPages.weekDays(model: model, now: monday, calendar: calendar).first?.planned
-        #expect(DeckTess.hook(model: model, board: board, now: monday).shown("week#0", .page)
+        #expect(DeckTess.hook(model: model, bar: bar, now: monday).shown("week#0", .page)
             == planned.map { TessShown(id: "week#0", object: $0.id) })
     }
 

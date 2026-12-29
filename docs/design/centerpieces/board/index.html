@@ -1,0 +1,55 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tessera centerpieces</title>
+<meta name="claude:search" content="A design review of the main living piece at the top of each room in a personal iPhone app, with a working phone beside the verdicts. The reader touches eight interactive centerpieces, a barbell, a meadow, a word wall, paper tickets, a sky, a money line, woven cloth and a pixel evening, and compares each with the current one in light or dark.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=IBM+Plex+Sans+Condensed:wght@400;700&family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F5F0,#0B0A09);--ink:light-dark(#1D1B19,#EDE8DF);--ink2:light-dark(#5F5A53,#ABA59C);--line:light-dark(#DDD8CE,#2C2926);--ac:#0B62AE}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}button:focus-visible,a:focus-visible{outline:2px solid var(--ac);outline-offset:4px}
+.wrap{max-width:1120px;margin:auto;padding:0 20px}h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:34px 0 10px;font-weight:700;text-wrap:balance}h2{font-size:30px;line-height:1.1;margin:0 0 14px;letter-spacing:-.015em}p{margin:0 0 14px;max-width:64ch}.intro{color:var(--ink2)}
+#rooms{display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:30;padding:6px 20px;margin:12px -20px 14px}
+#rooms button{flex:none;min-height:44px;font-size:19px;font-weight:500;color:var(--ink2)}#rooms [aria-pressed=true]{font-weight:800;color:var(--ac)}
+.main{display:grid;grid-template-columns:402px minmax(0,1fr);gap:56px;align-items:start}
+#slot{position:relative;width:100%;max-width:402px}
+#phone{width:402px;height:874px;border-radius:54px;overflow:hidden;position:relative;transform-origin:0 0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;outline:1px solid var(--line)}
+#phone *{position:absolute;margin:0;white-space:nowrap}#phone small{position:static}#phone{background:var(--pbg);color:var(--pi);--on:.42s cubic-bezier(.2,.8,.2,1)}
+#sky{inset:0;opacity:0;transition:opacity .45s}#key{left:0;top:176px;width:402px;height:232px;touch-action:none}
+#time{left:32px;top:18px;font:600 15px Figtree}#ttl{left:24px;top:50px;font:700 40px/48px Figtree;color:var(--rc);letter-spacing:-.01em}#ttl span,#sw span{position:relative;display:inline-block}
+#nav{right:24px;top:48px;height:44px;font:500 15px/44px Figtree;color:var(--pi2)}#sw{left:24px;top:104px;font:300 38px/56px Figtree}#need{left:206px;right:24px;top:118px;height:54px;font:400 15px/25px Figtree;color:var(--pi2)}#need b{left:0;top:0;font-weight:600;color:var(--pi)}#need i{left:0;top:25px;font-style:normal}
+#brd{pointer-events:none;right:24px;top:84px;width:300px;height:100px;text-align:right;font:500 23px/33px Figtree}#brd div{right:0}#brd b{position:static!important;font-weight:700}
+#cap{left:24px;top:390px;height:22px;font:400 15px/22px Figtree;color:var(--pi2);z-index:3}
+#low{left:0;top:412px;width:402px;height:360px;touch-action:none}#land,#page{inset:0}
+.wk{left:24px;top:18px;font:600 13px/16px Figtree;letter-spacing:.11em}.wb{left:24px;top:36px;height:66px;font:700 40px/66px Figtree;letter-spacing:-.01em}.wb.o{font:300 58px/66px Outfit}.wb small{position:static!important;font-size:.5em;}#phone .wb small{margin-left:.16em}.wm{left:24px;top:112px;font:500 20px/28px Figtree}.ws{left:24px;top:144px;font:400 15px/22px Figtree;color:var(--pi2)}
+#sum{left:24px;top:240px;width:190px;height:110px;font:400 16px/26px Figtree}#sum em{font:500 13px/16px Figtree;color:var(--pi2);left:0;top:0}#sum div{left:0;width:190px;height:26px}#sum div b{position:absolute;right:0;font:300 18px/26px Outfit}
+#dial{left:206px;top:228px;width:172px;height:120px;overflow:visible;touch-action:none}#dial button{right:0;top:40px;height:40px;font:700 27px/40px Figtree;transform-origin:100% 50%;text-align:right;color:var(--pi)}
+#page{pointer-events:none}.row{left:24px;width:354px;height:44px}.row .n{left:0;top:0;transform-origin:0 60%}.row .s{left:0;font:400 14px/18px Figtree;color:var(--pi2)}.row .v{right:0;font:300 22px/30px Outfit}.row .v small{position:static!important;font:400 12px Figtree;color:var(--pi2)}
+#foot{left:24px;top:784px;width:210px;height:64px;color:var(--rc);font:600 25px/32px Figtree}#foot b{left:0;top:4px;font-weight:600}#foot i{left:0;top:36px;font:500 13px/18px Figtree;color:var(--pi2)}
+#rec{left:24px;top:758px;height:24px;font:500 14px/24px Figtree;opacity:0;pointer-events:none;transition:opacity .2s}#rec.on{opacity:1;pointer-events:auto}#rec button{position:static!important;color:var(--rc);font-weight:700;padding:0 14px 0 9px;height:24px}#tess{right:4px;top:774px;width:96px;height:96px}
+#subs{left:206px;top:106px;width:180px;height:84px}#subs button{position:absolute;left:0;height:26px;font:500 16px/26px Figtree;color:var(--pi2)}#subs [aria-pressed=true]{font-weight:800;color:var(--rc)}#homebar{left:134px;bottom:8px;width:134px;height:5px;border-radius:3px;background:var(--pi)}
+#phone.sky #foot i,#phone.sky #need,#phone.sky #cap,#phone.sky .ws,#phone.sky #nav{color:rgba(255,255,255,.88)}
+#fing{width:44px;height:44px;margin:-22px 0 0 -22px!important;border-radius:50%;border:2px solid var(--pi);opacity:0;pointer-events:none;z-index:50;transition:opacity .2s}.fly{z-index:40;font:700 27px/40px Figtree;transform-origin:0 0}
+.tools{display:flex;gap:8px 24px;flex-wrap:wrap;margin:12px 0 0}.tools button{min-height:44px;font-weight:600;color:var(--ac)}
+#v .big{font-size:clamp(40px,6vw,62px);line-height:1;font-weight:800;letter-spacing:-.03em;color:var(--ac);margin:4px 0 12px}#v h2{font-size:25px}#v .now{display:block;width:100%;max-width:402px;height:auto;margin:6px 0 6px}#v figure{margin:20px 0}figcaption{color:var(--ink2);font-size:15px;max-width:58ch}
+dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 16px;margin:18px 0}dt{color:var(--ink2)}dd{margin:0}
+section{padding:64px 0 0}.moves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 48px}.moves h3,.rules h3{font-size:20px;margin:0 0 6px}.moves p{margin:0}.moves button{color:var(--ac);font-weight:700;min-height:44px}
+.sumr{display:grid;grid-template-columns:110px 110px minmax(0,1fr);gap:4px 20px;border-top:1px solid var(--line);padding:12px 0;width:100%}.sumr b{font-weight:700}
+footer{padding:50px 0 60px;color:var(--ink2);font-size:15px}a{color:inherit}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);gap:26px}#slot{margin:auto}.moves{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.sumr{grid-template-columns:90px minmax(0,1fr)}.sumr span:last-child{grid-column:1/-1}dl{grid-template-columns:minmax(0,1fr);gap:2px}dd{margin-bottom:10px}}
+</style></head><body><div class="wrap">
+<h1>Every centerpiece should answer your thumb</h1>
+<p class="intro">Pick a room, then touch the phone. Three pieces I would replace, four I would improve, and one is new. Everything here is made-up sample content.</p>
+<nav id="rooms" aria-label="Rooms"></nav>
+<div class="main"><div><div id="slot"><div id="phone"><div id="sky"></div><canvas id="key" role="img"></canvas><div id="time">5:10</div><div id="ttl"></div><button id="nav"></button><div id="sw"></div><div id="need"></div><div id="subs"></div><div id="brd"></div><div id="cap"></div>
+<div id="low"><div id="land"><div id="wid"></div><div id="sum"></div><div id="dial"></div></div><div id="page"></div></div><button id="foot"></button><div id="rec"></div><canvas id="tess" width="192" height="192" aria-label="Tess"></canvas><div id="homebar"></div><div id="fing"></div></div></div>
+<div class="tools"><button id="show">Show me the touch</button><button id="look">See it in black</button></div></div>
+<div id="v" aria-live="polite"></div></div>
+
+<section id="life"><h2>The same life everywhere else</h2><p class="intro">These work on the phone above, in every room.</p><div class="moves" id="moves"></div></section>
+<section><h2>What I would do, room by room</h2><div id="all"></div></section>
+<section class="rules"><h2>Why these should stay smooth on the phone</h2>
+<p>Each piece is one drawing with no blur, no live shadows and no video. The meadow's 520 blades go down in four fills. The Bridge is a 101 by 58 picture enlarged. When nothing is touched, the piece drops to half speed, and with Reduce Motion it holds still.</p>
+<p>In a desktop browser, the drawing code for each piece typically took under 3 ms, out of the 16.7 ms a smooth frame allows, even with the processor slowed to a quarter speed. The worst frames, on Bridge, took about 13 ms.</p>
+<p>This page runs in a browser, so it shows the feel, not iPhone speed. The builders should time each one on your phone before it ships.</p></section>
+<section><h2>What I looked at</h2><p>Apple's 2026 design winners point the same way: the picture itself is the control. <a href="https://www.apple.com/newsroom/2026/06/apple-reveals-winners-of-the-2026-apple-design-awards/">Tide Guide won for visuals</a> with hour by hour forecasts and custom animated charts. In <a href="https://developer.apple.com/videos/play/meet-with-apple/257">Apple's session on it</a>, a highlight appears only once your finger slides along the wave. <a href="https://developer.apple.com/design/awards/">Metaballs</a>, a finalist, is built on shapes you push, poke and pull apart.</p></section>
+<footer>Design proposal, December 29. Nothing in the app has changed. The pictures of today’s pieces come from the design board, except Watch and Purse, which come from the built app.</footer></div>
+<script src="keys.js"></script><script src="phone.js"></script></body></html>

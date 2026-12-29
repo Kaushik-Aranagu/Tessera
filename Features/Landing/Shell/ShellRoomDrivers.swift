@@ -24,6 +24,8 @@ final class DeckRoomDriver: ShellRoomDriver {
     var libraryOpen = false
     var statsOpen = false
     var logOpen = false
+    /// Tonight's bar (sheet 407). It lives here, so loading the room again never restarts it.
+    @ObservationIgnored let bar = DeckBar()
     @ObservationIgnored private var facts: DeckRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
@@ -49,10 +51,14 @@ final class DeckRoomDriver: ShellRoomDriver {
     }
 
     /// The rows of the Deck that don't name a thing by an object's id: today's workout, a day of the week, a lift (a
-    /// class, not an object), and the blackboard's bests.
+    /// class, not an object), and the lifts on the bar.
     var tessHook: TessRoomHook {
         guard let model, let facts else { return TessRoomHook() }
-        return DeckTess.hook(model: model, board: facts.deck.board)
+        return DeckTess.hook(model: model, bar: facts.bar)
+    }
+
+    var keystoneLine: String? {
+        bar.line
     }
 
     /// Her line about today, on the landing and on Today; every other page keeps her question.
@@ -62,10 +68,14 @@ final class DeckRoomDriver: ShellRoomDriver {
 
     func scene(_ key: String) -> AnyView? {
         guard key == DeckRoomContent.boardKey, let facts, let actions else { return nil }
-        return AnyView(DeckRouting.board(facts, navigator: { [weak self] in self?.navigator }, actions: actions))
+        return AnyView(DeckRouting.bar(facts, bar: bar, navigator: { [weak self] in self?.navigator },
+                                       actions: actions))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
+        // A weight he has just picked is saved first: Start opens at it, and a page shows it.
+        bar.flush()
+        bar.quiet()
         switch intent {
         case .done, .notNow:
             break
@@ -87,7 +97,7 @@ final class DeckRoomDriver: ShellRoomDriver {
 
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
-        return AnyView(ChalkDustHandOver())
+        return AnyView(EmptyView())
     }
 
     func presenter() -> AnyView {
