@@ -40,7 +40,6 @@ struct TrainingBlackboard: View {
             ZStack(alignment: .topLeading) {
                 // Noise only (contract: no blur but the dial's): fine cells and a dithered edge read as dust.
                 BlackboardSlate(dark: dark)
-                    .drawingGroup()
                 if !reduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled {
                     BlackboardDust(chalk: chalk)
                         .allowsHitTesting(false)
@@ -274,81 +273,7 @@ struct TrainingBlackboard: View {
     }
 }
 
-// MARK: - The slate
-
-/// The precomputed slate: uneven darkness from three octaves of value noise, fine grain, a soft light from the
-/// top-left, seven faint ghosts of wiped chalk, and an edge that dissolves into the page as chalk dust.
-struct BlackboardSlate: View {
-    let dark: Bool
-
-    var body: some View {
-        Canvas { context, size in
-            let base = dark ? (r: 0.17, g: 0.19, b: 0.19) : (r: 0.17, g: 0.21, b: 0.20)
-            let cell: CGFloat = 1.5
-            let columns = Int(ceil(size.width / cell))
-            let rows = Int(ceil(size.height / cell))
-            let feather = TrainingBlackboard.feather
-            for row in 0 ..< rows {
-                for column in 0 ..< columns {
-                    let x = CGFloat(column) * cell
-                    let y = CGFloat(row) * cell
-                    let shade = BoardNoise.fractal(x / 60, y / 60, seed: 3)
-                    // The dust edge: distance to the nearest edge, roughened by its own noise, eased over the feather.
-                    // The sides dissolve over the full 44 pt; top and bottom over 24 pt, so the writing keeps solid
-                    // slate.
-                    let edge = min(
-                        min(x, size.width - x),
-                        min(y, size.height - y) * feather / TrainingBlackboard.featherY
-                    )
-                    let ragged = edge + (BoardNoise.fractal(x / 14, y / 14, seed: 11) - 0.5) * feather * 0.9
-                    let reach = max(0, min(1, ragged / feather))
-                    let eased = reach * reach * (3 - 2 * reach)
-                    // Dither the feather: inside it each cell keeps or drops by fine noise, so the edge breaks
-                    // into grains of dust instead of a soft gradient or visible cells.
-                    let hashed = (column &* 73_856_093) ^ (row &* 19_349_663) ^ 0x5BD1_E995
-                    let grain = CGFloat(abs(hashed) % 1000) / 1000
-                    let alpha = eased >= 0.98 ? 1 : (grain < eased ? min(1, eased * 1.3) : eased * 0.25)
-                    guard alpha > 0.01 else { continue }
-                    let light = 0.05 * (1 - (x / size.width + y / size.height) / 2)
-                    let tone = (shade - 0.5) * 0.06 + light
-                    let color = Color(red: base.r + tone, green: base.g + tone, blue: base.b + tone)
-                    context.fill(Path(CGRect(x: x, y: y, width: cell + 0.5, height: cell + 0.5)),
-                                 with: .color(color.opacity(alpha)))
-                }
-            }
-            // Ghosts of wiped chalk: wide soft smears.
-            var rng = ChalkRandom(seed: 91)
-            for _ in 0 ..< 7 {
-                let width = 70 + rng.next() * 120
-                let height = 14 + rng.next() * 26
-                let rect = CGRect(x: rng.next() * (size.width - width), y: 30 + rng.next() * (size.height - 60),
-                                  width: width, height: height)
-                let shading = GraphicsContext.Shading.radialGradient(
-                    Gradient(colors: [Color.white.opacity(0.05), Color.white.opacity(0)]),
-                    center: CGPoint(x: rect.midX, y: rect.midY), startRadius: 0, endRadius: width / 2
-                )
-                context.fill(Path(ellipseIn: rect), with: shading)
-            }
-            // Loose dust grains along the edge, some settled on the page.
-            for _ in 0 ..< 160 {
-                let alongTop = rng.next() < 0.5
-                let x = rng.next() * size.width
-                let depth = rng.next() * feather * 0.8
-                let y = alongTop ? depth : size.height - depth
-                let side = 0.6 + rng.next() * 1.1
-                context.fill(Path(ellipseIn: CGRect(x: x, y: y, width: side, height: side)),
-                             with: .color(Color(hex: 0xF1EEE6).opacity(0.12 + rng.next() * 0.2)))
-            }
-            // Fine grain over the solid slate.
-            for _ in 0 ..< 700 {
-                let point = CGPoint(x: rng.next() * size.width, y: feather * 0.5 + rng.next() * (size.height - feather))
-                context.fill(Path(CGRect(origin: point, size: CGSize(width: 0.8, height: 0.8))),
-                             with: .color(Color.white.opacity(0.04)))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
+// MARK: - The dust
 
 /// A few grains of dust drifting slowly down the board's lower edge (off under Reduce Motion and Low Power).
 private struct BlackboardDust: View {

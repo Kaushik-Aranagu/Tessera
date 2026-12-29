@@ -205,6 +205,11 @@ struct RootShellHost: View {
                     cache.invalidate(navigator.route.room)
                 }
             }
+            .task(id: scheme) {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                await SlateStore.shared.warm(dark: scheme == .dark)
+            }
             // Rooms that read the clock (Lookout's sky) refresh each minute.
             .task {
                 while !Task.isCancelled {
