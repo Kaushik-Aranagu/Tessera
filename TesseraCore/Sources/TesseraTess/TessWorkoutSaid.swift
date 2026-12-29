@@ -35,6 +35,7 @@ public struct TessWorkoutSaid: Equatable, Sendable {
     }
 
     /// His answer to "Finish now?"; nil when it is neither yes nor no, and then nothing finishes.
+    @MainActor
     public static func isYes(_ phrase: String) -> Bool? {
         switch plain(phrase) {
         case "yes", "yeah", "yep", "yes please", "yes finish", "yes finish now", "finish", "finish now": true
@@ -43,6 +44,7 @@ public struct TessWorkoutSaid: Equatable, Sendable {
         }
     }
 
+    @MainActor
     static func plain(_ phrase: String) -> String {
         // "Next one eighty five" is 85, not 185: its "one" is not a number.
         let words = phrase.replacingOccurrences(of: "’", with: "'").replacing(
