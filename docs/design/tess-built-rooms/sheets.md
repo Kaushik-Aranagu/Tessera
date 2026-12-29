@@ -587,3 +587,47 @@ He has finished and she hasn't answered. This is between the pause (396) and the
 ## Sheets 401 to 406
 
 The Deck's missing pages (a routine, a day, a new lift, the full list, Add, the first routine) are in `docs/design/levels/deck-checklist.md`.
+
+## Sheet 407: a room speaks for itself
+
+He can talk to the Deck and the Deck answers as the Deck (`docs/ai/harness/direct-talk.md`). Only the Deck for now, but every part of this works for any room: it uses the room's title word, the room's color and the masthead place, and nothing of the keystone.
+
+**The idea: a room's voice is the weight of its own name.** Every room page already has its name in big letters. That word is who is speaking. No badge, no face and no label is added.
+
+| What is happening | The word "Deck" | Around it |
+|---|---|---|
+| At rest | weight 700 | the page as usual |
+| Listening to him | each letter swells and thins between 420 and 850 with his voice, D first | his words come up under it, light, in ink |
+| Thinking | one slow pass of weight from D to k every 1.7 s, 430 to 850 | his words shrink into one 15 pt line in ink 2 |
+| About to speak | all letters go heavy (720 or more) | nothing else yet. This is the "who" and it comes before any words |
+| Speaking | a beat up to 900 on each word | its words arrive under it |
+| Can't answer | thin, 300 | one line saying why |
+
+- **Two voices, two looks.** The Deck's words are upright Figtree 500 in the room's color. Tess's stay Newsreader italic in ink. His are Figtree 400 in ink 2. So a line is known by its look even with no name beside it
+- **Where the Deck speaks in its own room**: the masthead place (24,106, 354 by 78), on the landing and on every door and item page. What was there (the switcher, or the door's title) steps up and out in 180 ms and comes back when the words go. The keystone and everything under it stays live. His question is the top line, 15/20. The Deck's words are 21/26. Two lines fit under his; when a third begins, his line rolls out of the top, and after that the oldest line goes each time. Aim for answers under 100 characters. A longer one is whole in Tess's layer
+- The words stay 9 seconds after the last one, or until he touches them
+- **"Talk to the Deck"** alone: the Deck says one line ("I'm here. Push A tonight, or something else?") and its name goes back to listening. No screen opens. In its own room he needs no name: holding Tess makes the room's word listen instead of opening her layer. Her eyes rest on the word while it listens and speaks
+- **Away from its room** the Deck speaks in Tess's layer. The word "Deck" lifts out of the Home dial, stays sharp while Home blurs, and stands at the head of its answer at 30 pt; the words are 22/29 under it. If the dial is not showing "Deck", the word rises 70 pt into place instead
+- **The five minutes after**: when the layer closes, the word "Deck" goes to rest beside Tess, 17 pt, in its color. While it is there, the next thing he says goes to the Deck. After 5 minutes, or when he touches it, or says "Back to Tess", it goes home to the dial and Tess answers. Touch area 44 pt
+- **It passes one to Tess, inside the same answer.** The Deck's words go to ink 2. A copy of his question leaves its line, shrinks as it flies and lands on Tess in 520 ms. Her eyes follow it, she blinks, looks at him, and her italic line starts. His own line stays where it was, so the order never changes. In the room her line is beside her as always; in the layer it is under the Deck's
+- **Slow**: after 500 ms the action word is "Stop", "the Deck is reading it"; after 4 s, "still reading"; it gives up at 12 s (sheet 398's times). Stop keeps his words
+- **Claude can't be reached**: "I can't reach Claude right now, so I can't answer. The board still works". Action word "Again", "with the same words". "The board" is the Deck's own; each room names what still works in it. **No key**: "I need Claude for that, and there's no key yet", with "Add the key in Settings"
+- **A change the Deck makes** is the usual pending change. The changed value is in the Deck's color until it dries, and the one Undo line says "Deck", then what changed. Every place that shows the same fact changes with it (minutes, lifts, the keystone)
+- **Reading it back**: in the layer, 17 pt. The name "Deck", 17/700, stands over its words each time the speaker becomes the Deck. A handed answer reads his line, the Deck's, then Tess's. Tess needs no name
+- **VoiceOver** says "The Deck" once before its words, and "Tess" when it passes to her. The word beside Tess reads "The Deck is still listening. Back to Tess"
+- **Large text**: the Deck's words cap at xxLarge in the masthead place, and his line goes first when there's no room
+
+**Motion note**
+
+- The letters: each keeps the box it has at weight 700 (width in em), so weight changes and nothing beside it moves. Weight follows its target at 0.24 a frame at 60 Hz (about 60 ms to get halfway). While listening, the target is 420 + 430 x his voice level x a wave that reaches each letter 160 ms after the one before
+- Speaking starts when `TessRunEvent.speaking` arrives. The letters go heavy at once and the words don't wait for them
+- Words: 240 ms each, rising 3 pt. Streamed words appear as they come, never faster than one every 62 ms
+- His words into the small line: 300 ms, `cubic-bezier(.2,.8,.2,1)`. A line stepping up: 240 ms, same curve
+- "Deck" out of the dial: 460 ms, `(.25,.9,.3,1)`. Down beside Tess: 520 ms, same curve. Home to the dial: 420 ms, `(.5,0,.3,1)`
+- The pass: 520 ms, across on `(.6,0,.75,.6)`, down on `(.3,.1,.35,1)`, so it bends. Scale 1 to 0.6 to 0.18
+- The letters stop drawing when they reach a resting weight, so a quiet room costs nothing
+- **Reduce Motion**: no wave, no flight, no stepping aside. The word takes one still weight for each state (listening 800, thinking 500, speaking 800, can't answer 300), and the small line says "Listening". Words are there at once. On a pass, her eyes go to him and her line is simply there
+
+- Core: nothing new beyond `direct-talk.md`. Ask for rooms' answers under 100 characters when he is in the room. A room supplies one short phrase for what still works without Claude
+- Builder: `RoomVoice(word:state:level:)` is one view used by the room title, the layer and the word beside Tess. `MastheadWords` holds his line and the room's, in the masthead place of `ShellContract`. The layer keeps its left edge and 17/23 pt sizes as built; the Deck's lines are a second style, not a second layout
+- Board: "Talking to the Deck (407)", 11 scenes. Probe: `docs/design/boards/r66/pdk.js` (who before words, letters listen and the word keeps its width, his line stays through the pass, change and Undo, Stop and still reading, thin when it can't answer and Again answers, back to Tess by touch and by voice, read-back fits; paper, black, Reduce Motion)

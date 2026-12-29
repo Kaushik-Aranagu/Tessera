@@ -3968,5 +3968,119 @@ document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>window.__th(b.da
 function thLogAdd(){const el=current,wh=el&&el.querySelector('.wall');if(!wh||!wh._wall)return;const W=wh._wall;
  const w={t:'Plant care',id:'n_new'};W.add(w);
  thUndo(el,false,'Plant care, new note',()=>W.drop(w),null)}
+
+/* ================= 407: a room speaks for itself. The Deck first, any room later (docs/design/tess-built-rooms/sheets.md).
+   The room's own title word is its voice: the weight of its letters is what moves. Its words hang under that word, upright
+   and in its color, in the masthead place (24,106 354x76), which every room and every door page has, so nothing here
+   depends on the keystone. Away from the room it speaks in Tess's layer, under the same word. */
+{const st=h('style');st.textContent=`
+.dk{position:absolute;left:24px;top:106px;width:354px;height:78px;z-index:7;font-family:var(--sans);overflow:hidden}
+.dkq{position:absolute;left:0;top:0;height:20px;font:400 15px/20px var(--sans);color:var(--ink2);white-space:nowrap;transform-origin:0 0}
+.dkv{position:absolute;left:0;top:0;width:354px;transition:transform .24s cubic-bezier(.2,.8,.2,1)}
+.dkv p{margin:22px 0 0;font:500 21px/26px var(--sans);letter-spacing:-.005em;color:var(--room);transition:color .4s}
+.dkv p.his{font-weight:300;color:var(--ink)}.dk .said{color:var(--ink2)!important}
+.dkc{display:inline-block;text-align:center;white-space:pre}
+.dk-out{visibility:hidden}
+.dkl{position:absolute;inset:0;z-index:30;overflow:hidden}.dkl .bk{position:absolute;inset:0;background:color-mix(in srgb,var(--p-bg) 52%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.15);backdrop-filter:blur(18px) saturate(1.15)}
+.dkl .col{position:absolute;left:28px;width:346px;top:76px;bottom:206px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}
+.dkl .col>*{margin:0;flex:none}
+.dkl .tm{font:300 13px/18px var(--num);color:var(--ink2);margin-top:22px}
+.dkl .hs{font:400 17px/24px var(--sans);color:var(--ink2);margin-top:14px}
+.dkl .nm{font:700 17px/22px var(--sans);color:var(--room);margin-top:10px;align-self:flex-start}
+.dkl .dw{font:500 17px/24px var(--sans);color:var(--room);margin-top:1px}
+.dkl .tws{font:italic 400 18px/25px var(--serif);color:var(--ink);margin-top:10px}
+.dkl .new.nm{font-size:30px;line-height:36px;letter-spacing:-.02em;margin-top:14px}.dkl .new.dw{font-size:22px;line-height:29px;transition:color .4s}.dkl .new.tws{font-size:23px;line-height:31px}
+.dkl .said{color:var(--ink2)!important}
+.dkl .rp{font:600 17px/24px var(--sans);color:var(--room);background:none;border:0;padding:10px 0;align-self:flex-start;cursor:pointer;margin-top:4px}
+.dkf{position:absolute;z-index:45;pointer-events:none;white-space:nowrap;font:400 15px/20px var(--sans);color:var(--ink2);left:0;top:0;transform-origin:0 0}
+.dkr{position:absolute;right:94px;bottom:36px;z-index:41;font:700 17px/24px var(--sans);background:none;border:0;padding:10px 0;cursor:pointer}
+#tess{transition:transform .5s cubic-bezier(.2,.8,.2,1)}@media (prefers-reduced-motion:reduce){#tess{transition:none}.dkv,.dkv p,.dkl .new.dw{transition:none}}
+`;document.head.appendChild(st);
+/* the voice in a word. Every letter keeps the box it has at 700, so its weight can move and nothing beside it does.
+   rest 700, listen (follows his level), think (one slow pass, then a rest), speak (heavy, a beat a word), off 300 */
+function dkVoice(el){const t=el.textContent;el.textContent='';const L=[...t].map(c=>{const s=h('span','dkc');s.textContent=c;el.appendChild(s);return s});el.style.fontWeight=700;
+ const lock=()=>{L.forEach(s=>{s.style.width='';s.style.fontWeight=700});const W=L.map(s=>{const c=getComputedStyle(s);return parseFloat(c.width)/parseFloat(c.fontSize)});L.forEach((s,i)=>s.style.width=W[i].toFixed(4)+'em')};lock();document.fonts&&document.fonts.ready.then(lock);
+ let m='rest',t0=performance.now(),beat=-9e3,raf=0,W=L.map(()=>700);const FIX={rest:700,listen:800,think:500,speak:800,off:300};
+ const want=(i,now)=>{const u=(now-t0)/1000;if(m==='listen'){const lv=el._level!=null?el._level:.55+.45*Math.sin(u*5.1)*Math.sin(u*2.3);return 420+430*Math.max(0,lv)*(.5+.5*Math.sin(u*7-i*1.15))}
+  if(m==='think'){const p=(u%1.7)/1.7*(L.length+3)-1;return 430+420*Math.max(0,1-Math.abs(p-i)/1.3)}
+  if(m==='speak')return 720+180*Math.max(0,1-(now-beat)/200);return FIX[m]};
+ const step=now=>{raf=0;let live=m==='listen'||m==='think'||m==='speak';L.forEach((s,i)=>{const w=want(i,now);W[i]+=(w-W[i])*.24;if(Math.abs(W[i]-w)>2)live=true;s.style.fontWeight=Math.round(W[i])});if(live&&el.isConnected)raf=requestAnimationFrame(step)};
+ return el._v={set(k){m=k;t0=performance.now();el.dataset.voice=k;if(RM){L.forEach(s=>s.style.fontWeight=FIX[k]);return}if(!raf)raf=requestAnimationFrame(step)},beat(){beat=performance.now()},get mode(){return m},get w(){return L.map(s=>+s.style.fontWeight)}}}
+/* words at speaking pace into p. His line and two of its lines fit; when a third begins, his line rolls out of the top,
+   and after that the oldest line goes each time */
+function dkSay(p,text,v,box,lh,alive){return new Promise(res=>{p.innerHTML='';const ws=text.split(' ').map(w=>{const s=h('span','sw-w');s.textContent=w;p.appendChild(s);p.appendChild(document.createTextNode(' '));if(!RM)s.style.opacity=0;return s});
+ const fit=s=>{if(!box)return;const n=Math.round((s.offsetTop-22)/lh);box.style.transform=n>1?'translateY('+-(22+(n-2)*lh)+'px)':''};
+ if(RM){fit(ws[ws.length-1]);return setTimeout(res,300)}let i=0;const go1=()=>{if(!alive())return;const s=ws[i++];s.style.opacity=1;s.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'});fit(s);v&&v.beat();if(i>=ws.length)return setTimeout(res,200);setTimeout(go1,95+(/[.,?]$/.test(s.textContent)?90:0))};go1()})}
+/* the hand-over: a copy of his question leaves the room's side and lands on her. His own line stays where it was */
+function dkPass(from){return new Promise(res=>{if(RM||!from){tessLook('you',2600);return setTimeout(res,200)}
+ const a=thRect(from),b=thRect(tessCv),x=h('div','dkf'),y=h('div'),w=h('div');x.appendChild(y);y.appendChild(w);w.textContent=from.textContent;phone.appendChild(x);w.style.cssText='transform-origin:0 50%';
+ tessLook(w,620);const D=520,W=w.getBoundingClientRect().width/K||a.w,ex=b.x+b.w/2,ey=b.y+b.h/2-10;
+ x.animate([{transform:'translateX('+a.x+'px)'},{transform:'translateX('+(ex-W*.09)+'px)'}],{duration:D,easing:'cubic-bezier(.6,0,.75,.6)',fill:'forwards'});
+ y.animate([{transform:'translateY('+a.y+'px)'},{transform:'translateY('+ey+'px)'}],{duration:D,easing:'cubic-bezier(.3,.1,.35,1)',fill:'forwards'});
+ w.animate([{transform:'scale(1)',opacity:1},{transform:'scale(.6)',opacity:1,offset:.6},{transform:'scale(.18)',opacity:0}],{duration:D,easing:'ease-in',fill:'forwards'}).onfinish=()=>{x.remove();window.__tblink=performance.now()+130;tessLook('you',2600);setTimeout(res,140)}})}
+const DKS={
+ ask:{at:'room',q:'What should I open with tonight',a:'Bench at 185. All three sets were five last time, so try for six on the last one'},
+ talk:{at:'room',q:'Talk to the Deck',a:'I’m here. Push A tonight, or something else?'},
+ hand:{at:'room',q:'What should I eat before it',a:'Something light, an hour before. Tess knows what’s in',tess:'Rice and an egg, at 5:30. Both are in the pantry'},
+ slow:{at:'room',q:'How has my bench gone this year',slow:1,a:'Up 30 lb since January. It stood still in July, when you slept least'},
+ off:{at:'room',q:'What should I open with tonight',fail:'I can’t reach Claude right now, so I can’t answer. The board still works'},
+ door:{at:'door',q:'Make Push A shorter',a:'Dips come out. That makes it 40 minutes',change:1},
+ home:{at:'home',q:'Ask the Deck what’s next',a:'Push A at 6:30. Bench first, at 185',rest:1},
+ homehand:{at:'home',q:'Ask the Deck if I should eat first',a:'Something light, an hour before. Tess knows what’s in',tess:'Rice and an egg, at 5:30. Both are in the pantry'},
+ homeoff:{at:'home',q:'Ask the Deck what’s next',fail:'I need Claude for that, and there’s no key yet',word:'Add the key in Settings'},
+ back:{at:'home',from:1,q:'Back to Tess',tess:'I’m here. Push A is still at 6:30'},
+ read:{at:'home',read:1}};
+SCREENS.dk={title:'Training',accent:'training',tess:'',render(el,p){const S=DKS[p.k||'ask'],T=[];let gone=false,run=0;const own=el.dataset.id;let c=null;
+ const alive=r=>()=>!gone&&run===r,wait=(ms,r)=>new Promise(k=>T.push(setTimeout(()=>{if(alive(r)())k()},ms)));
+ const st0={phase:'open',who:null};window.__deck={el,st:st0,play:()=>play()};
+ if(S.at==='home'){el.dataset.id='home';c=SCREENS.home.render(el,{});el.dataset.id=own;setTimeout(()=>tessCue(null),0);
+  const lay=h('div','dkl','<div class="bk"></div><div class="col"></div>');lay.style.setProperty('--room','var(--training)');el.appendChild(lay);const col=lay.querySelector('.col'),bk=lay.querySelector('.bk');
+  const open=on=>{tessCv.style.transform=on?'translate(-149px,-60px) scale(1.35)':'';if(on){lay.style.visibility='';if(!RM)bk.animate([{opacity:0},{opacity:1}],{duration:320})}else{const d=()=>{lay.style.visibility='hidden'};RM?d():lay.animate([{opacity:1},{opacity:0}],{duration:280}).onfinish=d}};
+  const add=(cls,t)=>{const e=h('p',cls);e.textContent=t||'\u00a0';col.appendChild(e);return e};
+  const inDial=()=>[...el.querySelectorAll('.dial span,.dlook span')].find(s=>s.textContent.trim()==='Deck'&&s.getBoundingClientRect().width);
+  const name=async(r)=>{const src=inDial(),e=add('new nm','Deck'),v=dkVoice(e);if(!RM){const b=thRect(e);let a={x:b.x,y:b.y+70,h:b.h},c0='var(--room)';if(src){a=thRect(src);c0=getComputedStyle(src).color}const k=a.h/b.h;e.style.transformOrigin='0 0';
+    e.animate([{transform:'translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px) scale('+(src?k:1)+')',opacity:src?1:0},{transform:'none',opacity:1}],{duration:460,easing:'cubic-bezier(.25,.9,.3,1)'})}return {e,v}};
+  const past=()=>{add('tm','8:10 am');add('hs','What’s on today');add('tws','Push A at 6:30, then stretch at 8. The rain starts at 7')};
+  const play=async()=>{const r=++run;col.innerHTML='';el.querySelector('.dkr')?.remove();const tl=$('#tessline');tl.innerHTML='';open(true);
+   if(S.read){past();add('tm','4:40 pm');add('hs','Ask the Deck how bench is going');add('nm','Deck');add('dw','Up 10 lb since October. The last set is what moved');add('hs','And should I eat first');add('nm','Deck');add('dw','Something light, an hour before. Tess knows what’s in');add('tws','Rice and an egg, at 5:30. Both are in the pantry');add('hs','Make bench 190 on Friday');add('nm','Deck');add('dw','Done, for all three sets');st0.phase='done';return}
+   past();let nm=null;
+   if(S.from){add('hs','Ask the Deck what’s next');const e=add('new nm','Deck');nm={e,v:dkVoice(e)};add('new dw','Push A at 6:30. Bench first, at 185');await wait(900,r)}
+   st0.phase='listen';const q=add('hs','');await dkSay(q,S.q,null,null,24,alive(r));
+   if(S.from){/* the word goes home, and she is the one who answers */const w=nm.e;w.nextSibling.classList.add('said');if(!RM){const s=inDial(),b=thRect(w),a=s?thRect(s):{x:b.x,y:b.y+80,h:b.h};const f=w.cloneNode(true);f.style.cssText='position:absolute;margin:0;left:'+b.x+'px;top:'+b.y+'px;transform-origin:0 0';lay.appendChild(f);w.classList.remove('new');f.animate([{transform:'none',opacity:1},{transform:'translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px) scale('+a.h/b.h+')',opacity:s?1:0}],{duration:420,easing:'cubic-bezier(.5,0,.3,1)',fill:'forwards'}).onfinish=()=>f.remove()}else w.classList.remove('new');w.nextSibling.classList.remove('new');
+    st0.who='Tess';await wait(300,r);const t=add('new tws','');tessLook('you',3000);window.__tblink=performance.now()+130;await dkSay(t,S.tess,null,null,31,alive(r));st0.phase='done';return}
+   await wait(200,r);nm=await name(r);nm.v.set('think');tessLook(nm.e,60000);st0.who='Deck';st0.phase='think';const a=add('new dw','');await wait(1300,r);
+   nm.v.set('speak');st0.phase='speak';await dkSay(a,S.fail||S.a,nm.v,null,29,alive(r));
+   if(S.fail){nm.v.set('off');st0.phase='off';const b=h('button','rp',S.word);b.onclick=()=>go('settings');col.appendChild(b);tessLook(null);return}
+   nm.v.set('rest');
+   if(S.tess){await wait(500,r);st0.phase='pass';a.classList.add('said');nm.v.set('off');await dkPass(q);st0.who='Tess';st0.phase='speak';const t=add('new tws','');await dkSay(t,S.tess,null,null,31,alive(r));nm.v.set('rest');st0.phase='done';return}
+   tessLook(null);st0.phase='done';
+   if(S.rest){await wait(2600,r);const b=thRect(nm.e);open(false);const k=h('button','dkr','Deck');k.style.color='var(--training)';k.setAttribute('aria-label','The Deck is still listening. Back to Tess');el.appendChild(k);
+    if(!RM){const a2=thRect(k);k.style.transformOrigin='0 0';k.animate([{transform:'translate('+(b.x-a2.x)+'px,'+(b.y-a2.y)+'px) scale('+30/17+')'},{transform:'none'}],{duration:520,easing:'cubic-bezier(.25,.9,.3,1)'})}
+    k.onclick=()=>{k.remove();st0.who='Tess';st0.phase='done';tessSay('I’m here')};tessLook(k,1400);st0.phase='rest'}};
+  T.push(setTimeout(play,900));return ()=>{gone=true;T.forEach(clearTimeout);tessCv.style.transform='';tessLook(null);c&&c()}}
+ // in the room: the landing, or a door page
+ if(S.at==='door'){c=SCREENS.l1_training.render(el,{door:2})}else{el.dataset.id='training';c=SCREENS.training.render(el,{});el.dataset.id=own}
+ const ttl=el.querySelector('.ttl'),v=dkVoice(ttl),mast=()=>el.querySelector('.lband,.ldt'),act=()=>[...el.querySelectorAll('.act')].find(a=>!a._dk);let foot=null,box=null;
+ const step=on=>{const m=mast();if(!m)return;if(on){if(RM)m.classList.add('dk-out');else m.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:180,easing:'ease-in'}).onfinish=()=>{m.classList.add('dk-out')}}else{m.classList.remove('dk-out');if(!RM)m.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,easing:'cubic-bezier(.2,.8,.2,1)'})}};
+ const word=(vb,ob,f)=>{if(foot){foot.remove();foot=null}const a=act();if(!vb){if(a)a.style.visibility='';return}if(a)a.style.visibility='hidden';foot=actionX(el,{color:'var(--training)',acts:[{v:vb,o:ob,f}]});foot._dk=1};
+ const close=()=>{if(!box)return;const b=box;box=null;const d=()=>b.remove();RM?d():b.animate([{opacity:1},{opacity:0,transform:'translateY(-6px)'}],{duration:200,fill:'forwards'}).onfinish=d;step(false);v.set('rest');word();const a=act();a&&a.classList.remove('aside');tessLook(null);st0.phase='rest'};
+ const play=async(again)=>{const r=++run;$('#tessline').innerHTML='';if(box)box.remove();else step(true);word();
+  box=h('div','dk','<div class="dkv"><div class="dkq"></div><p></p></div>');el.appendChild(box);const q=box.querySelector('.dkq'),pp=box.querySelector('p'),vb=box.querySelector('.dkv');box.onclick=close;
+  if(!again){st0.phase='listen';v.set('listen');if(RM)q.textContent='Listening';await wait(RM?500:1100,r);q.textContent='';pp.className='his';await dkSay(pp,S.q,null,vb,26,alive(r));await wait(450,r);
+   pp.innerHTML='';pp.className='';vb.style.transform='';q.textContent=S.q;if(!RM)q.animate([{transform:'translateY(24px) scale(1.467)',color:css('--ink')},{transform:'none',color:css('--ink2')}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'})}else q.textContent=S.q;
+  st0.phase='think';st0.who='Deck';v.set('think');tessLook(ttl,60000);
+  if(S.slow||S.fail&&!again){await wait(500,r);word('Stop','the Deck is reading it',()=>{run++;v.set('rest');pp.textContent='Stopped';word('Again','with the same words',()=>play(1));st0.phase='stopped';tessLook(null)});if(S.slow){await wait(3500,r);foot.querySelector('.ao').textContent='still reading';await wait(1500,r)}else await wait(900,r);word()}
+  else await wait(900,r);
+  /* the word draws breath before the first word: this is "who is speaking" and it needs no words */
+  v.set('speak');st0.phase='breath';await wait(RM?0:260,r);st0.phase='speak';const fail=S.fail&&!again;
+  await dkSay(pp,fail?S.fail:(S.a||DKS.ask.a),v,vb,26,alive(r));
+  if(fail){v.set('off');st0.phase='off';word('Again','with the same words',()=>play(1));tessLook(null);return}
+  if(S.change){const row=[...el.querySelectorAll('.lvr')].find(x=>x.querySelector('.lt').textContent.trim()==='Push A'),n=row&&row.querySelector('.lv');if(n){const was=n.innerHTML,wt=n.textContent,sb=row.querySelector('.ls'),sw=sb.textContent;sb.textContent=sw.replace(', dips','');n.style.color='var(--training)';n.textContent=wt.replace('45','40');const now=n.textContent;numRoll(n,wt);const dry=()=>{n.style.transition='color .7s';n.style.color=''};
+    thUndo(el,false,'<span style="color:var(--training)">Deck</span> Push A, 40 min',()=>{n.innerHTML=was;n.style.color='';sb.textContent=sw},dry);st0.changed=now}}
+  if(S.tess){await wait(450,r);st0.phase='pass';v.set('rest');pp.classList.add('said');const a=act();a&&a.classList.add('aside');await dkPass(q);st0.who='Tess';st0.phase='speak';tessSay(S.tess);await wait(2200,r);st0.phase='done';await wait(6000,r);close();return}
+  if(p.k==='talk'){st0.phase='listen';v.set('listen');tessLook(null);return}
+  v.set('rest');tessLook(null);st0.phase='done';await wait(S.change?11000:9000,r);close()};
+ T.push(setTimeout(()=>play(),1100));return ()=>{gone=true;T.forEach(clearTimeout);$('#tessline').innerHTML='';tessLook(null);c&&c()}}};
+MAP.push({app:'Talking to the Deck (407)',state:'the room speaks for itself',screens:[['dk','Asked in its room',{k:'ask'}],['dk','Talk to the Deck',{k:'talk'}],['dk','It passes one to Tess',{k:'hand'}],['dk','A door page, with a change',{k:'door'}],['dk','Slow',{k:'slow'}],['dk','Claude can’t be reached',{k:'off'}],['dk','Asked from Home',{k:'home'}],['dk','Passed to Tess, on Home',{k:'homehand'}],['dk','Back to Tess',{k:'back'}],['dk','No key yet',{k:'homeoff'}],['dk','Reading it back',{k:'read'}]],note:'Each plays by itself: he speaks, the word Deck listens, then answers. Watch the weight of the letters in the word Deck. Touch its words to put them away.'});drawMap()}
 })();
 </script>
