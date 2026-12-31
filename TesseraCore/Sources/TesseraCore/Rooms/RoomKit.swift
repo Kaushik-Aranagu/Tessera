@@ -19,9 +19,11 @@ public enum RoomKit {
     public nonisolated static let kinds: [Kind] = [
         Kind(name: "title", places: ["title"], props: ["text", "color"], summary: "The room's title, 40 pt"),
         Kind(name: "line", places: ["switcher", "caption", "page"], props: ["text", "color", "words"],
-             summary: "One sentence, or static words; {count}, {top} and {fieldKey} fill in from the bound class"),
+             summary: "One sentence, or static words; {count}, {top} (the name of the first one) and {fieldKey} fill in from "
+                 + "the bound class, and a date reads as how long ago, like 6 days ago"),
         Kind(name: "lines", places: ["needs", "caption", "page"], props: ["lines", "windows"],
-             summary: "Up to two short lines; windows are static records, a|b|c with | between the parts"),
+             summary: "Up to two short lines. For a switcher line with words: windows, one record for each word in the same "
+                 + "order, a|b, its two lines. Both fill in like a line when the part has its class"),
         Kind(name: "number", places: ["keystone", "widget", "page"], props: ["label", "unit", "field", "agg", "way", "span", "pick", "out"],
              summary: "One big number from the bound class: agg is count, sum, avg, min, max or latest, or days since a "
                  + "date. way block fills the keystone with it, its unit and pick, a second field; span today counts today; "
@@ -84,8 +86,53 @@ public enum RoomKit {
     /// Traits a room's look takes beyond the studio's LookCatalog: the room's own glyph set, its Say word, and the way
     /// a row is drawn.
     public nonisolated static let roomTraits: [String: Set<String>] = [
-        "glyph": ["can", "leaf", "grove", "drop"], "say": ["kept", "off"], "way": ["row", "one", "ladder"],
+        "glyph": ["can", "leaf", "grove", "drop", "on", "off"], "say": ["kept", "off"], "way": ["row", "one", "ladder"],
     ]
+    /// What a room's look really changes beyond its color, with what each does, as Claude is told it. The app draws these
+    /// (`PartLook`, `DocumentRoom.glyph`); any other trait would be said to be set with nothing to see, so it is refused.
+    public nonisolated static let looks: [(name: String, values: [String], does: String)] = [
+        ("density", ["airy", "designed", "dense"], "how much room is between things; more room or less crowded is airy"),
+        ("size", ["smaller", "designed", "bigger"], "how big the numbers are, never the space between things"),
+        ("motion", ["still", "calm", "designed"], "how the top one breathes; calmer is calm, stop moving is still"),
+        ("glyph", ["can", "leaf", "grove", "drop", "on", "off"], "the small drawing beside the widget, one for the whole "
+            + "room: can is a watering can, on follows the card's words, off shows none"),
+        ("say", ["kept"], "the word Say at the foot, which he taps to change things; it always stays there, so for keeping "
+            + "it send kept"),
+    ]
+
+    public nonisolated static func look(_ name: String) -> (name: String, values: [String], does: String)? {
+        looks.first { $0.name == name }
+    }
+
+    /// Whether a look changes anything he sees in this room as it stands. A room with nothing in it yet takes any.
+    public nonisolated static func shows(_ look: String, in document: RoomDocument) -> Bool {
+        guard ["density", "size", "motion"].contains(look), !document.parts.isEmpty else { return true }
+        let seen = document.parts.filter { !unseen.contains($0.place) }
+        let ranked = seen.filter {
+            ["row", "list"].contains($0.kind) && $0.props["cards"] == nil && $0.text("way") != "latest"
+        }
+        let numbers = seen.filter { $0.kind == "number" && $0.text("way") != "block" }
+        return switch look {
+        case "motion": !ranked.isEmpty && document.parts.contains { $0.kind == "top" }
+        case "size": !numbers.isEmpty || ranked.contains { $0.kind == "row" }
+        default: !numbers.isEmpty || !ranked.isEmpty || seen.contains { $0.kind == "stack" }
+        }
+    }
+
+    /// What to call for a sentence that is easy to take for another.
+    public nonisolated static let howTo = """
+        How some sentences are meant:
+        - "Let me mark one watered", or any word he wants to tap to note something: he asks for the word at the foot, and \
+        nothing happened yet, so never ask which one. In one call grant write Kind.field and add an actionWord whose does \
+        is that same write, bound to its class.
+        - "Show how many" or "show" anything adds a part. What is already in the room stays: never change or remove a part \
+        he didn't name to make place for it.
+        - Several things "under the title": set the switcher line's words to them, one or two words each, and the needs \
+        windows to one record for each. You don't know what his things hold, so never make that up: bind the part and use \
+        {top}, {count} or {fieldKey}. These are words only, never a color.
+        - When his kinds keep nothing about one of the things he names, do all the others in this answer and call cantDo \
+        for that one.
+        """
     /// A room shows three to four colors; counted in color roles.
     public nonisolated static let maxColors = 4
     /// Theme color roles only, never hex: ink and its softer self, the wine of a warning, slate (the Chart room's own),
@@ -123,6 +170,9 @@ public enum RoomKit {
         lines.append("At most \(maxParts) parts, \(maxText) characters a line, no full stop at the end of a line.")
         lines.append("Colors are roles only: \(colorRoles.joined(separator: ", ")); at most \(maxColors) in use.")
         lines.append("Glyph symbols: \(glyphs.joined(separator: ", ")).")
+        lines.append("Looks: " + looks.map { "\($0.name) (\($0.values.joined(separator: ", "))): \($0.does)" }
+            .joined(separator: "; ") + ".")
+        lines.append(howTo)
         return lines.joined(separator: "\n")
     }
 }

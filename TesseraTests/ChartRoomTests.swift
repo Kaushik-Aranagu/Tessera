@@ -1090,6 +1090,73 @@ struct ChartRoomTests {
         }
     }
 
+    // MARK: Looks
+
+    @Test func everyLookChangesWhatIsDrawnAndKeepsEveryPieceInItsPlace() {
+        let designed = PartLook.designed
+        #expect(PartLook([:]) == designed && PartLook(["size": "designed", "motion": "designed"]) == designed)
+        #expect(PartLook(["size": "bigger"]).numeral > designed.numeral)
+        #expect(PartLook(["size": "smaller"]).numeral < designed.numeral)
+        #expect(PartLook(["density": "airy"]).nameGap > designed.nameGap)
+        #expect(PartLook(["density": "dense"]).listRow < designed.listRow)
+        #expect(PartLook(["motion": "still"]).breath == nil && PartLook(["motion": "calm"]).breath == 7)
+        #expect(PartLook.gap("dense") < PartLook.gap(nil) && PartLook.gap(nil) < PartLook.gap("airy"))
+        let items = (0 ..< 8).map { RankedItem(id: "\($0)", big: "\($0 + 6)", small: "Plant", isTop: $0 == 0) }
+        for size in ["smaller", "designed", "bigger"] {
+            for density in ["airy", "designed", "dense"] {
+                for place in [Place.keystone, .widget] {
+                    let rect = ShellLayout.ownFrame(place)
+                    for node in [PartNode.row(id: "r", items: Array(items.prefix(4))), .list(id: "l", items: items)] {
+                        let fitted = PartLook(["size": size, "density": density]).fitted([node], height: rect.height)
+                        for piece in PartLayout.place(fitted.nodes[0], in: rect, look: fitted.look) {
+                            #expect(rect.insetBy(dx: -0.5, dy: -0.5).contains(piece.rect),
+                                    "\(size) \(density) \(place) \(piece.text)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func aRoomsLookReachesItsPartsAndItsSmallDrawing() {
+        let row = PartNode.row(id: "r", items: PartsKeystoneElement.sample)
+        func screen(_ look: [String: String]) -> Screen {
+            DocumentRoom(nodes: [.keystone: [row]], look: look).screen(for: .landing("chart"), state: RoomState())
+        }
+        guard case let .parts(plain)? = screen([:])[.keystone]?.payload,
+              case let .parts(calm)? = screen(["motion": "calm"])[.keystone]?.payload
+        else {
+            Issue.record("the row is drawn")
+            return
+        }
+        #expect(plain.nodes == [row])
+        #expect(calm.nodes.first?.bare == row && calm.nodes.first?.look.breath == 7 && calm.nodes.first?.id == "r")
+        #expect(screen([:])[.glyph] == nil && screen(["glyph": "off"])[.glyph] == nil)
+        #expect(screen(["glyph": "can"])[.glyph]?.kind == .glyph && screen(["glyph": "leaf"])[.glyph]?.kind == .parts)
+        #expect(GlyphKind.pick(header: "Water", big: "", middle: "") == .wateringCan)
+        #expect(GlyphKind.pick(header: "Grove", big: "", middle: "") == .grove)
+    }
+
+    @Test func aColorWordIsNeverShownAndADateReadsAsHowLongAgo() {
+        let room = DocumentRoom(nodes: [.widget: [.lines(id: "w", texts: ["Next|Fern|Dry|Mist it|ink"])],
+                                        .needs: [.lines(id: "n", texts: ["Orchid first|Fern next|ink"])]])
+        let screen = room.screen(for: .landing("chart"), state: RoomState())
+        if case let .widget(items)? = screen[.widget]?.payload {
+            #expect(items.first?.small == "Mist it" && items.first?.bigColor == nil)
+        } else {
+            Issue.record("no widget")
+        }
+        if case let .lines(lines)? = screen[.needs]?.payload {
+            #expect(lines == ["Orchid first", "Fern next"])
+        } else {
+            Issue.record("no needs")
+        }
+        let orchid = BoundItem(name: "Orchid", fields: ["daysSince(lastWatered)": 6])
+        #expect(PartText.fill("Last watered {lastWatered}", items: [orchid], top: orchid) == "Last watered 6 days ago")
+        #expect(PartText.fill("{top} first", items: [orchid], top: orchid) == "Orchid first")
+        #expect(PartText.fill("the {top} {light}", items: [orchid], top: orchid) .hasPrefix("the orchid"))
+    }
+
     // MARK: Sheet 366, the outlines unroll
 
     @Test func theOutlinesUnrollDownTheScreenSeventyMillisecondsApartFromThreeHundred() {

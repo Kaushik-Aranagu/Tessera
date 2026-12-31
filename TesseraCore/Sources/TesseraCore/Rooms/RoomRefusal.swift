@@ -14,10 +14,13 @@ public struct RoomRefusal: Equatable, Sendable {
     public var offerLabel: String?
     /// A part the kit does not have yet, named as he said it.
     public var queue: String?
+    /// Nothing is wrong with what was asked: it is already so. He is told, and Claude isn't asked for something else.
+    public var isSettled = false
 
     public init(line: String, receipt: String, offer: RoomPatch? = nil, offerLabel: String? = nil,
-                queue: String? = nil)
+                queue: String? = nil, isSettled: Bool = false)
     {
+        self.isSettled = isSettled
         self.line = line
         self.receipt = receipt
         self.offer = offer
@@ -64,8 +67,11 @@ public enum RoomRefusals {
             return RoomRefusal(line: "Nothing shows in a room's \(place == "page" ? place : "door summary"). "
                 + "The widget and the keystone do show", receipt: "Not changed")
         }
+        if let refusal = undrawnLook(in: patch) {
+            return refusal
+        }
         switch validator.validate(patch, against: document, picked: picked) {
-        case .ok: return nil
+        case let .ok(after, _): return unchangedLook(in: patch, before: document, after: after)
         case let .refused(reason):
             return RoomRefusal(line: reason, receipt: "Not changed", offer: nil,
                                offerLabel: nil, queue: nil)
@@ -82,6 +88,36 @@ public enum RoomRefusals {
             }
         }
         return nil
+    }
+
+    /// A look no room draws: he would hear that it is set and see nothing.
+    private static func undrawnLook(in patch: RoomPatch) -> RoomRefusal? {
+        for step in patch.ops where step.op == "look" && step.trait != "color" {
+            guard let trait = step.trait, let value = step.value else { continue }
+            if let look = RoomKit.look(trait) {
+                if RoomPatchValidator.takes(trait, value), !look.values.contains(value) {
+                    return RoomRefusal(line: trait == "say" ? "The word Say always stays, so you can change things"
+                        : "That takes \(look.values.joined(separator: ", "))", receipt: "Not changed")
+                }
+            } else if RoomPatchValidator.takes(trait, value) {
+                return RoomRefusal(line: "A room's look is its color, spacing, number size, movement and small drawing",
+                                   receipt: "Not changed")
+            }
+        }
+        return nil
+    }
+
+    /// A patch of looks alone that leaves the room as he sees it: it is that way already, or nothing there wears it.
+    private static func unchangedLook(in patch: RoomPatch, before: RoomDocument, after: RoomDocument) -> RoomRefusal? {
+        guard !patch.ops.isEmpty, patch.ops.allSatisfy({ $0.op == "look" }) else { return nil }
+        if before.look == after.look, before.color == after.color {
+            return RoomRefusal(line: "It already looks like that", receipt: "Already so", isSettled: true)
+        }
+        guard before.color == after.color else { return nil }
+        let changed = Set(patch.ops.compactMap(\.trait)).filter { before.look[$0] != after.look[$0] }.sorted()
+        guard let trait = changed.first, !changed.contains(where: { RoomKit.shows($0, in: after) }) else { return nil }
+        return RoomRefusal(line: trait == "motion" ? "Nothing in this room moves by itself"
+            : "Nothing in this room would change with that", receipt: "Not changed", isSettled: true)
     }
 
     private static func kitRefusal(_ kind: String) -> RoomRefusal {

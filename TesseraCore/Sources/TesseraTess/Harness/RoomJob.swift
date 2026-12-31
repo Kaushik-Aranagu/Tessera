@@ -106,15 +106,6 @@ public enum RoomJob {
         }.joined(separator: "\n")
     }
 
-    static func traits() -> String {
-        var all = RoomPatchValidator.traitValues
-        for (name, values) in RoomKit.roomTraits {
-            all[name, default: []].formUnion(values)
-        }
-        return all.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.sorted().joined(separator: ", "))" }
-            .joined(separator: "; ")
-    }
-
     /// The room as the model reads it: parts only, the picked place's first.
     static func roomText(_ document: RoomDocument, picked: String?) -> String {
         let parts = document.parts.sorted { ($0.place == picked ? 0 : 1) < ($1.place == picked ? 0 : 1) }
@@ -128,6 +119,18 @@ public enum RoomJob {
             + "reach \(document.reach).\n" + (lines.isEmpty ? "No parts yet." : lines.joined(separator: "\n"))
     }
 
+    /// How long he can go on from what he said last ("then the monstera, then the basil").
+    static let goesOnFor: TimeInterval = 600
+
+    /// The last sentence that changed this room, while it is fresh. A private room keeps no words, so it has none.
+    /// The log is dated by the clock on the wall, never by the demo's.
+    static func lastSaid(in room: String, engine: ActionEngine, now: Date = .now) -> String? {
+        guard !PrivateKinds.isPrivate(roomNamed: room, in: engine.store),
+              let last = RoomHistory.entries(of: room, engine: engine).first,
+              (0 ... goesOnFor).contains(now.timeIntervalSince(last.at)), !last.note.isEmpty else { return nil }
+        return ShownLine.unstopped(last.note)
+    }
+
     public static func request(sentence: String, room: String, picked: String? = nil, lastTouched: [String] = [],
                                engine: ActionEngine, now: Date = .now,
                                calendar: Calendar = .current) -> BrainRequest
@@ -136,12 +139,14 @@ public enum RoomJob {
         let document = book.room(named: room).map(book.document(of:)) ?? RoomDocument(name: room)
         var context = [
             RoomKit.description,
-            "Look traits: " + traits(),
             "Classes:\n" + classCatalog(engine.store),
             roomText(document, picked: picked),
         ]
         if let picked {
             context.append("He has picked the \(picked) place: change only that place.")
+        }
+        if let before = lastSaid(in: room, engine: engine) {
+            context.append("Just before, he said: \(before). That is done; use it only when he goes on from it")
         }
         if !lastTouched.isEmpty {
             context.append("He last touched: " + lastTouched.joined(separator: ", "))
@@ -324,9 +329,9 @@ public enum RoomJob {
         switch outcome {
         case let .applied(record, output): return .done(.applied(record, output))
         case let .refused(refusal, queued):
-            // A rule with an offer, or a queued part, is Tess's answer. A plain rejection goes back once.
+            // A rule with an offer, a queued part, or a room that is that way already is Tess's answer. A plain rejection goes back once.
             let result = Result.refused(refusal, queued: queued)
-            return refusal.offer != nil || refusal.queue != nil ? .done(result) : .retry(refusal.line, else: result)
+            return refusal.offer != nil || refusal.queue != nil || refusal.isSettled ? .done(result) : .retry(refusal.line, else: result)
         }
     }
 

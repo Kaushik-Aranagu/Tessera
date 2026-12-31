@@ -315,6 +315,9 @@ extension ChartDoc {
             case let .add(part):
                 next.parts.removeAll { $0.id == part.id }
                 next.parts.append(part)
+                if part.shellPlace == .glyph {
+                    next.look["glyph"] = nil
+                }
             case let .set(id, props, bind):
                 guard let index = next.parts.firstIndex(where: { $0.id == id }) else { continue }
                 for (key, value) in props {
@@ -341,6 +344,10 @@ extension ChartDoc {
                     next.color = value
                 } else {
                     next.look[trait] = value
+                    // One small drawing: the one he named last (Core's `applyLook`).
+                    if trait == "glyph", value != "on" {
+                        next.parts.removeAll { $0.shellPlace == .glyph }
+                    }
                 }
             case let .grant(reach):
                 if !next.reach.contains(reach) {

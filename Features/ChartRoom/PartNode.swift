@@ -57,6 +57,17 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
     case glyph(id: String, symbol: String)
     case doors(id: String, names: [String])
     case actionWord(id: String, verb: String, object: String, does: String?)
+    /// A place's part in the room's own look; the room as designed has none of these.
+    case looked(PartNode, PartLook)
+
+    /// The part itself, and how it looks.
+    var bare: PartNode {
+        if case let .looked(node, _) = self { node } else { self }
+    }
+
+    var look: PartLook {
+        if case let .looked(_, look) = self { look } else { .designed }
+    }
 
     var id: String {
         switch self {
@@ -64,6 +75,7 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
              let .list(id, _), let .stack(id, _, _, _), let .grid(id, _, _), let .glyph(id, _), let .doors(id, _),
              let .actionWord(id, _, _, _), let .block(id, _), let .details(id, _, _):
             id
+        case let .looked(node, _): node.id
         }
     }
 
@@ -72,6 +84,8 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
         switch self {
         case let .stack(_, _, _, children), let .grid(_, _, children):
             [self] + children.flatMap(\.flattened)
+        case let .looked(node, _):
+            node.flattened
         default:
             [self]
         }
@@ -88,6 +102,7 @@ indirect enum PartNode: Equatable, Sendable, Identifiable {
         case let .row(_, items), let .list(_, items): items.flatMap { [$0.big, $0.small] }
         case let .stack(_, _, _, children), let .grid(_, _, children): children.flatMap(\.words)
         case .glyph: []
+        case let .looked(node, _): node.words
         case let .doors(_, names): names
         case let .actionWord(_, verb, object, _): [verb, object].filter { !$0.isEmpty }
         }
@@ -149,8 +164,25 @@ enum PartText {
         for key in Set(items.flatMap(\.fields.keys)) {
             let value = top?.fields[key].map { figure($0) } ?? ""
             text = text.replacingOccurrences(of: "{\(key)}", with: value)
+            // A date reads as how long ago it was: "{lastWatered}" is "6 days ago".
+            if key.hasPrefix("daysSince("), key.hasSuffix(")") {
+                let date = String(key.dropFirst(10).dropLast())
+                text = text.replacingOccurrences(of: "{\(date)}", with: top?.fields[key].map(ago) ?? "")
+            }
         }
-        return text
+        // What has nothing to fill it is left out, never shown with its braces.
+        text = text.replacing(/\{[A-Za-z0-9]+\}/, with: "")
+        text = text.replacing(/\s{2,}/, with: " ")
+        // A name that opens the line opens it with a capital.
+        return template.hasPrefix("{top}") ? text.prefix(1).uppercased() + text.dropFirst() : text
+    }
+
+    private static func ago(_ days: Double) -> String {
+        switch Int(days) {
+        case ..<1: "today"
+        case 1: "yesterday"
+        default: "\(Int(days)) days ago"
+        }
     }
 
     /// A figure as he'd say it: "6", or one decimal when it has one ("1.5").
@@ -199,15 +231,6 @@ enum PartResolver {
     /// The vetted SF Symbols a `glyph` may name; anything else draws the first.
     static var symbols: [String] {
         RoomKit.glyphs
-    }
-
-    /// The gap between a stack's children by the density trait.
-    static func gap(_ density: String?) -> CGFloat {
-        switch density {
-        case "airy": 16
-        case "tight": 6
-        default: 10
-        }
     }
 
     static func resolve(_ doc: ChartDoc, reading: TrackedReading? = nil,
@@ -302,9 +325,17 @@ enum PartResolver {
                 .replacingOccurrences(of: "{figure}", with: reading?.caption ?? "")
             return .line(id: part.id, text: shown(PartText.fill(template, items: bound, top: top)))
         case .lines where !props.texts("windows").isEmpty:
-            return .lines(id: part.id, texts: props.texts("windows").map { segments($0) })
+            let top = lineTop(part, doc: doc, bound: bound, data: data)
+            return .lines(id: part.id, texts: props.texts("windows").map {
+                $0.split(separator: "|", omittingEmptySubsequences: false).map { line in
+                    PartText.shown(part.bind == nil ? String(line) : PartText.fill(String(line), items: bound, top: top))
+                }.joined(separator: "|")
+            })
         case .lines:
-            return .lines(id: part.id, texts: (props.texts("lines") + props.texts("texts")).prefix(2).map { shown($0) })
+            let top = lineTop(part, doc: doc, bound: bound, data: data)
+            return .lines(id: part.id, texts: (props.texts("lines") + props.texts("texts")).prefix(2).map {
+                shown(part.bind == nil ? $0 : PartText.fill($0, items: bound, top: top))
+            })
         case .number where props.text("way") == "block":
             return reading.map { .block(id: part.id, PartBlock($0)) }
         case .number:
@@ -330,7 +361,7 @@ enum PartResolver {
             }
             if part.kind == .stack {
                 let axis: PartAxis = ["h", "horizontal"].contains(props.text("axis") ?? "") ? .horizontal : .vertical
-                return .stack(id: part.id, axis: axis, gap: gap(doc.look["density"]), children: children)
+                return .stack(id: part.id, axis: axis, gap: PartLook.gap(doc.look["density"]), children: children)
             }
             return .grid(id: part.id, columns: Swift.min(4, Swift.max(2, Int(props.number("columns") ?? 2))),
                          children: children)
@@ -404,17 +435,19 @@ struct PlacedPart: Equatable, Sendable {
 }
 
 enum PartLayout {
-    /// The keystone's numerals (board sheet 357: Outfit 64 light) and the names under them (15 pt, 600).
-    static let numeral: CGFloat = 64
+    /// The names under the keystone's numerals (15 pt, 600); the numerals and gaps are the look's (`PartLook`).
     static let nameSize: CGFloat = 15
-    static let nameGap: CGFloat = 6
     static let foot: CGFloat = 22
     /// A row's cell is never narrower than this (a name and its numeral), so a narrow place shows fewer items.
     static let minCell: CGFloat = 80
 
     /// Where a node's pieces sit when it fills `size` (the place's own size). Recursive over stacks and grids.
-    static func place(_ node: PartNode, in rect: CGRect, scale: CGFloat = 1) -> [PlacedPart] {
+    static func place(_ node: PartNode, in rect: CGRect, scale: CGFloat = 1,
+                      look: PartLook = .designed) -> [PlacedPart]
+    {
         switch node {
+        case let .looked(node, look):
+            return place(node, in: rect, scale: scale, look: look)
         case let .title(id, text):
             return [PlacedPart(id: id, text: text, rect: line(rect, size: 40), size: 40, bold: true, ink: .room)]
         case let .line(id, text):
@@ -446,15 +479,15 @@ enum PartLayout {
                                         width: rect.width, height: DetailLines.rowHeight), size: 17)
             }
         case let .number(id, value, unit, label):
-            return numberPieces(id, value, unit, label, in: rect, scale: scale)
+            return numberPieces(id, value, unit, label, in: rect, scale: scale, look: look)
         case let .row(id, items):
-            return rowPieces(id, items, in: rect, scale: scale)
+            return rowPieces(id, items, in: rect, scale: scale, look: look)
         case let .list(id, items):
-            return listPieces(id, items, in: rect, scale: scale)
+            return listPieces(id, items, in: rect, scale: scale, look: look)
         case let .stack(_, axis, gap, children):
-            return stackPieces(axis, gap, children, in: rect, scale: scale)
+            return stackPieces(axis, gap, children, in: rect, scale: scale, look: look)
         case let .grid(_, columns, children):
-            return gridPieces(columns, children, in: rect, scale: scale)
+            return gridPieces(columns, children, in: rect, scale: scale, look: look)
         case let .glyph(id, symbol):
             let side = min(rect.width, rect.height, 80)
             return [PlacedPart(
@@ -497,9 +530,9 @@ enum PartLayout {
     }
 
     private static func numberPieces(_ id: String, _ value: String, _ unit: String, _ label: String, in rect: CGRect,
-                                     scale: CGFloat) -> [PlacedPart]
+                                     scale: CGFloat, look: PartLook) -> [PlacedPart]
     {
-        let big = numeral * scale
+        let big = look.numeral * scale
         let numberWidth = min(rect.width, DoorText.width(value, size: big, bold: false))
         var pieces = [PlacedPart(id: id, text: value, rect: CGRect(x: rect.minX, y: rect.minY, width: numberWidth,
                                                                    height: big), size: big)]
@@ -514,7 +547,7 @@ enum PartLayout {
         }
         if !label.isEmpty {
             pieces.append(PlacedPart(id: id + ".label", text: label,
-                                     rect: CGRect(x: rect.minX, y: rect.minY + big + nameGap, width: rect.width,
+                                     rect: CGRect(x: rect.minX, y: rect.minY + big + look.nameGap, width: rect.width,
                                                   height: 18 * scale), size: nameSize * scale, bold: true))
         }
         return pieces
@@ -533,16 +566,17 @@ enum PartLayout {
     }
 
     private static func rowPieces(_ id: String, _ items: [RankedItem], in rect: CGRect,
-                                  scale: CGFloat) -> [PlacedPart]
+                                  scale: CGFloat, look: PartLook) -> [PlacedPart]
     {
-        let big = numeral * scale
+        let big = look.numeral * scale
         let name = nameSize * scale
         var pieces: [PlacedPart] = []
         for (index, cell) in rowCells(items.count, in: rect).enumerated() where index < items.count {
             let item = items[index]
             let bottom = cell.maxY - foot
             let nameRect = CGRect(x: cell.minX, y: bottom - name * 1.2, width: cell.width - 4, height: name * 1.2)
-            let numberRect = CGRect(x: cell.minX, y: nameRect.minY - nameGap - big, width: cell.width - 4, height: big)
+            let numberRect = CGRect(x: cell.minX, y: nameRect.minY - look.nameGap - big, width: cell.width - 4,
+                                    height: big)
             let ink: ElementInk = item.isTop ? .room : .ink
             pieces.append(PlacedPart(id: "\(id).\(index).big", text: item.big, rect: numberRect, size: big, ink: ink))
             pieces.append(PlacedPart(id: "\(id).\(index).name", text: item.small, rect: nameRect, size: name,
@@ -551,16 +585,14 @@ enum PartLayout {
         return pieces
     }
 
-    /// A list: rows 48 pt tall, the name on the left (20 pt) and the big value right-aligned (26 pt).
-    static let listRowHeight: CGFloat = 48
-
+    /// A list: rows 48 pt tall as designed, the name on the left (20 pt) and the big value right-aligned (26 pt).
     private static func listPieces(_ id: String, _ items: [RankedItem], in rect: CGRect,
-                                   scale: CGFloat) -> [PlacedPart]
+                                   scale: CGFloat, look: PartLook) -> [PlacedPart]
     {
-        let fits = max(1, Int(rect.height / (listRowHeight * scale)))
+        let fits = max(1, Int(rect.height / (look.listRow * scale)))
         var pieces: [PlacedPart] = []
         for (index, item) in items.prefix(fits).enumerated() {
-            let top = rect.minY + CGFloat(index) * listRowHeight * scale
+            let top = rect.minY + CGFloat(index) * look.listRow * scale
             let ink: ElementInk = item.isTop ? .room : .ink
             let value = DoorText.width(item.big, size: 26 * scale, bold: false)
             pieces.append(PlacedPart(id: "\(id).\(index).name", text: item.small,
@@ -574,26 +606,28 @@ enum PartLayout {
         return pieces
     }
 
-    private static func extent(_ node: PartNode, width: CGFloat, scale: CGFloat) -> CGFloat {
+    /// How high a node is.
+    static func extent(_ node: PartNode, scale: CGFloat = 1, look: PartLook = .designed) -> CGFloat {
         switch node {
+        case let .looked(node, look): extent(node, scale: scale, look: look)
         case .title: 48
         case .line: 32
         case let .lines(_, texts): CGFloat(texts.count) * 24
-        case let .number(_, _, _, label): numeral * scale + (label.isEmpty ? 0 : nameGap + 18 * scale)
+        case let .number(_, _, _, label): look.numeral * scale + (label.isEmpty ? 0 : look.nameGap + 18 * scale)
         case .block: BlockLayout.slot.height * scale
         case let .details(_, details, _): 8 + CGFloat(details.count) * DetailLines.rowHeight
-        case .row: numeral * scale + nameGap + nameSize * 1.2 * scale + foot
-        case let .list(_, items): CGFloat(items.count) * listRowHeight * scale
+        case .row: look.numeral * scale + look.nameGap + nameSize * 1.2 * scale + foot
+        case let .list(_, items): CGFloat(items.count) * look.listRow * scale
         case let .stack(_, axis, gap, children):
             axis == .vertical
-                ? children.map { extent($0, width: width, scale: scale) }.reduce(0, +) + gap * CGFloat(max(
+                ? children.map { extent($0, scale: scale, look: look) }.reduce(0, +) + gap * CGFloat(max(
                     0,
                     children.count - 1
                 ))
-                : children.map { extent($0, width: width, scale: scale) }.max() ?? 0
+                : children.map { extent($0, scale: scale, look: look) }.max() ?? 0
         case let .grid(_, columns, children):
             CGFloat((children.count + columns - 1) / columns) *
-                (children.map { extent($0, width: width, scale: scale) }.max() ?? 0)
+                (children.map { extent($0, scale: scale, look: look) }.max() ?? 0)
         case .glyph: 80
         case let .doors(_, names): CGFloat(names.count) * 40
         case .actionWord: 50
@@ -601,23 +635,23 @@ enum PartLayout {
     }
 
     private static func stackPieces(_ axis: PartAxis, _ gap: CGFloat, _ children: [PartNode], in rect: CGRect,
-                                    scale: CGFloat) -> [PlacedPart]
+                                    scale: CGFloat, look: PartLook) -> [PlacedPart]
     {
         var pieces: [PlacedPart] = []
         var cursor = axis == .vertical ? rect.minY : rect.minX
         let share = rect.width / CGFloat(max(1, children.count))
         for child in children {
             if axis == .vertical {
-                let height = extent(child, width: rect.width, scale: scale)
+                let height = extent(child, scale: scale, look: look)
                 pieces += place(
                     child,
                     in: CGRect(x: rect.minX, y: cursor, width: rect.width, height: height),
-                    scale: scale
+                    scale: scale, look: look
                 )
                 cursor += height + gap
             } else {
                 pieces += place(child, in: CGRect(x: cursor, y: rect.minY, width: share - gap, height: rect.height),
-                                scale: scale)
+                                scale: scale, look: look)
                 cursor += share
             }
         }
@@ -625,10 +659,10 @@ enum PartLayout {
     }
 
     private static func gridPieces(_ columns: Int, _ children: [PartNode], in rect: CGRect,
-                                   scale: CGFloat) -> [PlacedPart]
+                                   scale: CGFloat, look: PartLook) -> [PlacedPart]
     {
         let cell = rect.width / CGFloat(max(1, columns))
-        let height = children.map { extent($0, width: cell, scale: scale) }.max() ?? 0
+        let height = children.map { extent($0, scale: scale, look: look) }.max() ?? 0
         var pieces: [PlacedPart] = []
         for (index, child) in children.enumerated() {
             let column = index % columns, row = index / columns
@@ -636,7 +670,7 @@ enum PartLayout {
                 child,
                 in: CGRect(x: rect.minX + CGFloat(column) * cell, y: rect.minY + CGFloat(row) * height,
                            width: cell - 6, height: height),
-                scale: scale
+                scale: scale, look: look
             )
         }
         return pieces

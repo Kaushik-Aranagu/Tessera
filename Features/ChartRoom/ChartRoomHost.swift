@@ -119,7 +119,8 @@ final class ChartRoomDriver: ShellRoomDriver {
         return DocumentRoom(nodes: nodes, ghost: chart.ghostPlaces, accent: accent, sayObject: chart.sayObject,
                             footSteps: chart.historyFoot ?? chart.replayFoot ?? chart.voiceFoot,
                             made: chart.madeRooms, pages: chart.pages(for: navigator?.route),
-                            back: below == DocumentRoom.room ? ChartRoomModel.blank.name : "Bridge")
+                            back: below == DocumentRoom.room ? ChartRoomModel.blank.name : "Bridge",
+                            look: chart.shown.look)
     }
 
     /// Where the shell is, so only the open door's page is read.
@@ -259,7 +260,8 @@ struct ChartShellHost: View {
                 nodes: chart.nodes,
                 ghost: chart.ghostPlaces,
                 sayObject: chart.sayObject,
-                footSteps: chart.historyFoot ?? chart.replayFoot
+                footSteps: chart.historyFoot ?? chart.replayFoot,
+                look: chart.shown.look
             ),
             navigator: navigator,
             accent: ChartRoomSummary.color(chart.document.color)

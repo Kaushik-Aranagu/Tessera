@@ -3,7 +3,7 @@ import Foundation
 @testable import TesseraTess
 import Testing
 
-/// The live run of the Chart room's 20-sentence eval (`RoomEvalCorpus`). It does nothing unless `TESSERA_ROOM_EVAL=1`;
+/// The live run of the Chart room's 21-sentence eval (`RoomEvalCorpus`). It does nothing unless `TESSERA_ROOM_EVAL=1`;
 /// run it with `scripts/ai/room-eval.sh`, which sets the rest. With `TESSERA_ROOM_DRY=1` a scripted brain answers each
 /// sentence with its golden patch and nothing leaves the Mac.
 ///
@@ -19,7 +19,7 @@ import Testing
 struct RoomLiveEvalTests {
     struct Row: Codable {
         var sentence: String
-        /// applied, refused or noAnswer.
+        /// applied, together (done, with one part named as not possible), refused, said, tracking, logged, keeping or noAnswer.
         var outcome: String
         /// The applied patch has every shape the sentence calls for.
         var shapeMatched: Bool
@@ -111,7 +111,10 @@ struct RoomLiveEvalTests {
             RoomPatch.Step(op: "add", id: $0.id, kind: $0.kind, place: $0.place, props: $0.props, bind: $0.bind)
         } + start.look.sorted { $0.key < $1.key }.map { RoomPatch.Step(op: "look", trait: $0.key, value: $0.value) }
         if !steps.isEmpty {
-            try engine.perform(PatchRoom(patch: RoomPatch(room: start.name, say: "Start", ops: steps)), by: .tess)
+            // Made an hour ago, unless the sentence goes on from the one just before it.
+            let made = try engine.perform(PatchRoom(patch: RoomPatch(room: start.name, say: "Start", ops: steps),
+                                                    sentence: item.before), by: .tess)
+            made.record.createdAt = Date.now.addingTimeInterval(item.before == nil ? -3600 : -60)
         }
         return engine
     }
@@ -137,7 +140,8 @@ struct RoomLiveEvalTests {
         try await Self.live(env, set: "room") { model, door, spent, capReached, settle in
             try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle)
         } summary: { rows in
-            (rows.count, rows.count(where: { $0.outcome == "applied" }), rows.count(where: \.shapeMatched))
+            (rows.count, rows.count(where: { ["applied", "together"].contains($0.outcome) }),
+             rows.count(where: { $0.shapeMatched || $0.offerMatched }))
         }
     }
 
@@ -263,8 +267,18 @@ struct RoomLiveEvalTests {
                 row.refusal = refusal.line
                 row.queued = refusal.queue
                 row.offerMatched = refusal.offer.map { RoomEvalCorpus.matches($0, item) } ?? false
-            case .noAnswer, .said, .tracking, .logged, .keeping, .together:
-                break
+            case let .together(_, say, _):
+                // The rest was done and one part named as not possible, which is right for some.
+                row.outcome = "together"
+                row.say = say
+                row.shapeMatched = sent.map { RoomEvalCorpus.matches($0, item) } ?? false
+            case let .said(words):
+                row.outcome = "said"
+                row.say = words
+            case .tracking: row.outcome = "tracking"
+            case .logged: row.outcome = "logged"
+            case .keeping: row.outcome = "keeping"
+            case .noAnswer: break
             }
             rows.append(row)
             try settle(spent())
