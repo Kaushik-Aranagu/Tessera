@@ -211,8 +211,13 @@ public struct EditNote: EngineAction {
             return
         }
         if let body {
+            // A note he joined by hand is in no words, so new words must not drop it.
+            let list = NoteList(store: store, classes: transaction.classes)
+            let linked = store.linkedObjects("about", of: note).filter { list.isNote($0) }
+            let named = linked.isEmpty ? []
+                : Set(list.mentions(in: store.value("body", of: note)?.stringValue ?? "").map(\.id))
             try transaction.set("body", to: .text(body), on: note)
-            try transaction.linkMentions(of: note, body: body)
+            try transaction.linkMentions(of: note, body: body, keeping: linked.filter { !named.contains($0.id) })
         }
         if let title {
             transaction.setTitle(title, on: note)
@@ -226,7 +231,7 @@ public struct EditNote: EngineAction {
 }
 
 extension Transaction {
-    mutating func linkMentions(of note: ObjectRecord, body: String) throws {
+    mutating func linkMentions(of note: ObjectRecord, body: String, keeping: [ObjectRecord] = []) throws {
         var created: [ClassDef] = []
         let store = store
         // First pass: which classes need a class object; create those through this transaction, then link.
@@ -240,7 +245,9 @@ extension Transaction {
             ensureClassObject(of: classDef)
         }
         let mentioned = NoteList(store: store, classes: classes).mentions(in: body)
-        try setLinks("about", on: note, to: mentioned)
+        try setLinks("about", on: note, to: mentioned + keeping.filter { kept in
+            !mentioned.contains { $0.id == kept.id }
+        })
     }
 
     /// A class's class object, created in this transaction (so undo removes it) when it's missing.

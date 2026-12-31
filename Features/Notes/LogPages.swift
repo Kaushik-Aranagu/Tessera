@@ -14,11 +14,18 @@ struct LogPages: Equatable {
         case note(UUID, text: String)
     }
 
+    struct Linked: Equatable {
+        var id: String
+        var name: String
+    }
+
     struct Item: Equatable {
         var kind: Kind
         var title: String
         var line: String
         var facts: [ItemFact]
+        /// The notes it is linked with, by row id.
+        var linked: [Linked] = []
 
         /// A list's own lines as one text, without the private ones.
         var listWords: String {
@@ -70,6 +77,13 @@ struct LogPages: Equatable {
 
     static func count(_ number: Int, _ noun: String) -> String {
         "\(number) \(noun)\(number == 1 ? "" : "s")"
+    }
+
+    /// A linked note's name, without the @ of a mention.
+    @MainActor
+    static func linkName(_ note: ObjectRecord) -> String {
+        let name = note.title.filter { !"@[]".contains($0) }
+        return name.isEmpty ? "Note" : name
     }
 
     /// The words under a note's title: a first line that only repeats the title is not printed again.
@@ -206,13 +220,15 @@ extension LogPages {
         let sub = store.isKeptToSort(note) ? "To sort" : about.map { "About \($0)" }
             ?? "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count
+        let linked = NoteList(store: store, classes: model.classes).joined(to: note)
         return Entry(
             row: LevelRow(id: id, title: title, value: when, sub: sub),
             item: Item(kind: .note(note.id, text: shown(text, under: title)), title: title, line: "A note, \(when)",
                        facts: [ItemFact(number: "\(words)", label: words == 1 ? "Word" : "Words"),
-                               ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")]),
+                               ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")],
+                       linked: linked.map { Linked(id: "note:\($0.id.uuidString)", name: linkName($0)) }),
             changed: note.updatedAt, pinned: store.value("pinned", of: note) == .bool(true),
-            mentions: body.contains("@"), fromTess: store.isKeptToSort(note)
+            mentions: body.contains("@") || !linked.isEmpty, fromTess: store.isKeptToSort(note)
         )
     }
 

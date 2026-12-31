@@ -10,6 +10,19 @@ struct WallWord: Identifiable, Hashable, Sendable {
     var once = false
     var areas: [String] = []
     var firstLine = ""
+    /// It can be picked up and put on another word that can (sheet 431: two notes, linked by hand).
+    var joins = false
+    /// The word whose color it takes, and the names it is linked with. Neither moves a brick.
+    var sharing: String?
+    var linked: [String] = []
+
+    /// The word as the packing sees it.
+    var unlinked: WallWord {
+        var word = self
+        word.sharing = nil
+        word.linked = []
+        return word
+    }
 }
 
 /// One placed brick: a word at an exact frame and font size.
