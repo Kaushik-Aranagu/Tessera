@@ -102,6 +102,25 @@ struct DeckRoomContentTests {
         #expect(key == DeckRoomContent.boardKey)
     }
 
+    @Test func comingBackOffersOneLiftAndStartsOnlyThat() throws {
+        let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        let short = try #require(model.ledger.shortWorkout(plan: model.plan, now: AppClock.now))
+        var facts = Self.facts()
+        #expect(facts.back == nil)
+        facts.short = short
+        let back = try #require(facts.back)
+        #expect(back.big == short.name && back.big.hasPrefix("Just the "))
+        #expect(back.middle.contains(", about \(short.minutes) min"))
+        #expect(back.step.id == "startShort" && back.step.hold)
+
+        let actions = DeckActions(model: model, reduceMotion: true) { _ in }
+        actions.step("startShort")
+        #expect(model.isWorkoutPresented)
+        #expect(try #require(model.session).entries.count == 1)
+    }
+
     @Test func theDoorPageFillsTitleAndPage() {
         let door = DeckRoomContent(facts: Self.facts()).screen(for: .door("deck", "today"), state: RoomState())
         #expect(door.layout == .door)
