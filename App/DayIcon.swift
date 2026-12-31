@@ -2,9 +2,8 @@ import SwiftUI
 import TesseraCore
 
 /// The app icon (sheet 433): Home's town in tiles, in another picture on a day that matters. iOS shows its own alert
-/// each time an icon changes, so it stays rare: never twice in a day, never more than twice in a week, and only while
-/// he
-/// rests on Home.
+/// each time an icon changes, so it stays rare: never twice in a day, never more than twice in a week, and only
+/// while he rests on Home.
 enum DayIcon: String, CaseIterable {
     case evening = "Evening", day = "Day", night = "Night", snow = "Snow", year = "New Year"
     /// The icon from before the town.

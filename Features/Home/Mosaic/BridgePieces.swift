@@ -365,7 +365,8 @@ struct BridgeLife: ViewModifier {
             .mosaicTouchFeed(stage.controller, enabled: stage.layerOn && showing)
             .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, touched, _ in
                 touched = true
-            })
+            }, including: showing ? .all : .subviews)
+            // Only on Home: in the shell this wraps the rooms too, and their scrolling and rows stay as they are.
             .onChange(of: isTouched) { _, touched in stage.isTouched = touched }
             // Sheet 215: Home sits under her blur (hers alone) while her layer is open.
             .tessBackdrop(open: stage.tessOpen)
