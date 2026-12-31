@@ -17,6 +17,8 @@ struct DialDoor: Identifiable, Equatable {
     var rows: [DialDoor.Row] = []
     /// The quiet last line of the ledger (12 pt): what opening the door adds.
     var more: String?
+    /// Tess's own words about a thing he handed her (sheet 428), so they are in her type.
+    var isHers = false
 }
 
 /// The landing dial: 3 places (focus plus one above, one below), 48 pt slots, loops, a tick per door, a spring
@@ -333,7 +335,7 @@ struct DoorSummary: View {
         if let door = shown, !door.rows.isEmpty {
             DoorLedger(label: door.label, rows: door.rows, more: door.more)
         } else if let door = shown, door.label != nil || !door.lines.isEmpty {
-            switch style {
+            switch door.isHers ? .plain : style {
             case .plain:
                 // The standing shell plays the move itself (`ownMove` false): then the summary keeps one identity.
                 lines(door)
@@ -369,9 +371,10 @@ struct DoorSummary: View {
             ForEach(Array(door.lines.prefix(shown).enumerated()), id: \.offset) { index, line in
                 FitLine(
                     forms: FitLine.cuts(line),
-                    size: 16,
+                    size: door.isHers ? 17 : 16,
                     color: Theme.Colors.ink,
-                    weight: index == 0 ? .bold : .regular
+                    weight: index == 0 && !door.isHers ? .bold : .regular,
+                    family: door.isHers ? TessFont.family : "Figtree"
                 )
                 .frame(width: 192, height: lineHeight, alignment: .leading)
             }

@@ -199,7 +199,7 @@ struct TessScreenMap {
                  shown given: TessShown? = nil) -> Row
         {
             let shown = given ?? hook.shown(id, place)
-            let object = (shown?.object ?? Self.objectID(in: id)).flatMap { store.object(id: $0) }
+            let object = (shown?.object ?? TessScreenMap.objectID(in: id)).flatMap { store.object(id: $0) }
                 .flatMap { $0.isDeleted ? nil : $0 }
             let label = object.flatMap { ObjectPrivacy.shownLabel(of: $0, in: store, classes: classes) }
             let kind = shown?.kind ?? object?.classDef?.name.lowercased() ?? "item"
@@ -215,16 +215,16 @@ struct TessScreenMap {
         static func facts(_ lines: [String], taint: Taint = .claudeSafe) -> [ElementFact] {
             lines.filter { !$0.isEmpty }.map { ElementFact($0, taint: taint) }
         }
+    }
 
-        /// The object's id inside a row id ("best:<id>#b", "routine:<id>", or the id alone).
-        static func objectID(in id: String) -> UUID? {
-            if let whole = UUID(uuidString: id) {
-                return whole
-            }
-            guard let match = id.firstMatch(of: /[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/)
-            else { return nil }
-            return UUID(uuidString: String(match.0))
+    /// The object's id inside a row id ("best:<id>#b", "routine:<id>", or the id alone).
+    static func objectID(in id: String) -> UUID? {
+        if let whole = UUID(uuidString: id) {
+            return whole
         }
+        guard let match = id.firstMatch(of: /[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}/)
+        else { return nil }
+        return UUID(uuidString: String(match.0))
     }
 }
 
@@ -240,6 +240,8 @@ final class TessScreen {
     var hear: ((String) -> Bool)?
     /// Opens the room of a thing he made, from any screen.
     var openMade: ((UUID) -> Bool)?
+    /// Tess holds a thing he handed her (sheet 428): her line when his words were about it, else nil.
+    var holding: ((String) -> String?)?
     /// Takes down a page the room itself put over the shell; false when there is none.
     var dismiss: (() -> Bool)?
     private(set) var touch: TessScreenTouch?

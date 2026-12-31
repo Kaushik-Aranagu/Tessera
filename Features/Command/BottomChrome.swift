@@ -354,6 +354,9 @@ struct BottomChrome: View {
             .scaleEffect(0.72)
             .liveBreath(on: breathe)
             .scaleEffect(swell ? 1.06 : 1)
+            // She takes a word he carried to her (sheet 428).
+            .scaleEffect(model.soul.isTaking ? 1.16 : 1)
+            .tesseraAnimation(Theme.Motion.snappy, value: model.soul.isTaking)
             // The brighten after a local capture is the router's (900 ms), drawn here.
             .saturation(model.soul.isBright ? 1.35 : 1)
             .brightness(model.soul.isBright ? 0.08 : 0)

@@ -10,6 +10,8 @@ enum SoulGaze: Equatable {
     case atHim
     /// Along his finger while it strokes across her (idea 3).
     case alongStroke
+    /// At the word he is carrying to her (sheet 428): the way to it, one long.
+    case toward(CGVector)
 
     /// The pair's offset at soul scale 1: up to 3 pt sideways and 2.2 pt up or down.
     var offset: CGSize {
@@ -18,6 +20,7 @@ enum SoulGaze: Equatable {
         case .atLine: CGSize(width: -3, height: 2.2)
         case .atHim: CGSize(width: 0, height: -2.2)
         case .alongStroke: CGSize(width: 3, height: 0)
+        case let .toward(way): CGSize(width: 3 * way.dx, height: 2.2 * way.dy)
         }
     }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 import TesseraCore
+import struct TesseraTess.Handed
 import enum TesseraTess.SpokenHands
 
 /// A room the root shell holds alongside Bridge (sheet 283 v5): its content for each route, its own drawings (a
@@ -48,6 +49,8 @@ protocol ShellRoomDriver: AnyObject {
     /// What he said to Tess on this room's landing. True when the room takes it (the Chart room builds itself from
     /// it); false sends it the usual way.
     func hear(_ sentence: String) -> Bool
+    /// The object he lifts with the line or widget item of this id (sheet 428); nil when it is no single thing.
+    func held(_ id: String) -> UUID?
 }
 
 extension ShellRoomDriver {
@@ -69,6 +72,10 @@ extension ShellRoomDriver {
 
     func hear(_: String) -> Bool {
         false
+    }
+
+    func held(_ id: String) -> UUID? {
+        TessScreenMap.objectID(in: id)
     }
 
     func scene(_: String) -> AnyView? {
@@ -118,6 +125,8 @@ struct RootShellContent: RoomContent {
     var foot: (room: String, action: SlotContent)?
     /// The room he comes back to after days away, with its one thing.
     var back: (room: String, thing: RoomBack, accent: Color)?
+    /// The thing Tess holds, on the landing it was lifted from (sheet 428).
+    var handed: (room: String, page: HandedPage, accent: Color)?
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         guard var screen = rooms[route.room]?.screen(for: route, state: state) else {
@@ -128,6 +137,9 @@ struct RootShellContent: RoomContent {
         }
         if let back, back.room == route.room {
             screen = back.thing.show(on: screen, room: back.room, accent: back.accent)
+        }
+        if let handed, handed.room == route.room {
+            screen = handed.page.show(on: screen, room: handed.room, state: state, accent: handed.accent)
         }
         if let foot, foot.room == route.room {
             screen.slots[.actionWord] = foot.action
@@ -196,6 +208,10 @@ struct RootShellHost: View {
     @State private var minute = 0
     @State private var cache = RoomContentCache()
     @State private var comingBack = ComingBack()
+    /// The word in his hand, and what Tess holds after it (sheet 428).
+    @State private var carry = WordCarry()
+    /// The wheel and the widget as they stood before she took it.
+    @State private var landingBefore: (route: ShellRoute, state: RoomState)?
 
     private var onBridge: Bool {
         navigator.route.room == BridgeRoomContent.room
@@ -243,6 +259,7 @@ struct RootShellHost: View {
             .environment(\.doorSummaryStyle, driver?.summaryStyle ?? .plain)
             .environment(\.shellGlyphRoom, driver?.glyphRoom)
             .environment(\.roomTalk, model.roomTalk)
+            .environment(\.wordCarry, onBridge || route.level > 0 ? nil : carry)
             .modifier(SchemeOverride(scheme: onBridge ? nil : driver?.scheme))
             .overlay {
                 if let driver, !onBridge, navigator.route.level == 0 {
@@ -253,6 +270,7 @@ struct RootShellHost: View {
             .overlay { RoomMasthead(talk: model.roomTalk) { model.closeRoomTalk() } }
             .overlay { tess(driver) }
             .overlay { flight }
+            .overlay { WordCarryView(carry: carry) }
             .modifier(AskFlying(move: model.askMove, isInLayer: stage.tessOpen || model.roomTalk.isInLayer))
             .modifier(BridgeDoors(stage: stage))
             .background {
@@ -270,8 +288,11 @@ struct RootShellHost: View {
             .onAppear {
                 wire()
                 wireTess()
+                wireCarry()
                 noteReturn()
             }
+            // Going anywhere puts the thing she holds away.
+            .onChange(of: navigator.route) { putAway() }
             // Her reader loads the room's facts, which follow the scheme and the model.
             .onChange(of: scheme) { wireTess() }
             .onDisappear {
@@ -280,6 +301,7 @@ struct RootShellHost: View {
                 model.tessScreen.dismiss = nil
                 model.tessScreen.hear = nil
                 model.tessScreen.openMade = nil
+                model.tessScreen.holding = nil
             }
             // A room only speaks from its own page: leaving puts its words away.
             .onChange(of: navigator.route.room, initial: true) { before, room in
@@ -353,7 +375,12 @@ struct RootShellHost: View {
             flips: flips,
             foot: model.askFoot(in: current).map { (current, $0) }
                 ?? model.roomTalk.foot.map { (model.roomTalk.title.lowercased(), $0) },
-            back: returning(to: current)
+            back: returning(to: current),
+            handed: carry.page.map { (
+                landingBefore?.route.room ?? current,
+                $0,
+                driver(current)?.accent ?? Theme.Colors.ink
+            ) }
         )
     }
 
@@ -465,6 +492,9 @@ struct RootShellHost: View {
     }
 
     private func handle(_ intent: ShellIntent) {
+        if let page = carry.page, handle(intent, holding: page) {
+            return
+        }
         if case let .action(id) = intent, let act = RoomTalk.FootAction(rawValue: id) {
             switch act {
             case .stop: model.stopAsk()
@@ -495,6 +525,73 @@ struct RootShellHost: View {
         } else if intent == .back {
             navigator.pop()
         }
+    }
+
+    // MARK: A thing handed to Tess (sheet 428)
+
+    private func wireCarry() {
+        carry.holds = { id in driver(navigator.route.room)?.held(id) != nil }
+        carry.ask = { id in driver(navigator.route.room)?.held(id).flatMap { model.handed($0) } }
+        carry.tess = { model.soul.dockCentre }
+        carry.looks = { model.soul.follow($0) }
+        carry.took = {
+            model.soul.takeWord()
+            var state = navigator.state
+            landingBefore = (navigator.route, state)
+            state.dialFocus = 0
+            state.widgetIndex = 0
+            navigator.state = state
+        }
+        model.tessScreen.holding = { phrase in
+            guard let page = carry.page, let line = model.said(phrase, about: page.handed) else { return nil }
+            putAway()
+            return line
+        }
+    }
+
+    /// What the page of a held thing does itself: back, its questions, its foot. Its name opens the thing as usual.
+    private func handle(_ intent: ShellIntent, holding page: HandedPage) -> Bool {
+        switch intent {
+        case .back:
+            putAway()
+        case let .openDoor(id) where id.hasPrefix(HandedPage.askPrefix):
+            break
+        case .action(HandedPage.openID):
+            putAway()
+            handle(.openItem(page.word.id))
+        case let .action(id):
+            guard let saying = page.saying(id) else { return false }
+            putAway()
+            say(saying)
+        case .openDoor, .openItem, .done, .notNow:
+            return false
+        }
+        return true
+    }
+
+    /// Does what he could have said, with her line and its Undo.
+    private func say(_ saying: Handed.Saying) {
+        Task { @MainActor in
+            let before = model.pendingCapture?.id
+            let line = await model.say(saying)
+            guard !line.isEmpty else { return }
+            // Words for Tess may only have asked something: then there is nothing to take back.
+            if let now = model.pendingCapture?.id, now != before {
+                TessVoice.shared.say(line, taking: model.newestCapture, in: model, holds: .seconds(10))
+            } else {
+                TessVoice.shared.say(line)
+            }
+        }
+    }
+
+    /// The landing as it was before she took the thing.
+    private func putAway() {
+        guard carry.page != nil else { return }
+        carry.putAway()
+        if let landingBefore, navigator.stack.contains(landingBefore.route) {
+            navigator.setState(landingBefore.state, for: landingBefore.route)
+        }
+        landingBefore = nil
     }
 
     /// Starts the field's half of the flip: away in the room's order when a room opens, back in when Bridge returns.

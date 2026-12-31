@@ -69,6 +69,9 @@ final class SoulRouter {
         if mode == .listening {
             return .atHim
         }
+        if let carriedWay {
+            return .toward(carriedWay)
+        }
         if isStrokeCrossing {
             return .alongStroke
         }
@@ -103,6 +106,10 @@ final class SoulRouter {
     private(set) var strokeBlink: Date?
     /// Sheet 387: the start of her one long eyes-smile, while it lasts.
     private(set) var smileStart: Date?
+    /// The way from her to the word he is carrying (sheet 428); nil when his hand is empty.
+    private(set) var carriedWay: CGVector?
+    /// She has just taken it: she swells for a moment.
+    private(set) var isTaking = false
     /// Bumped once per stroke for its one soft tick (a second within the ripple restarts it with no tick).
     private(set) var strokeTicks = 0
     @ObservationIgnored private var strokeTimer: Task<Void, Never>?
@@ -322,6 +329,28 @@ final class SoulRouter {
     /// Her centre on screen, from the view that draws her at the dock.
     func placeDock(_ centre: CGPoint) {
         dockCentre = centre
+    }
+
+    /// Her eyes follow a word he carries; nil lets them go.
+    func follow(_ point: CGPoint?) {
+        guard let point, let dockCentre else {
+            carriedWay = nil
+            return
+        }
+        let dx = point.x - dockCentre.x, dy = point.y - dockCentre.y
+        let far = max(hypot(dx, dy), 1)
+        carriedWay = CGVector(dx: dx / far, dy: dy / far)
+    }
+
+    /// She took the word: a blink and one swell.
+    func takeWord() {
+        carriedWay = nil
+        blinkOnce()
+        isTaking = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(0.2))
+            self?.isTaking = false
+        }
     }
 
     /// Refused while she works, listens, is held at the dock or an ask waits; the pan is then whatever's under it.

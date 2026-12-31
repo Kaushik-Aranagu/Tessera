@@ -379,6 +379,13 @@ final class AppModel {
             lastKeepsWords = false
             return ""
         }
+        // She holds a thing: "it's gone" is about that thing (sheet 428).
+        if to?.expert == nil, let line = tessScreen.holding?(phrase) {
+            putAway(talk)
+            lastAnswerSource = .grammar
+            lastKeepsWords = false
+            return line
+        }
         // In a room he builds by talking, what he says is about that room: it answers there, so there is no line here.
         // Said to another room by name ("ask the Deck ..."), it goes there.
         if to?.expert == nil, tessScreen.hear?(phrase) == true {

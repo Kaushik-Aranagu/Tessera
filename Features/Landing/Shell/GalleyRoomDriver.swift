@@ -55,6 +55,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
             .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
+    func held(_ id: String) -> UUID? {
+        facts?.held(id)
+    }
+
     func comingBack(model _: AppModel) -> RoomBack? {
         facts?.back
     }

@@ -29,6 +29,11 @@ public struct Handed: Sendable {
         /// What it does, with the usual Undo. Nil: the words go to Tess as if he had said them, and the phone's own
         /// grammar reads them (checked before they are offered).
         public let action: (any EngineAction)?
+
+        public init(words: String, action: (any EngineAction)? = nil) {
+            self.words = words
+            self.action = action
+        }
     }
 
     /// The thing's whole name.
@@ -39,6 +44,13 @@ public struct Handed: Sendable {
     public let sayings: [Saying]
     /// The open task a time or a day said now would move.
     let moves: UUID?
+
+    public init(title: String, questions: [Question], sayings: [Saying], moves: UUID? = nil) {
+        self.title = title
+        self.questions = questions
+        self.sayings = sayings
+        self.moves = moves
+    }
 
     static let most = 2
 }

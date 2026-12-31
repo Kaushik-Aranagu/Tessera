@@ -221,11 +221,14 @@ struct LeadLine<Label: View>: View {
     @ViewBuilder let label: () -> Label
 
     @Environment(\.wordFlight) private var flight
+    @Environment(\.wordCarry) private var carry
     @State private var frame = CGRect.zero
 
     var body: some View {
         if let word {
             Button {
+                // He held it: letting go is not a tap.
+                guard carry?.ownsTouch != true else { return }
                 var word = word
                 word.frame = frame
                 flight?.tap(word)
@@ -234,7 +237,9 @@ struct LeadLine<Label: View>: View {
                 label().contentShape(LeadTouch(above: above, below: below))
             }
             .buttonStyle(.plain)
-            .opacity(flight?.hides(word.lead, text: word.text) == true ? 0 : 1)
+            .opacity(flight?.hides(word.lead, text: word.text) == true ? 0
+                : carry?.isAway(word.lead) == true ? WordCarry.ghost : 1)
+            .carried(WordCarry.Word(id: word.lead, text: word.text, color: Theme.Colors.ink))
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BridgePlace.space)) } action: { frame = $0 }
             .accessibilityHint("Opens its page")
             .accessibilityIdentifier("shell.lead.\(word.lead)")

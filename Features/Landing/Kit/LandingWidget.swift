@@ -90,6 +90,7 @@ struct LandingWidget<Glyph: View>: View {
     @State private var drag = CGSize.zero
     @State private var struck: Set<String> = []
     @State private var cue = HapticCue()
+    @Environment(\.wordCarry) private var carry
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -141,7 +142,10 @@ struct LandingWidget<Glyph: View>: View {
                 .allowsHitTesting(false)
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-        .onTapGesture { open(item) }
+        .onTapGesture {
+            guard carry?.ownsTouch != true else { return }
+            open(item)
+        }
     }
 
     @ViewBuilder
@@ -159,12 +163,12 @@ struct LandingWidget<Glyph: View>: View {
         .lineLimit(1)
         .minimumScaleFactor(0.5)
         .frame(width: 262, height: 64, alignment: .leading)
+        .opacity(carry?.isAway(item.id) == true ? WordCarry.ghost : 1)
         .contentShape(Rectangle())
         .onLongPressGesture(minimumDuration: 0.78) {
-            guard item.strikeable, !done else { return }
-            withTesseraAnimation(Theme.Motion.firm, reduceMotion: reduceMotion) { _ = struck.insert(item.id) }
-            cue.play(.done)
-            strike(item)
+            // A word he can carry finishes through its own hold.
+            guard carry?.canHold(item.id) != true, carry?.ownsTouch != true else { return }
+            finish(item)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spokenBig)
@@ -173,6 +177,21 @@ struct LandingWidget<Glyph: View>: View {
                 Button("Done") { strike(item) }
             }
         }
+        // Hold still to finish it, or carry it to Tess (sheet 428).
+        .carried(done ? nil : carriedWord(item)) { finish(item) }
+    }
+
+    private func finish(_ item: WidgetItem) {
+        guard item.strikeable, !struck.contains(item.id) else { return }
+        withTesseraAnimation(Theme.Motion.firm, reduceMotion: reduceMotion) { _ = struck.insert(item.id) }
+        cue.play(.done)
+        strike(item)
+    }
+
+    /// The name as he holds it. A number is no thing to ask about.
+    private func carriedWord(_ item: WidgetItem) -> WordCarry.Word? {
+        guard !item.bigIsNumber, let name = item.bigForms.first else { return nil }
+        return WordCarry.Word(id: item.id, text: name, size: 30, color: item.bigColor ?? Theme.Colors.ink, item: item)
     }
 
     private func number(_ item: WidgetItem) -> some View {
@@ -220,8 +239,15 @@ struct LandingWidget<Glyph: View>: View {
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 8)
-            .onChanged { drag = $0.translation }
+            .onChanged { value in
+                guard carry?.ownsTouch != true else { return }
+                drag = value.translation
+            }
             .onEnded { value in
+                guard carry?.ownsTouch != true else {
+                    drag = .zero
+                    return
+                }
                 let across = abs(value.translation.width) > abs(value.translation.height)
                 let distance = across ? value.translation.width : value.translation.height
                 let threshold: CGFloat = across ? 50 : 44
