@@ -75,6 +75,43 @@ struct RoomEvalTests {
         #expect(record.state == .pending && output.say == "Title, set")
     }
 
+    /// Three good cards once went to the room's page, which a room never draws, and he was told they were added.
+    @Test func cardsSentToAPlaceNobodySeesGoBackAndLandInTheWidget() async throws {
+        let engine = ActionEngine(store: store, classes: classes)
+        func round(_ place: String) -> [BrainEvent] {
+            let step = #"{"op":"add","id":"cards","kind":"list","place":"\#(place)","props":{"cards":["Next|Fern|Dry"]}}"#
+            let call = #"{"room":"Chart room","say":"Plant cards, added","ops":[\#(step)]}"#
+            return [.toolUse(id: place, name: "patchRoom", input: Data(call.utf8)), .done(BrainUsage(), stop: "tool_use")]
+        }
+        let brain = ScriptedBrain(.haiku, rounds: [round("page"), round("widget")])
+        let result = await RoomJob.run(sentence: "Fill the widget with plant cards", room: "Chart room", brain: brain,
+                                       engine: engine)
+        guard case .applied = result else {
+            Issue.record("the second try applies: \(result)")
+            return
+        }
+        let book = RoomBook(store: store, classes: classes)
+        let room = try #require(book.room(named: "Chart room"))
+        #expect(book.document(of: room).part("cards")?.place == "widget" && brain.requestsSeen.count == 2)
+    }
+
+    @Test func aChangeNobodyWouldSeeIsRefusedAndClaudeIsToldWhereEachPlaceIs() {
+        func refusal(_ step: RoomPatch.Step) -> RoomRefusal? {
+            RoomRefusals.refusal(for: RoomPatch(room: "Chart room", say: "x", ops: [step]), against: RoomFixture.chart,
+                                 store: store, classes: classes)
+        }
+        let list = RoomFixture.chart.part("list")
+        #expect(list?.place == "page")
+        #expect(refusal(.init(op: "set", id: "list", props: ["max": .number(3)]))?.line.contains("Nothing shows") == true)
+        #expect(refusal(.init(op: "move", id: "list", place: "widget", index: 0)) == nil, "out of there is fine")
+        #expect(refusal(.init(op: "remove", id: "list")) == nil)
+        let told = RoomKit.description
+        #expect(told.contains("- list: widget;") && told.contains("- doors: dial;") && told.contains(RoomKit.front))
+        for place in RoomKit.places {
+            #expect(RoomKit.unseen.contains(place) != RoomKit.front.contains("\(place) is "), "\(place)")
+        }
+    }
+
     /// patchRoom isn't strict, so any shape can come: none is applied, said to be set, or a crash.
     @Test func anOddRoomChangeIsSentBackAndNeverSaidToBeSet() async throws {
         let engine = ActionEngine(store: store, classes: classes)

@@ -63,6 +63,15 @@ public enum RoomKit {
         "page",
         "actionWord",
     ]
+    /// Places a part may name that a room itself never draws: "page" is for the page of one of his things (`PatchPage`),
+    /// and the words beside the doors come from the doors part. Claude isn't offered them, and a change there is refused.
+    public nonisolated static let unseen: Set<String> = ["page", "doorSummary"]
+    /// Where each place is, as he sees it.
+    public nonisolated static let front = "Where each place is on the front of the room, from the top: title is its name; "
+        + "switcher is the sentence under the name; needs is two short lines beside that; keystone is the big picture in "
+        + "the middle; caption is the line under the keystone; widget is under the caption, what he swipes through one "
+        + "card at a time; glyph is the small drawing beside the widget; dial is the doors, at the lower right; "
+        + "actionWord is the word at the foot. When he names a place, use that place."
     /// Places that hold exactly one part.
     public nonisolated static let singleOccupantPlaces: Set<String> = ["title", "glyph", "actionWord"]
     public nonisolated static let maxParts = 24
@@ -105,9 +114,11 @@ public enum RoomKit {
     public nonisolated static var description: String {
         var lines = ["Parts (kind: places; props; what it is):"]
         for kind in kinds {
-            lines.append("- \(kind.name): \(kind.places.joined(separator: ", ")); \(kind.props.joined(separator: ", ")); "
+            let places = kind.places.filter { !unseen.contains($0) }
+            lines.append("- \(kind.name): \(places.joined(separator: ", ")); \(kind.props.joined(separator: ", ")); "
                 + kind.summary)
         }
+        lines.append(front)
         lines.append("Single-occupant places: \(singleOccupantPlaces.sorted().joined(separator: ", ")).")
         lines.append("At most \(maxParts) parts, \(maxText) characters a line, no full stop at the end of a line.")
         lines.append("Colors are roles only: \(colorRoles.joined(separator: ", ")); at most \(maxColors) in use.")

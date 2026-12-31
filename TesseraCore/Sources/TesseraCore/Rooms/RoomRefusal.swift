@@ -60,12 +60,28 @@ public enum RoomRefusals {
                 return colorRefusal(value, room: document.name, validator: validator)
             }
         }
+        if let place = unseenPlace(in: patch, of: document) {
+            return RoomRefusal(line: "Nothing shows in a room's \(place == "page" ? place : "door summary"). "
+                + "The widget and the keystone do show", receipt: "Not changed")
+        }
         switch validator.validate(patch, against: document, picked: picked) {
         case .ok: return nil
         case let .refused(reason):
             return RoomRefusal(line: reason, receipt: "Not changed", offer: nil,
                                offerLabel: nil, queue: nil)
         }
+    }
+
+    /// A place no one sees that a step puts something in, or changes something in: he would hear that it is set and
+    /// find nothing changed.
+    private static func unseenPlace(in patch: RoomPatch, of document: RoomDocument) -> String? {
+        for step in patch.ops where ["add", "set", "move"].contains(step.op) {
+            let place = step.place ?? step.id.flatMap { document.part($0)?.place }
+            if let place, RoomKit.unseen.contains(place) {
+                return place
+            }
+        }
+        return nil
     }
 
     private static func kitRefusal(_ kind: String) -> RoomRefusal {
