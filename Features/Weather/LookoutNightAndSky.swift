@@ -83,7 +83,8 @@ extension WeatherSnapshot {
             low: min(degrees(first.lowC), todays.min() ?? temperature), fahrenheit: fahrenheit,
             kind: kind(old?.condition ?? report.now.condition), hours: hours,
             week: days.map {
-                WeatherDay(date: $0.date, high: degrees($0.highC), low: degrees($0.lowC), kind: kind($0.condition))
+                WeatherDay(date: $0.date, high: degrees($0.highC), low: degrees($0.lowC), kind: kind($0.condition),
+                           rainChance: $0.precipitationChance)
             },
             air: WeatherWords.airWord(report.air?.usAQI), uvIndex: Int((current?.uvIndex ?? 0).rounded()),
             wind: speed(old?.windKph ?? report.now.windKph), isSample: isSample, fetchedAt: report.fetchedAt,
@@ -98,7 +99,7 @@ extension WeatherSnapshot {
                 },
                 pressureWords: facts.pressureWords, aqi: facts.aqi
             ),
-            ahead: Array(later)
+            ahead: Array(later), plan: WeatherPlan(report, now: now, fahrenheit: fahrenheit, calendar: calendar)
         )
     }
 
@@ -276,7 +277,7 @@ extension WeatherWords {
         }
         add("Wind", "\(snapshot.wind)", windUnit(snapshot.fahrenheit), extras.windWords)
         if let humidity = extras.humidity {
-            add("Humidity", "\(humidity)", "%", extras.humidityWords)
+            add("Humidity", "\(humidity)", "%", mugginessWord(snapshot.plan?.mugginess) ?? extras.humidityWords)
         }
         if let aqi = extras.aqi {
             let word = snapshot.air == "good" ? "Clean" : snapshot.air.prefix(1).uppercased() + snapshot.air.dropFirst()
@@ -293,6 +294,16 @@ extension WeatherWords {
         }
         add("UV", "\(snapshot.uvIndex)", "", sun)
         return rows
+    }
+
+    /// How the moisture feels when it is warm enough to feel it; nil keeps the trend.
+    private static func mugginessWord(_ mugginess: Mugginess?) -> String? {
+        switch mugginess {
+        case .dry: "Feels dry"
+        case .sticky: "Feels sticky"
+        case .muggy: "Feels muggy"
+        case nil: nil
+        }
     }
 
     /// The dial's short lines for the two doors.

@@ -43,6 +43,8 @@ struct WeatherDay: Equatable {
     let high: Int
     let low: Int
     let kind: WeatherKind
+    /// 0 to 100; nil when the source gave none.
+    var rainChance: Int?
 }
 
 /// What the landing is drawn from.
@@ -70,6 +72,8 @@ struct WeatherSnapshot: Equatable {
     var sampleReason: String?
     /// The hours past the ones the pages list, through tomorrow morning, for the glass. Empty goes by `hours`.
     var ahead: [WeatherHour] = []
+    /// What it means for his day; nil leaves the Outside door out.
+    var plan: WeatherPlan?
 
     var night: Bool {
         isDay.map { !$0 } ?? WeatherKind.isNight(at: now)
@@ -137,6 +141,8 @@ enum WeatherSample {
             made.hourly[step].uvIndex = (8 ..< 18).contains(hour) ? Double(max(1, 6 - abs(13 - hour))) : 0
             made.hourly[step].humidity = min(58 + step, 88)
             made.hourly[step].pressureHpa = 1013 - Double(step) * 0.3
+            made.hourly[step].dewPointC = celsius - 8
+            made.hourly[step].precipitationMm = sky.isPrecipitation ? 1.2 : 0
         }
         let highs = source.reading(now: now)?.week ?? Array(repeating: 0, count: 7)
         for (offset, high) in highs.enumerated() where made.daily.indices.contains(offset) {
@@ -160,7 +166,34 @@ enum WeatherSample {
             windFromDegrees: 270, humidity: 58, pressureHpa: 1013
         )
         made.air?.usAQI = day % 5 == 4 ? 62 : 21
+        compare(&made, now: now, hourStart: hourStart, calendar: calendar)
         return made
+    }
+
+    /// The sample's yesterday, a few degrees cooler, its quarter hours, and yesterday's forecast with the rain later.
+    private static func compare(_ made: inout WeatherReport, now _: Date, hourStart: Date, calendar: Calendar) {
+        made.earlier = made.hourly.prefix(24).map { hour in
+            var hour = hour
+            hour.time = calendar.date(byAdding: .day, value: -1, to: hour.time) ?? hour.time
+            hour.apparentC -= 5
+            return hour
+        }
+        made.yesterday = made.daily.first.map { day in
+            var day = day
+            day.date = calendar.date(byAdding: .day, value: -1, to: day.date) ?? day.date
+            day.apparentHighC -= 5
+            return day
+        }
+        let hours = made.hourly
+        made.quarters = (0 ..< 12).map { step in
+            let start = hourStart.addingTimeInterval(Double(step) * 900)
+            let falls = hours.last { $0.time <= start }?.condition.isPrecipitation == true
+            return .init(start: start, mm: falls ? 0.4 : 0)
+        }
+        made.dayBefore = hours.prefix(24).enumerated().map { index, hour in
+            .init(time: hour.time, temperatureC: hour.temperatureC,
+                  precipitationMm: index >= 2 ? hours[index - 2].precipitationMm ?? 0 : 0)
+        }
     }
 
     /// The day's sky from the mosaic's rule, then the change it says is coming a few hours on.
@@ -287,6 +320,9 @@ enum WeatherWords {
             let from = hour(snapshot.fetchedAt, calendar: calendar)
             return [("Forecast from \(from)", ", no newer one yet"), ("Forecast from \(from)", "")]
         }
+        if let lines = planLine(snapshot, calendar: calendar) {
+            return lines.map { ($0, "") }
+        }
         if let change = change(snapshot, calendar: calendar) {
             return [(change.capitalizedFirst, "")]
         }
@@ -342,6 +378,12 @@ extension WeatherWords {
     /// Tess's walk line: the dry daylight hour nearest a comfortable temperature in the next hours. Says nothing
     /// about a place; writes nothing.
     static func walkLine(_ snapshot: WeatherSnapshot, calendar: Calendar = .current) -> String {
+        if let plan = snapshot.plan {
+            guard let walk = plan.walk else { return insideWord(plan.inside) }
+            let start = walk.start <= snapshot.now ? "now" : hour(walk.start, calendar: calendar)
+            return "Best walk \(walk.isToday ? "" : "tomorrow ")\(start) to \(hour(walk.end, calendar: calendar)), "
+                + "feels \(degrees(walk.feels))"
+        }
         let comfortable = snapshot.fahrenheit ? 65 : 18
         let daylight = snapshot.hours.filter {
             let hour = calendar.component(.hour, from: $0.date)
@@ -439,7 +481,7 @@ enum LookoutSky {
 
 /// One widget item's words (the view adds colours).
 struct LookoutCard: Equatable {
-    enum Opens: Equatable { case hours, week }
+    enum Opens: Equatable { case hours, outside, week }
 
     let id: String
     let header: String
@@ -496,6 +538,9 @@ extension WeatherWords {
     /// temperature, the condition, feels and high, wind, when rain starts and the UV index). First what to carry,
     /// then how to dress or where to be. Short enough for the 150 pt needs slot, so never cut.
     static func careNudges(_ snapshot: WeatherSnapshot, calendar: Calendar = .current) -> [String] {
+        if let plan = snapshot.plan {
+            return takeLines(snapshot, plan, calendar: calendar)
+        }
         let first = if isWet(snapshot.kind) {
             "Take the umbrella"
         } else if let wet = snapshot.hours.prefix(12).first(where: { isWet($0.kind) }) {
@@ -520,6 +565,7 @@ extension WeatherWords {
     /// The widget's items (283): what is coming, tonight, and a day to note. Lookout has no strike.
     static func cards(_ snapshot: WeatherSnapshot, alertOn: Bool, calendar: Calendar = .current) -> [LookoutCard] {
         var cards: [LookoutCard] = []
+        let outside = outsideCard(snapshot, calendar: calendar)
         let wetHour = isWet(snapshot.kind) ? nil : snapshot.hours.first { isWet($0.kind) }
         if let wetHour {
             cards.append(LookoutCard(id: "coming", header: "Coming", big: name(wetHour.kind, night: false),
@@ -531,10 +577,13 @@ extension WeatherWords {
             cards.append(LookoutCard(id: "coming", header: "Coming", big: "Dry", bigIsNumber: false, unit: nil,
                                      middle: change.replacingOccurrences(of: "dry ", with: ""),
                                      small: "Rain until then", opens: .hours, wet: false))
-        } else {
+        } else if outside == nil {
             cards.append(LookoutCard(id: "coming", header: "Coming", big: "Steady", bigIsNumber: false, unit: nil,
                                      middle: "for the next 12 hours", small: "No rain in the hours ahead",
                                      opens: .hours, wet: false))
+        }
+        if let outside {
+            cards.append(outside)
         }
         let nightKind = snapshot.hours.first { calendar.component(.hour, from: $0.date) == 21 }?.kind ?? snapshot.kind
         cards.append(LookoutCard(id: "tonight", header: "Tonight", big: "\(tonight(snapshot, calendar: calendar))",

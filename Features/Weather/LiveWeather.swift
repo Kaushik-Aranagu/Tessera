@@ -7,7 +7,7 @@ import UserNotifications
 /// The live forecast (Open-Meteo, free, no key). The Lookout asks for it when it opens; the phone gives a rough
 /// position once, the source rounds it to a tenth of a degree, and only that leaves the phone. The position is a local
 /// value here: never kept, logged or stored. The report stays in memory. Without one (no permission, no network,
-/// sample data on, the simulator) the Lookout shows its sample and says why.
+/// the simulator) the Lookout shows its sample and says why.
 @MainActor
 @Observable
 final class LiveWeather {
@@ -16,7 +16,7 @@ final class LiveWeather {
     static let shared = LiveWeather()
 
     enum State: Equatable {
-        /// Not asked for: sample data, the simulator, or not opened yet.
+        /// Not asked for: the simulator, or not opened yet.
         case idle
         case loading, live, noLocation, failed
     }
@@ -43,9 +43,11 @@ final class LiveWeather {
         self.allowed = allowed
     }
 
-    /// His own data on his own phone; on the simulator only with `-liveWeather`.
+    /// Real on his phone, sample data or not: the sky is no data of his, nothing of it is kept, and a made-up forecast
+    /// is
+    /// no use to anyone. On the simulator only with `-liveWeather`, so a recording stays the same.
     static var isAllowed: Bool {
-        !SampleData.isOn && (!LaunchFlags.allowed || LaunchFlags.has("-liveWeather"))
+        !LaunchFlags.allowed || LaunchFlags.has("-liveWeather")
     }
 
     /// Fetches when the held report is over 30 minutes old. `mayAsk` lets iOS ask him for his location (only the
@@ -188,6 +190,16 @@ final class RainAlert {
     /// The notice a report calls for: the first hour something starts to fall, with half an hour still to go.
     nonisolated static func notice(for report: WeatherReport, now: Date, calendar: Calendar = .current) -> Notice? {
         var wasWet = report.now.condition.isPrecipitation
+        // Within three hours the quarter hours know better than the hour.
+        if !wasWet, case let .starts(date) = report.rainSoon(at: now), date.addingTimeInterval(-lead) > now {
+            let kind = report.hourly.first { $0.time > now && $0.condition.isPrecipitation }
+                .flatMap { WeatherKind(rawValue: $0.condition.rawValue) } ?? .rain
+            return Notice(
+                at: date.addingTimeInterval(-lead),
+                title: "\(WeatherWords.name(kind, night: false)) around \(WeatherWords.about(date, calendar: calendar))",
+                body: "It starts in about 30 minutes"
+            )
+        }
         for hour in report.hourly where hour.time > now {
             let wet = hour.condition.isPrecipitation
             defer { wasWet = wet }

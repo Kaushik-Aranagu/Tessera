@@ -16,7 +16,7 @@ struct WeatherLandingView: View {
 }
 
 enum WeatherDoor: String, Hashable, Identifiable, CaseIterable {
-    case hours, tonight, week, air, sky
+    case hours, outside, tonight, week, air, sky
 
     var id: String {
         rawValue
@@ -25,6 +25,7 @@ enum WeatherDoor: String, Hashable, Identifiable, CaseIterable {
     var name: String {
         switch self {
         case .hours: "Hours"
+        case .outside: "Outside"
         case .tonight: "Tonight"
         case .week: "This week"
         case .air: "Air"

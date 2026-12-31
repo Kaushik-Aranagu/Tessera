@@ -107,7 +107,7 @@ struct LookoutRoomContentTests {
         #expect(facts.snapshot.hours.count > RankedLayout.maxRows)
         #expect(facts.line(.hours) == "The next \(RankedLayout.maxRows) hours")
         #expect(facts.rows(.air).allSatisfy { !$0.value.isEmpty })
-        #expect(facts.item(door: .week, rowID: "week.0").facts.map(\.label) == ["High", "Low"])
+        #expect(facts.item(door: .week, rowID: "week.0").facts.map(\.label) == ["High", "Low", "Rain"])
         #expect(facts.item(door: .air, rowID: "air.0").facts.map(\.label) == ["Wind"])
     }
 

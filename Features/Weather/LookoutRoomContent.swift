@@ -29,13 +29,18 @@ struct LookoutRoomContent: RoomContent {
             if id == "tonight", available.contains(.tonight) {
                 return .tonight
             }
-            return cards.first { $0.id == id }?.opens == .week ? .week : .hours
+            return switch cards.first(where: { $0.id == id })?.opens {
+            case .week: .week
+            case .outside: .outside
+            default: .hours
+            }
         }
 
         /// The doors the snapshot can answer: Tonight and Sky need the forecast's night, sun and moon.
         var available: [WeatherDoor] {
             WeatherDoor.allCases.filter { door in
                 switch door {
+                case .outside: snapshot.plan != nil
                 case .tonight: snapshot.extras?.night != nil
                 case .sky: snapshot.extras != nil
                 default: true
@@ -57,6 +62,10 @@ struct LookoutRoomContent: RoomContent {
                          label: snapshot.hours.first
                              .map { _ in "Now \(WeatherWords.degrees(snapshot.temperature)), next hours" },
                          lines: WeatherWords.hourLines(snapshot))
+            case .outside:
+                DialDoor(id: "outside", name: "Outside", color: WeatherAccent.good,
+                         label: snapshot.plan?.walk?.isToday == false ? "Tomorrow" : "When to go out",
+                         lines: WeatherWords.outsideLines(snapshot))
             case .tonight:
                 DialDoor(id: "tonight", name: "Tonight", color: Theme.Colors.Accent.rain, label: "After dark",
                          lines: WeatherWords.nightLines(snapshot))
@@ -107,7 +116,7 @@ struct LookoutRoomContent: RoomContent {
                 }
             case .air:
                 WeatherWords.airLines(snapshot)
-            case .tonight, .sky:
+            case .outside, .tonight, .sky:
                 rows(door, calendar: calendar).map(Self.plain)
             }
         }
@@ -126,6 +135,7 @@ struct LookoutRoomContent: RoomContent {
             case .hours: "The next \(min(snapshot.hours.count, RankedLayout.maxRows)) hours"
             case .week: WeatherWords.weekLines(snapshot).isEmpty ? "A steady week" : "The days to note"
             case .air: snapshot.extras.map { WeatherWords.airLine(snapshot, $0) } ?? "Air, sun and wind now"
+            case .outside: snapshot.plan.map { WeatherWords.outsideLine(snapshot, $0) } ?? "When to go out"
             case .tonight: snapshot.extras?.night.map { WeatherWords.nightLine($0) } ?? "After dark"
             case .sky: snapshot.extras.map { WeatherWords.skyLine($0.sky) } ?? "The sun and the moon"
             }
@@ -144,8 +154,10 @@ struct LookoutRoomContent: RoomContent {
                 snapshot.week.dropFirst().enumerated().map { index, day in
                     let weekday = calendar.weekdaySymbols[calendar.component(.weekday, from: day.date) - 1]
                     return LevelRow(id: "week.\(index)", title: weekday, value: "\(day.high)", unit: "\u{00B0}",
-                                    sub: WeatherWords.name(day.kind, night: false))
+                                    sub: Self.dayWords(day))
                 }
+            case .outside:
+                snapshot.plan.map { WeatherWords.outsideRows(snapshot, $0, calendar: calendar) } ?? []
             case .tonight:
                 snapshot.extras?.night.map { WeatherWords.nightRows($0, snapshot: snapshot, calendar: calendar) } ?? []
             case .sky:
@@ -215,7 +227,15 @@ struct LookoutRoomContent: RoomContent {
         private static func hourWords(_ hour: WeatherHour) -> String {
             let word = WeatherWords.name(hour.kind, night: hour.isNight)
             guard let chance = hour.rainChance, chance >= 20 else { return word }
-            return WeatherWords.isWet(hour.kind) ? "\(word), \(chance)%" : "\(word), \(chance)% rain"
+            return LookoutNight.falls(hour.kind) ? "\(word), \(chance)%" : "\(word), \(chance)% rain"
+        }
+
+        /// A day's word, its chance of rain when it is worth a thought, and its low: "Rain, 60%, low 48°".
+        private static func dayWords(_ day: WeatherDay) -> String {
+            let word = WeatherWords.name(day.kind, night: false)
+            let chance = day.rainChance.flatMap { $0 >= 20 ? $0 : nil }
+            let rain = chance.map { LookoutNight.falls(day.kind) ? ", \($0)%" : ", \($0)% rain" } ?? ""
+            return "\(word)\(rain), low \(WeatherWords.degrees(day.low))"
         }
 
         private func advice(_ hour: WeatherHour, wet: Bool) -> String {
@@ -233,6 +253,7 @@ struct LookoutRoomContent: RoomContent {
             let day = Array(snapshot.week.dropFirst())[index]
             return [ItemFact(number: "\(day.high)", unit: "\u{00B0}", label: "High"),
                     ItemFact(number: "\(day.low)", unit: "\u{00B0}", label: "Low")]
+                + (day.rainChance.map { [ItemFact(number: "\($0)", unit: "%", label: "Rain")] } ?? [])
         }
 
         /// What a door page row opens: one hour, one day, or the air now (`ShellRow.id` is "door.index").
@@ -262,7 +283,7 @@ struct LookoutRoomContent: RoomContent {
                 ])
             case .air:
                 return LookoutDetail(id: id, title: "Air", lines: WeatherWords.airLines(snapshot))
-            case .tonight, .sky:
+            case .outside, .tonight, .sky:
                 let all = rows(door, calendar: calendar)
                 guard all.indices.contains(index) else { return nil }
                 return LookoutDetail(id: id, title: all[index].title, lines: [Self.plain(all[index])])

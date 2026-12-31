@@ -54,7 +54,7 @@ struct LiveWeatherTests {
     @Test func tonightReadsTheRainTheLowTheClearingAndTheWind() throws {
         let snapshot = try #require(WeatherSnapshot(report: report(), now: now, fahrenheit: true, isSample: false))
         let facts = LookoutRoomContent.Facts(snapshot: snapshot)
-        #expect(facts.available == [.hours, .tonight, .week, .air, .sky])
+        #expect(facts.available == [.hours, .outside, .tonight, .week, .air, .sky])
         let rows = facts.rows(.tonight)
         #expect(rows.map(\.title) == ["Rain", "Low", "Clear", "Wind"])
         #expect(rows.map(\.value) == ["90", "48", "1", "9"])
