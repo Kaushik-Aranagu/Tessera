@@ -17,6 +17,8 @@ struct NotesRoomContent: RoomContent {
         /// When each list last changed, counted beside the notes.
         var listDates: [Date] = []
         var widget: [WidgetItem] = []
+        /// The switcher's words, each with its own widget; empty shows `widget` under "Newest".
+        var windows: [LogWindow] = []
         /// Sheet 284: each door's ranked page and each note's and list's own page.
         var pages = LogPages()
         var now = Date.now
@@ -30,8 +32,6 @@ struct NotesRoomContent: RoomContent {
 
     /// The Log's violet, his pick Oct 27.
     static let violet = Color(light: 0x5B2277, dark: 0xBB70E1)
-
-    static let across = ["Newest", "Due", "Pinned", "From Tess"]
 
     /// A shown line never ends on a full stop (Kaushik, Oct 26).
     static func unstopped(_ line: String) -> String {
@@ -54,9 +54,16 @@ struct NotesRoomContent: RoomContent {
 
     // MARK: Level 0
 
+    private var windows: [LogWindow] {
+        facts.windows.isEmpty ? [LogWindow(name: LogWindow.newest, line: facts.sentence, items: facts.widget)]
+            : facts.windows
+    }
+
     private func landing(_ state: RoomState) -> Screen {
-        let item = facts.widget.indices.contains(state.widgetIndex) ? facts.widget[state.widgetIndex] : facts.widget
-            .first
+        let across = windows.indices.contains(state.switcherIndex) ? state.switcherIndex : 0
+        let shown = windows[across]
+        // Past the end after a list got shorter: the last one, as the widget itself does.
+        let item = shown.items.isEmpty ? nil : shown.items[min(max(state.widgetIndex, 0), shown.items.count - 1)]
         let focused = facts.doors.isEmpty ? nil
             : facts.doors[((state.dialFocus % facts.doors.count) + facts.doors.count) % facts.doors.count]
         let window = Self.vertical.indices.contains(state.switcherVerticalIndex) ? state.switcherVerticalIndex : 0
@@ -64,12 +71,13 @@ struct NotesRoomContent: RoomContent {
             .title: title,
             .navWord: SlotContent(id: "log.nav.bridge", kind: .text, payload: .navWord("Bridge")),
             .switcher: SlotContent(id: "log.switcher", kind: .switcher,
-                                   payload: .switcher(across: Self.across, vertical: Self.vertical)),
-            .needs: SlotContent(id: ContentID("log.needs.\(window)"), kind: .text, payload: .lines(needs(window))),
+                                   payload: .switcher(across: windows.map(\.name), vertical: Self.vertical)),
+            .needs: SlotContent(id: ContentID("log.needs.\(shown.name).\(window)"), kind: .text,
+                                payload: .lines(needs(shown.line, window))),
             .keystone: keystone,
             .caption: caption,
-            .widget: facts.widget.isEmpty ? nil
-                : SlotContent(id: "log.widget", kind: .widget, payload: .widget(facts.widget)),
+            .widget: shown.items.isEmpty ? nil
+                : SlotContent(id: "log.widget", kind: .widget, payload: .widget(shown.items)),
             .glyph: item.map { SlotContent(
                 id: ContentID("log.glyph.\($0.id)"),
                 kind: .glyph,
@@ -85,8 +93,8 @@ struct NotesRoomContent: RoomContent {
         ])
     }
 
-    /// The needs change with the switcher's up-and-down window: the subtitle, then how many notes the window holds.
-    private func needs(_ window: Int) -> [String] {
+    /// The window's own line, then how many notes and lists the up-and-down span holds.
+    private func needs(_ line: String, _ window: Int) -> [String] {
         guard facts.hasNotes else { return [Self.unstopped(facts.sentence)] }
         let calendar = Calendar.current
         func count(_ dates: [Date]) -> Int {
@@ -103,7 +111,7 @@ struct NotesRoomContent: RoomContent {
         let parts = [(notes, "note"), (lists, "list")].filter { $0.0 > 0 }
             .map { "\($0.0) \($0.1)\($0.0 == 1 ? "" : "s")" }
         return [
-            Self.unstopped(facts.sentence),
+            Self.unstopped(line),
             parts.isEmpty ? "No notes \(span)" : "\(parts.joined(separator: ", ")) \(span)",
         ]
     }
@@ -194,6 +202,8 @@ struct NotesRoomContent: RoomContent {
 
     private func itemFoot(_ page: LogPages.Item?) -> SlotContent {
         let steps: [ShellStep] = switch page?.kind {
+        // An empty list has nothing to check, so adding comes first.
+        case let .list(_, lines) where lines.isEmpty: [ShellStep(id: "addLine", verb: "Add", object: "something to it")]
         case .list: [ShellStep(id: "checkNext", verb: "Check", object: "the next thing"),
                      ShellStep(id: "addLine", verb: "Add", object: "something to it")]
         case .note: [ShellStep(id: "edit", verb: "Write", object: "more"),
@@ -243,12 +253,9 @@ extension NotesRoomContent.Facts {
         let now = AppClock.now
         var facts = Self()
         facts.now = now
-        facts.words = open.enumerated().map { index, note in
-            NotesWallWords.word(note, weight: 1 - Double(index) / Double(max(open.count, 1)),
-                                store: store, classes: classes)
-        }
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
         let pages = LogPages.load(model: model, now: now)
+        facts.words = wall(open, pages: pages, model: model)
         // The count and lines are the All notes page's own, so the dial and the page agree.
         let all = pages.doors["all"]?.rows ?? []
         var doors = [DialDoor(id: "all", name: "All notes", count: all.isEmpty ? nil : "\(all.count)",
@@ -288,7 +295,47 @@ extension NotesRoomContent.Facts {
                        strikeable: false)
         }
         facts.pages = pages
+        facts.windows = windows(facts, model: model)
         return facts
+    }
+
+    /// Every note and every list with something left, pinned first and then newest first. A private one supplies no
+    /// word.
+    @MainActor
+    private static func wall(_ notes: [ObjectRecord], pages: LogPages, model: AppModel) -> [WallWord] {
+        let byID = Dictionary(notes.map { ("note:\($0.id.uuidString)", $0) }, uniquingKeysWith: { first, _ in first })
+        let pinned = (pages.doors["pinned"]?.rows ?? []).map(\.id)
+        let rest = (pages.doors["all"]?.rows ?? []).map(\.id).filter { !pinned.contains($0) }
+        let shown = (pinned + rest).filter { id in
+            guard case let .list(_, lines)? = pages.items[id]?.kind else { return byID[id] != nil }
+            return pages.items[id]?.title != RecipeStock.privateItem && lines.contains { !$0.done }
+        }.prefix(60)
+        return shown.enumerated().compactMap { index, id in
+            let weight = 1 - Double(index) / Double(shown.count)
+            if let note = byID[id] {
+                return NotesWallWords.word(note, weight: weight, store: model.store, classes: model.classes)
+            }
+            guard let page = pages.items[id], case let .list(_, lines) = page.kind else { return nil }
+            return WallWord(id: id, text: page.title, weight: weight, once: true, firstLine: LogWindow.leftLine(lines))
+        }
+    }
+
+    /// What is on today comes first, then the newest, then what is left to do. A word with nothing in it is left out.
+    @MainActor
+    private static func windows(_ facts: Self, model: AppModel) -> [LogWindow] {
+        let training = model.session?.workout ?? model.tonightWorkout(around: facts.now)
+            ?? model.triedRoutine(now: facts.now)
+            // The plan's own day, so a rest day brings back nothing about training.
+            ?? model.plan.flatMap { model.ledger.dueToday(in: $0, now: facts.now) }
+        let back = NotesBack(store: model.store, classes: model.classes).today(training: training, now: facts.now)
+        let door = { (id: String) in facts.pages.doors[id]?.rows ?? [] }
+        return [
+            LogWindow.forToday(back, now: facts.now),
+            LogWindow(name: LogWindow.newest, line: facts.sentence, items: facts.widget),
+            LogWindow.left(in: facts.pages),
+            LogWindow.rows(LogWindow.pinned, door("pinned"), many: { "\($0) pinned" }, small: "Tap to open it"),
+            LogWindow.rows(LogWindow.tess, door("tess"), many: { "\($0) to sort" }, small: "Tap to sort it"),
+        ].compactMap(\.self)
     }
 }
 
@@ -312,6 +359,8 @@ final class NotesRoomDriver: ShellRoomDriver {
 
     var opened: OpenNote?
     var writing = false
+    /// Naming a new list.
+    var naming = false
     var draft = ""
     /// The list a line is being added to.
     var adding: UUID?
@@ -328,6 +377,7 @@ final class NotesRoomDriver: ShellRoomDriver {
         wall.line
     }
     @ObservationIgnored weak var model: AppModel?
+    @ObservationIgnored private weak var navigator: ShellNavigator?
     @ObservationIgnored private var facts = NotesRoomContent.Facts()
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
@@ -367,8 +417,11 @@ final class NotesRoomDriver: ShellRoomDriver {
         } else if id.hasPrefix("more:") {
             allPage = true
         } else if route.level == 0 {
-            if let uuid = UUID(uuidString: id) {
+            if let uuid = UUID(uuidString: id) ?? LogPages.uuid(id, kind: "note") {
                 opened = OpenNote(id: uuid)
+            } else if facts.pages.items[id] != nil {
+                // A list opens on its own page, with All notes behind it.
+                navigator.go([.door(room, "all"), .item(room, "all", id)])
             }
         } else if route.level == 1 {
             navigator.push(.item(route.room, route.door ?? "all", id))
@@ -393,9 +446,13 @@ final class NotesRoomDriver: ShellRoomDriver {
         case let ("addLine", .list(list, _)):
             draft = ""
             adding = list
-        case ("write", _), ("list", _):
+        case ("write", _):
             draft = ""
             writing = true
+        case ("list", _):
+            draft = ""
+            self.navigator = navigator
+            naming = true
         default: break
         }
     }
@@ -440,6 +497,34 @@ final class NotesRoomDriver: ShellRoomDriver {
             model.touch()
         })
         navigator.replace(.item(room, navigator.route.door ?? "all", "list:\(made.output.id.uuidString)"))
+    }
+
+    /// The foot's List: a new list by name, opened so its first thing can be added.
+    func nameList() {
+        guard let model else { return }
+        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = ""
+        guard !name.isEmpty else { return }
+        if looksLikeClaudeKey(name) {
+            TessVoice.shared.say(claudeKeyLine)
+            return
+        }
+        guard let made = try? model.engine.perform(CreateList(name: name), by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        // Groceries lives in the Galley, so it has no page here.
+        guard made.output.id != Groceries.listID else {
+            TessVoice.shared.say("Groceries is in the Galley")
+            return
+        }
+        model.touch()
+        if CreateList.wasRepeat(made.record) {
+            TessVoice.shared.say("You already have that list")
+        } else {
+            TessVoice.shared.say("Made a list", undo: made.record)
+        }
+        navigator?.go([.door(room, "all"), .item(room, "all", "list:\(made.output.id.uuidString)")])
     }
 
     func addLine() {
@@ -500,6 +585,11 @@ private struct NotesRoomPresenter: View {
             .alert("New note", isPresented: $driver.writing) {
                 TextField("", text: $driver.draft)
                 Button("Keep") { driver.write(reduceMotion: reduceMotion) }
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert("New list", isPresented: $driver.naming) {
+                TextField("", text: $driver.draft)
+                Button("Make it") { driver.nameList() }
                 Button("Cancel", role: .cancel) {}
             }
             .alert("Add to the list", isPresented: Binding(get: { driver.adding != nil },
