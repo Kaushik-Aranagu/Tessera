@@ -161,6 +161,19 @@ struct ElementActionsTests {
         #expect(store.linkedObjects("after", of: hidden).isEmpty)
     }
 
+    @Test func aRoutineIsAsPrivateAsWhatItComesAfter() throws {
+        for name in ["Walk after my pills", "Walk after therapy", "Walk after Dr Lin"] {
+            let made = try engine.perform(PlantRoutine(name: name), by: .user).output
+            #expect(made.title == name && store.value("cue", of: made) == nil, "a private name is never split")
+        }
+        let walk = try engine.perform(PlantRoutine(name: "Walk after dinner"), by: .user).output
+        #expect(ObjectPrivacy.shownLabel(of: walk, in: store, classes: engine.classes) == nil)
+        // However the words got there: it is left out of the iCloud copy with everything else that reads private.
+        try store.set("cue", to: .text("therapy"), on: walk)
+        #expect(ObjectPrivacy.shownLabel(of: walk, in: store, classes: engine.classes) != nil)
+        #expect(PrivateWords.labels(in: store.context)[walk.id] != nil)
+    }
+
     @Test func plantingFromAGroveLandsInIt() throws {
         let made = try engine.perform(PlantRoutine(name: "Stretch", grove: "mind"), by: .user).output
         #expect(store.value("grove", of: made) == .choice("mind"))
