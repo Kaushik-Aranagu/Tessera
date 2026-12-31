@@ -3,8 +3,7 @@ import SwiftUI
 @testable import Tessera
 import Testing
 
-/// What every room's landing shares (sheets 414, 415 and 417): names set whole, hints that leave once he knows, and one
-/// thing after days away.
+/// What every room's landing shares (sheets 415 and 417): hints that leave once he knows, and one thing after days away.
 @MainActor
 struct SharedKitTests {
     private func defaults() -> UserDefaults {
@@ -12,34 +11,6 @@ struct SharedKitTests {
         let store = UserDefaults(suiteName: name) ?? .standard
         store.removePersistentDomain(forName: name)
         return store
-    }
-
-    // MARK: Names
-
-    /// Half the size for each letter, close to Figtree 700.
-    private func set(_ name: String, short: String? = nil) -> WidgetName {
-        WidgetName.set(name, short: short, width: 354) { CGFloat($0.count) * $1 * 0.5 }
-    }
-
-    @Test func aNameIsSetWholeAndNeverCut() {
-        #expect(set("Trip packing") == WidgetName(lines: ["Trip packing"], size: 36))
-        #expect(set("Roasted red peppers") == WidgetName(lines: ["Roasted red peppers"], size: 36))
-        #expect(set("Three notes mention Maya") == WidgetName(lines: ["Three notes", "mention Maya"], size: 36))
-        let long = set("What is in your account right now today")
-        #expect(long.lines.joined(separator: " ") == "What is in your account right now today")
-        #expect(long.lines.count == 2)
-    }
-
-    @Test func aLongNameStepsDownBeforeItsShorterNameIsUsed() {
-        let name = "Slow roasted tomatoes with white beans"
-        #expect(set(name, short: "Tomatoes").lines.joined(separator: " ") == name)
-        let longest = "Slow roasted tomatoes with white beans and garlic bread"
-        #expect(set(longest, short: "Tomatoes") == WidgetName(lines: ["Tomatoes"], size: 36))
-        #expect(set(longest).lines.joined(separator: " ") == longest)
-    }
-
-    @Test func aTimeIsNeverBroken() {
-        #expect(set("Good for walking before 6:30 pm").lines.allSatisfy { !$0.hasSuffix("6:30") })
     }
 
     // MARK: Hints

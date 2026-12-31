@@ -354,7 +354,7 @@ struct ChartRoomTests {
         #expect(items.map(\.big) == ["Orchid", "Monstera", "Basil"])
         #expect(items.first?.bigColor != nil && items.first?.middle == "Ice cubes, not a pour")
         #expect(items.allSatisfy { !$0.middle.isEmpty && $0.small.isEmpty }, "one line under the name (sheet 414)")
-        #expect(screen[.glyph] == nil, "nothing is drawn beside the name")
+        #expect(screen[.glyph]?.kind == .glyph)
         guard case let .dial(doors)? = screen[.dial]?.payload else {
             Issue.record("no doors")
             return

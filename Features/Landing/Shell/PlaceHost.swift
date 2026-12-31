@@ -93,7 +93,7 @@ private struct PlaceRenderer: View {
                        alignment: .topLeading)
         case let .widget(items):
             LandingWidget(items: items, index: widgetIndex(of: items.count),
-                          open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) })
+                          open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) }, glyph: { _ in Color.clear })
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 // A new set of items (the switcher turned) keeps the one he was on when it is still there, else starts
                 // at the first.

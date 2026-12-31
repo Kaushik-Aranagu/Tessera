@@ -50,6 +50,7 @@ struct DocumentRoom: RoomContent {
         let window = windows.isEmpty ? 0 : ((state.switcherIndex % windows.count) + windows.count) % windows.count
         let needs = windows.isEmpty ? needsLines : windows[window]
         let cards = widgetCards
+        let card = cards.isEmpty ? nil : cards[((state.widgetIndex % cards.count) + cards.count) % cards.count]
         let focus = doors.isEmpty ? nil : doors[((state.dialFocus % doors.count) + doors.count) % doors.count]
         func tree(_ place: Place) -> SlotPayload? {
             guard let list = nodes[place], !list.isEmpty else { return nil }
@@ -81,7 +82,8 @@ struct DocumentRoom: RoomContent {
             .caption: captionSlot,
             .widget: cards.isEmpty ? slot(.widget, .parts, tree(.widget))
                 : slot(.widget, .widget, .widget(cards), id: "chart.widget.cards"),
-            .glyph: cards.isEmpty ? slot(.glyph, .parts, tree(.glyph)) : nil,
+            .glyph: card.map { slot(.glyph, .glyph, .glyph($0, color: accent), id: "chart.glyph.\($0.id)") }
+                ?? slot(.glyph, .parts, tree(.glyph)),
             .dial: doors.isEmpty ? nil : slot(.dial, .dial, .dial(doors), id: "chart.dial"),
             .doorSummary: focus.flatMap { door in
                 door.label == nil && door.lines.isEmpty ? nil
