@@ -48,6 +48,7 @@ struct SharedKitTests {
             ("Use first", "Spinach", "Bought Monday", .galley, .bowl),
             ("About due", "Coffee", "Every 2 weeks", .galley, .basket),
             ("Last four weeks", "12", "Two more than the four before", .deck, .ticks),
+            ("To do", "Book club", "2 left", .log, .checklist),
             ("Going up", "Bench press", "Up 5 kg", .deck, .barbell),
             ("Goes together", "Read", "Most times after Tea", .watch, .grove),
             ("Before your next pay", "Covered", "Every bill until Friday", .purse, .calendar),

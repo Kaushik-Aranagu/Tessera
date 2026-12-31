@@ -38,6 +38,8 @@ enum GlyphKind: String, CaseIterable {
             needles.contains { words.contains($0) }
         }
         let rules: [(GlyphKind, Bool)] = [
+            // The Log's lists: whatever the list is called.
+            (.checklist, header.lowercased() == "to do"),
             (.bulb, has("repair", "fix", "lamp")),
             (.book, has("club", "book", "read")),
             (.checklist, has("packing", "list", "plan")),
