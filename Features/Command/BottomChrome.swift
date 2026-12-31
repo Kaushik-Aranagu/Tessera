@@ -698,6 +698,8 @@ extension BottomChrome {
         focused = false
         model.commandDraft = ""
         close()
+        // Said while he held her, no surface closes: she stops listening here.
+        model.soul.handle(.heardNothing)
         return true
     }
 
