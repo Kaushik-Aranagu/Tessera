@@ -35,6 +35,13 @@ extension WorkoutSession {
         return savedRest(in: point, at: AppClock.now)
     }
 
+    /// The lift the rest follows: the one that holds the set just done. After a relaunch the current lift is the first
+    /// with a set left, which is already the next one when the rest follows a lift's last set.
+    var restingEntry: ObjectRecord? {
+        guard let setID = lastSeated?.setID ?? undoable?.setID ?? restAfterSetID else { return currentEntry }
+        return entries.first { setRows(of: $0).contains { $0.id == setID } } ?? currentEntry
+    }
+
     /// Saves the current rest (or its absence) on the process, over a fresh resume point for the next set.
     func persistRest() {
         guard let process = ProcessTable(engine: model.engine).process(for: workout) else { return }
