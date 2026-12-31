@@ -8,6 +8,8 @@ struct TodayRoomView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var today: TodayFacts?
+    /// The hour's light over the lake (sheet 443): Today is every room's, so it stands in the one that is there now.
+    @State private var light: AppID?
 
     static let rowHeight: CGFloat = 40
 
@@ -39,6 +41,7 @@ struct TodayRoomView: View {
         }
         .scrollIndicators(.hidden)
         .background { ThemedBackground() }
+        .environment(\.roomLight, light)
         .background { EdgeSwipeBack() }
         .simultaneousGesture(
             DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { value in
@@ -103,5 +106,18 @@ struct TodayRoomView: View {
         let now = AppClock.now
         let facts = MosaicFacts.make(engine: model.engine, now: now)
         today = TodayFacts.make(engine: model.engine, facts: facts)
+        light = Self.light(at: now, sunrise: facts.sunrise, sunset: facts.sunset)
+    }
+
+    /// Dawn is the Watch's light, the day the Deck's, late sun the Galley's, and dusk and night the Log's.
+    static func light(at now: Date, sunrise: Date, sunset: Date) -> AppID {
+        let hour = 3600.0
+        return switch now {
+        case ..<sunrise.addingTimeInterval(-hour): .notes
+        case ..<sunrise.addingTimeInterval(1.5 * hour): .routines
+        case ..<sunset.addingTimeInterval(-2.5 * hour): .training
+        case ..<sunset.addingTimeInterval(0.25 * hour): .kitchen
+        default: .notes
+        }
     }
 }

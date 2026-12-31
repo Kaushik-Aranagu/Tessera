@@ -342,6 +342,9 @@ struct BridgeLife: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// It lets go by itself when another gesture takes the finger over.
+    @GestureState private var isTouched = false
+
     static func isLive(covered: Bool, showing: Bool, inShell: Bool) -> Bool {
         !covered && (showing || inShell)
     }
@@ -360,6 +363,10 @@ struct BridgeLife: ViewModifier {
                 }
             }
             .mosaicTouchFeed(stage.controller, enabled: stage.layerOn && showing)
+            .simultaneousGesture(DragGesture(minimumDistance: 0).updating($isTouched) { _, touched, _ in
+                touched = true
+            })
+            .onChange(of: isTouched) { _, touched in stage.isTouched = touched }
             // Sheet 215: Home sits under her blur (hers alone) while her layer is open.
             .tessBackdrop(open: stage.tessOpen)
             // Live only when seen: her layer or a full-screen link hides Bridge. In the shell this wraps the rooms too,

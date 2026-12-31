@@ -1,5 +1,6 @@
 import Foundation
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// Sheets 433 and 437: the icon on a day that matters, and what hardly ever happens in Home's town.
@@ -72,6 +73,26 @@ struct SpecialDaysTests {
                              calendar: Self.calendar) == nil)
         #expect(DayIcon.next(showing: .year, special: nil, changes: [now], now: at(2027, 1, 2),
                              calendar: Self.calendar) == .evening)
+    }
+
+    /// Opening the app only asks; the look at the day comes when Home rests, once a visit.
+    @MainActor @Test func theIconWaitsForHomeToRest() {
+        let keeper = DayIconKeeper()
+        keeper.homeRests()
+        #expect(!keeper.isDue)
+        keeper.opened()
+        #expect(keeper.isDue)
+        keeper.homeRests()
+        #expect(!keeper.isDue)
+    }
+
+    @MainActor @Test func todayStandsInTheHoursLight() {
+        let rise = at(2026, 12, 31, 7, 24), set = at(2026, 12, 31, 17)
+        func light(_ hour: Int) -> AppID {
+            TodayRoomView.light(at: at(2026, 12, 31, hour), sunrise: rise, sunset: set)
+        }
+        #expect(light(3) == .notes && light(7) == .routines && light(12) == .training)
+        #expect(light(16) == .kitchen && light(18) == .notes && light(23) == .notes)
     }
 
     // MARK: The town
