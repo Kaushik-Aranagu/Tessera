@@ -54,6 +54,9 @@ final class BridgeStage {
     var things: [HomeThing] = []
     /// Sheet 407: every thing with a time from now to the next morning, for the evening's hours.
     var ahead: [HomeThing] = []
+    /// Sheet 430: what he finished since 4 am, each to be a star in the mosaic's sky. An id new to this list has just
+    /// been done, and one gone from it was taken back.
+    private(set) var doneToday: [DoneThing] = []
     /// The 72 pt sign slot's global frame (from the thing space) and the sign the mosaic builds in it.
     var signSlot: CGRect = .zero
     /// Sheet 214: the scene Core's picker chose for now (nil: the mood stripes).
@@ -72,6 +75,15 @@ final class BridgeStage {
     /// Sheet 213: the one-thing space's own page, and when Home was left.
     var thingIndex = 0
     var thingsLeftAt: Date?
+    /// Sheet 429: how long he said he has, as a step of `FreeTime.steps`; nil while Home shows what comes first.
+    /// Never kept: it is gone when he leaves Home.
+    var freeStep: Int?
+    /// What fits each step, read when he starts to slide.
+    var free: [FreeTime] = []
+    /// Set while the time itself is the big word.
+    var freeSlide: HomeThing.Slide?
+    @ObservationIgnored var slideFrom: Int?
+    @ObservationIgnored var slideRests: Task<Void, Never>?
     var pageWidth: CGFloat = 0
     /// The apps wheel is held: the page does not scroll under the same finger.
     var wheelHeld = false
@@ -132,6 +144,10 @@ final class BridgeStage {
         let away = DaysAway.shared.days(engine: model.engine, at: at)
         let picked = HomeThings.make(model: model, facts: read, routines: routinesPart, daysAway: away)
         (things, ahead) = (picked.ranked, picked.ahead)
+        doneToday = DoneToday.things(engine: model.engine, now: at)
+        if freeStep != nil {
+            free = OneThings.freeTime(engine: model.engine, facts: read, plan: model.plan)
+        }
         HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
@@ -275,7 +291,7 @@ final class BridgeStage {
 
     /// Sheet 213: the sign for the thing now showing, in its accent. A task's accent is ink, so it does not wash.
     var signSpec: MosaicSignSpec? {
-        guard let thing = hourThing ?? (things.indices.contains(thingIndex) ? things[thingIndex] : nil)
+        guard let thing = freeThing ?? hourThing ?? (things.indices.contains(thingIndex) ? things[thingIndex] : nil)
         else { return nil }
         let alt: Color? = thing.accent == .birthday ? Color(light: 0xB0466A, dark: 0xE07A9A) : nil
         return MosaicSignSpec(kind: ThingSignKind(thing.kind), accent: thing.accentColor, alt: alt,
@@ -284,6 +300,12 @@ final class BridgeStage {
 
     /// A swipe on the space: the next thing (left) or the previous (right), wrapping; whether the page turned.
     func turnThing(_ dx: CGFloat) -> Bool {
+        if freeStep != nil {
+            // Back to what comes first.
+            forgetFree()
+            thingIndex = 0
+            return true
+        }
         if hourThing != nil {
             // Back to now, where the things take turns.
             faces.evening.goBack()
@@ -297,7 +319,8 @@ final class BridgeStage {
     /// A tap goes to the thing's own target: its object, its app's room, Today, or the weather. A workout under way or
     /// set aside goes straight back to its set.
     func openThing(_ thing: HomeThing) {
-        guard !pickUpWorkout(thing) else { return }
+        // "Rest" is all there is.
+        guard freeThing == nil || free[freeStep ?? 0].first != nil, !pickUpWorkout(thing) else { return }
         switch thing.target {
         case let .object(id):
             model?.path.append(Route.object(id))
@@ -631,6 +654,7 @@ final class BridgeStage {
             pager.returned(at: Date())
         } else if phase == .background {
             thingsLeftAt = Date()
+            forgetFree()
             pager.leave(at: Date())
         }
     }

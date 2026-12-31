@@ -4,6 +4,8 @@ import Observation
 /// A gesture a hint under a centerpiece teaches (sheet 415). The raw value is what is kept, so it never changes.
 enum HintGesture: String, CaseIterable, Sendable {
     case bridgeHours = "bridge.hours"
+    /// Up or down on Home's one thing: how long he has.
+    case bridgeTime = "bridge.time"
     case deckWeight = "deck.weight"
     case deckLift = "deck.lift"
     case railSlide = "galley.slide"
