@@ -14,7 +14,7 @@ private build folders so concurrent runs cannot collide.
   `-destination "id=$LANE_SIM"`. Run each lane in its own git worktree.
 - Waiting is first come, first served. A hold is freed only when its pid is dead or it has had no heartbeat for 10 minutes. A
   live, beating hold older than 2 h (30 min for the device lock) is logged as overdue and keeps its slot, so two jobs never share
-  one. A job releases only a hold that still carries its own pid. A simulator job does not start while the screen is locked.
+  one. Only a job waiting for a slot frees a dead one, never `status`, and the log says who freed it and why. A job releases only a hold that still carries its own pid. A simulator job does not start while the screen is locked.
 - It refuses to start (exit 3) when the data disk has less than `MAC_LANES_MIN_GB` (default 6) free. Free build folders first.
 - A lane simulator is shut down when its job ends (cloning needs the base device shut down: if `simctl clone` fails because
   `iPhone 17` is booted, the script says so; run `xcrun simctl shutdown <id>` and retry).
