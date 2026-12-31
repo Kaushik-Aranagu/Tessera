@@ -454,6 +454,28 @@ struct RootShellTests {
         #expect(loads == 2)
     }
 
+    @Test func whatMovedIsReadAgainWhileHomeRestsAndNeverInALoop() async {
+        let cache = RoomContentCache()
+        let watched = ShellNavigator(root: .landing("log"))
+        let stamp = RoomContentCache.Stamp(revision: 1, dark: false, minute: 0)
+        var loads = 0
+        let load: () -> any RoomContent = {
+            loads += 1
+            _ = watched.route
+            return BridgeRoomContent()
+        }
+        for round in 0 ..< 12 {
+            for _ in 0 ..< 5 {
+                cache.prepare("log", stamp: stamp, touches: 0, load: load)
+            }
+            #expect(loads == min(round + 1, RoomContentCache.mostTries))
+            watched.push(.door("log", "\(round)"))
+            for _ in 0 ..< 50 {
+                await Task.yield()
+            }
+        }
+    }
+
     @Test func restingOnHomeLoadsAFewTimesAtMost() {
         let cache = RoomContentCache()
         var loads = 0

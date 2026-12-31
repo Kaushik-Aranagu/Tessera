@@ -489,8 +489,11 @@ extension GalleyRoomContent.Facts {
         }
         // What goes first, each with its fact; a tap opens Recipes, where the dishes that use it lead.
         for food in eatFirst.fresh.prefix(3) {
-            items.append(item(id: "usefirst:\(food.id.uuidString)", "Use first", GalleyPages.capitalized(food.name),
-                              food.line, eatFirst.goesIn(food.name)))
+            let dish = eatFirst.goesIn(food.name)
+            var first = item(id: "usefirst:\(food.id.uuidString)", "Use first", GalleyPages.capitalized(food.name),
+                             food.line, dish)
+            first.smallShort = GalleyEatFirst.goesInShort(dish)
+            items.append(first)
         }
         if let low = pass.low.first {
             items.append(item(id: "runsout", "Runs out", GalleyPages.capitalized(low),

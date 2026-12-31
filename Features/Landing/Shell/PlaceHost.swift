@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 import TesseraCore
 
@@ -416,6 +417,15 @@ private struct PageRowRoll: ViewModifier {
 /// The simulator's test probes (`-shellProbe`): never on the phone (LaunchFlags is simulator-only).
 enum ShellProbe {
     static let enabled = LaunchFlags.has("-shellProbe")
+    private static let log = Logger(subsystem: "com.kaushikaranagu.tessera", category: "shell")
+
+    /// One line for the console, with no words of his in it.
+    static func say(_ line: @autoclosure () -> String) {
+        guard enabled else { return }
+        let line = line()
+        log.notice("\(line, privacy: .public)")
+    }
+
     /// `-shellReduceMotion` plays the shell's Reduce Motion path without changing the simulator's settings.
     static let reduceMotion = LaunchFlags.has("-shellReduceMotion")
 }

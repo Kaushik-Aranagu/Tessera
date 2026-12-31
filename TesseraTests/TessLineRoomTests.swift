@@ -52,6 +52,9 @@ struct TessLineRoomTests {
         let forms = FootWordsSpot.forms("Protein bar and oat milk, done")
         #expect(forms.count > 1)
         #expect(forms.allSatisfy { $0.hasSuffix(", done") })
+        #expect(FootWordsSpot.forms("Apartment renters insurance, added") == ["Apartment renters insurance, added"],
+                "half a name is no name")
+        #expect(forms == ["Protein bar and oat milk, done", "Protein bar, done"])
         #expect(FootWordsSpot.forms("Deck, bench 82.5 kg") == ["Deck, bench 82.5 kg"])
         #expect(FootWordsSpot.choose(widths: [260, 150], undo: true, beside: 200, row: 284, height: 32)
             == .beside(form: 1))

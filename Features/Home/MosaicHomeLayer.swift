@@ -480,6 +480,7 @@ struct MosaicHomeLayer: View {
 
     @State private var tracker = MosaicOpenTracker()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.mosaicHolds) private var holds
     @State private var cue = HapticCue()
     @State private var didOpen = false
     @State private var opening = false
@@ -499,7 +500,7 @@ struct MosaicHomeLayer: View {
 
     var body: some View {
         LiveClock(LiveFeatures.mosaicHome, minimumInterval: Self.pace(resting: resting, lowPower: lowPower),
-                  paused: !visible)
+                  paused: !visible || holds)
         { timeline in
             Canvas(rendersAsynchronously: false) { context, size in
                 draw(&context, size: size, time: timeline.date.timeIntervalSinceReferenceDate)

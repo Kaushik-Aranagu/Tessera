@@ -241,11 +241,23 @@ enum SettingsLandingWords {
                 let lines = stride(from: 0, to: shown.count, by: 2).map { shown[$0 ..< min($0 + 2, shown.count)]
                     .joined(separator: ", ")
                 }
-                return DialDoor(id: area.rawValue, name: area.title, color: colors.slate, label: "Measures in",
-                                lines: lines)
+                return DialDoor(
+                    id: area.rawValue,
+                    name: area.title,
+                    color: colors.slate,
+                    label: "Measures in",
+                    needsLabel: true,
+                    lines: lines
+                )
             case .claude:
-                return DialDoor(id: area.rawValue, name: area.title, color: colors.slate, label: "Tess asks Claude",
-                                lines: facts.asksClaude ? ["On", "Only with your key"] : ["Off", "Nothing leaves"])
+                return DialDoor(
+                    id: area.rawValue,
+                    name: area.title,
+                    color: colors.slate,
+                    label: "Tess asks Claude",
+                    needsLabel: true,
+                    lines: facts.asksClaude ? ["On", "Only with your key"] : ["Off", "Nothing leaves"]
+                )
             case .backups:
                 let lines = facts.backupLine.map(Self.sentences) ?? []
                 return DialDoor(id: area.rawValue, name: area.title, color: colors.green, label: "On this phone",

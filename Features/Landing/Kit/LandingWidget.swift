@@ -132,6 +132,12 @@ struct LandingWidget<Glyph: View>: View {
         abs(drag.width) > abs(drag.height)
     }
 
+    /// Where the room wrote a shorter line, that is the only other one: a cut can say something else.
+    static func forms(_ line: String, short: String?) -> [String] {
+        let cuts = FitLine.cuts(line)
+        return short.map { Array(cuts.prefix(1)) + [$0] } ?? cuts
+    }
+
     private func card(_ item: WidgetItem) -> some View {
         let done = struck.contains(item.id)
         return ZStack(alignment: .topLeading) {
@@ -139,14 +145,24 @@ struct LandingWidget<Glyph: View>: View {
                 .frame(width: Self.size.width, alignment: .leading)
                 .offset(y: 17)
             bigLine(item, done: done).offset(y: 32)
-            FitLine(forms: FitLine.cuts(item.middle), size: 20, color: Theme.Colors.ink, weight: .medium,
-                    short: item.middleShort)
-                .frame(width: 262, alignment: .leading)
-                .offset(y: 110)
-            FitLine(forms: FitLine.cuts(item.small), size: 15, color: Theme.Colors.inkSecondary, weight: .medium,
-                    short: item.smallShort)
-                .frame(width: 262, alignment: .leading)
-                .offset(y: 142)
+            FitLine(
+                forms: Self.forms(item.middle, short: item.middleShort),
+                size: 20,
+                color: Theme.Colors.ink,
+                weight: .medium,
+                short: item.middleShort
+            )
+            .frame(width: 262, alignment: .leading)
+            .offset(y: 110)
+            FitLine(
+                forms: Self.forms(item.small, short: item.smallShort),
+                size: 15,
+                color: Theme.Colors.inkSecondary,
+                weight: .medium,
+                short: item.smallShort
+            )
+            .frame(width: 262, alignment: .leading)
+            .offset(y: 142)
             glyph(item)
                 .frame(width: 80, height: 80)
                 .offset(x: 354 - 80, y: 32)

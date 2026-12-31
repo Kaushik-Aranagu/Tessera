@@ -73,14 +73,22 @@ enum FootWordsSpot: Equatable {
         return .long
     }
 
+    private static let joins: Set<String> = ["and", "with", "for", "from"]
+
     /// The line, then the same line with a shorter name: "Protein bar and oat milk, done" gives "Protein bar, done".
     /// What happened is never cut, and only a receipt (a thing, then a few words) has a name to shorten.
     static func forms(_ line: String) -> [String] {
         let parts = line.components(separatedBy: ", ")
         guard parts.count == 2, parts[1].split(separator: " ").count <= 4 else { return [line] }
         var forms = [line]
+        let words = parts[0].split(separator: " ")
         for name in FitLine.cuts(parts[0]).dropFirst() where !forms.contains("\(name), \(parts[1])") {
-            forms.append("\(name), \(parts[1])")
+            // One of several things, or a thing without what comes with it, is still a name. "Apartment renters" of
+            // "Apartment renters insurance" is not: that one stays whole and takes a second line.
+            let next = name.split(separator: " ").count
+            if words.indices.contains(next), joins.contains(words[next].lowercased()) {
+                forms.append("\(name), \(parts[1])")
+            }
         }
         return forms
     }

@@ -425,7 +425,10 @@ struct RootShellHost: View {
                   !ProcessInfo.processInfo.isLowPowerModeEnabled,
                   let room = stage.front.flatMap({ ShellRoomIDs.room(for: $0) }), room != DocumentRoom.room,
                   let driver = drivers[room] else { return }
-            cache.prepare(room, stamp: stamp, touches: stage.touches) { driver.content(model: model, scheme: scheme) }
+            cache.prepare(room, stamp: stamp, touches: stage.touches) {
+                ShellProbe.say("made ready: \(room)")
+                return driver.content(model: model, scheme: scheme)
+            }
         }
     }
 
@@ -459,6 +462,7 @@ struct RootShellHost: View {
             }
             if field.mounted {
                 BridgeField(stage: stage)
+                    .environment(\.mosaicHolds, field.isLeaving)
                     .modifier(FieldFlip(
                         time: field.time,
                         entering: field.entering,
@@ -718,6 +722,11 @@ struct FieldState {
     var plain = false
     var flip = KeystoneFlip.rows
     var token = 0
+
+    /// The tiles are turning away under a room that opens.
+    var isLeaving: Bool {
+        mounted && !entering
+    }
 }
 
 /// The field's mask during the flip.

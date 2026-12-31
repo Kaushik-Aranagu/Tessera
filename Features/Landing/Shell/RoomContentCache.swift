@@ -33,10 +33,11 @@ final class RoomContentCache {
     /// The room made ready on Home, and how many touches Home had felt by then.
     @ObservationIgnored private var ready: (room: String, touches: Int, entry: Entry)?
     /// What was last made ready, kept when it goes stale, so resting never loads in a loop.
-    @ObservationIgnored private var tried: (room: String, touches: Int, stamp: Stamp, count: Int)?
+    @ObservationIgnored private var tried: (room: String, touches: Int, stamp: Stamp, count: Int, isStale: Bool)?
 
-    /// The most loads between two touches: one, and one for each of the next minutes.
-    static let mostTries = 3
+    /// The most loads between two touches: one, one for each of the next minutes, and one for each time something it
+    /// read moved (the forecast coming in just after the start).
+    static let mostTries = 5
 
     /// `touches`: how many Home has felt, the one that opened this room included.
     func content(_ room: String, stamp: Stamp, touches: Int = 0,
@@ -60,10 +61,10 @@ final class RoomContentCache {
     func prepare(_ room: String, stamp: Stamp, touches: Int, load: () -> any RoomContent) {
         var count = 0
         if let tried, tried.room == room, tried.touches == touches {
-            guard tried.stamp != stamp, tried.count < Self.mostTries else { return }
+            guard tried.stamp != stamp || tried.isStale, tried.count < Self.mostTries else { return }
             count = tried.count
         }
-        tried = (room, touches, stamp, count + 1)
+        tried = (room, touches, stamp, count + 1, false)
         ready = (room, touches, entry(room, stamp: stamp, load: load))
     }
 
@@ -97,6 +98,8 @@ final class RoomContentCache {
     private func expire(_ room: String, token: Int) {
         if ready?.entry.token == token {
             ready = nil
+            // It used to stay unready until the next minute.
+            tried?.isStale = true
         }
         guard entries[room]?.token == token else { return }
         invalidate(room)

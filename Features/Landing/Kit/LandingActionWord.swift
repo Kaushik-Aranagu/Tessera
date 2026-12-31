@@ -117,7 +117,14 @@ struct LandingActionWord: View {
         })
         .simultaneousGesture(swipe)
         .tesseraFeedback(cue)
-        .onAppear { arrived = true }
+        .onAppear {
+            arrived = true
+            // Back after it was covered: it stands where it stood, so nothing measures it again, and a line of hers
+            // would think the foot is empty.
+            if let verbFrame {
+                foot.act(verbFrame, color: accent, by: owner)
+            }
+        }
         .onDisappear { foot.act(nil, color: accent, by: owner) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(step.object.isEmpty ? step.verb : "\(step.verb), \(step.object)")
