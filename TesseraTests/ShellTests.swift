@@ -397,6 +397,84 @@ struct RootShellTests {
         #expect(loads == 4, "something the load read moved")
     }
 
+    /// The room in front is loaded while Home rests and opens without loading, but never with anything old in it.
+    @Test func aRoomMadeReadyOnHomeIsOnlyUsedWhileNothingChanged() async {
+        let watched = ShellNavigator(root: .landing("log"))
+        var loads = 0
+        let load: () -> any RoomContent = {
+            loads += 1
+            _ = watched.route
+            return BridgeRoomContent()
+        }
+        func opened(_ room: String = "log", revision: Int = 1, minute: Int = 0, touches: Int = 1,
+                    after change: (RoomContentCache) async -> Void = { _ in }) async -> Int
+        {
+            let cache = RoomContentCache()
+            cache.prepare("log", stamp: .init(revision: 1, dark: false, minute: 0), touches: 0, load: load)
+            await change(cache)
+            loads = 0
+            let stamp = RoomContentCache.Stamp(revision: revision, dark: false, minute: minute)
+            for _ in 0 ..< 3 {
+                _ = cache.content(room, stamp: stamp, touches: touches, load: load)
+            }
+            return loads
+        }
+        #expect(await opened() == 0, "the tap that opens it is the only touch")
+        #expect(await opened(revision: 2) == 1)
+        #expect(await opened(minute: 1) == 1)
+        #expect(await opened(touches: 2) == 1, "he did something on Home first")
+        #expect(await opened("deck") == 1)
+        #expect(await opened(after: { $0.dropReady() }) == 1, "he was in another app")
+        #expect(await opened(after: { $0.clear() }) == 1)
+        #expect(await opened(after: { _ in
+            watched.push(.door("log", "all"))
+            for _ in 0 ..< 50 {
+                await Task.yield()
+            }
+        }) == 1, "something the load read moved")
+    }
+
+    @Test func aRoomMadeReadyFollowsWhatItReadOnceItIsOpen() async {
+        let cache = RoomContentCache()
+        let watched = ShellNavigator(root: .landing("log"))
+        let stamp = RoomContentCache.Stamp(revision: 1, dark: false, minute: 0)
+        var loads = 0
+        let load: () -> any RoomContent = {
+            loads += 1
+            _ = watched.route
+            return BridgeRoomContent()
+        }
+        cache.prepare("log", stamp: stamp, touches: 0, load: load)
+        _ = cache.content("log", stamp: stamp, touches: 1, load: load)
+        watched.push(.door("log", "all"))
+        for _ in 0 ..< 50 where cache.tick < 1 {
+            await Task.yield()
+        }
+        _ = cache.content("log", stamp: stamp, touches: 1, load: load)
+        #expect(loads == 2)
+    }
+
+    @Test func restingOnHomeLoadsAFewTimesAtMost() {
+        let cache = RoomContentCache()
+        var loads = 0
+        func rest(_ room: String = "log", minutes: Range<Int>, touches: Int = 0) {
+            for minute in minutes {
+                for _ in 0 ..< 20 {
+                    cache.prepare(room, stamp: .init(revision: 1, dark: false, minute: minute), touches: touches) {
+                        loads += 1
+                        return BridgeRoomContent()
+                    }
+                }
+            }
+        }
+        rest(minutes: 0 ..< 1)
+        #expect(loads == 1)
+        rest(minutes: 1 ..< 30)
+        #expect(loads == RoomContentCache.mostTries)
+        rest(minutes: 30 ..< 31, touches: 1)
+        #expect(loads == RoomContentCache.mostTries + 1, "he touched Home again")
+    }
+
     @Test func tessWearsTheRoomsOwnColor() {
         let rooms: [AppID] = [.training, .kitchen, .money, .notes, .routines]
         for room in rooms {

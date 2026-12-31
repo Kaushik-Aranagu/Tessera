@@ -142,7 +142,8 @@ struct BridgeApps: View {
 
     var body: some View {
         if HomeMosaic.appsListIsOn {
-            AppsListSlot(onHold: { stage.wheelHeld = $0 }, onGlance: { stage.playGlance($0) })
+            AppsListSlot(onHold: { stage.wheelHeld = $0 }, onFront: { stage.front = $0 },
+                         onGlance: { stage.playGlance($0) })
                 // The dial's names fit their 40 pt places: its type stops at xLarge (bounds check, Oct 26).
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 .frame(width: BridgePlace.doors.width, height: BridgePlace.doors.height, alignment: .top)

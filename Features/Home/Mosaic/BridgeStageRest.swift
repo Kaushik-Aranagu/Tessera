@@ -23,6 +23,7 @@ extension BridgeStage {
         }
         let since = restingSince ?? now
         restingSince = since
+        rests?(now - since)
         if now - since >= Self.restsAfter {
             DayIconKeeper.shared.homeRests()
         }
