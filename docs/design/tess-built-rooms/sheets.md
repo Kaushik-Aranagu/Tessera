@@ -1085,4 +1085,13 @@ From his 11:32 PM message: keep inventing, Tess and the icon may be redesigned, 
   - What he keeps is stored with the page (`kept/<id>`, and `now/last` for where he left off), so we read his layout as data: rows, sizes, looks, background, Tess's place
   - What he keeps becomes the skeleton in `docs/design/shared/layers.md`. Until then no landing changes
 
+- **452, six sizes that fit themselves** (same page as 451, source `docs/design/boards/mix/` = index.html, grid.js, tess.js; copy `/mnt/project-files/shared-ui/sizes/`). His words, Dec 31, 1:24 PM: the layout "seems better", now better content, more things put together, widget-like pieces he can move, "a predefined set of various element sizes", and elements that "transform automatically to fit". Shown 1:45 PM, waiting for his answer
+  - **The grid** (402 x 874): 24 at the sides, 4 columns of 72 with 22 between, 8 rows of 86 with 14 between, first row at y 62
+  - **The sizes**, columns by rows: Short 2x1 (166 x 86), Line 4x1 (354 x 86), Square 2x2 (166 x 186), Wide 4x2 (354 x 186), Tall 2x4 (166 x 386), Large 4x4 (354 x 386). Its own opened page is 4x8, so opening is only the biggest size. Boxes are never drawn
+  - **Fitting**: a layout is bands from top to bottom, each one piece across or two columns. Every piece has the size he asked for; the one touched last keeps it, the others change as little as they can until all fit in 8 rows. When that isn't enough, two neighbors share a row. A free row is shared out between the bands
+  - **Changing form**: a piece hands back named parts for a size. A word two sizes share glides, the rest fades. It also glides from room to room (Push A on Home and in the Deck is one piece)
+  - **No fact twice**: a piece leaves out what another one on the screen says. The evening from Wide up owns every time, and the pieces beside it begin with their next fact. Proposed by data layers: an id on each fact instead of names, `/mnt/project-files/data-layers/sizes/README.md`
+  - **Each its color**: every piece has its room's color behind it, and the colors run into each other without an edge
+  - What he keeps: `kept2/<id>`, where he left off: `now/grid`
+
 What the first round of modes taught us (his words, 11:47 and 11:53 PM): he turned down how the workout mode looks (text, colors, format, layout), and in cooking he likes what is on the page but not the font, the sizes, the placement and the timers. See `docs/design/shared/modes.md`.
