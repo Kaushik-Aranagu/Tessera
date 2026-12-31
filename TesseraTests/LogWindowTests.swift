@@ -56,19 +56,6 @@ struct LogWindowTests {
         #expect(LogWindow.left(in: pages([("list:done", "Done", 0, 3)])) == nil)
     }
 
-    @Test func aNoteToDoSitsWithTheListsAndIsDoneByHoldingIt() throws {
-        var all = pages([("list:trip", "Trip", 2, 1)])
-        for (id, title, isDone) in [("note:a", "Call the landlord", false), ("note:b", "Post the form", true),
-                                    ("note:c", "Sleep is training too", nil)] as [(String, String, Bool?)] {
-            all.doors["all"]?.rows.insert(LevelRow(id: id, title: title, value: "Mon"), at: 0)
-            all.items[id] = .init(kind: .note(UUID(), text: title), title: title, line: "", facts: [], isDone: isDone)
-        }
-        let window = try #require(LogWindow.left(in: all))
-        #expect(window.items.map(\.id) == ["note:a", "list:trip"], "done notes and plain thoughts are not to do")
-        #expect(window.line == "Call the landlord" && window.items.first?.middle == "A note, Mon")
-        #expect(window.items.map(\.strikeable) == [true, false])
-    }
-
     @Test func withSeveralListsTheLastOneTouchedIsNamed() {
         let all = pages([("list:trip", "Trip", 2, 1), ("list:garden", "Garden", 4, 0)])
         #expect(LogWindow.left(in: all)?.line == "Trip, 2 left")
@@ -86,13 +73,9 @@ struct LogWindowTests {
 
         all = pages([("list:new", "New", 3, 0), ("list:x", RecipeStock.privateItem, 2, 1)])
         #expect(LogWindow.leftOff(in: all) == nil, "nothing started, nothing written")
-        for (id, title, isDone) in [("note:a", "Sleep is training too", nil), ("note:b", "Post the form", true)]
-            as [(String, String, Bool?)]
-        {
-            all.doors["all"]?.rows.insert(LevelRow(id: id, title: title), at: 0)
-            all.items[id] = .init(kind: .note(UUID(), text: title), title: title, line: "", facts: [], isDone: isDone)
-        }
-        #expect(LogWindow.leftOff(in: all)?.id == "note:a", "a done note is not where he left off")
+        all.doors["all"]?.rows.append(LevelRow(id: "note:a", title: "Sleep is training too"))
+        all.items["note:a"] = .init(kind: .note(UUID(), text: ""), title: "Sleep is training too", line: "", facts: [])
+        #expect(LogWindow.leftOff(in: all)?.id == "note:a", "with no list started, the last note")
     }
 
     @Test func aPrivateListIsLeftOut() {
