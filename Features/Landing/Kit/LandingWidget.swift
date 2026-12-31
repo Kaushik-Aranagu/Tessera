@@ -32,11 +32,12 @@ struct WidgetItem: Identifiable, Equatable {
     /// The Big line's forms, longest first: the whole name, the shorter one the room wrote, else the name without what
     /// follows "with", "for" or a comma. "and" never cuts: mac and cheese isn't mac.
     var bigForms: [String] {
+        let whole = Self.opened(big)
         if let bigShort, !bigShort.isEmpty {
-            return bigShort == big ? [big] : [big, bigShort]
+            return bigShort == big ? [whole] : [whole, Self.opened(bigShort)]
         }
-        var forms = [big]
-        let words = big.split(separator: " ").map(String.init)
+        var forms = [whole]
+        let words = whole.split(separator: " ").map(String.init)
         for count in stride(from: words.count - 1, to: 0, by: -1) {
             let next = words[count].lowercased()
             let ends = words[count - 1].last.map { ",:;".contains($0) } == true
@@ -47,6 +48,14 @@ struct WidgetItem: Identifiable, Equatable {
             forms.append(kept.trimmingCharacters(in: CharacterSet(charactersIn: ",:; ")))
         }
         return forms
+    }
+
+    /// A line opens with a capital, whatever he typed ("family in India"). A name with its own capitals ("iPhone")
+    /// keeps
+    /// them.
+    private static func opened(_ name: String) -> String {
+        let first = name.prefix { $0 != " " }
+        return first == first.lowercased() ? name.prefix(1).uppercased() + name.dropFirst() : name
     }
 
     private static let joins: Set<String> = ["with", "for"]
@@ -97,7 +106,8 @@ struct LandingWidget<Glyph: View>: View {
         // Sheet 298: the lines clip sideways only; a line rising in is never sliced by its own box or the place's.
         .sidewaysClip()
         .contentShape(Rectangle())
-        .gesture(swipe)
+        // Before the tap and the hold on the lines, so a swipe that starts on the words turns too.
+        .highPriorityGesture(swipe)
         .tesseraFeedback(cue)
         .accessibilityElement(children: .contain)
         .accessibilityAdjustableAction { direction in turn(direction == .increment ? 1 : -1) }

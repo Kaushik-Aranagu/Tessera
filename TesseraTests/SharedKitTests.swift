@@ -33,6 +33,12 @@ struct SharedKitTests {
         #expect(forms("Overhead cable triceps extension") == ["Overhead cable triceps extension"])
     }
 
+    @Test func aNameOpensWithACapitalUnlessItHasItsOwn() {
+        #expect(forms("family in India") == ["Family in India"])
+        #expect(forms("iPhone case") == ["iPhone case"])
+        #expect(forms("coffee beans", short: "coffee") == ["Coffee beans", "Coffee"])
+    }
+
     @Test func voiceOverSaysTheWholeName() {
         #expect(WidgetItem(id: "a", header: "", big: "Black bean tacos", bigShort: "Tacos")
             .spokenBig == "Black bean tacos")
