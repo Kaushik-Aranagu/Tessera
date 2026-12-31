@@ -60,7 +60,9 @@ struct WeatherPlanTests {
         #expect(rows[3].value == "11" && rows[3].unit == "am" && rows[3].sub == "Until 2 pm")
         #expect(facts.line(.outside) == "Good now, until 11 am")
         #expect(facts.widget.map(\.id) == ["outside", "tonight", "day"])
-        #expect(facts.widget[0].big == "Now until 11 am" && facts.widget[0].middle == "Feels 70°, dry")
+        let best = facts.widget[0]
+        #expect(best.header == "Best outside now" && best.big == "Until 11 am" && best.middle == "Feels 70°, dry")
+        #expect(best.small == "Strong sun after that", "why it ends then")
         #expect(facts.door(forItem: "outside") == .outside)
     }
 
@@ -115,8 +117,11 @@ struct WeatherPlanTests {
         let facts = try LookoutRoomContent.Facts(snapshot: snapshot(report))
         #expect(facts.caption.first == "Rain starts in 2 hr 20 min")
         #expect(facts.needs(0)[0] == "Umbrella by 12:30 pm")
-        #expect(facts.widget[0].header == "Best outside" && facts.widget.allSatisfy { !$0.middle.contains("12:30") },
-                "the rain is said once, under the title")
+        #expect(
+            facts.widget[0].header.hasPrefix("Best outside") && facts.widget
+                .allSatisfy { !$0.middle.contains("12:30") },
+            "the rain is said once, under the title"
+        )
         let rows = facts.rows(.outside)
         #expect(rows[2].value == "12:30" && rows[2].unit == "pm")
         #expect(try #require(facts.snapshot.plan?.walk).end <= at(12, 30))
