@@ -253,12 +253,6 @@ struct HomeOneThing: View {
         .tesseraFeedback(.setLogged, trigger: finishes)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("One thing at a time")
-        .accessibilityActions {
-            if slide != nil {
-                Button("I have more time") { slideStep(1) }
-                Button("I have less time") { slideStep(-1) }
-            }
-        }
         .accessibilityAdjustableAction { direction in
             if turn(direction == .increment ? -(Self.swipeDistance + 1) : Self.swipeDistance + 1) {
                 turns += 1
@@ -311,6 +305,11 @@ struct HomeOneThing: View {
         .accessibilityActions {
             if thing.taskID != nil {
                 Button("Mark done") { _ = done(thing) }
+            }
+            // On the words themselves: the box around them is never what VoiceOver stands on.
+            if slide != nil {
+                Button("I have more time") { slideStep(1) }
+                Button("I have less time") { slideStep(-1) }
             }
         }
     }
