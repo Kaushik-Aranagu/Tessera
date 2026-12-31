@@ -82,12 +82,22 @@ struct BridgeMosaicCore: View {
 struct BridgeCaption: View {
     let stage: BridgeStage
 
+    /// How to pull the hours first. Once he knows that, how to say his time (sheet 429), and then the day's fact.
+    private var hint: RoomHint? {
+        if stage.freeStep != nil, !stage.faces.evening.isAway {
+            return RoomHint("Swipe sideways for what comes first")
+        }
+        let hours = stage.faces.evening.hint
+        guard let hours, hours.line(learned: HintStore.shared.learned) != hours.text else { return hours }
+        return RoomHint("Slide up or down to say how long you have", .bridgeTime, fact: hours.fact)
+    }
+
     var body: some View {
         ZStack(alignment: .leading) {
             if stage.layerOn, stage.moment == nil, stage.faces.current?.kind == .evening,
                let line = stage.faces.evening.line
             {
-                HintLine(hint: stage.faces.evening.hint ?? RoomHint(line),
+                HintLine(hint: hint ?? RoomHint(line),
                          spoken: stage.faces.evening.isAway ? line : nil)
                 { words in
                     FitLine(forms: FitLine.cuts(words), size: 15, color: Theme.Colors.inkSecondary)
@@ -101,6 +111,8 @@ struct BridgeCaption: View {
         .accessibilityHidden(true)
         .onChange(of: stage.faces.evening.isAway) { _, away in
             if away {
+                // The hours above have their own thing to show under them.
+                stage.forgetFree()
                 HintStore.shared.hold()
             }
         }
@@ -114,10 +126,13 @@ struct BridgeOneThing: View {
 
     var body: some View {
         // While he looks at another hour it holds that hour's thing.
-        let hours = stage.hourThing.map { [$0] }
-        HomeOneThing(things: hours ?? stage.things, index: hours == nil ? $stage.thingIndex : .constant(0),
+        // The time he said he has comes before both (sheet 429).
+        let own = (stage.freeThing ?? stage.hourThing).map { [$0] }
+        HomeOneThing(things: own ?? stage.things, index: own == nil ? $stage.thingIndex : .constant(0),
                      turn: { stage.turnThing($0) },
-                     done: { stage.finishThing($0) }, open: { stage.openThing($0) }, onSlot: { stage.signSlot = $0 })
+                     done: { stage.finishThing($0) }, open: { stage.openThing($0) }, slide: { stage.slideFree($0) },
+                     slideEnded: { stage.slideFreeEnded() }, slideStep: { stage.stepFree($0) },
+                     onSlot: { stage.signSlot = $0 })
             .frame(width: BridgePlace.widget.width, height: BridgePlace.widget.height)
             .mosaicShield()
     }
@@ -400,6 +415,7 @@ struct BridgeLife: ViewModifier {
                 stage.onScreen = on
                 if !on {
                     stage.endMoment()
+                    stage.forgetFree()
                 }
             }
             .onAppear { openLaunchLink() }

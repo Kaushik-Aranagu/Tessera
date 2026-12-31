@@ -38,19 +38,28 @@ public extension TrainingStats {
     /// The median length of the last 3 finished workouts of a routine, to the nearest 5 minutes; nil with none. One
     /// that held half of its lifts or fewer ("Just the bench") says nothing about how long the whole takes.
     func usualMinutes(of routine: ObjectRecord) -> Int? {
-        guard let workoutClass = classes[.workout] else { return nil }
-        let lifts = routine.orderedChildren.count { !$0.isDeleted }
-        let recent = store.objects(of: workoutClass).filter { workout in
-            !workout.isDeleted && store.value("endedAt", of: workout) != nil
-                && workout.orderedChildren.count * 2 > lifts
-                && store.linkedObjects("routine", of: workout).first?.id == routine.id
-        }
-        .sorted { ($0.updatedAt) > ($1.updatedAt) }
-        .prefix(3).compactMap(workoutMinutes).filter { $0 > 0 }.sorted()
+        let recent = wholeWorkouts(of: routine).sorted { ($0.updatedAt) > ($1.updatedAt) }
+            .prefix(3).compactMap(workoutMinutes).filter { $0 > 0 }.sorted()
         guard !recent.isEmpty else { return nil }
         let middle = recent.count.isMultiple(of: 2) ? (recent[recent.count / 2 - 1] + recent[recent.count / 2]) / 2
             : recent[recent.count / 2]
         return max(5, Int((Double(middle) / 5).rounded()) * 5)
+    }
+
+    /// How many workouts of a routine say how long the whole of it takes.
+    func timedWorkouts(of routine: ObjectRecord) -> Int {
+        wholeWorkouts(of: routine).count { (workoutMinutes($0) ?? 0) > 0 }
+    }
+
+    /// Finished workouts of a routine that held more than half of its lifts.
+    private func wholeWorkouts(of routine: ObjectRecord) -> [ObjectRecord] {
+        guard let workoutClass = classes[.workout] else { return [] }
+        let lifts = routine.orderedChildren.count { !$0.isDeleted }
+        return store.objects(of: workoutClass).filter { workout in
+            !workout.isDeleted && store.value("endedAt", of: workout) != nil
+                && workout.orderedChildren.count * 2 > lifts
+                && store.linkedObjects("routine", of: workout).first?.id == routine.id
+        }
     }
 
     /// When he usually starts a routine, placed on `day`: the same usual start the Watch shows (`RoutineUsual`), from
