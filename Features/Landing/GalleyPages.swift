@@ -19,6 +19,8 @@ struct GalleyPages: Equatable {
         var steps: [String]
         /// The foot's object after "Cook": "start the 25 min".
         var start: String
+        /// When Plan puts it, tonight or tomorrow; nil when it is planned already or both are taken.
+        var plan: DinnerPlan.Slot?
         /// "Swap for dal": the next recipe he can make, if there is one.
         var swap: Swap?
     }
@@ -154,7 +156,7 @@ extension GalleyPages {
                          isPrivate: kept.shown == RecipeStock.privateItem)
             }
         )
-        pages.items = items(model: model, book: book, front: front, recipes: ordered)
+        pages.items = items(model: model, book: book, front: front, recipes: ordered, now: now)
         return pages
     }
 
@@ -306,13 +308,16 @@ extension GalleyPages {
                             value: quantity.value, unit: quantity.unit,
                             sub: isPrivate || wanted.isEmpty ? "" : "For \(joined(wanted))", isPrivate: isPrivate)
         }
-        return Door(line: eatFirst.groceriesLine(toGet: rows.count), rows: rows)
+        return Door(line: eatFirst.groceriesLine(toGet: rows.count), rows: rows + eatFirst.usualRows)
     }
 
     @MainActor
     private static func items(model: AppModel, book: RecipeBook, front: KitchenFront,
-                              recipes: [Recipe]) -> [String: Item]
+                              recipes: [Recipe], now: Date) -> [String: Item]
     {
+        let slot = DinnerPlan.slot(now: now, tonightTaken: front.tonight != nil,
+                                   tomorrowTaken: front.week.dropFirst().first?.meal != nil)
+        let planned = Set(front.week.compactMap { $0.meal?.recipe })
         var items: [String: Item] = [:]
         for recipe in recipes where !recipe.item.isPrivate {
             guard let object = model.store.object(id: recipe.item.id) else { continue }
@@ -335,6 +340,7 @@ extension GalleyPages {
                 recipe: recipe.item.id, title: recipe.name, line: capitalized(line.joined(separator: ", ")),
                 facts: facts, steps: book.steps(of: object).map(\.text),
                 start: recipe.item.minutes.map { "start the \($0) min" } ?? "start it",
+                plan: planned.contains(recipe.item.id) ? nil : slot,
                 swap: other.map { Swap(recipe: $0.item.id, name: $0.name.lowercased()) }
             )
         }

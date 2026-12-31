@@ -104,6 +104,27 @@ struct EatFirstTests {
         #expect(rows(at: gone).isEmpty)
     }
 
+    // MARK: Planning a dish
+
+    @Test func aDishGoesToTheFirstFreeEvening() throws {
+        func slot(_ hour: Int, _ minute: Int = 0, _ tonight: Bool = false, _ tomorrow: Bool = false)
+            -> DinnerPlan.Slot?
+        {
+            let at = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now)!
+            return DinnerPlan.slot(now: at, tonightTaken: tonight, tomorrowTaken: tomorrow, calendar: calendar)
+        }
+        let dinner = try #require(calendar.date(bySettingHour: 18, minute: 30, second: 0, of: now))
+        let next = try #require(calendar.date(byAdding: .day, value: 1, to: dinner))
+        #expect(slot(10) == .init(isTonight: true, start: dinner))
+        // Past half six it is the next quarter of an hour, never a time gone by.
+        #expect(slot(19, 5) == .init(isTonight: true, start: dinner.addingTimeInterval(45 * 60)))
+        #expect(slot(22) == .init(isTonight: false, start: next))
+        #expect(slot(10, 0, true) == .init(isTonight: false, start: next))
+        #expect(slot(10, 0, true, true) == nil)
+        // Half past midnight is still last night, so "tomorrow" is the day he wakes up to.
+        #expect(slot(0, 30) == .init(isTonight: false, start: dinner))
+    }
+
     // MARK: What he buys again and again
 
     func usual(in days: Int = 0) -> [UsualBuys.Row] {

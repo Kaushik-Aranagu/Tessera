@@ -162,10 +162,15 @@ struct GalleyRoomContent: RoomContent {
         ])
     }
 
-    /// A recipe cooks or swaps; any other row opens or asks. A private one only asks.
+    /// A recipe cooks, is planned or swaps; a thing due again is added;
+    /// any other row opens or asks. A private one only asks.
     private func itemFoot(recipe: GalleyPages.Item?, row: LevelRow?) -> SlotContent {
         if let recipe {
             var steps = [ShellStep(id: "cook", verb: "Cook", object: recipe.start)]
+            if let plan = recipe.plan {
+                steps.append(ShellStep(id: "plan", verb: "Plan", object: plan.isTonight ? "it for tonight"
+                        : "it for tomorrow"))
+            }
             if let swap = recipe.swap {
                 steps.append(ShellStep(id: "swap", verb: "Swap", object: "for \(swap.name)"))
             }
@@ -175,6 +180,12 @@ struct GalleyRoomContent: RoomContent {
             return SlotContent(id: "galley.action.sink", kind: .action, payload: .action([
                 ShellStep(id: "wash", verb: "Wash", object: "the dishes"),
                 ShellStep(id: "ask", verb: "Ask", object: "Tess about them"),
+            ], accent: accent))
+        }
+        if let row, GalleyPages.uuid(row.id, kind: "usual") != nil {
+            return SlotContent(id: "galley.action.usual", kind: .action, payload: .action([
+                ShellStep(id: "addUsual", verb: "Add", object: "to Groceries"),
+                ShellStep(id: "ask", verb: "Ask", object: "Tess about \(row.title)"),
             ], accent: accent))
         }
         let isPrivate = row?.isPrivate ?? false
@@ -380,9 +391,9 @@ extension GalleyRoomContent.Facts {
                                     middle: pass.low.count > 1 ? "Get it and \(pass.low.count - 1) more" : "Get more",
                                     strikeable: false))
         }
-        // Due again by his own shops. The id opens Groceries, where he adds it.
+        // Due again by his own shops; a tap opens the Groceries door, where he adds it.
         if let due = eatFirst.usual.first {
-            items.append(WidgetItem(id: "toget", header: "About due", big: GalleyPages.capitalized(due.name),
+            items.append(WidgetItem(id: "due", header: "About due", big: GalleyPages.capitalized(due.name),
                                     middle: due.line, strikeable: false))
         }
         guard items.isEmpty else { return items }

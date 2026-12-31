@@ -80,6 +80,33 @@ struct GalleyRoomContentTests {
         #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", "Swap for dal"])
     }
 
+    @Test func aDishThatIsNotPlannedOffersTheFreeEvening() {
+        for (isTonight, words) in [(true, "Plan it for tonight"), (false, "Plan it for tomorrow")] {
+            var facts = Self.facts
+            facts.pages.items["recipe:a"]?.plan = .init(isTonight: isTonight, start: .now)
+            let screen = GalleyRoomContent(facts: facts)
+                .screen(for: .item("galley", "tonight", "recipe:a"), state: RoomState())
+            guard case let .action(foot, _)? = screen[.actionWord]?.payload else {
+                Issue.record("action")
+                return
+            }
+            #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", words, "Swap for dal"])
+        }
+    }
+
+    @Test func aThingDueAgainIsAdded() {
+        var facts = Self.facts
+        let row = LevelRow(id: "usual:\(UUID().uuidString)", title: "Oat milk", sub: "You buy it about every 9 days")
+        facts.pages.doors["groceries"] = .init(line: "Nothing to get, oat milk is about due", rows: [row])
+        let screen = GalleyRoomContent(facts: facts)
+            .screen(for: .item("galley", "groceries", row.id), state: RoomState())
+        guard case let .action(foot, _)? = screen[.actionWord]?.payload else {
+            Issue.record("action")
+            return
+        }
+        #expect(foot.map(\.id) == ["addUsual", "ask"])
+    }
+
     @Test func aPrivateRowOnlyAsks() {
         let content = GalleyRoomContent(facts: Self.facts)
         let screen = content.screen(for: .item("galley", "tonight", "recipe:b"), state: RoomState())

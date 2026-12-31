@@ -80,6 +80,16 @@ struct GalleyEatFirst: Equatable {
         useFirst.map { "\(count), \($0.prefix(1).lowercased() + $0.dropFirst())" }
     }
 
+    /// How many things due again Groceries lists after what is on it.
+    static let mostUsual = 3
+
+    /// What is due again, under what is on the list; opening one offers Add.
+    var usualRows: [LevelRow] {
+        usual.prefix(Self.mostUsual).map {
+            LevelRow(id: "usual:\($0.id.uuidString)", title: GalleyPages.capitalized($0.name), sub: $0.line)
+        }
+    }
+
     /// The Groceries door's line: "Nothing to get, milk is about due", "9 to get, milk is about due".
     func groceriesLine(toGet: Int) -> String {
         guard let due = usual.first else {
