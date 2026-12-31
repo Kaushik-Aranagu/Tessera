@@ -334,8 +334,8 @@ extension HandedThings {
 
     // MARK: Purse
 
-    /// For the Purse only: its name and price are private everywhere else.
-    func bill(_ object: ObjectRecord) -> Handed? {
+    /// A bill, or a loan's or a card's payment. For the Purse only: its name and price are private everywhere else.
+    func owed(_ object: ObjectRecord) -> Handed? {
         let plan = MoneyPlan(store: store, classes: classes, now: now, calendar: calendar)
         guard let due = plan.bills().first(where: { $0.id == object.id }), !due.isPrivate else { return nil }
         func about(_ amount: Decimal) -> String {
@@ -344,10 +344,39 @@ extension HandedThings {
         let isPast = due.due < TesseraDay(calendar: calendar).day(of: now)
         let change = plan.priceChanges().first { $0.id == object.id }
         let paid = plan.payments(toward: object.id).first
+        let pay: any EngineAction = switch due.kind {
+        case .bill: PayBill(bill: due.id, at: now, due: due.due)
+        case .debt: PayDebt(debt: due.id, at: now, due: due.due)
+        }
+        let said = "It’s paid"
+        // Money's own rule: paid a moment ago, so "It's paid" is that payment said twice. The next month has its own
+        // words.
+        let again = plan.wasJustPaid(due) ? paid : nil
         return handed(due.name, [
             change.map { .init("Did it change", ["It was \(about($0.before))", "Now \(about($0.latest))"]) },
             paid.map { .init("Last time", ["You paid \(about($0.amount))"], small: Self.capital(since($0.at))) },
             .init("When is it", [isPast ? "It was due \(since(due.due))" : "Due \(facts.calendarDay(due.due))"]),
-        ], say: [due.isPaid ? nil : .init(words: "It’s paid", action: PayBill(bill: object.id, at: now, due: due.due))])
+        ], say: [again == nil ? .init(words: said, action: pay) : early(due.due, pay)], done: again.map {
+            .init(words: said, line: "Already paid \(since($0.at)), the next one is \(monthDay(due.due))")
+        })
+    }
+
+    /// "Pay Jan 31 early", the Purse's own words for it, and the ways he may say them.
+    private func early(_ due: Date, _ pay: any EngineAction) -> Handed.Saying {
+        let day = calendar.component(.day, from: due), month = monthDay(due, "MMMM d")
+        let ending = (11 ... 13).contains(day) ? "th" : [1: "st", 2: "nd", 3: "rd"][day % 10] ?? "th"
+        return .init(words: "Pay \(monthDay(due)) early", action: pay,
+                     also: ["Pay early", "Pay \(monthDay(due))\(ending) early", "Pay \(month) early",
+                            "Pay \(month)\(ending) early"])
+    }
+
+    /// "Jan 31": which month it is always shows, however near the day.
+    private func monthDay(_ date: Date, _ pattern: String = "MMM d") -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
     }
 }

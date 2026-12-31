@@ -29,11 +29,20 @@ public struct Handed: Sendable {
         /// What it does, with the usual Undo. Nil: the words go to Tess as if he had said them, and the phone's own
         /// grammar reads them (checked before they are offered).
         public let action: (any EngineAction)?
+        /// Other ways to say it out loud ("pay January 31st early").
+        let also: [String]
 
-        public init(words: String, action: (any EngineAction)? = nil) {
+        public init(words: String, action: (any EngineAction)? = nil, also: [String] = []) {
             self.words = words
             self.action = action
+            self.also = also
         }
+    }
+
+    /// Words that would do again what was just done: she says so and changes nothing.
+    struct Done: Sendable {
+        let words: String
+        let line: String
     }
 
     /// The thing's whole name.
@@ -44,12 +53,18 @@ public struct Handed: Sendable {
     public let sayings: [Saying]
     /// The open task a time or a day said now would move.
     let moves: UUID?
+    let done: Done?
 
     public init(title: String, questions: [Question], sayings: [Saying], moves: UUID? = nil) {
+        self.init(title: title, questions: questions, sayings: sayings, moves: moves, done: nil)
+    }
+
+    init(title: String, questions: [Question], sayings: [Saying], moves: UUID?, done: Done?) {
         self.title = title
         self.questions = questions
         self.sayings = sayings
         self.moves = moves
+        self.done = done
     }
 
     static let most = 2
@@ -94,9 +109,10 @@ public struct HandedThings {
         func isA(_ key: SystemCatalog.Key) -> Bool {
             classes[key].map { ClassResolver.isSubclass(classDef, of: $0) } ?? false
         }
-        // A bill always reads private outside the Purse. The Purse shows its name, so there it can be asked about.
-        if isA(.bill) {
-            return bill(object)
+        // A bill, a loan or a card always reads private outside the Purse. The Purse shows its name, so there it can be
+        // asked about.
+        if isA(.bill) || isA(.debt) {
+            return owed(object)
         }
         guard !isPrivate(object) else { return nil }
         if isA(.ingredient) {
@@ -134,10 +150,20 @@ public struct HandedThings {
     public func hears(_ phrase: String, about handed: Handed) -> (any EngineAction)? {
         let said = Self.key(phrase, name: handed.title)
         guard !said.isEmpty, !TessGrammar.asks(phrase) else { return nil }
-        if let match = handed.sayings.first(where: { Self.key($0.words, name: handed.title) == said }) {
+        let match = handed.sayings.first { saying in
+            ([saying.words] + saying.also).contains { Self.key($0, name: handed.title) == said }
+        }
+        if let match {
             return match.action
         }
         return handed.moves.flatMap { move($0, said: phrase) }
+    }
+
+    /// Her line when his words would do again what was just done ("It's paid", said twice). Nothing changes.
+    public func alreadyDone(_ phrase: String, about handed: Handed) -> String? {
+        guard let done = handed.done, !TessGrammar.asks(phrase),
+              Self.key(phrase, name: handed.title) == Self.key(done.words, name: handed.title) else { return nil }
+        return done.line
     }
 
     func isPrivate(_ object: ObjectRecord) -> Bool {
@@ -147,14 +173,15 @@ public struct HandedThings {
     // MARK: Putting one together
 
     func handed(_ title: String, _ questions: [Handed.Question?], say: [Handed.Saying?],
-                moves: UUID? = nil) -> Handed
+                moves: UUID? = nil, done: Handed.Done? = nil) -> Handed
     {
         // A note's name can hold the marks of a link; he never sees them.
         let title = NotesBack.plain(title)
         // True of anything, so "Tell me" is never empty.
         let reminder = phrase("Remind me about \(Self.small(title)) tomorrow")
         return Handed(title: title, questions: Array(questions.compactMap(\.self).prefix(Handed.most)),
-                      sayings: Array((say + [reminder]).compactMap(\.self).prefix(Handed.most)), moves: moves)
+                      sayings: Array((say + [reminder]).compactMap(\.self).prefix(Handed.most)), moves: moves,
+                      done: done)
     }
 
     /// Words for Tess, only when the phone's own grammar does something with them.
