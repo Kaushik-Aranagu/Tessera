@@ -135,7 +135,7 @@ extension LogWindow {
     static let openBack = "openBack"
 
     /// A long title up to where a phrase in it ends, on a whole word, as the Log always named it; nil when it is short.
-    static func shortName(_ title: String) -> String? {
+    nonisolated static func shortName(_ title: String) -> String? {
         let short = NotesLandingPage.phrase(title)
         return short == title ? nil : short
     }

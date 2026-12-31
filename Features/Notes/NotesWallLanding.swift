@@ -129,7 +129,7 @@ struct NotesLandingPage: View {
                      latestIsPrivate: latest.map { landing.isPrivate($0) } ?? false, count: notes.count)
     }
 
-    private static let small: Set<String> = [
+    private nonisolated static let small: Set<String> = [
         "and",
         "the",
         "a",
@@ -149,7 +149,7 @@ struct NotesLandingPage: View {
     /// A wall word: the title cut on a whole word at 14 characters, then stepped back past trailing small words
     /// and punctuation (228). Never "...", never an empty word.
     /// A title for a single line that shrinks to fit: whole when it is short, else cut where a phrase ends.
-    static func phrase(_ title: String, max: Int = 22) -> String {
+    nonisolated static func phrase(_ title: String, max: Int = 22) -> String {
         let plain = title.replacingOccurrences(of: "@", with: "")
         guard plain.count > max else { return plain }
         let words = plain.split(separator: " ").map(String.init)
@@ -175,7 +175,7 @@ struct NotesLandingPage: View {
         return Color(hex: light.first)
     }
 
-    static func short(_ title: String) -> String {
+    nonisolated static func short(_ title: String) -> String {
         let words = title.replacingOccurrences(of: "@", with: "").split(separator: " ").map(String.init)
         var kept: [String] = []
         for word in words {
