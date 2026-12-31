@@ -358,6 +358,15 @@ public enum RoomJob {
             return "Don't ask whether to: if what he wants is clear enough to offer, make the call now, Undo takes it back. "
                 + "Only if you can't tell what he wants, ask him that"
         }
+        if lowered.contains(/\bthe (?!same |right |only |wrong |best )\w+ kind\b/) {
+            return "He doesn't know the word kind for what he keeps. Say the same in his words, and shorter"
+        }
+        // One thing she can't do must not cost him the other.
+        let refuses = ["can't", "can\u{2019}t", "couldn't", "couldn\u{2019}t", "cannot"].contains(where: lowered.contains)
+        if refuses, sentence.lowercased().contains(" and ") {
+            return "If any part of what he asked can be done, make that call now and call \(cantDo) for the rest. If no part "
+                + "can, say what can't be done in his words, without the reason"
+        }
         let inside = words(text).intersection(["field", "fields", "class", "classes"]).subtracting(words(sentence))
         return inside.isEmpty ? nil : "He doesn't know the word \(inside.sorted()[0]). Say the same in his words"
     }
@@ -400,6 +409,9 @@ public enum RoomJob {
         }
     }
 
+    /// The most characters what she can't do may have, so "Done, but I can't" fits before it.
+    static let maxPart = 62
+
     /// The words after "I can't": what she sent, when it is one short line, or plain words when it is missing or odd.
     static func part(from input: Data) -> String {
         let object = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
@@ -409,7 +421,11 @@ public enum RoomJob {
             words = String(words.dropFirst(start.count))
             break
         }
-        return words.isEmpty || words.count > maxSaid - 8 ? "do all of that" : words
+        words = withoutReason(words)
+        if words.count > maxPart, let comma = words.firstIndex(of: ",") {
+            words = String(words[..<comma])
+        }
+        return words.isEmpty || words.count > maxPart ? "do all of that" : words
     }
 
     static let unreadOne = "I couldn't work out part of that"

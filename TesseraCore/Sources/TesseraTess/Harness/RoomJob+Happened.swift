@@ -145,9 +145,19 @@ extension RoomJob {
         return call.name == cantDo ? part(from: call.input).lowercased() : String(decoding: call.input, as: UTF8.self)
     }
 
+    /// The words before "because": what can't be done, without the why.
+    static func withoutReason(_ text: String) -> String {
+        let starts = [", because ", " because ", ", since ", ", as "].compactMap { text.range(of: $0)?.lowerBound }
+        guard let end = starts.min(), end > text.startIndex else { return text }
+        return String(text[..<end])
+    }
+
     /// An answer that is whole in `maxSaid`: one still too long the second time ends after a word, never inside one.
     static func whole(_ text: String) -> String {
         guard text.count > maxSaid else { return text }
+        // The answer comes before its reason, and is whole without it.
+        let answer = withoutReason(text)
+        if answer.count <= maxSaid { return answer }
         var words = text.prefix(maxSaid).split(separator: " ").map(String.init)
         // The last one may be cut, and the mark needs its room.
         repeat { words.removeLast() } while words.count > 1 && words.joined(separator: " ").count > maxSaid - 1

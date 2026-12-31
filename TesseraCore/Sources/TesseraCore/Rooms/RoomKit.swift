@@ -125,13 +125,19 @@ public enum RoomKit {
         - "Let me mark one watered", or any word he wants to tap to note something: he asks for the word at the foot, and \
         nothing happened yet, so never ask which one. In one call grant write Kind.field and add an actionWord whose does \
         is that same write, bound to its class.
+        - "Them", "each one" or "by" something, such as "put them on the keystone by when I last watered": his things one \
+        by one in that order. That is a row on the keystone or a list in the widget with a sort, never a number.
+        - How many he has is one count: a number on the keystone when nothing is there, else a line in the caption with \
+        {count}.
         - "Show how many" or "show" anything adds a part. What is already in the room stays: never change or remove a part \
         he didn't name to make place for it.
         - Several things "under the title": set the switcher line's words to them, one or two words each, and the needs \
         windows to one record for each. You don't know what his things hold, so never make that up: bind the part and use \
         {top}, {count} or {fieldKey}. These are words only, never a color.
         - When his kinds keep nothing about one of the things he names, do all the others in this answer and call cantDo \
-        for that one.
+        for that one: "say how often and where each one sits" sets the doors' summary to how often, and where is for \
+        cantDo. Its part names just that thing in his words, six words at most and no reason, such as: show the light.
+        - A color that isn't one of the roles: send the word he said as the color. The app offers him the nearest one.
         """
     /// A room shows three to four colors; counted in color roles.
     public nonisolated static let maxColors = 4

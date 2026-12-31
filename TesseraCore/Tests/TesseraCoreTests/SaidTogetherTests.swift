@@ -292,7 +292,7 @@ extension TrackingJobTests {
             Issue.record("\(result)")
             return
         }
-        #expect(records.count == 2 && say.contains("not the rest"), "\(say)")
+        #expect(records.count == 2 && say.hasSuffix(", but \(RoomJob.leftOut)"), "\(say)")
     }
 
     @Test func anAnswerIsNeverCutInsideAWord() async {

@@ -179,8 +179,10 @@ public extension SaidTogether.Outcome {
             return [all, count].first { $0.count <= limit } ?? count
         }
         let why = rest.count == 1 ? first : "\(rest.count) things not"
-        return ["\(all), but not the rest: \(why)", "\(count), but not the rest: \(why)", "\(all), but not the rest",
-                "\(count), but not the rest"].first { $0.count <= limit } ?? "Not all of it was done"
+        // What wasn't done is always named, when it is one thing: he can't tell from "the rest".
+        return ["\(all), but not the rest: \(why)", "\(all), but \(why)", "\(count), but not the rest: \(why)",
+                "Done, but \(why)", "\(all), but not the rest", "\(count), but not the rest"]
+            .first { $0.count <= limit } ?? "Not all of it was done"
     }
 
     /// "Size, added" beside another reads as a list, so it loses its comma: "Size added".
