@@ -365,9 +365,9 @@ public enum TrackedKind {
 /// The room a kind starts with, from its shape and its fields (sheet 396's table). It only ever reads: a room that may
 /// write waits for his Allow, so a write is something he asks for later. He changes any of it by saying so.
 public enum StarterRoom {
-    /// `title` is the room's word ("Lent books").
+    /// `title` is the room's word ("Lent books"); `glyph` one of `RoomKit.glyphs`, or nil for none.
     @MainActor
-    public static func patch(room: String, title: String, classDef: ClassDef,
+    public static func patch(room: String, title: String, glyph: String?, classDef: ClassDef,
                              fields: [(field: TrackedField, key: String)], shape: TrackedShape,
                              color: String? = nil) -> RoomPatch
     {
@@ -413,6 +413,9 @@ public enum StarterRoom {
             doors["summary"] = .string(more.key)
         }
         add("doors", "doors", "dial", doors)
+        if let glyph, RoomKit.glyphs.contains(glyph) {
+            add("glyph", "glyph", "glyph", ["symbol": .string(glyph)], bind: false)
+        }
         if let color {
             steps.append(.init(op: "look", trait: "color", value: color))
         }

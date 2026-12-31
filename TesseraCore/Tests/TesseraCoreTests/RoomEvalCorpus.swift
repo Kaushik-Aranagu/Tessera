@@ -1,7 +1,7 @@
 import Foundation
 @testable import TesseraCore
 
-/// R1's 18-sentence eval (spec section 7): the board sentences (sheet 359) plus more covering colors,
+/// R1's 20-sentence eval (spec section 7): Design's twelve board sentences (sheet 359) plus eight more covering colors,
 /// order, density, doors and an action word. Each has the room it starts from, the shape a right answer has, and a
 /// golden patch (what a correct model says) that the offline test checks against the validator and the shape.
 @MainActor
@@ -72,6 +72,8 @@ enum RoomEvalCorpus {
                           bind: "Plant")]),
         Case(sentence: "Then the monstera, then the basil, which needs repotting", expect: [Shape(op: "set")],
              golden: [RoomPatch.Step(op: "set", id: "list", props: ["max": .number(3)])]),
+        Case(sentence: "Use the watering can for the first two", expect: [Shape(op: "look", trait: "glyph")],
+             golden: [look("glyph", "can")]),
         Case(sentence: "A door for each plant, with when I last watered it", without: ["doors"],
              expect: [Shape(op: "add", kind: "doors", place: "dial")],
              golden: [add("doors", "doors", "dial", ["summary": .string("lastWatered")], bind: "Plant")]),
@@ -94,6 +96,9 @@ enum RoomEvalCorpus {
              expect: [Shape(op: "add", kind: "number", place: "keystone")],
              golden: [add("days", "number", "keystone", ["label": .string("plants"), "agg": .string("count")],
                           bind: "Plant")]),
+        Case(sentence: "A leaf at the top left", without: ["leaf"],
+             expect: [Shape(op: "add", kind: "glyph", place: "glyph")],
+             golden: [add("leaf", "glyph", "glyph", ["symbol": .string("leaf"), "color": .string("sage")])]),
         Case(sentence: "Stop moving", expect: [Shape(op: "look", trait: "motion")], golden: [look("motion", "still")]),
     ]
 
