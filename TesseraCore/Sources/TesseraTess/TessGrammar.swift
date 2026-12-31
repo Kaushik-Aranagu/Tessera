@@ -87,7 +87,7 @@ public struct TessGrammar {
             return .some(recipe)
         }
         // "how much this month" is answered here, from the log, on the phone: it never reaches a model.
-        if let month = parseMonthQuestion(text, context: context) {
+        if let month = parseMonthQuestion(text, said: phrase, context: context) {
             return .some(month)
         }
         // Rule 2: a question never writes; it goes to the model's read-only answer. The raw phrase, so a typed "?"

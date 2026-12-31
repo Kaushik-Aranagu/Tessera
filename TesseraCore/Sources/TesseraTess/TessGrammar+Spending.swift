@@ -2,33 +2,112 @@ import Foundation
 import TesseraCore
 
 /// "What did I spend last month", "how much on coffee in September": the month and the kind he asked about, added up on
-/// the phone. What can't be read is said to be unclear, or left to Tess; it is never answered with another sum.
+/// the phone. Only a question that plainly asks what he spent is answered here. Any other goes to Tess: what he was
+/// paid, what someone else spent, what he has, time, what is still to come.
 extension TessGrammar {
     nonisolated static let unclearSpending =
         "I'm not sure what to add up. Ask for one month, or one thing in it, like coffee last month"
 
-    func parseMonthQuestion(_ text: String, context: TessContext) -> Parse? {
+    /// What he wants added up.
+    private enum Spending {
+        case everything
+        /// `isSure` when he said it is money he spent on it; else it is only answered for a kind he logs.
+        case kind(String, isSure: Bool)
+    }
+
+    /// `text` is `said` made plain; `said` still has his capitals, so a name keeps its own.
+    func parseMonthQuestion(_ text: String, said: String, context: TessContext) -> Parse? {
         let text = text.replacing("’", with: "'")
         guard text.firstMatch(of: /^(?:how much|what|what's|whats)\b/) != nil else { return nil }
-        // Only a money question: a money word, or the bare "how much this month". "How much did I lift this month" is
-        // not one.
-        let hasMoneyWord = text
-            .firstMatch(of: /\b(?:spend|spent|spending|logged|money|paid|pay|cost|costs|expenses?)\b/) != nil
-        let isBare = ["how much this month", "how much so far this month", "how much last month"].contains(text)
         let (dates, rest) = months(in: text, context: context)
         let saysMonth = text.firstMatch(of: /\bmonths?\b/) != nil
         guard saysMonth || !dates.isEmpty else { return nil }
-        let ledger = SpendLedger(store: store, classes: classes)
-        let kind = Self.kind(in: rest)
-        // "How much on coffee this month" is about money only when he logs coffee; and a named month was always Tess's
-        // to answer, so she keeps what isn't plain here ("more in September than in August", "eating out in June").
-        if !saysMonth || !(hasMoneyWord || isBare) {
-            guard hasMoneyWord || (kind != nil && kind != ""), dates.count == 1, let kind,
-                  kind.isEmpty || ledger.knows(kind: kind) else { return nil }
+        guard dates.count == 1, let asked = Self.spending(in: rest, saysMonth: saysMonth) else {
+            return saysMonth && Self.isUnclear(rest, months: dates.count) ? .ask(Self.unclearSpending) : nil
         }
-        guard dates.count == 1, let kind else { return .ask(Self.unclearSpending) }
-        return .ask(kind.isEmpty ? ledger.monthLine(for: dates[0], now: context.now, calendar: context.calendar)
-            : ledger.monthLine(for: dates[0], kind: kind, now: context.now, calendar: context.calendar))
+        let ledger = SpendLedger(store: store, classes: classes)
+        switch asked {
+        case .everything:
+            return .ask(ledger.monthLine(for: dates[0], now: context.now, calendar: context.calendar))
+        case let .kind(kind, isSure):
+            // A named month was always Tess's to answer, so she keeps a kind he never logged by that name.
+            guard isSure && saysMonth || ledger.knows(kind: kind) else { return nil }
+            return .ask(ledger.monthLine(for: dates[0], kind: Self.asSaid(kind, in: said), now: context.now,
+                                         calendar: context.calendar))
+        }
+    }
+
+    /// The question without its month, when it is one of these shapes and nothing else.
+    private static func spending(in rest: String, saysMonth: Bool) -> Spending? {
+        let filler = /\b(?:so far|in total|altogether|all together|overall|please|tess|right now|now|already|really)\b/
+        let text = rest.replacing(filler, with: " ").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if text.wholeMatch(of: /how much(?: money)?/) != nil {
+            return .everything
+        }
+        // "How much did I spend on coffee", "what have we paid". "What do I pay" looks ahead; "do I spend" may not.
+        let his = /(?:how much|what)(?: money)?(?: (did|have|do))? (?:i|we|i've|we've)(?: have)? (spend|spent|pay|paid)(?: out)?(?: (.+))?/
+        if let match = text.wholeMatch(of: his) {
+            guard match.1 != "do" || (saysMonth && match.2 == "spend") else { return nil }
+            let tail = match.3.map(String.init) ?? ""
+            if tail.wholeMatch(of: /(?:the )?(?:most|money|my money|most of my money)?(?: ?on)?/) != nil {
+                return .everything
+            }
+            if let on = tail.wholeMatch(of: /(?:money )?(?:on|for|at|in|to) (.+)/) {
+                return kind(String(on.1)).map { .kind($0, isSure: true) }
+            }
+            // "How much did I pay Sam".
+            return match.2.hasPrefix("pa") ? kind(tail).map { .kind($0, isSure: false) } : nil
+        }
+        // swiftlint:disable:next line_length
+        let gone = /how much(?: money)? (?:went(?: out)?|has gone(?: out)?|was spent|has been spent|did i log|have i logged)(?: (?:on|for|to) (.+))?/
+        if let match = text.wholeMatch(of: gone) {
+            guard let on = match.1 else { return text.contains("log") ? nil : .everything }
+            return kind(String(on)).map { .kind($0, isSure: false) }
+        }
+        let mine = /(?:what's|whats|what is|what are|what was|what were) my (?:total )?(?:spending|expenses)(?: (?:on|for) (.+))?/
+        if saysMonth, let match = text.wholeMatch(of: mine) {
+            guard let on = match.1 else { return .everything }
+            return kind(String(on)).map { .kind($0, isSure: true) }
+        }
+        let priced = /(?:how much|what) (?:did|has) (.+?) cost(?: me| us)?|how much(?: money)? (?:on|for) (.+)/
+        return text.wholeMatch(of: priced).flatMap { $0.1 ?? $0.2 }.flatMap { kind(String($0)) }
+            .map { .kind($0, isSure: false) }
+    }
+
+    /// A kind in up to three words; nil when it says something else as well.
+    private static func kind(_ text: String) -> String? {
+        let words = text.replacing(/^(?:the|a|an|my|our)[ ]/, with: "").split(separator: " ").map(String.init)
+        guard (1 ... 3).contains(words.count), !words.contains(where: isMore) else { return nil }
+        return words.joined(separator: " ")
+    }
+
+    /// Another sum, another time or another person: more than one month and one kind.
+    private static func isMore(_ word: String) -> Bool {
+        let more: Set = [
+            "more", "less", "than", "compared", "versus", "vs", "difference", "average", "usually", "typically",
+            "normally", "per", "each", "every", "and", "or", "not", "except", "without", "since", "until", "till",
+            "between", "from", "before", "after", "ago", "next", "a", "month", "months", "week", "weeks", "weekend",
+            "year", "years", "day", "days", "today", "yesterday", "tomorrow", "last", "past", "over", "under", "me",
+            "it", "that", "this", "them",
+        ]
+        return more.contains(word) || word.contains(where: \.isNumber)
+    }
+
+    /// He asks what he spent, in some way the phone can't add up: two months, an average, months ago. Said so. Time he
+    /// spent isn't money.
+    private static func isUnclear(_ rest: String, months: Int) -> Bool {
+        let words = rest.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard rest.firstMatch(of: /\b(?:i|we|i've|we've) (?:usually |normally |typically )?(?:spend|spent)\b/) != nil,
+              Set(words).isDisjoint(with: ["time", "hours", "minutes", "days", "nights"]) else { return false }
+        return months > 1 || words.contains(where: isMore)
+    }
+
+    /// The kind with the capitals he gave it: "Sam".
+    private static func asSaid(_ kind: String, in said: String) -> String {
+        let spoken = said.replacing("’", with: "'").split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+        return kind.split(separator: " ").map { word in
+            spoken.first { $0.lowercased() == word && $0.first?.isUppercase == true } ?? String(word)
+        }.joined(separator: " ")
     }
 
     /// The months he names, a day in the middle of each, and the words without them.
@@ -57,31 +136,5 @@ extension TessGrammar {
             return " "
         }
         return (found, rest)
-    }
-
-    /// What is left once the asking is taken away: "" for everything he spent, nil when it says more than a kind.
-    private static func kind(in rest: String) -> String? {
-        let asking: Set = [
-            "how", "much", "what", "what's", "whats", "money", "did", "do", "does", "i", "i've", "we", "have", "has",
-            "had", "is", "was", "were", "been", "be", "spend", "spent", "spending", "logged", "log", "pay", "paid",
-            "cost", "costs", "expense", "expenses", "so", "far", "in", "total", "all",
-            "together", "altogether", "overall", "the", "a", "my", "me", "of", "on", "for", "to", "at", "it", "most",
-            "mostly", "really", "tess", "please", "now", "right",
-        ]
-        // Another sum, another time, or money coming in.
-        let other: Set = [
-            "more", "less", "than", "compared", "versus", "vs", "difference", "average", "usual", "usually", "typical",
-            "typically", "normally", "per", "each", "every", "left", "budget", "save", "saved", "saving", "earn",
-            "earned", "get", "got", "make", "made", "come", "came", "receive", "received", "income", "should", "can",
-            "could", "will", "would", "and", "or", "not", "except", "without", "since", "until", "till", "between",
-            "from", "before", "after", "ago", "next", "month", "months", "week", "weeks", "weekend", "year", "years",
-            "day", "days", "today", "yesterday", "last", "past", "over", "under", "owe", "due",
-        ]
-        let left = rest.replacing(/\b(?:go|goes|went|gone) out\b/, with: "").split(whereSeparator: \.isWhitespace).map {
-            String($0).trimmingCharacters(in: CharacterSet(charactersIn: "?.!,"))
-        }.filter { !$0.isEmpty && !asking.contains($0) }
-        guard left.count <= 3, !left.contains(where: { other.contains($0) || $0.contains(where: \.isNumber) })
-        else { return nil }
-        return left.joined(separator: " ")
     }
 }
