@@ -1,0 +1,202 @@
+import Foundation
+@testable import TesseraCore
+@testable import TesseraTess
+import Testing
+
+/// What every room tells Tess (docs/ai/harness/room-facts.md): the figures match the store, what isn't known is said,
+/// and money, body and private things keep their wall.
+@MainActor
+struct RoomFactsTests {
+    let engine: ActionEngine
+    let store: ObjectStore
+    let classes: [SystemCatalog.Key: ClassDef]
+    let calendar: Calendar
+    /// Wednesday Dec 30 2026, 3 PM in Los Angeles.
+    let now: Date
+
+    init() throws {
+        store = ObjectStore.open(inMemory: true)
+        classes = try store.prepareCatalog()
+        engine = ActionEngine(store: store, classes: classes)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        self.calendar = calendar
+        now = try #require(calendar.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 15)))
+    }
+
+    func facts(_ forecast: WeatherReport? = nil, at date: Date? = nil) -> RoomFacts {
+        RoomFacts(engine: engine, now: date ?? now, calendar: calendar, forecast: forecast, fahrenheit: true)
+    }
+
+    func text(_ agent: AgentSpec, _ forecast: WeatherReport? = nil) -> String {
+        facts(forecast).lines(for: agent).map(\.text).joined(separator: "\n")
+    }
+
+    func at(_ hour: Int, day: Int = 30) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour)) ?? now
+    }
+
+    @discardableResult
+    func make(_ key: SystemCatalog.Key, _ title: String, _ values: [String: FieldValue] = [:]) throws -> ObjectRecord {
+        let object = try store.create(#require(classes[key]), title: title)
+        for (field, value) in values {
+            try store.set(field, to: value, on: object)
+        }
+        return object
+    }
+
+    func report(fetched: Date? = nil, rainAt hour: Int? = nil) -> WeatherReport {
+        let hours = (0 ..< 30).map { index -> WeatherReport.Hour in
+            let time = at(15).addingTimeInterval(Double(index) * 3600)
+            let wet = hour.map { index >= $0 } ?? false
+            return WeatherReport.Hour(time: time, condition: wet ? .heavyRain : .overcast, isDay: true,
+                                      temperatureC: 10, apparentC: 10, precipitationChance: wet ? 80 : 0, windKph: 5,
+                                      gustKph: 6, uvIndex: 1)
+        }
+        let days = (30 ... 31).map { day in
+            WeatherReport.Day(date: at(0, day: day), condition: .overcast, highC: 15, lowC: 5, apparentHighC: 15,
+                              precipitationChance: 20, gustKph: 6, uvIndex: 1, sunrise: at(7, day: day),
+                              sunset: at(17, day: day))
+        }
+        let present = WeatherReport.Now(condition: .overcast, isDay: true, temperatureC: 12, apparentC: 9, windKph: 5,
+                                        gustKph: 6)
+        return WeatherReport(fetchedAt: fetched ?? now, now: present, hourly: hours, daily: days)
+    }
+
+    // MARK: An empty phone
+
+    @Test func anEmptyPhoneSaysWhatIsNotKnown() {
+        #expect(text(.today) == "nothing on today's list")
+        #expect(text(.notes) == "no notes yet\nno list is part done")
+        #expect(text(.watch).contains("routines") && !text(.watch).contains("next:"), "\(text(.watch))")
+        #expect(text(.lookout).contains("isn't known"))
+        #expect(text(.body) == "no sleep is known")
+        #expect(text(.money).contains("what is left isn't known"))
+        #expect(text(.training).contains("no finished workout yet"))
+        #expect(text(.kitchen).contains("nothing is planned to cook today"))
+    }
+
+    // MARK: Rooms
+
+    @Test func todaysTasksAreNamedWithTheirTimes() throws {
+        try make(.task, "Dentist", ["startsAt": .date(at(16))])
+        try make(.task, "Water plants", ["startsAt": .date(at(9, day: 28))])
+        try make(.task, "Mail", ["startsAt": .date(at(10)), "isDone": .bool(true), "doneAt": .date(at(11))])
+        #expect(text(.today) ==
+            "2 still open today: Dentist at 4 pm, Water plants\n1 done today, 1 left from earlier days")
+    }
+
+    @Test func theForecastIsSaidWithItsNextRain() {
+        let said = text(.lookout, report(rainAt: 5))
+        #expect(said.contains("now 54°F, overcast, feels like 48°F"))
+        #expect(said.contains("heavy rain from about 8 pm, 80% chance"))
+        #expect(said.contains("tomorrow: high 59°F, low 41°F"))
+        #expect(said.contains("sunset at 5 pm"))
+        #expect(text(.lookout, report()).contains("no rain or snow in the next two days"))
+    }
+
+    @Test func anOldForecastReadsItsOwnHourNotItsOldNow() {
+        #expect(text(.lookout, report(fetched: now.addingTimeInterval(-3 * 3600))).contains("now 50°F"))
+    }
+
+    @Test func aBillPastItsDayIsLateAndOneDueTodayIsNot() throws {
+        try make(.bill, "Rent", ["amountTyped": .text("1450"), "day": .number(28)])
+        try make(.bill, "Phone", ["amountTyped": .text("40"), "day": .number(30)])
+        let said = text(.money)
+        let lines = said.split(separator: "\n").map(String.init)
+        #expect(lines.first == "past due and not marked paid: Rent $1,450.00 last Monday", "\(said)")
+        #expect(lines.dropFirst().first?.hasPrefix("due next: Phone $40.00 today") == true, "\(said)")
+    }
+
+    @Test func sleepFromAnEarlierNightIsNotCalledLastNight() throws {
+        try make(.sleepNight, "Night", ["date": .date(at(0, day: 29)), "asleepMinutes": .number(410)])
+        #expect(text(.body) == "asleep 6 hr 50 min in the night ending yesterday; last night isn't known")
+        try make(.sleepNight, "Night", ["date": .date(at(0)), "asleepMinutes": .number(450)])
+        #expect(text(.body) == "asleep 7 hr 30 min last night")
+    }
+
+    // MARK: As context
+
+    @Test func theRoomOnScreenComesWholeAndTheOthersShort() {
+        let all = facts(report(rainAt: 5)).forTess(room: "lookout", policy: .lab)
+        let words = all.map(\.text).joined(separator: "\n")
+        let count = { (title: String) in words.components(separatedBy: "\n\(title): ").count - 1 }
+        #expect(count("Lookout") == facts(report(rainAt: 5)).lines(for: .lookout).count)
+        #expect(count("Lookout") > RoomFacts.elsewhere && count("Deck") == RoomFacts.elsewhere)
+        let here = facts(report()).forTess(room: "Lookout", policy: .lab, onlyHere: true).map(\.text).joined()
+        #expect(here.contains("Lookout: ") && !here.contains("Deck: "))
+    }
+
+    @Test func moneyAndBodyNeverPassUnderStrict() throws {
+        try make(.bill, "Rent", ["amountTyped": .text("1450"), "day": .number(28)])
+        let lab = facts().forTess(room: nil, policy: .lab)
+        #expect(lab.filter { $0.taint == .claudeSafe }
+            .allSatisfy { !$0.text.contains("Purse") && !$0.text.contains("Body") })
+        #expect(lab.contains { $0.taint == .deviceOnly && $0.text.contains("Purse: ") })
+        #expect(!facts().forTess(room: "Purse", policy: .strict).contains { $0.text.contains("Purse") })
+        #expect(facts().fragments(for: .money).allSatisfy { $0.taint == .deviceOnly })
+    }
+
+    @Test func aReusableListNobodyStartedIsNotUnfinished() throws {
+        let packing = try engine.perform(CreateList(name: "Packing"), by: .user).output
+        _ = try engine.perform(AddListItem(list: packing.id, text: "Socks"), by: .user)
+        _ = try engine.perform(SetListReusable(list: packing.id, reusable: true), by: .user)
+        #expect(text(.notes).contains("no list is part done"), "\(text(.notes))")
+        let trip = try engine.perform(CreateList(name: "Trip"), by: .user).output
+        for item in ["Tent", "Stove"] {
+            _ = try engine.perform(AddListItem(list: trip.id, text: item), by: .user)
+        }
+        #expect(text(.notes).contains("lists with something left: Trip (2)"), "\(text(.notes))")
+    }
+
+    @Test func theForecastStaysOnThePhoneUnderStrict() {
+        let facts = facts(report(rainAt: 5))
+        #expect(facts.lines(for: .lookout).allSatisfy { $0.taint == .deviceOnly })
+    }
+
+    @Test func longNamesAndLongListsAreCut() {
+        #expect(RoomFacts.list(["a", "b", "c", "d", "e", "f"]) == "a, b, c, d and 2 more")
+        #expect(RoomFacts.short(String(repeating: "word ", count: 30)).count <= RoomFacts.maxName + 1)
+        #expect(RoomFacts.short("one\ntwo") == "one")
+    }
+}
+
+/// The facts on their way: with Tess's ask, a room's report, and a talk with an expert.
+@MainActor
+struct RoomFactsAskTests {
+    let direct = DirectTalkTests()
+
+    @Test func tessGetsTheForecastWithAnAsk() async throws {
+        let rig = try direct.rig([[.text("Yes")]])
+        let sample = try RoomFactsTests().report(fetched: rig.clock.now)
+        rig.desk.run.forecast = { sample }
+        for await _ in rig.desk.run.ask("what time does it rain") {}
+        let sent = try direct.words(#require(rig.brain.requestsSeen.first))
+        #expect(sent.contains("Lookout: now "))
+        #expect(sent.contains("Deck: "))
+    }
+
+    @Test func anExpertHearsItsFactsOnceUntilTheyChange() async throws {
+        let rig = try direct.rig([[.text("One")], [.text("Two")], [.text("Three")]])
+        let store = rig.desk.engine.store, classes = rig.desk.engine.classes
+        for await _ in rig.desk.run.ask("how was bench", to: .training, frame: nil) {}
+        rig.clock.pass(30)
+        for await _ in rig.desk.run.ask("how was squat", to: .training, frame: nil) {}
+        rig.clock.pass(30)
+        let workout = try store.create(#require(classes[.workout]), title: "Pull day")
+        try store.set("startedAt", to: .date(rig.clock.now.addingTimeInterval(-3600)), on: workout)
+        try store.set("endedAt", to: .date(rig.clock.now.addingTimeInterval(-60)), on: workout)
+        for await _ in rig.desk.run.ask("how was row", to: .training, frame: nil) {}
+        let sent = rig.brain.requestsSeen.map(direct.lastMessage)
+        #expect(sent.count == 3)
+        #expect(sent[0].contains("True in your room now") && !sent[1].contains("True in your room now"))
+        #expect(sent[2].contains("last workout: Pull day, today"))
+    }
+
+    @Test func theyCanBeTurnedOff() async throws {
+        let rig = try direct.rig([[.text("Yes")]])
+        rig.desk.run.sendsRoomFacts = false
+        for await _ in rig.desk.run.ask("what time does it rain") {}
+        #expect(try !direct.words(#require(rig.brain.requestsSeen.first)).contains("True in the rooms now"))
+    }
+}

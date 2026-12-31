@@ -237,6 +237,13 @@ final class AppModel {
             tessLive = TessLive(engine: engine, keys: SystemKeychain(), asksClaude: { [weak self] in
                 self?.asksClaude ?? false
             }, folder: TesseraSchema.defaultURL.deletingLastPathComponent())
+            // The forecast the Lookout shows, for Tess too. A stale one is fetched again for the next ask, without
+            // ever asking for his location.
+            tessLive?.run.forecast = {
+                Task { await LiveWeather.shared.refresh(mayAsk: false) }
+                return LiveWeather.shared.current(now: .now)
+            }
+            Task { await LiveWeather.shared.refresh(mayAsk: false) }
         }
         // Core's calm note (store couldn't open, legacy migration pending) wins; else this launch's outcome.
         let outcome: String? = switch TesseraSchema.lastOpenOutcome {

@@ -118,6 +118,8 @@ extension TessRun {
         child.flagOn = flagOn
         child.inherited = read
         child.changes = changes
+        child.forecast = forecast
+        child.sendsRoomFacts = sendsRoomFacts
         child.pyramidSource = pyramidSource
         child.pyramidRouter = pyramidRouter
         child.pyramidGists = pyramidGists
@@ -138,7 +140,8 @@ extension TessRun {
         // The child's own tools only: never ask_agent, never a money write (AgentSpec.problems keeps both out).
         let tools = Self.toolSpecs(only: spec.tools.filter { $0 != Self.askAgent })
         let pack = Pack(system: system, cacheAfter: [CacheMark(0, .oneHour), CacheMark(1, .fiveMinutes)],
-                        tools: tools, fragments: [], handles: handles)
+                        tools: tools, fragments: sendsRoomFacts ? roomFacts().fragments(for: spec) : [],
+                        handles: handles)
         let plan: RungPlan = onDevice ? .deviceOnly
             : chosen ?? (RungPlan.pick(question) == .open ? spec.open : spec.plain)
         var state = TessRunState(startedAt: now(), askText: question, aboutIDs: Array(handles.values),
