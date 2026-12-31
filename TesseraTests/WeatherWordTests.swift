@@ -6,8 +6,8 @@ import Testing
 /// the fog's floor, the bolt's period, the wind warning's sway.
 struct WeatherWordTests {
     @Test func everyCaseHasItsOneEffect() {
-        func plan(_ kind: WeatherKind, night: Bool = false) -> WeatherPlan {
-            WeatherPlan.of(kind, night: night)
+        func plan(_ kind: WeatherKind, night: Bool = false) -> WeatherWordPlan {
+            WeatherWordPlan.of(kind, night: night)
         }
         // Clear: shine by day only, star glints at night, no clouds.
         #expect(plan(.clear).shine && !plan(.clear).stars && plan(.clear).clouds.isEmpty)
@@ -58,13 +58,14 @@ struct WeatherWordTests {
 
     @Test func onlyThreeCasesHaveCloudsAndTheirWispsAreTheSpecifiedAlpha() {
         for kind in WeatherKind.allCases {
-            let hasClouds = !WeatherPlan.of(kind, night: false).clouds.isEmpty
+            let hasClouds = !WeatherWordPlan.of(kind, night: false).clouds.isEmpty
             #expect(hasClouds == [.mainlyClear, .partlyCloudy, .overcast].contains(kind), "\(kind)")
         }
-        #expect(WeatherPlan.of(.mainlyClear, night: false).wisps == 0.30)
-        #expect(WeatherPlan.of(.partlyCloudy, night: false).wisps == 0.34)
-        #expect(WeatherPlan.of(.overcast, night: false).wisps == 0.40)
-        #expect(WeatherPlan.of(.rain, night: false).wisps == 0 && WeatherPlan.of(.fog, night: false).wisps == 0)
+        #expect(WeatherWordPlan.of(.mainlyClear, night: false).wisps == 0.30)
+        #expect(WeatherWordPlan.of(.partlyCloudy, night: false).wisps == 0.34)
+        #expect(WeatherWordPlan.of(.overcast, night: false).wisps == 0.40)
+        #expect(WeatherWordPlan.of(.rain, night: false).wisps == 0)
+        #expect(WeatherWordPlan.of(.fog, night: false).wisps == 0)
     }
 
     @Test func cloudsAreLevelWithTheWordBehindItNeverWiderThanHalfAndPrecipitationStartsAtTheTop() {
@@ -94,7 +95,7 @@ struct WeatherWordTests {
     }
 
     @Test func aBoltStrikesEveryFivePointTwoSecondsAndTheWordFlashes() {
-        #expect(WeatherPlan.boltPeriod == 5.2)
+        #expect(WeatherWordPlan.boltPeriod == 5.2)
         #expect(WeatherMotion.boltPhase(at: 0.05) != nil && WeatherMotion.boltPhase(at: 1) == nil)
         #expect(WeatherMotion.boltPhase(at: 5.2 + 0.05) != nil && WeatherMotion.boltPhase(at: 5.2 - 0.05) == nil)
         #expect(WeatherMotion.flash(at: 0) == 1 && WeatherMotion.flash(at: 2) == 0)
