@@ -9,8 +9,9 @@ enum WatchPages {
         var rows: [LevelRow]
     }
 
-    /// The routine another one comes right after.
+    /// What a routine comes right after: another routine, or something that is not one ("dinner", with no id).
     struct Before: Equatable {
+        var id: UUID?
         let name: String
         var doneAt: Date?
         var moments: [RoutinePattern.Moment] = []
@@ -191,9 +192,11 @@ enum WatchPages {
         let pattern = item.pattern
         guard !item.isPrivate, pattern.moments.count >= grownNeeded else { return nil }
         let today = TesseraDay(calendar: calendar).day(of: now)
-        let named = pattern.follows == nil ? nil : item.after
+        let named = item.after
+        // The days it came right after that one; none for a cue that is not a routine.
+        let followed = Set(pattern.moments.filter { $0.after != nil && $0.after == named?.id }.map(\.day))
         let blades = pattern.moments.map { moment in
-            let isAfter = named != nil && moment.after == pattern.follows?.routine
+            let isAfter = followed.contains(moment.day)
             let day = calendar.isDate(moment.day, inSameDayAs: today) ? "Today"
                 : dayWord(moment.at, now: now, calendar: calendar)
             return GrownBody.Blade(
@@ -204,15 +207,18 @@ enum WatchPages {
             )
         }
         // The other one's blades, only on the days this one followed it.
-        let followed = Set(pattern.moments.filter { $0.after == pattern.follows?.routine }.map(\.day))
         let before = named?.moments.filter { followed.contains($0.day) }.map(\.minute) ?? []
         var facts: [GrownBody.Fact] = []
         if let window = pattern.window {
             facts.append(.init(label: "Usually", words: span(window)))
         }
-        if let named, let follows = pattern.follows {
-            facts.append(.init(label: "After", words: "\(named.name), \(follows.times) of its last \(follows.of) times",
-                               isBefore: true))
+        if let named {
+            // His own choice may not have happened yet: then its name is enough, and nothing counts against it.
+            let last = pattern.moments.suffix(14)
+            let times = last.count { followed.contains($0.day) }
+            let name = named.name.prefix(1).uppercased() + named.name.dropFirst()
+            let count = times > 0 ? ", \(times) of its last \(last.count) times" : ""
+            facts.append(.init(label: "After", words: name + count, isBefore: true))
         }
         if let shift = pattern.shift {
             let way = shift > 0 ? "later" : "earlier"

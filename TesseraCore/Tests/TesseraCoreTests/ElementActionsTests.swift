@@ -146,6 +146,21 @@ struct ElementActionsTests {
         #expect(throws: ActionError.self) { try engine.perform(PlantRoutine(name: "  "), by: .tess) }
     }
 
+    @Test func plantingAfterSomethingKeepsWhatItComesAfter() throws {
+        let journal = try engine.perform(PlantRoutine(name: "Journal"), by: .user).output
+        let read = try engine.perform(PlantRoutine(name: "Read after journal"), by: .user)
+        #expect(read.output.title == "Read" && read.record.receipt == "Read, planted")
+        #expect(store.linkedObjects("after", of: read.output).map(\.id) == [journal.id])
+        #expect(store.value("cue", of: read.output)?.stringValue == nil)
+        let walk = try engine.perform(PlantRoutine(name: "Walk after dinner"), by: .user).output
+        #expect(walk.title == "Walk" && store.value("cue", of: walk) == .text("dinner"))
+        #expect(store.linkedObjects("after", of: walk).isEmpty)
+        // A private name stays whole, and says nothing of what it follows.
+        let hidden = try engine.perform(PlantRoutine(name: "weigh in at 82 kg after Journal"), by: .user).output
+        #expect(hidden.title == "weigh in at 82 kg after Journal")
+        #expect(store.linkedObjects("after", of: hidden).isEmpty)
+    }
+
     @Test func plantingFromAGroveLandsInIt() throws {
         let made = try engine.perform(PlantRoutine(name: "Stretch", grove: "mind"), by: .user).output
         #expect(store.value("grove", of: made) == .choice("mind"))

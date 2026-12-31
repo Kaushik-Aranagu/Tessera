@@ -56,7 +56,7 @@ struct RoutinesWoodlandLandingPage: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
             .alert("Plant a routine", isPresented: $planting) {
-                TextField("Name", text: $draft)
+                TextField("Read after Journal", text: $draft)
                 Button("Plant") {
                     if let id = WatchActions.plant(draft, model: model) {
                         model.open(.object(id))

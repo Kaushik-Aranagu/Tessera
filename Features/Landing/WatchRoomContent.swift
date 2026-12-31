@@ -106,11 +106,25 @@ struct WatchRoomContent: RoomContent {
                     thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
                     pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now },
                     days: item.runDays, stage: tree?.stageWords ?? "", pattern: item.pattern,
-                    after: item.pattern.follows.flatMap { front.item($0.routine) }.map {
-                        WatchPages.Before(name: $0.name, doneAt: $0.doneAt, moments: $0.pattern.moments)
-                    }
+                    after: before(item, front: front, store: model.store)
                 )
             }
+        }
+
+        /// What it comes right after: what he chose, else what his own days show. A private one is never named.
+        @MainActor
+        private static func before(_ item: RoutinesFront.Item, front: RoutinesFront,
+                                   store: ObjectStore) -> WatchPages.Before?
+        {
+            guard !item.isPrivate else { return nil }
+            let chosen = store.linkedObjects("after", of: item.record).first.flatMap { front.item($0.id) }
+            if chosen == nil, let cue = store.value("cue", of: item.record)?.stringValue, !cue.isEmpty {
+                return WatchPages.Before(name: cue)
+            }
+            guard let other = chosen ?? item.pattern.follows.flatMap({ front.item($0.routine) }),
+                  !other.isPrivate, other.id != item.id else { return nil }
+            return WatchPages.Before(id: other.id, name: other.name, doneAt: other.doneAt,
+                                     moments: other.pattern.moments)
         }
 
         /// The dial's doors in their meaning colours: Across the lake slate, the groves plum.
@@ -419,7 +433,7 @@ struct WatchShellHost: View {
                 NavigationStack { ObjectPage(route: .object(item.id)) }
             }
             .alert("Plant a routine", isPresented: $planting) {
-                TextField("Name", text: $draft)
+                TextField("Read after Journal", text: $draft)
                 Button("Plant") {
                     if let id = WatchActions.plant(draft, model: model) {
                         opened = Opened(id: id)

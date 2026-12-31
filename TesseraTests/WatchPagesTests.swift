@@ -65,7 +65,7 @@ struct WatchPagesTests {
         let patterns = RoutinePattern.all([journal: runs(21, 30), read: runs(21, 50)], now: now, calendar: calendar)
         var item = WatchPages.Item(id: read, name: "Read", grove: "mind", minute: 21 * 60 + 50, length: 20)
         item.pattern = patterns[read] ?? .none
-        item.after = .init(name: "Journal", doneAt: journalDone, moments: patterns[journal]?.moments ?? [])
+        item.after = .init(id: journal, name: "Journal", doneAt: journalDone, moments: patterns[journal]?.moments ?? [])
         return item
     }
 
@@ -95,6 +95,15 @@ struct WatchPagesTests {
         #expect(grown.blades.last?.words.hasSuffix(", 9:50 pm, right after Journal") == true)
         #expect(grown.facts.map(\.words) == ["Around 9:50 pm", "Journal, 14 of its last 14 times", "0 days"])
         #expect(grown.hours.count <= 5 && grown.hours.map(\.word).contains("9:30"))
+    }
+
+    @Test func whatHeChoseShowsBeforeItHasHappened() {
+        var walk = evening()
+        walk.after = .init(name: "dinner")
+        #expect(WatchPages.row(walk, now: now, calendar: calendar).sub == "After dinner, around 9:50 pm")
+        let grown = WatchPages.grown(walk, now: now, calendar: calendar)
+        #expect(grown?.facts.map(\.words).contains("Dinner") == true && grown?.before.isEmpty == true)
+        #expect(!WatchPages.isCued(walk, now: now))
     }
 
     @Test func aPrivateRoutineGrowsNothing() {

@@ -340,7 +340,7 @@ private struct WatchPresenter: View {
                 NavigationStack { ObjectPage(route: .object(item.id)) }
             }
             .alert("Plant a routine", isPresented: $driver.planting) {
-                TextField("Name", text: $driver.draft)
+                TextField("Read after Journal", text: $driver.draft)
                 Button("Plant") { driver.plant() }
                 Button("Cancel", role: .cancel) {}
             }
