@@ -24,8 +24,8 @@ public actor MeaningSearch {
         public let closeness: Double
     }
 
-    /// How close a line must be. A starting point from no measurement: `MeaningSearchQualityTests` prints what it
-    /// should be on a Mac.
+    /// How close a line must be. On a Mac (Dec 30, 16 made-up questions) the right note came first in 6 and reached
+    /// 0.53 at most, and wrong ones came as close, so this shows nothing: not ready for a screen.
     public static let floor = 0.55
     /// Among many texts a match must also stand out from the rest by this many standard deviations.
     static let standsOut = 1.5
