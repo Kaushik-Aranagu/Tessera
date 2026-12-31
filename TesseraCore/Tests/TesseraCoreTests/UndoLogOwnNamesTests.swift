@@ -17,7 +17,8 @@ struct UndoLogOwnNamesTests {
                                              classes: engine.classes)
         try StarterContent.installIfNeeded(store: store, classes: engine.classes)
         let routines = try store.objects(of: #require(engine.classes[.routine]))
-        routine = try #require(routines.first { DayNames.mayAutoName($0, store: store) })
+        let open = routines.filter { [store] in DayNames.mayAutoName($0, store: store) }
+        routine = try #require(open.first)
         workout = try store.create(#require(engine.classes[.workout]), title: routine.title)
         try store.setLinks("routine", on: workout, to: [routine])
     }
