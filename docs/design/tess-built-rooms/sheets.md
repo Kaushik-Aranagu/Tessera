@@ -849,3 +849,11 @@ In the build filmed on December 29 the Galley names tonight's dinner five times 
 - The centerpiece is live as always, and so are the doors. Doing the one thing, or opening any door, brings the whole room back
 - The Lookout never does this. The weather has no catching up
 - Home already says "Welcome back" once per absence (`MosaicMoodPicker`, 3 days). Rooms read the same absence, so there is one rule, not two
+
+### 418: the line under the title turns (waits for Kaushik's yes)
+
+- Today the strip under the title holds a large word that switches (Now, Later, Week; Newest, Due, Pinned) and two small lines beside it. He approved that layout on October 25 (sheet 283), so **nobody takes it out before he says so**. The drawings of 414 to 417 leave it out
+- Drawn instead: the strip is one thing and its time, the whole width. A tap or a swipe up turns it to the one after, a swipe down goes back, three at most, one light tick per turn. The widget and the centerpiece stay as they are
+- What the switcher's words did moves: Later is the next turn, Week is the door it already has, and the Log's windows (Newest, Due, Pinned) are its doors
+- Until he answers, the kit keeps the switcher, and 416 and 417 use the two small lines at the top right
+- Rulings on the kit (centerpieces, December 30): a hint that teaches two gestures stays until each was made three times. When a room has no fact, the line is empty once the hint is learned. Days away count from the last time he opened the app or did something in it, whichever is later

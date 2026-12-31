@@ -1,4 +1,4 @@
-// 414 to 417: what every app shares. node pap.js [paper|black] [rm]
+// 414 to 418: what every app shares. node pap.js [paper|black] [rm]
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 (async()=>{const [,,look='paper',rm]=process.argv,b=await chromium.launch(),bad=[],ok=(c,m)=>{if(!c)bad.push(m)};
 const pg=await b.newPage({viewport:{width:460,height:980},reducedMotion:rm?'reduce':'no-preference'});pg.on('pageerror',e=>bad.push(e.message));await pg.goto('file://'+__dirname+'/index.html');await pg.waitForTimeout(500);
@@ -18,4 +18,5 @@ await open({r:'training',uses:0});for(let i=0;i<3;i++){await drag(200,300,200,25
 // time: words and weight
 const W=await pg.evaluate(()=>[600,179,80,14,5,0,-5,-20].map(d=>{const n=__sh.near(1110,1110-d);return [n.s,+n.k.toFixed(2)]}));ok(W[0][0]==='at 6:30 pm'&&W[2][0]==='in 1 hr 20 min'&&W[3][0]==='in 14 min'&&W[5][0]==='now'&&W[7][0]==='when you are ready','words '+W);for(let i=1;i<6;i++)ok(W[i][1]>=W[i-1][1],'weight never drops '+W);
 await open({r:'training',uses:3});await drag(100,140,190,140);ok(await pg.evaluate(()=>__sh.S.now)>1030,'drag passes time');for(const n of [900,1060,1100,1108,1110,1140]){await pg.evaluate(n=>{__sh.S.now=n;__sh.time()},n);await clean('time '+n)}
+for(const r of ['training','kitchen','routines','money','notes','weather'])for(const big of [0,1]){await open({r,uses:3,...(big?{big:1}:{})});const a=await pg.evaluate(()=>current.querySelector('.nm').textContent);await drag(100,150,102,95);await pg.waitForTimeout(450);const c=await clean(r+big+' turned');ok(c.find(x=>/nm/.test(x.c)).s!==a.slice(0,24),r+' turns');await pg.mouse.click(...await at(100,140));await pg.waitForTimeout(450);await clean(r+big+' turned twice');await pg.mouse.click(...await at(100,140));await pg.waitForTimeout(450);ok(await pg.evaluate(()=>current.querySelector('.nm').textContent)===a,r+' comes round')}
 await open({r:'kitchen',was:1});await b.close();console.log(look,rm||'',bad.length?'BAD':'ok',W.map(x=>x.join(' ')).join(' | '),bad)})();

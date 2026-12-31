@@ -4377,7 +4377,7 @@ SCREENS.wt={title:'Push A',accent:'ink',tess:'',render(el,p){el.classList.add('w
  return ()=>{gone=true;cancelAnimationFrame(raf);clearInterval(iv);T.forEach(clearTimeout);tessLook(null)}}};
 MAP.push({app:'Talking in the workout (413)',state:'touch the number and say it',screens:[['wt','Say a set, touch the number',{say:'set'}],['wt','“848” was heard',{say:'run',auto:900}],['wt','It could be two sets',{say:'two',li:2,auto:900}],['wt','Fewer, and it was hard',{say:'six',auto:900}],['wt','Talk in the rest',{say:'next',rest:1,auto:900}],['wt','Ask in the rest',{say:'last',rest:1,auto:900}],['wt','Too noisy',{say:'none',auto:900}],['wt','The bar becomes the board',{say:'set',grow:1}],['wt','Large text',{say:'run',big:1,auto:900}]]});
 }
-/* ================= 414 to 417: what every app shares.
+/* ================= 414 to 418: what every app shares.
    414 each place on a landing says one thing, and whole names stay whole
    415 a hint leaves once he has used it
    416 near times get heavier as they come closer
@@ -4615,8 +4615,10 @@ notes:{t:'Log',nm:'Trip packing',day:'due Friday',k:.2,fact:'Biggest is newest',
 weather:{t:'Lookout',nm:'Rain starts',at:1140,fact:'Dry again by midnight',w:['Good for a walk','Before 6:30 pm','','Calm, and not cold yet'],d:[['This week',['Wednesday','51°'],['Thursday','55°'],['Friday','58°']],['Hours',['8 pm','50°'],['9 pm','49°']],['Sky',['Moonrise','9 pm'],['Sunrise','7 am']]],f:['Alert','before the rain']}};
 /* the Galley as it is in the build of December 29: the same dinner in every place */
 const WAS={nm:'<span class="hit">Black bean tacos</span>, 7:45',tm:'25 min',cp:'<span class="hit">Swipe a ticket up for its next page</span>',hd:'DINNER',bg:'<span class="hit">BLACK BEAN</span>',md:'Black bean tacos, 25 min',sm:[['Tonight',''],['<span class="hit">Tue Black bean</span>',''],['Thu Sheet-pan','']],f:['Cook','<span class="hit">Black bean tacos</span>']};
+/* 418: the line under the title turns, one thing at a time, where Now, Later and Week stood */
+const THEN={training:[['Pull A','on Friday',.05],['Legs','on Sunday',0]],kitchen:[['Rice','for Wednesday',.1],['Soup','for Friday',0]],routines:[['Stretch','at 9 pm',0],['Read','at 10 pm',0]],money:[['Phone','on Saturday',.1],['Payday','on January 15',0]],notes:[['Run plan','written this morning',0],['Garden','before the frost',0]],weather:[['The heaviest rain','at 9 pm',0],['Clear again','tomorrow, 7 am',0]]};
 const learned={};
-SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.add('shr');if(p.big)el.classList.add('lg');const id=p.r||'kitchen',R=Q[id],key=KEYS[id],T=[];const S={now:p.now||NOW,uses:p.uses??learned[id]??0,away:p.away?1:0,dd:0,gone:false};
+SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.add('shr');if(p.big)el.classList.add('lg');const id=p.r||'kitchen',R=Q[id],key=KEYS[id],T=[];const S={i:p.i||0,now:p.now||NOW,uses:p.uses??learned[id]??0,away:p.away?1:0,dd:0,gone:false};
  LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const W0=id==='weather',rc=W0?'#fff':C[id];const V={'--rc':rc,'--w':W0?'#fff':C[id],'--i2':W0?'rgba(255,255,255,.9)':'var(--ink2)'};for(const k in V)el.style.setProperty(k,V[k]);if(W0)el.style.color='#fff';
  const add=(c,html,tag)=>{const e=h(tag||'div','t '+c,html);el.appendChild(e);return e};
  const sky=h('div','sky');if(W0)el.prepend(sky);const cv=h('canvas');cv.width=804;cv.height=464;cv.setAttribute('role','img');cv.setAttribute('aria-label',R.t+' centerpiece');el.appendChild(cv);const g=cv.getContext('2d');
@@ -4626,7 +4628,7 @@ SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.ad
  const set=(e,s)=>{if(e._s!==s){e._s=s;e.innerHTML=s;return true}};
  /* 416 */
  const time=()=>{if(p.was)return;if(S.away){set(nm,'Welcome back');set(tm,'one thing is enough');tm.style.fontWeight=300;tm.style.fontSize='26px';return}
-  set(nm,R.nm);const n=R.at?near(R.at,S.now):{s:R.day,k:R.k},z=p.big?1.1:1;if(set(tm,n.s))tm.setAttribute('aria-label',n.s+(R.at?', '+hw(R.at):''));tm.style.fontWeight=Math.round(300+n.k*500);tm.style.fontSize=((24+n.k*12)*z).toFixed(1)+'px'};
+  const TH=S.i&&THEN[id][S.i-1];set(nm,TH?TH[0]:R.nm);const n=TH?{s:TH[1],k:TH[2]}:R.at?near(R.at,S.now):{s:R.day,k:R.k},z=p.big?1.1:1;if(set(tm,n.s))tm.setAttribute('aria-label',n.s+(R.at&&!TH?', '+hw(R.at):''));tm.style.fontWeight=Math.round(300+n.k*500);tm.style.fontSize=((24+n.k*12)*z).toFixed(1)+'px'};
  /* 415: the hint, until he has done it three times */
  let capV='';const cap=s=>{if(p.was)return;if(s===key.hint){if(S.away)s='Nothing piled up while you were out';else if(S.uses>=3)s=R.fact||'Bench goes up 2.5 kg tonight'}if(s!==capV){const was=capV;capV=s;cp.innerHTML=s;if(was===key.hint)pop([cp],8)}};
  const wid=()=>{const b=S.away&&R.b,[H,B,u,m,ab]=b?[b.h,b.w,'',b.m]:R.w,num=/^[\d,]+$/.test(B);if(p.was){hd.textContent=WAS.hd;bg.innerHTML=WAS.bg;md.innerHTML=WAS.md}else{hd.textContent=H;bg.className='t bg'+(num?' n':'');bg.innerHTML=(ab?'<u>about</u>':'')+B+(u?'<i>'+u+'</i>':'');md.textContent=m}const put=()=>{md.style.top=(bg.offsetTop+bg.offsetHeight+6)+'px'};put();requestAnimationFrame(put)};
@@ -4641,7 +4643,7 @@ SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.ad
  ft.onclick=()=>{if(S.away){S.away=0;capV='';all();pop([nm,tm,hd,bg,md,sm]);return}key.act&&id!=='notes'&&key.act()};
  nv.onclick=()=>stack.length>1?back():0;
  /* the board's own clock: drag across the time to let it pass */
- const tz=h('div','tz');el.appendChild(tz);let td=null;tz.onpointerdown=e=>{if(!R.at||S.away||p.was)return;td={x:e.clientX,n:S.now};tz.setPointerCapture(e.pointerId)};tz.onpointermove=e=>{if(!td)return;const n=Math.round(cl(td.n+(e.clientX-td.x)/K*.9,960,R.at+40));if(n!==S.now){S.now=n;time()}};tz.onpointerup=tz.onpointercancel=()=>td=null;
+ const tz=h('div','tz');el.appendChild(tz);let td=null;tz.onpointerdown=e=>{if(S.away||p.was)return;td={x:e.clientX,y:e.clientY,n:S.now,ax:0};tz.setPointerCapture(e.pointerId)};tz.onpointermove=e=>{if(!td)return;const dx=(e.clientX-td.x)/K,dy=(e.clientY-td.y)/K;if(!td.ax&&Math.hypot(dx,dy)>8)td.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(td.ax===2){[nm,tm].forEach(x=>x.style.transform='translateY('+cl(dy*.5,-26,26)+'px)');return}if(td.ax!==1||!R.at||S.i)return;const n=Math.round(cl(td.n+(e.clientX-td.x)/K*.9,960,R.at+40));if(n!==S.now){S.now=n;time()}};const turn=d=>{S.i=(S.i+d+3)%3;time();pop([nm,tm],d>0?20:-20)};tz.tabIndex=0;tz.setAttribute('role','button');tz.setAttribute('aria-label','What is next, swipe up for the one after');tz.onclick=null;tz.onpointerup=tz.onpointercancel=e=>{if(!td)return;const dy=(e.clientY-td.y)/K,ax=td.ax;td=null;[nm,tm].forEach(x=>x.style.transform='');if(ax===2&&Math.abs(dy)>30)turn(dy<0?1:-1);else if(!ax&&e.type==='pointerup')turn(1)};tz.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowUp')turn(1);if(e.key==='ArrowDown')turn(-1)};
  Object.assign(app,{a:RM?9:0,x:0,cap,widget(){},receipt(){},tick(){},sky(c){sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'}});
  const at=e=>{const r=phone.getBoundingClientRect();return [(e.clientX-r.left)/K,(e.clientY-r.top)/K-176]};let dn=null;
  cv.onpointerdown=e=>{const a=at(e);dn=a;cv.setPointerCapture(e.pointerId);key.down(...a);tessLook&&tessLook(null)};cv.onpointermove=e=>{if(dn)key.move(...at(e))};
@@ -4650,9 +4652,9 @@ SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.ad
  if(p.run&&!RM){let k=0;const iv=setInterval(()=>{k++;S.now=Math.min(R.at,NOW-60+k*2);time();if(S.now>=R.at)clearInterval(iv)},90);T.push(iv)}
  window.__sh={S,near,cap:()=>capV,time,key};
  return ()=>{cancelAnimationFrame(raf);T.forEach(t=>{clearTimeout(t);clearInterval(t)})}}};
-MAP.push({app:'Shared by every app (414 to 417)',state:'one job for each place, hints that leave, time you can feel, coming back',screens:[
- ['shr','Galley as built, one dinner five times',{r:'kitchen',was:1}],['shr','Galley, each place says one thing',{r:'kitchen',uses:3}],['shr','A hint, until you have used it',{r:'training',uses:0}],['shr','Time getting closer',{r:'training',uses:3,run:1}],['shr','Back after days away',{r:'training',away:1}],
- ['shr','Watch',{r:'routines',uses:3}],['shr','Purse',{r:'money',uses:3}],['shr','Log',{r:'notes',uses:3}],['shr','Lookout',{r:'weather',uses:3}],['shr','Back to the Purse',{r:'money',away:1}],['shr','Large text',{r:'kitchen',uses:3,big:1}]],note:'Drag across the time under the title to let it pass. Touch the centerpieces, they are the ones you picked.'});
+MAP.push({app:'Shared by every app (414 to 418)',state:'one job for each place, hints that leave, time you can feel, coming back',screens:[
+ ['shr','Galley as built, one dinner five times',{r:'kitchen',was:1}],['shr','Galley, each place says one thing',{r:'kitchen',uses:3}],['shr','A hint, until you have used it',{r:'training',uses:0}],['shr','Time getting closer',{r:'training',uses:3,run:1}],['shr','The one after that',{r:'training',uses:3,i:1}],['shr','Back after days away',{r:'training',away:1}],
+ ['shr','Watch',{r:'routines',uses:3}],['shr','Purse',{r:'money',uses:3}],['shr','Log',{r:'notes',uses:3}],['shr','Lookout',{r:'weather',uses:3}],['shr','Back to the Purse',{r:'money',away:1}],['shr','Large text',{r:'kitchen',uses:3,big:1}]],note:'Drag across the time under the title to let it pass; tap it or swipe up for the one after. Touch the centerpieces, they are the ones you picked.'});
 }
 })();
 </script>
