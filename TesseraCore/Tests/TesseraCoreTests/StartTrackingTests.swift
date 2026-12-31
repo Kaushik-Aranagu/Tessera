@@ -398,6 +398,42 @@ struct TrackingJobTests {
         return await (RoomJob.run(sentence: sentence, room: "Chart room", brain: brain, engine: engine), brain)
     }
 
+    /// The live answer of Dec 31: only the words under the title were written, and she said the plants were set too.
+    @Test func whatSheSaysIsHeldToWhatTheRoomChanged() async throws {
+        try RoomSample.seedPlants(store: store, classes: engine.classes)
+        let start = RoomFixture.chart.parts.filter { ["title", "line"].contains($0.id) }.map {
+            RoomPatch.Step(op: "add", id: $0.id, kind: $0.kind, place: $0.place, props: $0.props, bind: $0.bind)
+        }
+        try engine.perform(PatchRoom(patch: RoomPatch(room: "Chart room", say: "Start", ops: start)), by: .user)
+        func say(_ line: String, _ steps: [RoomPatch.Step], cant: String? = nil) async -> String {
+            var calls = [BrainEvent.toolUse(id: "1", name: "patchRoom", input: RoomLiveEvalTests.toolInput(steps, say: line))]
+            cant.map { calls.append(use("2", "cantDo", #"{"part":"\#($0)"}"#)) }
+            let (result, _) = await run("Under the title, show what's thirsty, this week, and light", [calls])
+            switch result {
+            case let .applied(_, output): return output.say
+            case let .together(_, said, _): return said
+            case let .refused(refusal, _): return refusal.line
+            default: return "\(result)"
+            }
+        }
+        func words(_ words: String...) -> RoomPatch.Step {
+            .init(op: "set", id: "line", props: ["words": .array(words.map { .string($0) })])
+        }
+        let windows = RoomPatch.Step(op: "add", id: "need", kind: "lines", place: "needs", props: [
+            "windows": .array([.string("{top} first|Last watered {lastWatered}"), .string("{count} plants to look at")]),
+        ], bind: "Plant")
+        #expect(await say("Thirsty and due this week, set", [words("Thirsty", "This week")], cant: "show the light")
+            == "Words under the title changed, but not the rest: I can't show the light")
+        #expect(await say("Thirsty and due this week, set", [words("Thirsty", "This week")]) == "It already looks like that")
+        #expect(await say("Thirsty and today, set", [words("Thirsty", "Today")]) == "Words under the title, changed")
+        #expect(await say("Title line, set", [words("Dry", "Today")]) == "Title line, set", "hers says it is a line")
+        // With his plants beside them, or a line that fills in from them, her own words are true.
+        #expect(await say("Thirsty and due, set", [words("Thirsty", "Due"), windows]) == "Thirsty and due, set")
+        let count = RoomPatch.Step(op: "add", id: "count", kind: "line", place: "caption",
+                                   props: ["text": .string("{count} plants")], bind: "Plant")
+        #expect(await say("Count, added", [count]) == "Count, added")
+    }
+
     @Test func aChoiceItDoesNotHaveIsAddedWithTheEntryInOneUndo() async throws {
         try engine.perform(StartTracking(kind: "Coffee", title: "Coffee", shape: .entries, fields: [
             TrackedField(name: "Cups", kind: .number, reads: .total),

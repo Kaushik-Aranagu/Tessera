@@ -10,6 +10,17 @@ struct ShownLineTests {
         #expect(ShownLine.unstopped("Push A done. Bench best.") == "Push A done\nBench best")
         #expect(ShownLine.unstopped("Push A done. Bench best.", between: ", ") == "Push A done, Bench best")
         #expect(ShownLine.unstopped("  All quiet.  ") == "All quiet")
+        // One line of two sentences: no capital after the comma, unless it is a name.
+        for (said, shown) in [
+            ("I can't see that here. Open Fern to check.", "I can't see that here, open Fern to check"),
+            ("I can't see that. Fern is in Plants", "I can't see that, Fern is in Plants"),
+            ("Not here. I can't open it. You\u{2019}ll find it in Plants", "Not here, I can't open it, you\u{2019}ll find it in Plants"),
+            ("I can't see that.\n\nOpen Coffee to check", "I can't see that, open Coffee to check"),
+            ("Openers are kept. Openers stay", "Openers are kept, Openers stay"),
+        ] {
+            #expect(ShownLine.unstopped(said, between: ", ") == shown)
+        }
+        #expect(ShownLine.unstopped("Not here. Open Fern") == "Not here\nOpen Fern")
         // What isn't a full stop stays: a question, an ellipsis, a decimal, a stop inside a word.
         #expect(ShownLine.unstopped("Rest today?") == "Rest today?")
         #expect(ShownLine.unstopped("Thinking...") == "Thinking...")

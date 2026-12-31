@@ -46,7 +46,8 @@ public struct PatchRoom: EngineAction {
         case let .ok(document, widening):
             let room = try roomObject ?? transaction.create(transaction.classDef(.room), title: patch.room)
             try Self.write(document, over: current, on: room, in: &transaction)
-            return Output(room: room.id, say: RoomPatchValidator.stripped(patch.say), widening: widening)
+            let say = RoomReceipt.wordsOnly(patch.say, from: current, to: document) ?? RoomPatchValidator.stripped(patch.say)
+            return Output(room: room.id, say: say, widening: widening)
         }
     }
 

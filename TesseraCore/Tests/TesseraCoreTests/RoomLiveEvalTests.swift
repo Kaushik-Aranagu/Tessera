@@ -90,13 +90,13 @@ struct RoomLiveEvalTests {
     }
 
     /// The tool input a golden patch is, as the strict `patchRoom` schema has it (every field, empty when unset).
-    static func toolInput(_ steps: [RoomPatch.Step]) -> Data {
+    static func toolInput(_ steps: [RoomPatch.Step], say: String = "Done") -> Data {
         let ops: [[String: Any]] = steps.map { step in
             ["op": step.op, "id": step.id ?? "", "kind": step.kind ?? "", "place": step.place ?? "",
              "props": step.props.map(RoomDocument.text) ?? "", "bind": step.bind ?? "", "trait": step.trait ?? "",
              "value": step.value ?? "", "reach": step.reach ?? "", "index": step.index ?? -1]
         }
-        let object: [String: Any] = ["room": "Chart room", "say": "Done", "ops": ops]
+        let object: [String: Any] = ["room": "Chart room", "say": say, "ops": ops]
         return (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
     }
 

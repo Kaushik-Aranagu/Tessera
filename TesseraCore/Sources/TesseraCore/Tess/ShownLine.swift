@@ -10,14 +10,34 @@ public enum ShownLine {
     /// stay.
     public static func unstopped(_ line: String, between: String = "\n") -> String {
         let text = sentenceBreaks(line.trimmingCharacters(in: .whitespacesAndNewlines))
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { piece in
+        let isOneLine = between == ", "
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: isOneLine).map { piece in
             var shown = String(piece).trimmingCharacters(in: .whitespaces)
             if shown.hasSuffix("."), !shown.hasSuffix("..") {
                 shown.removeLast()
             }
             return shown
         }
-        return lines.joined(separator: between)
+        guard isOneLine, let first = lines.first else { return lines.joined(separator: between) }
+        return ([first] + lines.dropFirst().map(midSentence)).joined(separator: between)
+    }
+
+    /// Words that open a sentence of hers and are no one's name, so they lose their capital after a comma. Any other
+    /// word keeps it: "Fern" and "Friday" are names.
+    static let openers: Set<String> = [
+        "a", "add", "all", "an", "and", "any", "ask", "but", "call", "check", "choose", "each", "find", "first", "for", "go",
+        "here", "hold", "how", "if", "in", "it", "it's", "its", "just", "keep", "look", "make", "name", "no", "none", "not",
+        "nothing", "now", "on", "once", "only", "open", "or", "pick", "please", "put", "say", "see", "send", "she", "so",
+        "start", "stop", "take", "tap", "tell", "that", "that's", "the", "then", "there", "there's", "these", "they",
+        "they're", "this", "those", "to", "track", "try", "until", "use", "we", "what", "when", "which", "with", "you",
+        "you'll", "you're", "you've", "your",
+    ]
+
+    /// "Open Fern to check" as it goes on after a comma: "open Fern to check".
+    static func midSentence(_ line: String) -> String {
+        let word = line.prefix { $0.isLetter || $0 == "'" || $0 == "\u{2019}" }
+        guard openers.contains(word.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")) else { return line }
+        return word.lowercased() + line.dropFirst(word.count)
     }
 
     /// Words a stop follows without ending a sentence ("Dr. Lin", "St. Louis"); a single letter ("U.S. Open") too.
