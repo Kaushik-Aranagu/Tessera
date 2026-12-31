@@ -249,8 +249,11 @@ final class GalleyRoomDriver: ShellRoomDriver {
         // The week's dinners are the Tonight door's.
         case "tonight": navigator?.push(.door(room, "tonight"))
         default:
-            // The dish he comes back to opens by its own id.
-            if let dish = GalleyPages.uuid(id, kind: "recipe") {
+            // A dish opens its page in the room, so a line's words can fly there and home (427). One with no page
+            // here opens the full recipe.
+            if facts?.pages.items[id] != nil {
+                navigator?.push(.item(room, "recipes", id))
+            } else if let dish = GalleyPages.uuid(id, kind: "recipe") {
                 recipe = .init(id: dish)
             } else {
                 link = .recipes

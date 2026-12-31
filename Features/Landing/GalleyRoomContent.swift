@@ -195,6 +195,8 @@ struct GalleyRoomContent: RoomContent {
             if let swap = recipe.swap {
                 steps.append(ShellStep(id: "swap", verb: "Swap", object: "for \(swap.name)"))
             }
+            // The ingredients and changing them are on the full recipe.
+            steps.append(ShellStep(id: "open", verb: "Open", object: "the whole recipe"))
             return SlotContent(id: "galley.action.recipe", kind: .action, payload: .action(steps, accent: accent))
         }
         if row?.id == "sink" {
