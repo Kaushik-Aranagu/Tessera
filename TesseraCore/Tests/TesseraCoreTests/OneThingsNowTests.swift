@@ -180,7 +180,8 @@ struct OneThingsNowTests {
     // MARK: The board
 
     @Test func rainIsSaidWhenItIsAheadAndNear() {
-        #expect(notices(at(12), rain: ("Rain", at(16))).contains { $0.text == "Rain from 4 pm" && $0.target == .weather })
+        let near = notices(at(12), rain: ("Rain", at(16)))
+        #expect(near.contains { $0.text == "Rain from 4 pm" && $0.target == .weather })
         for hour in [11, 22] {
             #expect(!notices(at(12), rain: ("Rain", at(hour))).contains { $0.text.hasPrefix("Rain") })
         }

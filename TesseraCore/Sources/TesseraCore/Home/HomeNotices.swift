@@ -39,11 +39,11 @@ public enum HomeNotices {
 
     /// Soonest first, then what has no time in a fixed order of importance, then what is already behind him; at most
     /// six. `beside` is the one thing standing under the board: the board doesn't say it again. `rain` is the next
-    /// wet weather in the forecast and its hour, from the app: nil while it already falls, or the forecast is made up.
+    /// rain or snow in the forecast and its hour, from the app: nil while it already falls, or the forecast is made up.
     public static func ranked(engine: ActionEngine, facts: MosaicFacts, plan: ObjectRecord?,
                               moneyDue: HomeSentence.MoneyDue? = nil, routines: HomeSentence.RoutinesPart? = nil,
-                              rain: (word: String, from: Date)? = nil, beside: OneThing? = nil, calendar: Calendar = .current,
-                              limit: Int = HomeNotices.limit) -> [HomeNotice]
+                              rain: (word: String, from: Date)? = nil, beside: OneThing? = nil,
+                              calendar: Calendar = .current, limit: Int = HomeNotices.limit) -> [HomeNotice]
     {
         let now = facts.now
         var notices: [(notice: HomeNotice, order: Int)] = []
