@@ -14,6 +14,8 @@ struct RoomBack: Equatable {
     var big: String
     /// "Three sets, about 10 minutes".
     var middle: String
+    /// The even smaller line under it.
+    var small = ""
     /// The action word: one of the room's own steps ("Start", "just this").
     var step: ShellStep
 
@@ -28,7 +30,14 @@ struct RoomBack: Equatable {
                                            payload: .lines(Self.needs))
         screen.slots[.caption] = SlotContent(id: ContentID("\(room).back.caption"), kind: .text,
                                              payload: .lines([Self.caption]))
-        let item = WidgetItem(id: id, header: header, big: big, middle: middle, bigColor: accent, strikeable: false)
+        var item = WidgetItem(id: id, header: header, big: big, middle: middle, small: small, bigColor: accent,
+                              strikeable: false)
+        // In the room's own lettering, with a picture of its own.
+        if case let .widget(items)? = screen.slots[.widget]?.payload, let face = items.first?.face {
+            item.face = face
+        }
+        screen.slots[.glyph] = SlotContent(id: ContentID("\(room).back.glyph"), kind: .glyph,
+                                           payload: .glyph(item, color: accent))
         screen.slots[.widget] = SlotContent(id: ContentID("\(room).back.widget"), kind: .widget,
                                             payload: .widget([item]))
         screen.slots[.actionWord] = SlotContent(id: ContentID("\(room).back.action"), kind: .action,

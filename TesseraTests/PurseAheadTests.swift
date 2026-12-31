@@ -98,7 +98,8 @@ struct PurseAheadTests {
         #expect(covered.big == "Covered" && !covered.bigIsNumber)
         try bill("Car", "900", day: 22)
         let short = try #require(ahead(at(10, 15)).widget().first { $0.id == "untilpay" })
-        #expect(short.big == "Short by about 350" && !short.bigIsNumber)
+        #expect([covered, short].allSatisfy { !$0.small.isEmpty })
+        #expect(short.big == "About 350 short" && !short.bigIsNumber)
     }
 
     @Test func eachBillIsOneRowWithItsPage() throws {
@@ -142,7 +143,7 @@ struct PurseAheadTests {
         }
         let ahead = ahead(at(10, 5))
         let found = try #require(ahead.widget().first { $0.header == "Comes every month" })
-        #expect(found.big == "Music")
+        #expect(found.big == "Music" && found.middle == "About 15 each time" && !found.small.isEmpty)
         #expect(PursePages.owedPages(plan: ahead.plan, accent: .green)[found.id]?.steps.first?.id == "keep")
         #expect(PursePages.bills(ahead.plan).rows.map(\.id) == [found.id])
     }

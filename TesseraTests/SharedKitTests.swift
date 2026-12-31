@@ -3,8 +3,8 @@ import SwiftUI
 @testable import Tessera
 import Testing
 
-/// What every room's landing shares (sheets 414, 415 and 417): names set whole, hints that leave once he knows, and one
-/// thing after days away.
+/// What every room's landing shares (the widget, sheets 415 and 417): one-line names, hints that leave once he knows,
+/// and one thing after days away.
 @MainActor
 struct SharedKitTests {
     private func defaults() -> UserDefaults {
@@ -14,32 +14,55 @@ struct SharedKitTests {
         return store
     }
 
-    // MARK: Names
+    // MARK: The widget's name
 
-    /// Half the size for each letter, close to Figtree 700.
-    private func set(_ name: String, short: String? = nil) -> WidgetName {
-        WidgetName.set(name, short: short, width: 354) { CGFloat($0.count) * $1 * 0.5 }
+    private func forms(_ name: String, short: String? = nil) -> [String] {
+        WidgetItem(id: "a", header: "", big: name, bigShort: short).bigForms
     }
 
-    @Test func aNameIsSetWholeAndNeverCut() {
-        #expect(set("Trip packing") == WidgetName(lines: ["Trip packing"], size: 36))
-        #expect(set("Roasted red peppers") == WidgetName(lines: ["Roasted red peppers"], size: 36))
-        #expect(set("Three notes mention Maya") == WidgetName(lines: ["Three notes", "mention Maya"], size: 36))
-        let long = set("What is in your account right now today")
-        #expect(long.lines.joined(separator: " ") == "What is in your account right now today")
-        #expect(long.lines.count == 2)
+    @Test func aLongNameGivesWayToAShorterTrueOne() {
+        #expect(forms("Black bean tacos", short: "Tacos") == ["Black bean tacos", "Tacos"])
+        #expect(forms("Tacos", short: "Tacos") == ["Tacos"])
+        #expect(forms("Slow roasted tomatoes with white beans and garlic bread")
+            == ["Slow roasted tomatoes with white beans and garlic bread", "Slow roasted tomatoes"])
+        #expect(forms("Eggs, milk and bread") == ["Eggs, milk and bread", "Eggs"])
     }
 
-    @Test func aLongNameStepsDownBeforeItsShorterNameIsUsed() {
-        let name = "Slow roasted tomatoes with white beans"
-        #expect(set(name, short: "Tomatoes").lines.joined(separator: " ") == name)
-        let longest = "Slow roasted tomatoes with white beans and garlic bread"
-        #expect(set(longest, short: "Tomatoes") == WidgetName(lines: ["Tomatoes"], size: 36))
-        #expect(set(longest).lines.joined(separator: " ") == longest)
+    @Test func aNameIsNeverCutWhereItWouldSaySomethingElse() {
+        #expect(forms("Mac and cheese") == ["Mac and cheese"])
+        #expect(forms("Overhead cable triceps extension") == ["Overhead cable triceps extension"])
     }
 
-    @Test func aTimeIsNeverBroken() {
-        #expect(set("Good for walking before 6:30 pm").lines.allSatisfy { !$0.hasSuffix("6:30") })
+    @Test func voiceOverSaysTheWholeName() {
+        #expect(WidgetItem(id: "a", header: "", big: "Black bean tacos", bigShort: "Tacos")
+            .spokenBig == "Black bean tacos")
+        #expect(WidgetItem(id: "b", header: "", big: "$315", bigIsNumber: true, isAbout: true)
+            .spokenBig == "about $315")
+    }
+
+    /// The small picture changes with the widget, so what a room says now has one of its own drawings.
+    @Test func everyKindOfItemHasADrawing() {
+        let items: [(header: String, big: String, middle: String, room: GlyphKind.Room, kind: GlyphKind)] = [
+            ("Best outside", "2 to 5 pm", "It may rain later", .lookout, .sun),
+            ("Friday", "20", "Cloudy", .lookout, .sun),
+            ("Use first", "Spinach", "Bought Monday", .galley, .bowl),
+            ("About due", "Coffee", "Every 2 weeks", .galley, .basket),
+            ("Last four weeks", "12", "Two more than the four before", .deck, .ticks),
+            ("To do", "Book club", "2 left", .log, .checklist),
+            ("Going up", "Bench press", "Up 5 kg", .deck, .barbell),
+            ("Goes together", "Read", "Most times after Tea", .watch, .grove),
+            ("Before your next pay", "Covered", "Every bill until Friday", .purse, .calendar),
+            ("This week", "315", "Food took the most", .purse, .coins),
+        ]
+        for item in items {
+            #expect(
+                GlyphKind.pick(header: item.header, big: item.big, middle: item.middle, room: item.room) == item.kind,
+                "\(item.header)"
+            )
+        }
+        for room in [GlyphKind.Room.log, .deck, .galley, .watch, .purse] {
+            #expect(GlyphKind.pick(header: "Try saying", big: "", middle: "Tess writes it down", room: room) != nil)
+        }
     }
 
     // MARK: Hints
@@ -152,9 +175,21 @@ struct SharedKitTests {
                              middle: "Three sets, about 10 minutes",
                              step: ShellStep(id: "start", verb: "Start", object: "just this"))
         let wall = SlotContent(id: "deck.bar", kind: .scene, payload: .scene("deck.bar", label: "Tonight's bar"))
-        let landing = Screen(layout: .landing, slots: [.keystone: wall])
+        let tonight = WidgetItem(id: "today", header: "Tonight", big: "Push A", face: .deck)
+        let landing = Screen(layout: .landing, slots: [
+            .keystone: wall,
+            .widget: SlotContent(id: "deck.widget", kind: .widget, payload: .widget([tonight])),
+        ])
         let shown = thing.show(on: landing, room: "deck", accent: .blue)
         #expect(shown[.keystone] == wall)
+        guard case let .widget(items)? = shown[.widget]?.payload,
+              case let .glyph(drawn, _)? = shown[.glyph]?.payload
+        else {
+            Issue.record("no widget or no picture")
+            return
+        }
+        #expect(items.map(\.big) == ["Just the bench"] && items.first?.face == .deck, "in the room's own lettering")
+        #expect(drawn == items.first, "the picture goes with it")
         #expect(shown[.caption]?.payload == .lines([RoomBack.caption]))
         #expect(shown[.needs]?.payload == .lines(RoomBack.needs))
         #expect(shown[.actionWord]?.payload == .action([thing.step], accent: .blue))

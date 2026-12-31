@@ -20,14 +20,16 @@ struct LogWindow: Equatable {
 
 @MainActor
 extension LogWindow {
-    /// The notes whose thing is on today: the thing is large and the note's own words are the line under it.
+    /// The notes whose thing is on today: the thing is large, the note's own line is under it, then its next line.
     static func forToday(_ back: [NotesBack.Back], now: Date) -> LogWindow? {
         guard !back.isEmpty else { return nil }
         let items = back.prefix(limit).map { note in
-            WidgetItem(id: "note:\(note.id.uuidString)",
-                       header: "For today, from \(NotesCopy.when(note.written, now: now))",
-                       big: note.thingName, middle: NotesRoomContent.unstopped(note.words),
-                       bigColor: NotesRoomContent.violet, strikeable: false)
+            let more = NotesRoomContent.unstopped(note.more)
+            return WidgetItem(id: "note:\(note.id.uuidString)",
+                              header: "For today, from \(NotesCopy.when(note.written, now: now))",
+                              big: note.thingName, middle: NotesRoomContent.unstopped(note.words),
+                              small: more.isEmpty ? "Tap to open it" : more,
+                              bigColor: NotesRoomContent.violet, strikeable: false)
         }
         // The widget names the thing, so the line beside it does not say it again.
         return LogWindow(name: today, line: back.count == 1 ? "A note for today" : "\(back.count) notes for today",
@@ -45,8 +47,8 @@ extension LogWindow {
         let items = lists.prefix(limit).map { row, lines in
             let left = "\(lines.count { !$0.done }) left"
             let next = lines.first { !$0.done }?.text ?? ""
-            return WidgetItem(id: row.id, header: toDo, big: row.title, middle: "\(left), next \(next)",
-                              strikeable: false, middleShort: left)
+            return WidgetItem(id: row.id, header: toDo, big: row.title, middle: left, small: "Next, \(next)",
+                              strikeable: false, bigShort: shortName(row.title))
         }
         return LogWindow(name: toDo,
                          // The one he touched last, never a count of them: that reads as a backlog.
@@ -55,12 +57,15 @@ extension LogWindow {
     }
 
     /// A door's own rows as a window.
-    static func rows(_ name: String, _ rows: [LevelRow], many: (Int) -> String) -> LogWindow? {
+    static func rows(_ name: String, _ rows: [LevelRow], many: (Int) -> String,
+                     small: (LevelRow) -> String) -> LogWindow?
+    {
         let rows = rows.filter { !$0.isPrivate && $0.title != RecipeStock.privateItem }
         guard let first = rows.first else { return nil }
         return LogWindow(name: name, line: rows.count == 1 ? first.title : many(rows.count),
                          items: rows.prefix(limit).map { row in
-                             WidgetItem(id: row.id, header: name, big: row.title, middle: row.sub, strikeable: false)
+                             WidgetItem(id: row.id, header: name, big: row.title, middle: row.sub, small: small(row),
+                                        strikeable: false, bigShort: shortName(row.title))
                          })
     }
 
@@ -69,7 +74,7 @@ extension LogWindow {
     static func trySaying(line: String = "Write the first thing down") -> LogWindow {
         LogWindow(name: newest, line: line, items: [
             WidgetItem(id: sayItem, header: "Try saying", big: "The bar felt heavy", middle: "Tess writes it down",
-                       strikeable: false),
+                       small: "Tap to type it", strikeable: false),
         ])
     }
 
@@ -92,6 +97,12 @@ extension LogWindow {
     }
 
     static let openBack = "openBack"
+
+    /// A long title up to where a phrase in it ends, on a whole word, as the Log always named it; nil when it is short.
+    static func shortName(_ title: String) -> String? {
+        let short = NotesLandingPage.phrase(title)
+        return short == title ? nil : short
+    }
 
     /// What a list says on the wall while his thumb is on it: "8 left, socks and t-shirts".
     static func leftLine(_ lines: [ChecksBody.Line]) -> String {

@@ -102,11 +102,19 @@ struct WatchPagesTests {
         var walk = item("Walk", minute: 1080), hidden = read
         walk.days = [now, now.addingTimeInterval(-86400)]
         hidden.isPrivate = true
-        let news = WatchPages.widget([walk, read, item("Tidy")], lead: walk, accent: .black)
+        let news = WatchPages.widget([walk, read, item("Tidy")], lead: walk, accent: .black, now: now,
+                                     calendar: calendar)
         #expect(news.map(\.big) == ["Read", "Walk"])
         #expect(news.map(\.middle) == ["Nearly always after Journal", "2 days in all"])
-        #expect(news.allSatisfy { !$0.strikeable && $0.small.isEmpty })
-        #expect(WatchPages.widget([hidden, item("Tidy")], lead: nil, accent: .black).isEmpty)
+        #expect(news.allSatisfy { !$0.strikeable && $0.small != $0.middle })
+        let first = WatchPages.dayWord(now.addingTimeInterval(-86400), now: now, calendar: calendar)
+        #expect(news.map(\.small) == ["Usually around 9:50 pm", "The first on \(first)"])
+        #expect(news.first?.middleShort == "After Journal" && news.first?.smallShort == "Around 9:50 pm")
+        var old = item("Read after Journal")
+        old.days = [now]
+        let long = WatchPages.widget([old], lead: nil, accent: .black, now: now).first
+        #expect(long?.big == "Read after Journal" && long?.bigShort == "Read" && long?.small.isEmpty == true)
+        #expect(WatchPages.widget([hidden, item("Tidy")], lead: nil, accent: .black, now: now).isEmpty)
     }
 
     @Test func howOftenIsSaidInWords() {

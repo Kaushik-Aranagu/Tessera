@@ -80,12 +80,16 @@ struct PurseAhead {
             // A figure only when it falls short: an exact "left to spend" invites spending it.
             if until.left < 0 {
                 items.append(WidgetItem(id: "untilpay", header: "Before your next pay",
-                                        big: "Short by about \(PursePages.whole(until.left))",
+                                        big: "About \(PursePages.whole(until.left)) short",
                                         middle: "It comes \(Self.on(when(until.pay.day)))",
-                                        bigColor: Color(light: 0x34506F, dark: 0xA7BCD6), strikeable: false))
+                                        small: "Bills and usual spending",
+                                        bigColor: Color(light: 0x34506F, dark: 0xA7BCD6), strikeable: false,
+                                        smallShort: "With your bills"))
             } else if !until.bills.isEmpty {
                 items.append(WidgetItem(id: "untilpay", header: "Before your next pay", big: "Covered",
-                                        middle: "Every bill until \(Self.day(when(until.pay.day)))", strikeable: false))
+                                        middle: "Every bill until \(Self.day(when(until.pay.day)))",
+                                        small: "If spending stays as usual",
+                                        strikeable: false, smallShort: "At usual spending"))
             }
         }
         if let change = plan.priceChanges().first(where: { !$0.isPrivate }) {
@@ -93,11 +97,12 @@ struct PurseAhead {
             items.append(WidgetItem(id: change.id.uuidString, header: up ? "Costs more now" : "Costs less now",
                                     big: change.name,
                                     middle: "\(PursePages.whole(change.before)) before, \(PursePages.whole(change.latest)) now",
-                                    strikeable: false))
+                                    small: "The last two times", strikeable: false))
         }
         if let found = plan.repeating().first {
             items.append(WidgetItem(id: PursePages.id(of: found), header: "Comes every month", big: found.name,
-                                    middle: "Tap to make it a bill", strikeable: false))
+                                    middle: "About \(PursePages.whole(found.amount)) each time",
+                                    small: "Not one of your bills yet", strikeable: false, smallShort: "Not a bill yet"))
         }
         let week = plan.week()
         if week.count > 0 {
@@ -105,6 +110,7 @@ struct PurseAhead {
                                     bigIsNumber: true,
                                     middle: week.top.map { "\($0.capitalized) took the most" }
                                         ?? (week.count == 1 ? "1 spend" : "\(week.count) spends"),
+                                    small: "Since Monday",
                                     bigColor: LandingAccent.money, strikeable: false, isAbout: true))
         }
         return items.isEmpty ? [Self.trySaying(hasLine: plan.line() != nil)] : items
@@ -113,10 +119,10 @@ struct PurseAhead {
     /// Nothing yet: words he can say or type.
     static func trySaying(hasLine: Bool) -> WidgetItem {
         hasLine
-            ? WidgetItem(id: "try", header: "Try saying", big: "Rent 1450 on the 1st", middle: "Tess writes it down",
-                         strikeable: false)
+            ? WidgetItem(id: "try", header: "Try saying", big: "Rent 1450 the 1st", middle: "Tess writes it down",
+                         small: "Tap to type it", strikeable: false)
             : WidgetItem(id: "try", header: "Try saying", big: "Got paid 2150", middle: "Tess writes it down",
-                         strikeable: false)
+                         small: "Tap to type it", strikeable: false)
     }
 
     // MARK: Coming back
@@ -133,7 +139,7 @@ struct PurseAhead {
         }
         let months = plan.months(12)
         guard months.contains(where: { $0.spent > 0 || $0.moneyIn > 0 }) else { return nil }
-        return RoomBack(id: "try", header: "When you're ready", big: "The last thing you bought", middle: "One minute",
+        return RoomBack(id: "try", header: "When you're ready", big: "Your last buy", middle: "One minute",
                         step: ShellStep(id: "log", verb: "Log", object: "it"))
     }
 

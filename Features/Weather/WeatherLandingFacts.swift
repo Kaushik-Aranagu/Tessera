@@ -517,6 +517,10 @@ struct LookoutCard: Equatable {
     let bigIsNumber: Bool
     let unit: String?
     let middle: String
+    /// A second fact, never the one above it. Empty when there is none worth saying.
+    var small = ""
+    /// The same in fewer words, for the largest text.
+    var smallShort: String?
     let opens: Opens
     let wet: Bool
 }
@@ -590,7 +594,7 @@ extension WeatherWords {
     }
 
     /// The widget's items (283): what is coming, tonight, and a day to note. Lookout has no strike.
-    static func cards(_ snapshot: WeatherSnapshot, alertOn _: Bool, calendar: Calendar = .current) -> [LookoutCard] {
+    static func cards(_ snapshot: WeatherSnapshot, alertOn: Bool, calendar: Calendar = .current) -> [LookoutCard] {
         var cards: [LookoutCard] = []
         let wetHour = isWet(snapshot.kind) ? nil : snapshot.hours.first { isWet($0.kind) }
         // With a plan the lines under the title already say when the rain is, so the first item is something else.
@@ -605,26 +609,33 @@ extension WeatherWords {
                                      bigIsNumber: false,
                                      unit: nil,
                                      middle: "from \(hour(wetHour.date, calendar: calendar))",
+                                     small: alertOn ? "Rain alert is on" : "Rain alert is off",
+                                     smallShort: alertOn ? "Alert is on" : "Alert is off",
                                      opens: .hours, wet: true))
         } else if let change = change(snapshot, calendar: calendar) {
             cards.append(LookoutCard(id: "coming", header: "Coming", big: "Dry", bigIsNumber: false, unit: nil,
                                      middle: change.replacingOccurrences(of: "dry ", with: ""),
+                                     small: "Rain until then",
                                      opens: .hours, wet: false))
         } else {
             cards.append(LookoutCard(id: "coming", header: "Coming", big: "Steady", bigIsNumber: false, unit: nil,
                                      middle: "for the next 12 hours",
+                                     small: "No rain in the hours ahead", smallShort: "No rain ahead",
                                      opens: .hours, wet: false))
         }
         let nightKind = snapshot.hours.first { calendar.component(.hour, from: $0.date) == 21 }?.kind ?? snapshot.kind
         cards.append(LookoutCard(id: "tonight", header: "Tonight", big: "\(tonight(snapshot, calendar: calendar))",
                                  bigIsNumber: true, unit: "°",
-                                 middle: "\(name(nightKind, night: true)), low \(degrees(snapshot.low)) before morning",
+                                 middle: name(nightKind, night: true),
+                                 small: "Low \(degrees(snapshot.low)) before morning",
+                                 smallShort: "Low \(degrees(snapshot.low))",
                                  opens: .hours,
                                  wet: isWet(nightKind)))
         if let day = notableDay(snapshot) {
             cards.append(LookoutCard(id: "day", header: weekday(day.date, calendar: calendar), big: "\(day.high)",
                                      bigIsNumber: true, unit: "°",
-                                     middle: "\(name(day.kind, night: false)), low \(degrees(day.low))",
+                                     middle: name(day.kind, night: false),
+                                     small: "Low \(degrees(day.low))",
                                      opens: .week, wet: isWet(day.kind)))
         }
         return cards

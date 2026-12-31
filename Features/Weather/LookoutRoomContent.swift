@@ -29,8 +29,9 @@ struct LookoutRoomContent: RoomContent {
         var widget: [WidgetItem] {
             cards.map { card in
                 WidgetItem(id: card.id, header: card.header, big: card.big, bigIsNumber: card.bigIsNumber,
-                           unit: card.unit, middle: card.middle,
-                           bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false)
+                           unit: card.unit, middle: card.middle, small: card.small,
+                           bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false,
+                           smallShort: card.smallShort)
             }
         }
 
