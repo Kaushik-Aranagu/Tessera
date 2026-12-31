@@ -964,7 +964,7 @@ What drawing it showed:
 
 ## Sheet 425: Home from everyone's data, a draft (December 30, night)
 
-Number 11 on the board, and its own page (link in the project notes). Input: `/mnt/project-files/data-layers/classes/shown-home.md`. The approved Home, laid out as in the Home thread's page, on one Monday at 5:20, 5:40 and 7:45 pm, with the pixel town he picked on December 29.
+Number 11 on the board, page https://claude.ai/artifact/NDKCxyDFfct9pJ5Aw65m5c. Input: `/mnt/project-files/data-layers/classes/shown-home.md`. The approved Home, laid out as in the Home thread's page, on one Monday at 5:20, 5:40 and 7:45 pm, with the pixel town he picked on December 29.
 
 - **"Get" works as the big line.** "Avocado and lime" sits under it, in the green the Kitchen's Get ticket already has. Home's own line has no room, so it borrows the color of what it is about
 - **A line Home made opens the evening.** The approved item page, titled Today, with the line as its name. The next thing is large, the others smaller. Its name shows Home's reason, and each of the three facts goes one step further
