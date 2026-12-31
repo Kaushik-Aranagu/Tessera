@@ -47,6 +47,10 @@ public struct OneThing: Equatable, Sendable, Identifiable {
         case training, groceries, birthday, task, list, weather, routine
         /// Something of a kind he made himself, on or past its day.
         case made
+        /// Tonight's dinner, a cook under way, or food that goes out today.
+        case meal
+        /// The day is over: what tomorrow starts with.
+        case tomorrow
     }
 
     /// The room of a kind he made: its name for the header, and where a tap goes.
@@ -58,7 +62,7 @@ public struct OneThing: Equatable, Sendable, Identifiable {
         public let color: String
     }
 
-    public enum Target: Equatable, Sendable {
+    public enum Target: Hashable, Sendable {
         case room(AppID)
         case object(UUID)
         case today
@@ -117,10 +121,16 @@ public enum OneThings {
     {
         let now = facts.now
         var things: [OneThing] = []
+        // What he is in the middle of says it for its room: the plan it came from doesn't say it again.
+        let going = [going(engine, now, calendar), aside(engine, now, calendar)].compactMap(\.self)
+        let said = Set(going.map(\.kind)), targets = Set(going.map(\.target))
         things += [training(engine, plan, now, unit, calendar), groceries(engine, now, calendar),
-                   task(engine, now, calendar), list(engine, now, calendar),
-                   routine(engine, routines, now, calendar),
+                   dinner(engine, now, calendar)].compactMap(\.self).filter { !said.contains($0.kind) }
+        things += tasks(engine, now, calendar).filter { !targets.contains($0.target) }
+        things += [list(engine, now, calendar)].compactMap(\.self).filter { !targets.contains($0.target) }
+        things += [routine(engine, routines, now, calendar), goesOut(engine, now, calendar),
                    OneThingMade.thing(engine: engine, now: now, calendar: calendar)].compactMap(\.self)
+        things += going
         // The index counts entries sharing the same month and day, in the host's entry order, so adding or removing
         // someone with another date never shifts an id.
         var perDate: [String: Int] = [:]
@@ -133,6 +143,9 @@ public enum OneThings {
         if let weather {
             things.append(Self.weather(weather, facts: facts, calendar: calendar))
         }
+        if let evening = evening(engine, after: things, facts: facts, calendar) {
+            things.append(evening)
+        }
         let kinds = OneThing.Kind.allCases
         let sorted = things.sorted { lhs, rhs in
             lhs.urgency != rhs.urgency ? lhs.urgency < rhs.urgency
@@ -142,12 +155,6 @@ public enum OneThings {
     }
 
     // MARK: Words
-
-    /// "2:10": hours and minutes to a time.
-    static func clockGap(from now: Date, to later: Date) -> String {
-        let minutes = max(0, Int(later.timeIntervalSince(now) / 60))
-        return "\(minutes / 60):\(String(format: "%02d", minutes % 60))"
-    }
 
     private static let numbers = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
                                   "eleven", "twelve"]
@@ -202,11 +209,20 @@ public enum OneThings {
                 }
             }
         }
-        let gap = start.map { Int(max(0, $0.timeIntervalSince(now)) / 60) } ?? 600
+        var urgency = Matters.untimed
+        if let start, start > now {
+            urgency = Int(start.timeIntervalSince(now) / 60)
+            // Close to it, how long he has says more than his best.
+            let gap = gapLine(from: now, to: start, minutes: facts.minutes)
+            small = name.1 || gap.isEmpty ? small : gap
+        } else if let start {
+            urgency = now.timeIntervalSince(start) < 2 * 3600 ? Matters.usualPassed : Matters.usualLongPassed
+        }
+        let ahead = start.flatMap { $0 > now ? $0 : nil }
         var thing = OneThing(
             id: "training",
             kind: .training,
-            big: name.1 ? "Today" : (start.map { clockGap(from: now, to: $0) } ?? "Today"),
+            big: name.1 ? "Today" : (ahead.map { HouseTime.clock($0, calendar: calendar) } ?? "Today"),
             mid: mid,
             midKeyword: name.1 ? nil : name.0,
             small: small,
@@ -214,9 +230,9 @@ public enum OneThings {
             done: nil,
             isPrivate: name.1,
             target: planned.map { .object($0.id) } ?? .room(.training),
-            urgency: gap
+            urgency: urgency
         )
-        thing.startsAt = start
+        thing.startsAt = ahead
         return thing
     }
 
@@ -264,7 +280,8 @@ public enum OneThings {
                 let dish = AppSummaryLines.shown(next.0.title, in: store, classes: classes, of: next.0)
                 let when = calendar.component(.hour, from: next.1) >= 16 ? "tonight" : "today"
                 small = dish.1 ? "For a dish \(when)" : "For \(dish.text.lowercased()) \(when)"
-                gap = max(0, Int(next.1.timeIntervalSince(now) / 60))
+                // Before the dish is started, not when: an hour is a shop.
+                gap = max(0, Int(next.1.timeIntervalSince(now) / 60) - 60)
             }
         }
         return OneThing(
@@ -295,31 +312,46 @@ public enum OneThings {
         return isWalled ? ("Private", true) : AppSummaryLines.shown(task.title, in: store, classes: classes, of: task)
     }
 
-    private static func task(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
+    /// What is open for today or left from before, the soonest first. A thing with a time says how long until then and
+    /// how long it takes; one that has waited three days offers two minutes of itself.
+    private static func tasks(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> [OneThing] {
         let store = engine.store, classes = engine.classes
-        guard let taskClass = classes[.task] else { return nil }
-        let day = TesseraDay(calendar: calendar)
-        let candidates = store.objects(of: taskClass).compactMap { task -> (ObjectRecord, Date)? in
+        guard let taskClass = classes[.task] else { return [] }
+        let day = TesseraDay(calendar: calendar), today = day.day(of: now)
+        let candidates = store.objects(of: taskClass).compactMap { task -> OneThing? in
             guard !task.isDeleted, store.value("isDone", of: task) != .bool(true) else { return nil }
             // A task about a recipe is a cook, which is not this thing.
             if store.linkedObjects("about", of: task).contains(where: { $0.classDef?.id == classes[.recipe]?.id }) {
                 return nil
             }
-            let when = store.value("startsAt", of: task)?.dateValue ?? store.value("due", of: task)?.dateValue
-            guard let when, day.isSameDay(when, now) || when < now else { return nil }
-            return (task, when)
+            let start = store.value("startsAt", of: task)?.dateValue
+            guard let when = start ?? store.value("due", of: task)?.dateValue else { return nil }
+            // A day with no time is stored as its midnight, which his 4 am day would count as the day before.
+            let clock = calendar.dateComponents([.hour, .minute], from: when)
+            let isWholeDay = start == nil && clock == DateComponents(hour: 0, minute: 0)
+            let on = isWholeDay ? when : day.day(of: when)
+            let late = calendar.dateComponents([.day], from: on, to: today).day ?? 0
+            guard late >= 0 else { return nil }
+            let name = taskName(task, engine: engine)
+            var mid = "Since \(TesseraDay.weekdayName(of: on, calendar: calendar))", small = ""
+            var urgency = Matters.leftOver
+            if late == 0 {
+                let isAhead = when > now && !isWholeDay
+                mid = isWholeDay ? "Due today" : "Today at \(HouseTime.clock(when, calendar: calendar))"
+                small = isAhead ? gapLine(from: now, to: when,
+                                          minutes: store.number("length", of: task).map { Int($0 / 60) }) : ""
+                urgency = isWholeDay ? 300 : isAhead ? Int(when.timeIntervalSince(now) / 60)
+                    : now.timeIntervalSince(when) < 3600 ? 0 : Matters.leftOver
+            } else if late >= FirstStep.untouchedDays, !name.isPrivate {
+                small = FirstStep.step(for: task.title)
+            }
+            var thing = OneThing(id: "task-\(task.id)", kind: .task, big: name.text, mid: mid, midKeyword: nil,
+                                 small: small, accent: .ink, done: .task(task.id), isPrivate: name.isPrivate,
+                                 target: .object(task.id), urgency: urgency)
+            thing.startsAt = start.flatMap { $0 > now ? $0 : nil }
+            return thing
         }
-        guard let top = candidates.min(by: { $0.1 < $1.1 }) else { return nil }
-        let name = taskName(top.0, engine: engine)
-        let weekday = TesseraDay.weekdayName(of: top.1, calendar: calendar)
-        let mid = day.isSameDay(top.1, now) ? "Today at \(HouseTime.clock(top.1, calendar: calendar))"
-            : "Since \(weekday)"
-        var thing = OneThing(id: "task-\(top.0.id)", kind: .task, big: name.text, mid: mid, midKeyword: nil,
-                             small: "", accent: .ink, done: .task(top.0.id), isPrivate: name.1,
-                             target: .object(top.0.id),
-                             urgency: max(0, Int(top.1.timeIntervalSince(now) / 60)))
-        thing.startsAt = store.value("startsAt", of: top.0)?.dateValue
-        return thing
+        return Array(candidates.sorted { ($0.urgency, $0.id) < ($1.urgency, $1.id) }.prefix(tasksShown))
     }
 
     private static func list(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
