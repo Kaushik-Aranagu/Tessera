@@ -1,5 +1,6 @@
 import SwiftUI
 @testable import Tessera
+@testable import TesseraCore
 import Testing
 
 /// The Galley on the standing shell (283 v5): the pass keeps its id when a door opens, the door page fills the Door
