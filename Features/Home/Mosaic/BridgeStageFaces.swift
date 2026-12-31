@@ -37,9 +37,13 @@ extension BridgeStage {
         return isMadeUp ? nil : LiveWeather.shared.snapshot(now: now).nextFall
     }
 
-    /// The thing at the hour he is looking at, while he looks (sheet 407).
+    /// The thing at the hour he is looking at, while he looks (sheet 407). After the last one the hour is free.
     var hourThing: HomeThing? {
-        guard faces.current?.kind == .evening, let id = faces.evening.thing else { return nil }
+        guard faces.current?.kind == .evening else { return nil }
+        if let free = faces.evening.free {
+            return HomeThing(free)
+        }
+        guard let id = faces.evening.thing else { return nil }
         return ahead.first { $0.id == id }
     }
 }

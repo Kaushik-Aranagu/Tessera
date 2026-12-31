@@ -100,9 +100,23 @@ struct BridgeEveningTests {
         func thing(_ hour: Int, _ minute: Int = 0, day: Int = 29) -> String? {
             facts.thing(at: facts.offset(of: Self.at(hour, minute, day: day)))
         }
-        #expect(thing(18) == "training" && thing(18, 45) == "training", "it has only just begun")
+        #expect(thing(18) == "training" && thing(18, 45) == "task-cook", "the line above no longer counts training")
         #expect(thing(19) == "task-cook" && thing(21) == "routine")
-        #expect(thing(23) == "task-walk" && thing(9, day: 30) == "task-walk")
+        #expect(thing(23) == "task-walk" && thing(9, day: 30) == nil)
+    }
+
+    @Test func afterTheLastThingTheHourIsFree() {
+        let facts = EveningFacts(now: Self.at(18, 10), sunrise: Self.at(7, 24), sunset: Self.at(17),
+                                 things: [("read", Self.at(21, 10))], calendar: Self.calendar)
+        for index in facts.hours.indices {
+            let offset = facts.offset(index)
+            #expect((facts.thing(at: offset) == nil) == facts.caption(index).contains("nothing"), "the two agree")
+            #expect((facts.free(at: offset) == nil) == (facts.thing(at: offset) != nil))
+        }
+        let late = facts.free(at: facts.offset(of: Self.at(2, day: 30)))
+        #expect(late == EveningFacts.Free(part: "Tonight", day: "today", last: Self.at(21, 10)))
+        #expect(facts.free(at: facts.offset(of: Self.at(8, day: 30)))?.part == "Tomorrow")
+        #expect(late.map { HomeThing($0) }?.taskID == nil, "a hold has nothing to finish")
     }
 
     // MARK: Finger

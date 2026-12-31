@@ -83,10 +83,26 @@ struct EveningFacts: Equatable {
         things.count { $0.offset > offset - Self.grace && $0.offset < tonightEnds }
     }
 
-    /// The thing an hour is about: the next to start (one that began within the last 20 minutes still counts), and
-    /// after the last one, that one.
+    /// The thing an hour is about: the next to start, counted the way the line above counts. Nil after the last one.
     func thing(at offset: Double) -> String? {
-        (things.first { $0.offset >= offset - 0.35 } ?? things.last)?.id
+        things.first { $0.offset > offset - Self.grace }?.id
+    }
+
+    /// An hour after the last thing with a time: which part of the days it is in, and when that last one starts.
+    struct Free: Equatable {
+        var part: String
+        /// The last thing's day, in the words its own line uses: "today" or "tomorrow".
+        var day: String
+        var last: Date
+    }
+
+    func free(at offset: Double) -> Free? {
+        guard let last = things.last, thing(at: offset) == nil else { return nil }
+        let hour = clock + offset
+        let part = offset >= tonightEnds ? (clock < 4 ? "This morning" : "Tomorrow")
+            : hour >= 17 || hour < 4 ? "Tonight" : "Today"
+        let day = last.offset < tonightEnds ? "today" : clock < 4 ? "this morning" : "tomorrow"
+        return Free(part: part, day: day, last: now.addingTimeInterval(last.offset * 3600))
     }
 
     // MARK: Words
