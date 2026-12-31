@@ -27,6 +27,14 @@
             ])
             model.tessLive = TessLive(engine: model.engine, keys: NoKey(), asksClaude: { true },
                                       router: BrainRouter { _ in brain })
+            // What the phone can't read goes to Tess only while Claude is there, and a demo has no Claude step. This
+            // one is never asked: it is off inside the capture, its key is made up and its session reaches nothing.
+            if let capture = model.runtime.tess as? TessCaptureEngine {
+                let ledger = TessUsageLedger(store: model.store, classes: model.classes)
+                capture.claude = ClaudeTessModel(keys: InMemoryKeychain("made-up"), ledger: ledger,
+                                                 flags: ClaudeMissFlags(), session: NoNetwork.session()) { true }
+                capture.claudeInline = false
+            }
             let asks = ["how did bench go last week", "what should I lift after that"]
             if scene.hasPrefix("homeagain") {
                 if scene == "homeagainundo" {
@@ -110,6 +118,29 @@
                 voice.undo(note, in: model, reduceMotion: UIAccessibility.isReduceMotionEnabled)
             }
         }
+    }
+
+    /// Every request fails before it leaves the phone.
+    private final class NoNetwork: URLProtocol {
+        static func session() -> URLSession {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [NoNetwork.self]
+            return URLSession(configuration: configuration)
+        }
+
+        override static func canInit(with _: URLRequest) -> Bool {
+            true
+        }
+
+        override static func canonicalRequest(for request: URLRequest) -> URLRequest {
+            request
+        }
+
+        override func startLoading() {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+        }
+
+        override func stopLoading() {}
     }
 
     private struct NoKey: TessKeychain {

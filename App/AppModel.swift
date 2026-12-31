@@ -413,6 +413,10 @@ final class AppModel {
             let answer = await live.ask(RoomAddress(expert: nil, text: phrase), frame: map?.frame)
             result = TessCapture(records: answer.records, line: answer.line, source: .claude)
             facts.take(answer)
+            if answer.failed, answer.records.isEmpty, !answer.wasStopped, answer.failure != .refused {
+                // She couldn't be reached: his words are kept, and the line under it says why.
+                result = unanswered(phrase, line: answer.line)
+            }
             tessScreen.answer(answer.shell, on: map)
         }
         // While an earlier ask is still with Claude, its line stays.
@@ -425,6 +429,11 @@ final class AppModel {
         lastAnswerSource = result.source
         facts.source = result.source
         return land(result)
+    }
+
+    private func unanswered(_ phrase: String, line: String) -> TessCapture {
+        (runtime.tess as? TessCaptureEngine)?.unanswered(phrase, line: line, context: captureContext())
+            ?? TessCapture(records: [], line: line, source: .none)
     }
 
     /// A sentence said in a room he builds. The room shows that she is reading it, and its own Stop cancels this.
