@@ -80,6 +80,23 @@ struct QueryHistoryTests {
         #expect(weeks.line.contains(" h) over 7"), "\(weeks.line)")
     }
 
+    /// A night is kept at midnight of the morning he woke up, so it belongs to that day and that week, and the week's
+    /// average is the key's.
+    @Test func aNightCountsOnTheDayHeWokeUp() throws {
+        guard case let .number(hours, _) = try expected("acrossRooms/sleep-best-squat-week")
+        else { throw QueryError("no number") }
+        let week = try run(Query(from: ["sleep"], during: .init(range: "week:2026-10-13"),
+                                 agg: .init(kind: "avg", field: "asleepMinutes")))
+        #expect(try abs(#require(week.value) / 60 - hours) < 0.051, "\(week.line)")
+        // The planted short week: 5.5, 5.8, 5.4, 5.7, 5.6, 5.9 and 5.3 hours.
+        let short = try run(Query(from: ["sleep"], during: .init(range: "week:2026-09-14"),
+                                  agg: .init(kind: "sum", field: "asleepMinutes")))
+        #expect(try abs(#require(short.value) - 39.2 * 60) < 1, "\(short.line)")
+        let one = try run(Query(from: ["sleep"], during: .init(range: "date:2026-09-14"),
+                                agg: .init(kind: "sum", field: "asleepMinutes")))
+        #expect(one.value == 330, "\(one.line)")
+    }
+
     @Test func aRowSaysItsDay() throws {
         let cooks = try run(Query(from: ["cooks"], during: .init(range: "days:2026-07-01..2026-07-12")))
         #expect(cooks.line.contains(" Jul"), "\(cooks.line)")
