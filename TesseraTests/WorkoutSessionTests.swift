@@ -561,4 +561,15 @@ struct WorkoutRestRelaunchTests {
         #expect(session.finishedAt == nil)
         #expect(session.setRows(of: entry).isEmpty)
     }
+
+    /// The phone doesn't lock in the middle of a workout; one left open, or finished, lets it.
+    @Test func theScreenStaysAwakeWhileHeTrains() throws {
+        let (_, session) = try startedSession()
+        session.logSet()
+        let now = session.lastTouchedAt
+        #expect(session.keepsAwake(at: now.addingTimeInterval(44 * 60)))
+        #expect(!session.keepsAwake(at: now.addingTimeInterval(45 * 60)))
+        session.finish()
+        #expect(!session.keepsAwake(at: now))
+    }
 }
