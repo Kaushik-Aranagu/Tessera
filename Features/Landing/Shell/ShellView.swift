@@ -235,11 +235,12 @@ struct ShellView<Room: RoomContent>: View {
     }
 
     /// Reduce Motion: every place cross-fades in 150 ms. When the places move too, the old words fade first, so they
-    /// are never seen jumping to the new page's frames. Returns when the new words began to show, nil when a newer
+    /// are never seen jumping to the new page's frames; what is the same on both pages (the keystone) stays. Returns
+    /// when the new words began to show, nil when a newer
     /// change took over.
     private func playReduced(_ plan: ShellPlan, clock: ContinuousClock) async -> ContinuousClock.Instant? {
         if plan.oldLayout != plan.newLayout {
-            withTesseraAnimation(reduceMotion: true) { shown = [:] }
+            withTesseraAnimation(reduceMotion: true) { shown = shown.filter { plan.stays($0.key) } }
             guard await leave(ShellTiming.reducedFade, clock: clock) != nil else { return nil }
             var jump = Transaction()
             jump.disablesAnimations = true
@@ -368,6 +369,12 @@ struct ShellPlan {
     /// The places whose content changes (they wait for their entry before taking touches).
     var affected: Set<Place> {
         Set(moves.filter { $0.value != .untouched && $0.value != .none }.map(\.key))
+    }
+
+    /// The same thing in the same spot before and after: it has no reason to leave.
+    func stays(_ place: Place) -> Bool {
+        moves[place] == .untouched
+            && ShellLayout.frame(place, in: oldLayout) == ShellLayout.frame(place, in: newLayout)
     }
 
     /// The places that exist only in the new layout: their content arrives after the places settle.

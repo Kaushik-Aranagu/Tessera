@@ -1,9 +1,9 @@
 import SwiftUI
 import TesseraCore
 
-/// The SwiftUI side of the gesture policy (docs/design/gesture-policy.md). Every swipe, page turn and pull in the app
-/// goes through these three modifiers, so a touch is judged by `GestureTuning` and nothing else: the axis is locked
-/// once, an action never starts in the back-edge zone, a flick needs real speed, and the arm tick is the house tick.
+// The SwiftUI side of the gesture policy (docs/design/gesture-policy.md). Every swipe, page turn and pull in the app
+// goes through these three modifiers, so a touch is judged by `GestureTuning` and nothing else: the axis is locked
+// once, an action never starts in the back-edge zone, a flick needs real speed, and the arm tick is the house tick.
 
 // MARK: Row swipe
 
@@ -86,18 +86,52 @@ private struct PageSwipe: ViewModifier {
     let onTurn: (_ next: Bool) -> Void
 
     func body(content: Content) -> some View {
-        content.simultaneousGesture(
-            DragGesture(minimumDistance: CGFloat(GestureTuning.dragStart), coordinateSpace: .global)
-                .onEnded { value in
-                    let turn = GestureTuning.pageTurn(
-                        startX: Double(value.startLocation.x), dx: Double(value.translation.width),
-                        dy: Double(value.translation.height), velocityX: Double(value.velocity.width)
-                    )
-                    if turn != 0 {
-                        onTurn(turn > 0)
-                    }
-                }
-        )
+        content.gesture(SidewaysPan { startX, translation, velocityX in
+            let turn = GestureTuning.pageTurn(
+                startX: Double(startX), dx: Double(translation.width),
+                dy: Double(translation.height), velocityX: Double(velocityX)
+            )
+            if turn != 0 {
+                onTurn(turn > 0)
+            }
+        })
+    }
+}
+
+/// A sideways drag, told once when it ends. It never begins on a drag that goes up or down, so the page under it
+/// scrolls from any row; a SwiftUI `DragGesture` took those touches too, and the page stood still.
+private struct SidewaysPan: UIGestureRecognizerRepresentable {
+    let onEnd: (_ startX: CGFloat, _ translation: CGSize, _ velocityX: CGFloat) -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: nil)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+
+        func gestureRecognizer(_: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith _: UIGestureRecognizer) -> Bool
+        {
+            true
+        }
+    }
+
+    func makeCoordinator(converter _: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context _: Context) {
+        guard pan.state == .ended else { return }
+        let moved = pan.translation(in: nil)
+        onEnd(pan.location(in: nil).x - moved.x, CGSize(width: moved.x, height: moved.y), pan.velocity(in: nil).x)
     }
 }
 
