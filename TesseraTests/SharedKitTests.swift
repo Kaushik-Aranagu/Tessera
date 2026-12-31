@@ -54,8 +54,10 @@ struct SharedKitTests {
             ("This week", "315", "Food took the most", .purse, .coins),
         ]
         for item in items {
-            #expect(GlyphKind.pick(header: item.header, big: item.big, middle: item.middle, room: item.room) == item.kind,
-                    "\(item.header)")
+            #expect(
+                GlyphKind.pick(header: item.header, big: item.big, middle: item.middle, room: item.room) == item.kind,
+                "\(item.header)"
+            )
         }
         for room in [GlyphKind.Room.log, .deck, .galley, .watch, .purse] {
             #expect(GlyphKind.pick(header: "Try saying", big: "", middle: "Tess writes it down", room: room) != nil)
@@ -172,9 +174,21 @@ struct SharedKitTests {
                              middle: "Three sets, about 10 minutes",
                              step: ShellStep(id: "start", verb: "Start", object: "just this"))
         let wall = SlotContent(id: "deck.bar", kind: .scene, payload: .scene("deck.bar", label: "Tonight's bar"))
-        let landing = Screen(layout: .landing, slots: [.keystone: wall])
+        let tonight = WidgetItem(id: "today", header: "Tonight", big: "Push A", face: .deck)
+        let landing = Screen(layout: .landing, slots: [
+            .keystone: wall,
+            .widget: SlotContent(id: "deck.widget", kind: .widget, payload: .widget([tonight])),
+        ])
         let shown = thing.show(on: landing, room: "deck", accent: .blue)
         #expect(shown[.keystone] == wall)
+        guard case let .widget(items)? = shown[.widget]?.payload,
+              case let .glyph(drawn, _)? = shown[.glyph]?.payload
+        else {
+            Issue.record("no widget or no picture")
+            return
+        }
+        #expect(items.map(\.big) == ["Just the bench"] && items.first?.face == .deck, "in the room's own lettering")
+        #expect(drawn == items.first, "the picture goes with it")
         #expect(shown[.caption]?.payload == .lines([RoomBack.caption]))
         #expect(shown[.needs]?.payload == .lines(RoomBack.needs))
         #expect(shown[.actionWord]?.payload == .action([thing.step], accent: .blue))
