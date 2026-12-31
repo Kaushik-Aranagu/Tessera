@@ -108,8 +108,13 @@ private struct MastheadLines: View {
                 lines
                     // Nothing he said, or was told, sits in the app switcher's picture.
                     .opacity(scenePhase == .active ? 1 : 0)
-                    .frame(width: Self.place.width, height: Self.place.height, alignment: .topLeading)
+                    .frame(
+                        width: Self.place.width,
+                        height: rolled.shown(at: rolled.rest - pulled),
+                        alignment: .topLeading
+                    )
                     .clipped()
+                    .frame(height: Self.place.height, alignment: .top)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: close)
                     .gesture(roll, isEnabled: overflow > 0 && talk.phase != .listening)
@@ -130,9 +135,15 @@ private struct MastheadLines: View {
         .tesseraAnimation(.easeOut(duration: RoomMotion.wordsLeave), value: talk.shows(in: talk.title))
     }
 
-    /// What has rolled out of the top.
+    private var rolled: MastheadRoll {
+        // While he talks there is no line of his above the words, only "Listening" with Reduce Motion.
+        let hasHead = talk.phase != .listening || reduceMotion
+        return MastheadRoll(tall: tall, head: hasHead ? hisLine + 2 : 0, line: itsLine, room: Self.place.height)
+    }
+
+    /// What has rolled out of the top: whole lines only, his among them.
     private var overflow: CGFloat {
-        max(0, tall - Self.place.height)
+        rolled.rest
     }
 
     /// A long answer rolls back down under his finger, a whole line at a time, so every word can be read.
@@ -147,7 +158,7 @@ private struct MastheadLines: View {
                 pullStart = nil
                 talk.keepReading()
                 withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) {
-                    pulled = min((pulled / itsLine).rounded() * itsLine, overflow)
+                    pulled = overflow - rolled.nearest(overflow - pulled)
                 }
             }
     }
@@ -201,6 +212,42 @@ private struct MastheadLines: View {
         case .thinking: "The \(talk.title) is reading it. You asked, \(talk.question)"
         default: "The \(talk.title). \(talk.shown)"
         }
+    }
+}
+
+/// Which of the masthead's lines are out of its top, so that no line is ever cut through: his line goes as one, then
+/// the room's own, one at a time. At larger text two of the room's lines fill the place, and half of his stood over
+/// them.
+struct MastheadRoll: Equatable {
+    /// How tall all the lines are, his line (with the gap under it), one of the room's, and the place.
+    let tall: CGFloat
+    let head: CGFloat
+    let line: CGFloat
+    let room: CGFloat
+
+    /// Every place it can stand, from the top down to where the newest line is in sight.
+    var stops: [CGFloat] {
+        guard tall > room + 0.5, line > 0 else { return [0] }
+        var stops: [CGFloat] = head > 0 ? [0, head] : [0]
+        while let last = stops.last, tall - last > room + 0.5 {
+            stops.append(last + line)
+        }
+        return stops
+    }
+
+    var rest: CGFloat {
+        stops.last ?? 0
+    }
+
+    func nearest(_ offset: CGFloat) -> CGFloat {
+        stops.min { abs($0 - offset) < abs($1 - offset) } ?? 0
+    }
+
+    /// How much of the place to show with `offset` rolled out: whole lines at a stop, all of it under his finger.
+    func shown(at offset: CGFloat) -> CGFloat {
+        guard rest > 0, stops.contains(where: { abs($0 - offset) < 0.5 }) else { return room }
+        let above = offset < head - 0.5 ? head : 0
+        return above + ((room - above + 0.5) / line).rounded(.down) * line
     }
 }
 

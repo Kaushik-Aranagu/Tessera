@@ -2,6 +2,12 @@ import SwiftUI
 import TesseraCore
 import TesseraTess
 
+/// Where the question stands, and whether that is over the action word.
+struct HeardPlace: Equatable {
+    var frame: CGRect?
+    var isLifted: Bool
+}
+
 /// "80 for 8?" beside Tess, when "848" was heard in a workout. Nothing is saved until he taps the set (or says yes),
 /// so each one is a large word for a tired hand. "No" stands after them, lighter and just as easy to hit.
 struct HeardSetWords: View {
@@ -98,6 +104,14 @@ struct HeardSetWords: View {
     /// Where the first set's weight ends at the latest: a lift's own name may hold a number too.
     private static func firstEnd(of line: String) -> String.Index {
         line.range(of: " for ")?.lowerBound ?? line.endIndex
+    }
+
+    /// How far over the foot of her touch box (`foot`) the question stands: at the largest text sizes, where it can't
+    /// fit beside the action word, it goes over it, like an Undo that can't, and the word stays and works. Its sides
+    /// don't move with it, so the answer holds once it has moved.
+    static func lift(_ frame: CGRect?, verb: CGRect?, foot: CGFloat, isLargest: Bool) -> CGFloat? {
+        guard isLargest, let frame, let verb, foot > 0, frame.minX < verb.maxX + FootWordsSpot.clear else { return nil }
+        return max(0, foot - verb.minY + FootWordsSpot.clear / 2)
     }
 
     /// A short question stands beside the room's action word, which stays and works; a longer one moves it aside.
