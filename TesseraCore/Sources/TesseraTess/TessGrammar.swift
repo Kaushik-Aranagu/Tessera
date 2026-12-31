@@ -596,6 +596,11 @@ public struct TessGrammar {
         "until", "till", "til", "before", "after", "around", "about", "between", "from", "to", "and", "or",
     ]
 
+    /// Whether what is left of a phrase once its time is taken out stops at a word that led to that time.
+    static func endsOnLead(_ title: String) -> Bool {
+        title.split(separator: " ").last.map { leadsToTime.contains($0.lowercased()) } ?? false
+    }
+
     func parseTask(_ phrase: String, context: TessContext) -> Parse? {
         // "Meeting 3-4 PM tomorrow" has an end too, which a task here can't keep. Claude reads it, as "3 to 4 PM".
         guard !TessDates.saysRange(phrase) else { return nil }
@@ -626,9 +631,8 @@ public struct TessGrammar {
         // "Hold the mail until Friday": the day is when it ends, not when to do it, and the title would stop at
         // "until". Claude reads it.
         // The same for "call mom before 5 PM" and "meeting 3 to 4 PM", and for two times in one ask.
-        if !explicit, let last = title.split(separator: " ").last?.lowercased(),
-           Self.leadsToTime.contains(last) || TessDates.clocksSaid(in: words) > 1
-        {
+        // A reminder for a day stays here, whole or not: "remind me to hold the mail until Friday".
+        if !explicit || found.saidTime, Self.endsOnLead(title) || TessDates.clocksSaid(in: words) > 1 {
             return nil
         }
         // "plank 2:30" is a hold, not a time: leave it to the model.

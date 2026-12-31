@@ -130,6 +130,7 @@ public enum TesseraIntentsCatalog {
         "waitOnTask": "in-app only for now",
         "createNote": "Tell Tess (\"note: …\")",
         "editNote": "in-app only: notes app",
+        "linkNotes": "in-app only: one note put on another in the Log",
         "startShop": "in-app only for now (Tess \"shop\" is kitchen slice 9)",
         "finishShop": "in-app only: groceries at the shop",
         "startCooking": "in-app only for now (Tess \"cook carbonara\" is kitchen slice 9)",
