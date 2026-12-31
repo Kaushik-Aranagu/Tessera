@@ -100,12 +100,12 @@ struct TrainingWallLandingTests {
 
     // MARK: Facts from data
 
-    @Test func seededDataGivesFiveDoorsAndAWall() {
+    @Test func seededDataGivesSixDoorsAndAWall() {
         let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         DemoData.prepare(model)
         let facts = TrainingWallFacts.load(model)
-        // Board r66: Today, This week, Library, Bests, Plan, each with a label over its summary.
-        #expect(facts.doors.map(\.name) == ["Today", "This week", "Library", "Bests", "Plan"])
+        // Board r66's five doors, with Muscles after This week; each has a label over its summary.
+        #expect(facts.doors.map(\.name) == ["Today", "This week", "Muscles", "Library", "Bests", "Plan"])
         #expect(facts.doors.allSatisfy { $0.label != nil })
         #expect(!facts.words.isEmpty)
         #expect(facts.doors.allSatisfy { $0.lines.count <= 3 })
