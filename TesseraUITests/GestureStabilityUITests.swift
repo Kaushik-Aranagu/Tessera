@@ -106,7 +106,15 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
                                "-review.tasksApp", "On", "-review.landingPages", "On"]
         app.launch()
         let apps = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "To do"))
-        XCTAssertTrue(apps.firstMatch.waitForExistence(timeout: 20), "the apps list has To do")
+        // The list shows three rows at a time and To do sits just before Settings, so turn it until To do is there.
+        let list = app.descendants(matching: .any)["Apps"]
+        XCTAssertTrue(list.waitForExistence(timeout: 30), "the apps list is on screen")
+        for _ in 0 ..< 9 where !apps.firstMatch.exists {
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 44)))
+            sleep(1)
+        }
+        XCTAssertTrue(apps.firstMatch.exists, "the apps list has To do")
         let doIt = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Do it")).firstMatch
         // The first tap brings To do to the middle of the list; the next opens it.
         for _ in 0 ..< 3 where !doIt.exists {
@@ -123,6 +131,7 @@ final class GestureStabilityUITests: SimulatorOnlyTestCase {
         let grab = lead.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
         grab.press(forDuration: 0.05, thenDragTo: grab.withOffset(CGVector(dx: 220, dy: 0)),
                    withVelocity: .slow, thenHoldForDuration: 0.1)
-        XCTAssertTrue(app.buttons["UNDO"].waitForExistence(timeout: 6), "a Done swipe commits and offers UNDO")
+        let undo = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Undo")).firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 6), "a Done swipe commits and offers Undo")
     }
 }

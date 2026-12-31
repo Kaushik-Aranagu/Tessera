@@ -26,6 +26,8 @@ final class MosaicScreenController {
     private(set) var engine: MosaicScreenEngine?
     /// The layer's origin in the window, so a struck row's frame or a touch can be turned into screen points.
     var globalOrigin: CGPoint = .zero
+    /// The tiles as one picture, drawn afresh each frame.
+    let raster = MosaicRaster()
 
     private struct Key: Equatable {
         var scene: MosaicScene
@@ -660,29 +662,52 @@ struct MosaicHomeLayer: View {
         }
         // The evening's hours are not in its columns, so none of them is now.
         let nowColumn = engine.continues ? nil : engine.nowColumn(facts.now)
-        let region = engine.region
+        let raster = controller.raster
+        raster.begin(tilesFrame(engine, size: size), scale: environment.displayScale)
+        let ghosts = drawTiles(raster, engine: engine, nowColumn: nowColumn)
+        if let picture = raster.finish() {
+            context.draw(Image(decorative: picture, scale: environment.displayScale).interpolation(.none),
+                         in: raster.frame)
+        }
         context.withCGContext { cg in
-            drawField(cg, engine: engine, nowColumn: nowColumn, region: region, dark: dark, environment: environment)
+            drawOver(cg, ghosts: ghosts, engine: engine, nowColumn: nowColumn, dark: dark, environment: environment)
         }
     }
 
-    private func drawField(
-        _ cg: CGContext,
-        engine: MosaicScreenEngine,
-        nowColumn: Int?,
-        region: MosaicTileRect,
-        dark: Bool,
-        environment: EnvironmentValues
-    ) {
-        let grid = engine.grid
-        let columns = max(region.left, 0) ... min(region.right, grid.columns - 1)
-        let rows = max(region.top, 0) ... min(region.bottom, grid.rows - 1)
+    /// Where the tiles can be this frame: the window and its rim at rest, the whole canvas while any of them travel.
+    private func tilesFrame(_ engine: MosaicScreenEngine, size: CGSize) -> CGRect {
+        let canvas = CGRect(origin: .zero, size: size)
+        guard engine.isResting, active == nil else { return canvas }
+        let core = engine.liveCore, reach = MosaicRim.reach + 1, step = MosaicScreenGrid.step
+        let tiles = CGRect(x: CGFloat(core.left - reach) * step, y: CGFloat(core.top - reach) * step,
+                           width: CGFloat(core.width + reach * 2) * step,
+                           height: CGFloat(core.height + reach * 2) * step)
+        let frame = tiles.intersection(canvas)
+        return frame.isEmpty ? canvas : frame
+    }
+
+    /// Every tile into the picture; the melting ones are handed back, to drip over it.
+    private func drawTiles(_ raster: MosaicRaster, engine: MosaicScreenEngine,
+                           nowColumn: Int?) -> [(CGRect, MosaicTriple)]
+    {
+        let grid = engine.grid, region = engine.region, core = engine.liveCore, reach = MosaicRim.reach
+        // Nothing stands further out than the rim, so those tiles are not asked.
+        let left = max(region.left, core.left - reach, 0), right = min(
+            region.right,
+            core.right + reach,
+            grid.columns - 1
+        )
+        let top = max(region.top, core.top - reach, 0), bottom = min(region.bottom, core.bottom + reach, grid.rows - 1)
+        guard left <= right, top <= bottom else { return [] }
+        let side = engine.tileSide, light = MosaicColour.isLightPage(engine.ground)
         var ghosts: [(CGRect, MosaicTriple)] = []
-        for column in columns {
-            for row in rows {
+        for column in left ... right {
+            for row in top ... bottom {
                 guard let tile = engine.tile(column: column, row: row, nowColumn: nowColumn),
                       !engine.isLaid(grid.index(column: column, row: row)) else { continue }
-                fill(cg, grid: grid, column: column, row: row, tile: tile, side: engine.tileSide, ground: engine.ground)
+                // Home 236 v2.7: on a light page each mosaic tile is graded as it is drawn.
+                raster.fill(tile.frame(in: grid.rect(column: column, row: row, side: side)),
+                            light ? MosaicColour.graded(tile.colour) : tile.colour)
                 if let ghost = tile.ghost {
                     let rect = grid.rect(column: column, row: row, side: engine.tileSide)
                     let side = rect.width * ghost.scale
@@ -694,6 +719,19 @@ struct MosaicHomeLayer: View {
                 }
             }
         }
+        return ghosts
+    }
+
+    /// What lies or flies over the tiles.
+    private func drawOver(
+        _ cg: CGContext,
+        ghosts: [(CGRect, MosaicTriple)],
+        engine: MosaicScreenEngine,
+        nowColumn: Int?,
+        dark: Bool,
+        environment: EnvironmentValues
+    ) {
+        let grid = engine.grid
         for ghost in ghosts {
             cg.setFillColor(red: ghost.1.red, green: ghost.1.green, blue: ghost.1.blue, alpha: 1)
             cg.fill(ghost.0)
@@ -822,23 +860,6 @@ struct MosaicHomeLayer: View {
             fill(CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side),
                  MosaicColour.mix(seen, signColour, progress))
         }
-    }
-
-    private func fill(_ cg: CGContext, grid: MosaicScreenGrid, column: Int, row: Int, tile: MosaicScreenTile,
-                      side: CGFloat, ground: MosaicTriple)
-    {
-        let rect = grid.rect(column: column, row: row, side: side)
-        // Home 236 v2.7: on a light page each mosaic tile is graded as it is drawn.
-        let colour = MosaicColour.lightGrade(tile.colour, ground: ground)
-        let width = rect.width * tile.scale
-        let height = width * tile.scaleY
-        cg.setFillColor(red: colour.red, green: colour.green, blue: colour.blue, alpha: 1)
-        cg.fill(CGRect(
-            x: rect.midX - width / 2 + tile.offset.x,
-            y: rect.midY - height / 2 + tile.offset.y,
-            width: width,
-            height: height
-        ))
     }
 
     private func laidColour(

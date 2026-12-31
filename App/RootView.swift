@@ -1,6 +1,5 @@
 import SwiftUI
 import TesseraCore
-import TesseraTess
 
 /// Motion grammar: deeper pages zoom out of the tapped row (drag-to-dismiss zooms back = up); jumps and
 /// breadcrumbs cross-fade; workout mode is a process, so it rises from the bottom; Tess opens out of her soul in the
@@ -194,10 +193,9 @@ struct RootView: View {
             }
             .task {
                 // Simulator only (LaunchFlags): `-openExercise "Bench Press"` opens that exercise's page, for stills.
-                // `-massUnit lb` shows weights in pounds, the way the Measure choice will.
+                // `-massUnit lb` shows weights in pounds, as the Units setting does.
                 if LaunchFlags.value(after: "-massUnit") == "lb" {
-                    Format.unit = .pounds
-                    TessUnits.weight = .pounds
+                    AppModel.showWeights(in: .pounds)
                 }
                 guard let name = LaunchFlags.value(after: "-openExercise"), let root = model.classDef(.exercise),
                       let target = ClassResolver.descendants(of: root).first(where: { $0.name == name }) else { return }
