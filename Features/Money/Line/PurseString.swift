@@ -129,6 +129,10 @@ final class PurseString: KeystonePiece {
         letGo()
     }
 
+    func taught(_ travel: CGSize, seconds _: Double) -> HintGesture? {
+        facts.hasLine ? HintGesture.way(travel, across: .purseRead, along: .purseSpend) : nil
+    }
+
     /// The day and the try stay long enough to be read.
     private func letGo() {
         clearing?.cancel()

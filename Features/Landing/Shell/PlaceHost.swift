@@ -64,6 +64,10 @@ private struct PlaceRenderer: View {
             .accessibilityLabel("Back to \(word)")
         case let .lines(lines):
             linesView(lines)
+        case let .hint(hint):
+            KeystoneCaption { spoken in
+                HintLine(hint: hint, spoken: spoken) { captionView($0) }
+            }
         case let .switcher(across, vertical):
             LandingSwitcher(across: across, vertical: vertical,
                             acrossIndex: navigator.binding(\.switcherIndex),
@@ -89,7 +93,7 @@ private struct PlaceRenderer: View {
                        alignment: .topLeading)
         case let .widget(items):
             LandingWidget(items: items, index: navigator.binding(\.widgetIndex),
-                          open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) }, glyph: { _ in Color.clear })
+                          open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) })
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .glyph(item, color):
             LandingGlyph(item: item, color: color, formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)

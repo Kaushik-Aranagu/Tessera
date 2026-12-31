@@ -85,7 +85,7 @@ struct TessScreenMap {
             case let .widget(items):
                 rows[place] = items.map { item in
                     let big = [item.big, item.unit ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
-                    return reader.row(item.id, place, name: big, facts: [item.header, item.middle, item.small])
+                    return reader.row(item.id, place, name: big, facts: [item.header, item.middle])
                 }
                 focus[place] = items.indices.contains(state.widgetIndex) ? state.widgetIndex : 0
             case let .dial(doors) where !doors.isEmpty:

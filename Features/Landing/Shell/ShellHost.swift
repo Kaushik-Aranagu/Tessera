@@ -39,6 +39,9 @@ protocol ShellRoomDriver: AnyObject {
     /// What Tess can't read off the room's rows by themselves: a row with a plain id, or a keystone the room draws
     /// itself (docs/ai/harness/tess-screen.md). A row whose id holds its object's id needs nothing here.
     var tessHook: TessRoomHook { get }
+    /// The one small thing the room opens with after days away (sheet 417); nil for a room he wasn't using, and for
+    /// one with nothing to catch up on (the Lookout).
+    func comingBack(model: AppModel) -> RoomBack?
     /// What he said to Tess on this room's landing. True when the room takes it (the Chart room builds itself from
     /// it); false sends it the usual way.
     func hear(_ sentence: String) -> Bool
@@ -50,6 +53,10 @@ extension ShellRoomDriver {
     }
 
     var leaningWall: LeaningWall? {
+        nil
+    }
+
+    func comingBack(model _: AppModel) -> RoomBack? {
         nil
     }
 
@@ -102,6 +109,8 @@ struct RootShellContent: RoomContent {
     var flips: [String: KeystoneFlip] = [:]
     /// The foot's action while a room's expert thinks or can't answer ("Stop", "Again"), for that room only.
     var foot: (room: String, action: SlotContent)?
+    /// The room he comes back to after days away, with its one thing.
+    var back: (room: String, thing: RoomBack, accent: Color)?
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         guard var screen = rooms[route.room]?.screen(for: route, state: state) else {
@@ -109,6 +118,13 @@ struct RootShellContent: RoomContent {
         }
         if screen.flip == nil {
             screen.flip = flips[route.room]
+        }
+        // Sheet 414: the widget's name has the whole width, so nothing is drawn beside it.
+        if screen.layout == .landing {
+            screen.slots[.glyph] = nil
+        }
+        if let back, back.room == route.room {
+            screen = back.thing.show(on: screen, room: back.room, accent: back.accent)
         }
         if let foot, foot.room == route.room {
             screen.slots[.actionWord] = foot.action
@@ -176,6 +192,7 @@ struct RootShellHost: View {
     @State private var field = FieldState()
     @State private var minute = 0
     @State private var cache = RoomContentCache()
+    @State private var comingBack = ComingBack()
 
     private var onBridge: Bool {
         navigator.route.room == BridgeRoomContent.room
@@ -249,6 +266,7 @@ struct RootShellHost: View {
             .onAppear {
                 wire()
                 wireTess()
+                noteReturn()
             }
             // Her reader loads the room's facts, which follow the scheme and the model.
             .onChange(of: scheme) { wireTess() }
@@ -263,6 +281,7 @@ struct RootShellHost: View {
             .onChange(of: navigator.route.room, initial: true) { before, room in
                 model.closeRoomTalk()
                 if before != room {
+                    comingBack.met(before)
                     model.leaveOffer()
                 }
                 model.roomTalk.room = room
@@ -290,6 +309,7 @@ struct RootShellHost: View {
             // Back from another app: settings, files and the calendar may have moved without the model knowing.
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
+                    noteReturn()
                     cache.invalidate(navigator.route.room)
                     model.dropOldAsks()
                 }
@@ -328,8 +348,15 @@ struct RootShellHost: View {
             rooms: rooms,
             flips: flips,
             foot: model.askFoot(in: current).map { (current, $0) }
-                ?? model.roomTalk.foot.map { (model.roomTalk.title.lowercased(), $0) }
+                ?? model.roomTalk.foot.map { (model.roomTalk.title.lowercased(), $0) },
+            back: returning(to: current)
         )
+    }
+
+    private func returning(to room: String) -> (room: String, thing: RoomBack, accent: Color)? {
+        guard comingBack.meets(room), let driver = driver(room), let thing = driver.comingBack(model: model)
+        else { return nil }
+        return (room, thing, driver.accent)
     }
 
     /// The room being entered or left: its flip order for the mosaic's tiles.
@@ -443,7 +470,13 @@ struct RootShellHost: View {
             }
             return
         }
-        if let driver = driver(navigator.route.room), driver.handle(intent, navigator: navigator) {
+        let room = navigator.route.room
+        if let driver = driver(room), driver.handle(intent, navigator: navigator) {
+            // The one thing, or a door: either brings the whole room back.
+            switch intent {
+            case .action, .openItem, .openDoor: comingBack.met(room)
+            case .back, .done, .notNow: break
+            }
             // What a tap changes inside a room's driver (a pick, a filter) is not always the model's.
             cache.invalidate(driver.room)
             return
@@ -481,6 +514,14 @@ struct RootShellHost: View {
         while navigator.canPop {
             navigator.pop()
         }
+    }
+
+    /// How long he was away, by Home's own rule. `-daysAway 5` plays it on the simulator.
+    private func noteReturn() {
+        let now = AppClock.now
+        let days = LaunchFlags.value(after: "-daysAway").flatMap(Int.init)
+            ?? NowPicker(engine: model.engine).daysAway(at: now)
+        comingBack.opened(daysAway: days, today: TesseraDay().today(now))
     }
 
     private func wire() {

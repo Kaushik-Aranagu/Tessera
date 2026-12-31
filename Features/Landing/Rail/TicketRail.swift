@@ -251,6 +251,10 @@ final class TicketRail: KeystonePiece {
         axis = nil
     }
 
+    func taught(_ travel: CGSize, seconds _: Double) -> HintGesture? {
+        HintGesture.way(travel, across: .railSlide, along: travel.height > Self.tearAt ? .railPull : nil)
+    }
+
     func point(_ id: String?) {
         guard let index = hung.firstIndex(where: { $0.id == id }) else { return }
         pick(index)

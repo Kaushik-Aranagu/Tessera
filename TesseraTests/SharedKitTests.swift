@@ -1,0 +1,143 @@
+import Foundation
+import SwiftUI
+@testable import Tessera
+import Testing
+
+/// What every room's landing shares (sheets 414, 415 and 417): names set whole, hints that leave once he knows, and one
+/// thing after days away.
+@MainActor
+struct SharedKitTests {
+    private func defaults() -> UserDefaults {
+        let name = "kit.\(UUID().uuidString)"
+        let store = UserDefaults(suiteName: name) ?? .standard
+        store.removePersistentDomain(forName: name)
+        return store
+    }
+
+    // MARK: Names
+
+    /// Half the size for each letter, close to Figtree 700.
+    private func set(_ name: String, short: String? = nil) -> WidgetName {
+        WidgetName.set(name, short: short, width: 354) { CGFloat($0.count) * $1 * 0.5 }
+    }
+
+    @Test func aNameIsSetWholeAndNeverCut() {
+        #expect(set("Trip packing") == WidgetName(lines: ["Trip packing"], size: 36))
+        #expect(set("Roasted red peppers") == WidgetName(lines: ["Roasted red peppers"], size: 36))
+        #expect(set("Three notes mention Maya") == WidgetName(lines: ["Three notes", "mention Maya"], size: 36))
+        let long = set("What is in your account right now today")
+        #expect(long.lines.joined(separator: " ") == "What is in your account right now today")
+        #expect(long.lines.count == 2)
+    }
+
+    @Test func aLongNameStepsDownBeforeItsShorterNameIsUsed() {
+        let name = "Slow roasted tomatoes with white beans"
+        #expect(set(name, short: "Tomatoes").lines.joined(separator: " ") == name)
+        let longest = "Slow roasted tomatoes with white beans and garlic bread"
+        #expect(set(longest, short: "Tomatoes") == WidgetName(lines: ["Tomatoes"], size: 36))
+        #expect(set(longest).lines.joined(separator: " ") == longest)
+    }
+
+    @Test func aTimeIsNeverBroken() {
+        #expect(set("Good for walking before 6:30 pm").lines.allSatisfy { !$0.hasSuffix("6:30") })
+    }
+
+    // MARK: Hints
+
+    @Test func aHintLeavesAfterThreeUsesOfEveryGestureItNames() {
+        let hint = RoomHint("Up and down for weight, across for the next lift", .deckWeight, .deckLift,
+                            fact: "Bench goes up 2.5 kg tonight")
+        let now = Date(timeIntervalSince1970: 1_798_570_800)
+        var book = HintBook()
+        for _ in 0 ..< 5 {
+            book.add(.deckWeight, at: now)
+        }
+        #expect(hint.line(learned: book.learned(at: now)) == hint.text)
+        for _ in 0 ..< 3 {
+            book.add(.deckLift, at: now)
+        }
+        #expect(hint.line(learned: book.learned(at: now)) == hint.fact)
+        #expect(RoomHint("Hold it", .meadowHold).line(learned: Set(HintGesture.allCases)) == "Hold it")
+    }
+
+    @Test func aHintComesBackAfterThirtyDaysUntilOneUse() {
+        let start = Date(timeIntervalSince1970: 1_798_570_800)
+        var book = HintBook()
+        for _ in 0 ..< 3 {
+            book.add(.railPull, at: start)
+        }
+        let later = start.addingTimeInterval(31 * 86400)
+        #expect(book.learned(at: start.addingTimeInterval(29 * 86400)) == [.railPull])
+        #expect(book.learned(at: later).isEmpty)
+        book.add(.railPull, at: later)
+        #expect(book.learned(at: later) == [.railPull])
+    }
+
+    @Test func theWordsWaitForTheFingerAndTheUsesAreKept() async throws {
+        let store = defaults()
+        let hints = HintStore(defaults: store)
+        for _ in 0 ..< 3 {
+            hints.lifted(.meadowHold)
+        }
+        #expect(hints.learned.isEmpty, "never at the moment he lets go")
+        hints.hold()
+        try await Task.sleep(for: HintStore.settles + .milliseconds(300))
+        #expect(hints.learned.isEmpty, "never under his finger")
+        hints.lifted(nil)
+        for _ in 0 ..< 400 where hints.learned.isEmpty {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(hints.learned == [.meadowHold])
+        #expect(HintStore(defaults: store).learned == [.meadowHold])
+    }
+
+    @Test func aTouchCountsForTheWayItWent() {
+        func way(_ width: Double, _ height: Double) -> HintGesture? {
+            HintGesture.way(CGSize(width: width, height: height), across: .railSlide, along: .railPull)
+        }
+        #expect(way(40, 10) == .railSlide && way(-8, 60) == .railPull && way(6, 12) == nil)
+    }
+
+    // MARK: Coming back
+
+    @Test func eachRoomOpensWithOneThingOncePerAbsence() throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_798_570_800))
+        let store = defaults()
+        let back = ComingBack(defaults: store)
+        back.opened(daysAway: 2, today: today)
+        #expect(!back.meets("deck"))
+        back.opened(daysAway: 5, today: today)
+        #expect(back.meets("deck") && back.meets("purse"))
+        back.met("deck")
+        back.opened(daysAway: 5, today: today)
+        #expect(!back.meets("deck") && back.meets("purse"))
+        // The app starts again the same day.
+        let again = ComingBack(defaults: store)
+        again.opened(daysAway: 5, today: today)
+        #expect(!again.meets("deck") && again.meets("purse"))
+        // The next day, still with nothing done: the same absence, and it is over.
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: today))
+        again.opened(daysAway: 6, today: tomorrow)
+        #expect(!again.meets("purse"))
+        // A new one starts again.
+        let later = try #require(calendar.date(byAdding: .day, value: 20, to: today))
+        again.opened(daysAway: 4, today: later)
+        #expect(again.meets("deck"))
+    }
+
+    @Test func theOneThingTakesTheRoomsWordsAndLeavesTheRest() {
+        let thing = RoomBack(id: "today", header: "Where you left it", big: "Just the bench",
+                             middle: "Three sets, about 10 minutes",
+                             step: ShellStep(id: "start", verb: "Start", object: "just this"))
+        let wall = SlotContent(id: "deck.bar", kind: .scene, payload: .scene("deck.bar", label: "Tonight's bar"))
+        let landing = Screen(layout: .landing, slots: [.keystone: wall])
+        let shown = thing.show(on: landing, room: "deck", accent: .blue)
+        #expect(shown[.keystone] == wall)
+        #expect(shown[.caption]?.payload == .lines([RoomBack.caption]))
+        #expect(shown[.needs]?.payload == .lines(RoomBack.needs))
+        #expect(shown[.actionWord]?.payload == .action([thing.step], accent: .blue))
+        let page = Screen(layout: .door, slots: [.keystone: wall])
+        #expect(thing.show(on: page, room: "deck", accent: .blue) == page)
+    }
+}

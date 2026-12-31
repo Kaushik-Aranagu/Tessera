@@ -97,6 +97,12 @@ struct EveningFacts: Equatable {
         return "Drag across for the rest of the \(part)"
     }
 
+    /// "Two things still ahead": what stands there once he knows how to drag (sheet 415).
+    var fact: String {
+        let words = outlook(0)
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
     /// "9 pm, two things still ahead".
     func caption(_ index: Int) -> String {
         guard hours.indices.contains(index) else { return hint }

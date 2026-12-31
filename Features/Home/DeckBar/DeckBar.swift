@@ -381,6 +381,11 @@ extension DeckBar {
         }
     }
 
+    func taught(_ travel: CGSize, seconds _: Double) -> HintGesture? {
+        HintGesture.way(travel, across: facts.lifts.count > 1 ? .deckLift : nil,
+                        along: lift?.canChange == true ? .deckWeight : nil)
+    }
+
     /// A row of today's page: its lift comes to the bar.
     func point(_ id: String?) {
         guard let id, case let .exercise(exercise)? = TrainingWallTarget(id: id),
