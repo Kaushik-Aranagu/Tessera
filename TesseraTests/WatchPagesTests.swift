@@ -54,6 +54,45 @@ struct WatchPagesTests {
             == before)
     }
 
+    /// Sheet 419: the open row's line adds something to its name and its value.
+    @Test func theLineUnderARowNeverSaysItsValueAgain() {
+        var weekly = item("Tidy", minute: 1110)
+        weekly.daily = false
+        weekly.dueToday = false
+        weekly.weekdays = [1]
+        let sunday = WatchPages.row(weekly, now: now, calendar: calendar)
+        #expect(sunday.value == "Sun" && sunday.sub == "Usually around 6:30 pm")
+        weekly.minute = nil
+        #expect(WatchPages.row(weekly, now: now, calendar: calendar).sub == "Once a week")
+        #expect(WatchPages.row(item("Tidy", done: true), now: now, calendar: calendar).sub.hasPrefix("At "))
+        var resting = item("Walk")
+        resting.pausedUntil = now
+        #expect(WatchPages.row(resting, now: now, calendar: calendar).sub.hasPrefix("Until "))
+        var read = item("Read after Journal", minute: 1310)
+        read.after = WatchPages.Before(name: "Journal")
+        let row = WatchPages.row(read, now: now, calendar: calendar)
+        #expect(row.short == "Read" && row.sub == "Every day")
+    }
+
+    @Test func aPageOpensOnTheNextOne() {
+        // Journal needs care and is held on top; Walk is the one to do next.
+        let journal = item("Journal", thirsty: true), walk = item("Walk", minute: 1080)
+        let page = WatchPages.page("today", items: [walk, journal], now: now, held: [journal.id, walk.id],
+                                   calendar: calendar)
+        #expect(page.rows.first?.title == "Journal" && page.next == walk.id.uuidString)
+        #expect(WatchPages.page("today", items: [item("Tidy", done: true)], now: now, calendar: calendar).next == nil)
+    }
+
+    @Test func whatIsSaidAboutOneAfterDaysAway() {
+        #expect(WatchPages.about(item("Stretch", minute: 430)) == "Usually around 7:10 am")
+        var old = item("Stretch")
+        #expect(WatchPages.about(old) == nil)
+        old.days = [now]
+        #expect(WatchPages.about(old) == "1 day in all")
+        old.isPrivate = true
+        #expect(WatchPages.about(old) == nil)
+    }
+
     @Test func aRowSwipesBothWaysOnlyWhereThePageSaysSo() {
         #expect(RankedPageData(rows: [], accent: .black).sides.isEmpty)
         #expect(RankedPageData(rows: [], accent: .black, swipes: true).sides == .leading)
@@ -64,7 +103,10 @@ struct WatchPagesTests {
         let thirsty = WatchPages.row(item("Journal", thirsty: true), now: now, calendar: calendar)
         #expect(thirsty.value == "thirsty" && thirsty.state == .late && thirsty.sub == "Not done yet")
         let next = WatchPages.row(item("Walk", minute: 1080), now: now, calendar: calendar)
-        #expect(next.value == "6" && next.unit == "pm" && next.sub == "Around 6 pm")
+        #expect(next.value == "6" && next.unit == "pm" && next.sub == "Every day")
+        var long = item("Walk", minute: 1080)
+        long.length = 20
+        #expect(WatchPages.row(long, now: now, calendar: calendar).sub == "About 20 minutes")
         var hidden = item("Private routine", minute: 1080)
         hidden.isPrivate = true
         let row = WatchPages.row(hidden, now: now, calendar: calendar)
@@ -101,7 +143,7 @@ struct WatchPagesTests {
     }
 
     @Test func aRowSaysWhatItComesAfter() {
-        #expect(WatchPages.row(evening(), now: now, calendar: calendar).sub == "After Journal, around 9:50 pm")
+        #expect(WatchPages.row(evening(), now: now, calendar: calendar).sub == "After Journal")
         let cued = WatchPages.row(evening(journalDone: now.addingTimeInterval(-600)), now: now, calendar: calendar)
         #expect(cued.sub == "Journal is done, now this")
     }
@@ -195,7 +237,7 @@ struct WatchPagesTests {
     @Test func whatHeChoseShowsBeforeItHasHappened() {
         var walk = evening()
         walk.after = .init(name: "dinner")
-        #expect(WatchPages.row(walk, now: now, calendar: calendar).sub == "After dinner, around 9:50 pm")
+        #expect(WatchPages.row(walk, now: now, calendar: calendar).sub == "After dinner")
         let grown = WatchPages.grown(walk, now: now, calendar: calendar)
         #expect(grown?.facts.map(\.words).contains("Dinner") == true && grown?.before.isEmpty == true)
         #expect(!WatchPages.isCued(walk, now: now))

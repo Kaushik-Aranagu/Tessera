@@ -7,6 +7,8 @@ enum WatchPages {
     struct Door: Equatable {
         var line: String
         var rows: [LevelRow]
+        /// The one to do next: the row that is open when the page opens. Nil when nothing is left to do.
+        var next: String?
     }
 
     /// What a routine comes right after: another routine, or something that is not one ("dinner", with no id).
@@ -123,11 +125,13 @@ enum WatchPages {
     static func page(_ door: String, items: [Item], now: Date, held: [UUID] = [],
                      calendar: Calendar = .current) -> Door
     {
-        let members = holding(ordered(members(of: door, in: items), now: now), held: held)
+        let fresh = ordered(members(of: door, in: items), now: now)
+        let members = holding(fresh, held: held)
         // Something put off is not something tended, so the line never says all of today is.
         let isQuiet = door == "today" && items.contains(where: \.isLater) && !members.contains(where: isOpen)
         return Door(line: isQuiet ? nothingMore : line(door, members),
-                    rows: members.map { row($0, now: now, calendar: calendar) })
+                    rows: members.map { row($0, now: now, calendar: calendar) },
+                    next: fresh.first(where: isOpen)?.id.uuidString)
     }
 
     static let nothingMore = "Nothing more today"
@@ -247,14 +251,28 @@ enum WatchPages {
         return (low >= 720) == (high >= 720) ? "\(first.prefix { $0 != " " }) to \(last)" : "\(first) to \(last)"
     }
 
-    /// When it comes: "Journal is done, now this", "After Journal, around 9:40 pm", "Around 9:40 pm".
-    static func when(_ item: Item, now: Date) -> String? {
-        if let after = item.after, isCued(item, now: now) {
+    /// What brings it: "Journal is done, now this", "After Journal". Nil when nothing does or its name says it.
+    private static func cue(_ item: Item, now: Date) -> String? {
+        guard let after = item.after else { return nil }
+        if isCued(item, now: now) {
             return "\(after.name) is done, now this"
         }
-        let around = item.minute.map { "around \(RoutinesLandingWords.clock($0))" }
-        guard let after = item.after else { return around.map { "A" + $0.dropFirst() } }
-        return "After \(after.name)" + (around.map { ", \($0)" } ?? "")
+        // "Read after Journal" says it in its name already.
+        let line = "After \(after.name)"
+        return item.name.lowercased().hasSuffix(line.lowercased()) ? nil : line
+    }
+
+    /// One true line about it that is neither its name nor its length: when it usually happens, else how many days in
+    /// all. Nil when there is nothing yet, and always for a private one.
+    static func about(_ item: Item) -> String? {
+        guard !item.isPrivate else { return nil }
+        if let window = item.pattern.window {
+            return "Usually \(lowered(span(window)))"
+        }
+        if let minute = item.minute {
+            return "Usually around \(RoutinesLandingWords.clock(minute))"
+        }
+        return item.days.isEmpty ? nil : inAll(item)
     }
 
     /// "Body, every day".
@@ -300,32 +318,35 @@ enum WatchPages {
         var row = LevelRow(id: item.id.uuidString, title: item.name, isPrivate: item.isPrivate)
         // A private routine says nothing else about itself.
         guard !item.isPrivate else { return row }
+        row.short = RoutineCue.split(item.name)?.name
+        // The line under the name never says the value again.
         if let until = item.pausedUntil {
             row.value = "rests"
             row.state = .planned
-            row.sub = "Resting until \(weekday(until, calendar: calendar))"
+            row.sub = "Until \(weekday(until, calendar: calendar))"
         } else if let doneAt = item.doneAt {
             row.value = "done"
             row.state = .done
-            row.sub = "Tended at \(clock(doneAt, calendar: calendar))"
+            row.sub = "At \(clock(doneAt, calendar: calendar))"
         } else if item.thirsty {
             row.value = "thirsty"
             row.state = .late
             row.sub = item.lastRun.map { "Last time on \(dayWord($0, now: now, calendar: calendar))" } ?? "Not done yet"
         } else if !item.dueToday {
-            row.sub = rhythm(item)
             // Every row has a value: the next day it is due, else when it was last done.
-            row.value = nextDay(item, after: now, calendar: calendar).map { String($0.prefix(3)) }
-                ?? item.lastRun.map { short(dayWord($0, now: now, calendar: calendar)) } ?? "new"
+            let next = nextDay(item, after: now, calendar: calendar).map { String($0.prefix(3)) }
+            // "Thu" is the value, so "Thursdays" would only say it again.
+            row.sub = next != nil && item.weekdays.count == 1 ? about(item) ?? "Once a week" : rhythm(item)
+            row.value = next ?? item.lastRun.map { short(dayWord($0, now: now, calendar: calendar)) } ?? "new"
         } else if let minute = item.minute {
             let time = RoutinesLandingWords.clock(minute)
             row.value = String(time.prefix { $0 != " " })
             row.unit = minute % 1440 >= 720 ? "pm" : "am"
-            // What it comes after says more than its length, so that goes when there is one.
-            row.sub = (when(item, now: now) ?? "Around \(time)")
-                + (item.after == nil ? item.length.map { ", \($0) min" } ?? "" : "")
+            // What it comes after says more than its length.
+            row.sub = cue(item, now: now) ?? item.length.map { "About \($0) \($0 == 1 ? "minute" : "minutes")" }
+                ?? rhythm(item)
         } else {
-            row.sub = rhythm(item)
+            row.sub = cue(item, now: now) ?? rhythm(item)
         }
         return row
     }

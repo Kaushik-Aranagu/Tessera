@@ -91,8 +91,10 @@ struct WatchRoomContent: RoomContent {
             guard let small, let minutes = small.minutes else { return nil }
             let step = smallHasSteps ? ShellStep(id: "begin.small", verb: "Begin", object: "just this", hold: true)
                 : ShellStep(id: "water.small", verb: "Water", object: "just this")
+            let item = items.first { $0.id == small.id }
             return RoomBack(id: small.id.uuidString, header: "It fits now", big: small.name,
-                            middle: "About \(minutes) \(minutes == 1 ? "minute" : "minutes")", step: step)
+                            middle: "About \(minutes) \(minutes == 1 ? "minute" : "minutes")",
+                            small: item.map { WatchPages.about($0) ?? WatchPages.rhythm($0) } ?? "", step: step)
         }
 
         /// What the foot's Water waters (the named tree, the one to start with, the thirstiest, the first due).
@@ -284,7 +286,8 @@ struct WatchRoomContent: RoomContent {
             .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
                                                                empty: page?.line ?? "Nothing planted here yet",
-                                                               swipes: true, swipesLeft: true))),
+                                                               swipes: true, swipesLeft: true,
+                                                               opensOn: page?.next))),
             .actionWord: doorAction(id, name),
             .tess: nil,
         ])
