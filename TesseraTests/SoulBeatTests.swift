@@ -52,6 +52,21 @@ struct SoulBeatTests {
         #expect(morning.wear(at: .now.addingTimeInterval(61)) == 0)
     }
 
+    /// Whether a beat starts, told by the change itself and not by how long it took.
+    private func beats(_ soul: SoulRouter) async -> Bool {
+        if soul.beat != nil {
+            return true
+        }
+        let (changes, started) = AsyncStream.makeStream(of: Bool.self)
+        withObservationTracking { _ = soul.beat } onChange: { started.yield(true) }
+        let limit = Task {
+            try? await Task.sleep(for: .seconds(30))
+            started.yield(false)
+        }
+        defer { limit.cancel() }
+        return await changes.first { _ in true } ?? false
+    }
+
     @Test func aDoneWhileSheListensBeatsWhenSheStops() async throws {
         let soul = SoulRouter(clock: { Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)! },
                               wakeStore: store())
@@ -60,8 +75,8 @@ struct SoulBeatTests {
         try await Task.sleep(for: .seconds(0.7))
         #expect(soul.beat == nil && soul.wearDones == 1)
         soul.handle(.closed)
-        try await Task.sleep(for: .seconds(0.05))
-        #expect(soul.beat != nil)
+        // The beat starts on its own turn and stays 940 ms, so it is waited for, however busy the Mac is.
+        #expect(await beats(soul))
     }
 
     @Test func theGatherIsInAndOutInHalfASecond() {
