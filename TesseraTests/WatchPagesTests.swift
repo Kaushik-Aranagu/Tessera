@@ -109,6 +109,11 @@ struct WatchPagesTests {
         #expect(news.allSatisfy { !$0.strikeable && $0.small != $0.middle })
         let first = WatchPages.dayWord(now.addingTimeInterval(-86400), now: now, calendar: calendar)
         #expect(news.map(\.small) == ["Usually around 9:50 pm", "The first on \(first)"])
+        #expect(news.first?.middleShort == "After Journal" && news.first?.smallShort == "Around 9:50 pm")
+        var old = item("Read after Journal")
+        old.days = [now]
+        let long = WatchPages.widget([old], lead: nil, accent: .black, now: now).first
+        #expect(long?.big == "Read after Journal" && long?.bigShort == "Read" && long?.small.isEmpty == true)
         #expect(WatchPages.widget([hidden, item("Tidy")], lead: nil, accent: .black, now: now).isEmpty)
     }
 

@@ -367,7 +367,9 @@ enum WatchPages {
         }.prefix(3).map { _, found in
             WidgetItem(id: found.item.id.uuidString, header: found.news.header, big: found.item.name,
                        middle: found.news.middle, small: found.news.small, bigColor: accent, strikeable: false,
-                       middleShort: found.news.middleShort)
+                       middleShort: found.news.middleShort, smallShort: found.news.smallShort,
+                       // "Read after Journal", planted before a cue was kept apart, is still "Read".
+                       bigShort: RoutineCue.split(found.item.name)?.name)
         }
     }
 
@@ -378,6 +380,7 @@ enum WatchPages {
         /// One more fact about it, never the middle line said again.
         var small = ""
         var middleShort: String?
+        var smallShort: String?
     }
 
     private static func news(_ item: Item, now: Date, calendar: Calendar) -> News? {
@@ -386,12 +389,14 @@ enum WatchPages {
         if let shift = pattern.shift, let minute = item.minute {
             return News(rank: 0, header: "Lately", middle: "Usually at \(RoutinesLandingWords.clock(minute)) now",
                         small: "About \(HouseTime.minutes(abs(shift))) \(shift > 0 ? "later" : "earlier") than before",
-                        middleShort: "\(RoutinesLandingWords.clock(minute)) now")
+                        middleShort: "\(RoutinesLandingWords.clock(minute)) now",
+                        smallShort: "\(HouseTime.minutes(abs(shift))) \(shift > 0 ? "later" : "earlier")")
         }
         if let after = item.after, let often = often(pattern, after: after.id) {
             return News(rank: 1, header: "Goes together", middle: "\(often) after \(after.name)",
                         small: pattern.window.map { "Usually \(lowered(span($0)))" } ?? days,
-                        middleShort: "After \(after.name)")
+                        middleShort: "After \(after.name)",
+                        smallShort: pattern.window.map { span($0) })
         }
         if let window = pattern.window {
             return News(rank: 2, header: "Usually", middle: span(window), small: days)
