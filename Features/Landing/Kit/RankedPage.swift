@@ -70,6 +70,8 @@ struct RankedPageData: Equatable {
     var swipes = false
     /// What that swipe does, as VoiceOver names it.
     var swipeName = "Done"
+    /// A swipe left on a row is Not now. Off until the room does something with it, so no row swipes to nothing.
+    var swipesLeft = false
 }
 
 /// One row placed: its rect in the Page's space and the sizes of its words.
@@ -188,7 +190,8 @@ enum RankedLayout {
 // MARK: - The view
 
 /// The Page of a door (level 1): rows fill the block exactly. Tap a row to open its item. Rows settle in from the top
-/// down, 0.38 s each and 45 ms apart; a page that changes in place (state) does not move.
+/// down, 0.38 s each and 45 ms apart; a page that changes in place (state) does not move. Where the page says so, a
+/// row swipes right (Done, or the room's word for it) and left (Not now).
 struct RankedPage: View {
     let data: RankedPageData
     let settle: Bool
@@ -196,6 +199,7 @@ struct RankedPage: View {
     let start: Double
     let merging: Bool
     let open: (String) -> Void
+    let notNow: (String) -> Void
 
     @State private var settled = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -217,12 +221,11 @@ struct RankedPage: View {
                 )
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        LevelRowView(row: row, index: index, layout: layouts[index], accent: data.accent) {
-                            open(row.id)
+                        SwipedRow(sides: row.id == data.moreID ? [] : data.sides, name: data.swipeName,
+                                  open: { open(row.id) }, done: { open("swiped:\(row.id)") },
+                                  notNow: { notNow(row.id) }) { tap in
+                            LevelRowView(row: row, index: index, layout: layouts[index], accent: data.accent, open: tap)
                         }
-                        .modifier(SwipeRight(isOn: data.swipes && row.id != data.moreID, name: data.swipeName) {
-                            open("swiped:\(row.id)")
-                        })
                         .frame(height: layouts[index].rect.height)
                         .endsAboveTess()
                         .offset(y: settled || !settle ? 0 : -8)
@@ -232,6 +235,9 @@ struct RankedPage: View {
                     }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+                // A row put off leaves, and the others take its room.
+                .animation(data.swipesLeft && !reduceMotion
+                    ? MotionPolicy.resolve(Theme.Motion.house, reduceMotion: false) : nil, value: rows.map(\.id))
             }
         }
         .onAppear { settled = true }
@@ -245,23 +251,86 @@ struct RankedPage: View {
     }
 }
 
-/// A swipe right on a row. Taps still reach the row; a mostly upright drag is left alone.
-private struct SwipeRight: ViewModifier {
-    let isOn: Bool
-    let name: String
-    let act: () -> Void
+extension RankedPageData {
+    /// The ways a row swipes.
+    var sides: SwipeSides {
+        var sides: SwipeSides = []
+        if swipes {
+            sides.insert(.leading)
+        }
+        if swipesLeft {
+            sides.insert(.trailing)
+        }
+        return sides
+    }
+}
 
-    func body(content: Content) -> some View {
-        if isOn {
-            content
-                .highPriorityGesture(DragGesture(minimumDistance: 24).onEnded { value in
-                    if value.translation.width > 60, abs(value.translation.height) < 40 {
-                        act()
-                    }
-                })
-                .accessibilityAction(named: Text(name), act)
+/// A row that follows the finger, through GestureKit's one policy: right does the page's verb, left is Not now. The
+/// touch that swiped never opens the row as well.
+private struct SwipedRow<Row: View>: View {
+    let sides: SwipeSides
+    let name: String
+    let open: () -> Void
+    let done: () -> Void
+    let notNow: () -> Void
+    @ViewBuilder let row: (_ tap: @escaping () -> Void) -> Row
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pull: CGFloat = 0
+    @State private var swiped = false
+    @State private var cue = HapticCue()
+
+    var body: some View {
+        let tapped = row {
+            guard !swiped else { return }
+            open()
+        }
+        if sides.isEmpty {
+            tapped
         } else {
-            content
+            tapped
+                .offset(x: pull)
+                .rowSwipe(sides, limit: 150, onEvent: swipe)
+                .tesseraFeedback(cue)
+                .accessibilityActions {
+                    if sides.contains(.leading) {
+                        Button(name, action: done)
+                    }
+                    if sides.contains(.trailing) {
+                        Button("Not now", action: notNow)
+                    }
+                }
+        }
+    }
+
+    /// Back to its place; with Reduce Motion it is simply there.
+    private func comeHome() {
+        guard !reduceMotion else { pull = 0; return }
+        withTesseraAnimation(Theme.Motion.house, reduceMotion: false) { pull = 0 }
+    }
+
+    private func swipe(_ event: RowSwipeEvent) {
+        switch event {
+        case let .pulled(value):
+            swiped = true
+            pull = value
+        case let .committed(side):
+            cue.play(side == .leading ? .done : .selection)
+            if side == .leading {
+                done()
+            } else {
+                notNow()
+            }
+            comeHome()
+        case .cancelled:
+            comeHome()
+        case .ended:
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(250))
+                swiped = false
+            }
+        case .armed, .disarmed:
+            break
         }
     }
 }

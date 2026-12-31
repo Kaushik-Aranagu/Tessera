@@ -97,7 +97,8 @@ struct WatchRoomContent: RoomContent {
 
         /// What the foot's Water waters (the named tree, the one to start with, the thirstiest, the first due).
         var waterTarget: WoodlandTree? {
-            WatchWords.waterTarget(woodland, selected: selected ?? lead)
+            WatchWords.waterTarget(woodland, selected: selected ?? lead,
+                                   later: Set(items.filter(\.isLater).map(\.id)))
         }
 
         /// The foot as data: Begin what the page names, or Water it when it has no steps; across, Plant and Pause (or
@@ -125,7 +126,7 @@ struct WatchRoomContent: RoomContent {
         /// What the pages say about each routine, read once.
         @MainActor
         static func items(_ woodland: RoutinesWoodlandFacts, front: RoutinesFront, model: AppModel,
-                          now: Date) -> [WatchPages.Item]
+                          now: Date, later: Set<UUID>) -> [WatchPages.Item]
         {
             let book = RestBook(store: model.store, classes: model.classes)
             return front.items.map { item in
@@ -141,7 +142,8 @@ struct WatchRoomContent: RoomContent {
                     thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
                     pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now },
                     days: item.runDays, pattern: item.pattern,
-                    after: before(item, front: front, store: model.store)
+                    after: before(item, front: front, store: model.store),
+                    isLater: later.contains(item.id) && item.doneAt == nil && tree?.dueToday == true
                 )
             }
         }
@@ -185,10 +187,11 @@ struct WatchRoomContent: RoomContent {
             let now = AppClock.now
             let front = RoutinesFront(model: model, now: now)
             let today = TesseraDay().today(now)
-            let woodland = RoutinesWoodlandFacts(front: front, notNow: RoutinesNotNow.ids(on: today))
+            let later = RoutinesNotNow.ids(on: today)
+            let woodland = RoutinesWoodlandFacts(front: front, notNow: later)
             var facts = Self()
             facts.woodland = woodland
-            let items = items(woodland, front: front, model: model, now: now)
+            let items = items(woodland, front: front, model: model, now: now, later: later)
             facts.items = items
             let lead = WatchPages.lead(items, now: now)
             facts.lead = lead?.id
@@ -202,7 +205,8 @@ struct WatchRoomContent: RoomContent {
             facts.now = now
             facts.selected = selected
             facts.begin = Tier1b
-                .routineModeIsOn ? beginTarget(model: model, items: items, first: [selected, lead?.id]) : nil
+                .routineModeIsOn ? beginTarget(model: model, items: items.filter { !$0.isLater },
+                                              first: [selected, lead?.id]) : nil
             facts.small = WatchPages.small(items, now: now).map {
                 Begin(id: $0.id, name: $0.name, minutes: $0.length)
             }
@@ -279,7 +283,8 @@ struct WatchRoomContent: RoomContent {
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
-                                                               empty: "Nothing planted here yet", swipes: true))),
+                                                               empty: page?.line ?? "Nothing planted here yet",
+                                                               swipes: true, swipesLeft: true))),
             .actionWord: doorAction(id, name),
             .tess: nil,
         ])
@@ -400,6 +405,24 @@ enum WatchActions {
         return true
     }
 
+    /// Not now: it leaves today's list and stops being next, until tomorrow. Nothing is marked missed, and the 10 s
+    /// Undo puts it back where it was (sheet 355).
+    static func notNow(_ id: UUID, name: String, model: AppModel) {
+        let now = AppClock.now
+        let front = RoutinesFront(model: model, now: now)
+        guard front.item(id)?.doneAt == nil else {
+            TessVoice.shared.say("\(name) is done for today")
+            return
+        }
+        let today = TesseraDay().today(now)
+        RoutinesNotNow.set(id, on: today, hidden: true)
+        model.touch()
+        TessVoice.shared.say("\(name) can wait", holds: .seconds(10), takeBack: { [model] in
+            RoutinesNotNow.set(id, on: today, hidden: false)
+            model.touch()
+        })
+    }
+
     /// Pause (or resume) today, on this phone only, with a take-back.
     static func togglePause(model: AppModel) {
         let day = TesseraDay().today(AppClock.now)
@@ -514,8 +537,12 @@ struct WatchShellHost: View {
             held = facts.rowOrder
         }
         switch intent {
-        case .done, .notNow:
+        case .done:
             break
+        case let .notNow(id):
+            if let uuid = UUID(uuidString: id) {
+                WatchActions.notNow(uuid, name: facts.trees.first { $0.id == uuid }?.name ?? "It", model: model)
+            }
         case .back:
             navigator.pop()
         case let .openDoor(id):

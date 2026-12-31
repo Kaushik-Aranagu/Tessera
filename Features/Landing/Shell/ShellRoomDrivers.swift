@@ -230,18 +230,8 @@ final class WatchRoomDriver: ShellRoomDriver {
                 water(uuid)
             }
         case let .notNow(id):
-            // Sheet 355: "not now" hides it for today and carries a 10 s Undo that brings it back where it was.
-            let name = facts?.trees.first { $0.id.uuidString == id }?.name ?? "It"
-            if let uuid = UUID(uuidString: id) {
-                let today = TesseraDay().today(AppClock.now)
-                RoutinesNotNow.set(uuid, on: today, hidden: true)
-                model?.touch()
-                TessVoice.shared.say("\(name) can wait", holds: .seconds(10), takeBack: { [weak self] in
-                    RoutinesNotNow.set(uuid, on: today, hidden: false)
-                    self?.model?.touch()
-                })
-            } else {
-                TessVoice.shared.say("\(name) can wait")
+            if let uuid = UUID(uuidString: id), let model {
+                WatchActions.notNow(uuid, name: facts?.trees.first { $0.id == uuid }?.name ?? "It", model: model)
             }
         case .back:
             return false

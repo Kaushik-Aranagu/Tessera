@@ -29,6 +29,37 @@ struct WatchPagesTests {
         #expect(WatchPages.page("mind", items: items, now: now, calendar: calendar).line == "Nothing planted here yet")
     }
 
+    @Test func notNowTakesItOffTodayAndBackAgain() {
+        var walk = item("Walk", minute: 1080)
+        let read = item("Read", minute: 1100), tidy = item("Tidy", done: true)
+        let before = WatchPages.page("today", items: [walk, read, tidy], now: now, calendar: calendar)
+        let held = before.rows.compactMap { UUID(uuidString: $0.id) }
+        walk.isLater = true
+        let items = [walk, read, tidy]
+        let page = WatchPages.page("today", items: items, now: now, held: held, calendar: calendar)
+        #expect(page.rows.map(\.title) == ["Read", "Tidy"] && page.line == "1 tended, 1 to go")
+        #expect(WatchPages.lead(items, now: now)?.name == "Read")
+        #expect(WatchWords.next(.evening, WatchPages.entries(items, now: now))?.name == "Read")
+        // Its own grove still has it, only not as the next one.
+        #expect(WatchPages.page("body", items: items, now: now, calendar: calendar).rows.count == 3)
+        #expect(WatchPages.page("body", items: items, now: now, calendar: calendar).line == "Read is next")
+        // Put off is not done.
+        let rest = [walk, tidy]
+        #expect(WatchPages.page("today", items: rest, now: now, calendar: calendar).line == "Nothing more today")
+        #expect(WatchPages.doorLines("today", rest, now: now) == ["Nothing more today"])
+        #expect(WatchWords.needs(.evening, WatchPages.entries(rest, now: now)).first == "Nothing this evening")
+        // Undo puts it back where it was.
+        walk.isLater = false
+        #expect(WatchPages.page("today", items: [walk, read, tidy], now: now, held: held, calendar: calendar)
+            == before)
+    }
+
+    @Test func aRowSwipesBothWaysOnlyWhereThePageSaysSo() {
+        #expect(RankedPageData(rows: [], accent: .black).sides.isEmpty)
+        #expect(RankedPageData(rows: [], accent: .black, swipes: true).sides == .leading)
+        #expect(RankedPageData(rows: [], accent: .black, swipes: true, swipesLeft: true).sides == .both)
+    }
+
     @Test func rowsSayTheirState() {
         let thirsty = WatchPages.row(item("Journal", thirsty: true), now: now, calendar: calendar)
         #expect(thirsty.value == "thirsty" && thirsty.state == .late && thirsty.sub == "Not done yet")
