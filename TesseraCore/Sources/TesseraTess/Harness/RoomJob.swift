@@ -120,7 +120,8 @@ public enum RoomJob {
         let parts = document.parts.sorted { ($0.place == picked ? 0 : 1) < ($1.place == picked ? 0 : 1) }
         let lines = parts.map { part -> String in
             let props = RoomDocument.text(part.props)
-            return "- \(part.id): \(part.kind) in \(part.place), props \(props)" +
+            let place = RoomKit.unseen.contains(part.place) ? "\(part.place), where nothing shows" : part.place
+            return "- \(part.id): \(part.kind) in \(place), props \(props)" +
                 (part.bind.map { ", bind \($0)" } ?? "")
         }
         return "Room \(document.name), colour \(document.color), look \(RoomDocument.text(document.look)), "
