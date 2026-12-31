@@ -38,12 +38,13 @@ public struct NotesBack {
     }
 
     /// One note for each thing on today, the newest one, in the order the things come up. `training` is today's workout
-    /// or the routine planned for today. A note written today is left out: he still knows it.
+    /// or the routine planned for today. A note written today is left out (he still knows it),
+    /// and so is one he ticked off.
     public func today(training: ObjectRecord?, now: Date = .now, calendar: Calendar = .current) -> [Back] {
         let landing = NotesLanding(store: store, classes: classes)
         let start = TesseraDay(calendar: calendar).start(of: now)
         let notes = landing.notes()
-            .filter { $0.createdAt < start && !landing.isPrivate($0) }
+            .filter { $0.createdAt < start && !landing.isPrivate($0) && !NoteToDo.isDone($0, in: store) }
             .sorted { $0.createdAt != $1.createdAt ? $0.createdAt > $1.createdAt : $0.id.uuidString < $1.id.uuidString }
         guard !notes.isEmpty else { return [] }
         let bodies = notes.map { (note: $0, body: landing.body($0), links: Set(landing.linked($0).map(\.id))) }

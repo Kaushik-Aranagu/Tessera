@@ -206,6 +206,10 @@ struct NotesRoomContent: RoomContent {
         case let .list(_, lines) where lines.isEmpty: [ShellStep(id: "addLine", verb: "Add", object: "something to it")]
         case .list: [ShellStep(id: "checkNext", verb: "Check", object: "the next thing"),
                      ShellStep(id: "addLine", verb: "Add", object: "something to it")]
+        case .note where page?.isDone == false: [ShellStep(id: "finish", verb: "Done", object: "tick it off"),
+                                                 ShellStep(id: "edit", verb: "Write", object: "more")]
+        case .note where page?.isDone == true: [ShellStep(id: "unfinish", verb: "Reopen", object: "put it back"),
+                                                ShellStep(id: "edit", verb: "Write", object: "more")]
         case .note: [ShellStep(id: "edit", verb: "Write", object: "more"),
                      ShellStep(id: "plan", verb: "Plan", object: "make it a list")]
         case nil: [ShellStep(id: "ask", verb: "Ask", object: "Tess about this")]
@@ -245,10 +249,12 @@ extension NotesRoomContent.Facts {
         let classes = model.classes
         let landing = NotesLanding(store: store, classes: classes)
         let notes = NoteList(store: store, classes: classes).recent(limit: 60)
-        let unsorted = notes.filter { !landing.isPrivate($0) }
+        let shown = notes.filter { !landing.isPrivate($0) }
+        // A ticked off note leaves the wall and the widget; its door still has it.
+        let unsorted = shown.filter { !NoteToDo.isDone($0, in: store) }
         let isPinned: (ObjectRecord) -> Bool = { store.value("pinned", of: $0) == .bool(true) }
         let open = unsorted.filter(isPinned) + unsorted.filter { !isPinned($0) }
-        let hidden = notes.count - open.count
+        let hidden = notes.count - shown.count
         let lists = NotesLandingFacts.load(store: store, classes: classes, lastSeen: nil, linkSuggest: false)
         let now = AppClock.now
         var facts = Self()
@@ -283,7 +289,7 @@ extension NotesRoomContent.Facts {
             // Two short words that fit beside the switcher, never a sentence cut off.
             : top.first.map { "Mostly \($0)" }
             ?? NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
-        facts.openDates = open.map(\.updatedAt)
+        facts.openDates = shown.map(\.updatedAt)
         facts.listDates = ListContents(store: model.store, classes: model.classes).lists()
             .filter { !$0.isDeleted && $0.id != Groceries.listID }.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
@@ -398,7 +404,11 @@ final class NotesRoomDriver: ShellRoomDriver {
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
-        case .done, .notNow:
+        case let .done(id):
+            if let note = LogPages.uuid(id, kind: "note") {
+                finish(note, done: true)
+            }
+        case .notNow:
             break
         case .back:
             return false
@@ -445,6 +455,8 @@ final class NotesRoomDriver: ShellRoomDriver {
         case ("speak", _): TessVoice.shared.say("Say \"note: ...\" and I'll keep it")
         case ("ask", _): TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
         case let ("edit", .note(note, _)): opened = OpenNote(id: note)
+        case let ("finish", .note(note, _)): finish(note, done: true)
+        case let ("unfinish", .note(note, _)): finish(note, done: false)
         case let ("plan", .note(_, text)): makeList(text, navigator: navigator)
         case let ("checkNext", .list(_, lines)):
             if let next = lines.first(where: { !$0.done }) {
@@ -477,6 +489,18 @@ final class NotesRoomDriver: ShellRoomDriver {
         }
         model.touch()
         TessVoice.shared.say(done ? "Checked" : "Unchecked", undo: result.record)
+    }
+
+    /// Ticks a note off, or puts it back.
+    private func finish(_ note: UUID, done: Bool) {
+        guard let model else { return }
+        guard let result = try? model.engine.perform(FinishNote(note: note, done: done, time: AppClock.now), by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say(done ? "Done" : "Back to do", undo: result.record)
     }
 
     /// A note's lines become a list of the same name; one Undo takes it all back.

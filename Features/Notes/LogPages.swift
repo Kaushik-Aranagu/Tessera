@@ -19,6 +19,8 @@ struct LogPages: Equatable {
         var title: String
         var line: String
         var facts: [ItemFact]
+        /// A note that is something to do: waiting, or ticked off. Nil for every other note.
+        var isDone: Bool?
     }
 
     var doors: [String: Door] = [:]
@@ -80,6 +82,8 @@ extension LogPages {
         var mentions = false
         var fromTess = false
         var resting = false
+        /// Ticked off: it goes under everything still open.
+        var isDone = false
     }
 
     @MainActor
@@ -92,7 +96,7 @@ extension LogPages {
         let open = notes.filter { !landing.isPrivate($0) }
         let entries = (open.map { note($0, model: model, now: now) }
             + lists(model: model, now: now))
-            .sorted { $0.changed > $1.changed }
+            .sorted { $0.isDone != $1.isDone ? !$0.isDone : $0.changed > $1.changed }
         let pinned = entries.filter(\.pinned)
 
         var pages = Self()
@@ -142,16 +146,20 @@ extension LogPages {
         // What the note is about when it links to something, never its first line cut off.
         let about = store.linkedObjects("about", of: note)
             .first { !$0.isDeleted && !ObjectPrivacy.isPrivateWord($0.title, in: store) }?.title
-        let sub = store.isKeptToSort(note) ? "To sort" : about.map { "About \($0)" }
-            ?? "A note, \(count(words, "word"))"
+        let isDone = NoteToDo.isDone(note, in: store)
+        let isWaiting = NoteToDo.isWaiting(note, in: store)
+        let state = isDone ? "Done" : store.isKeptToSort(note) ? "To sort" : isWaiting ? "To do" : nil
+        let sub = state ?? about.map { "About \($0)" } ?? "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count
         return Entry(
             row: LevelRow(id: id, title: title, value: when, sub: sub),
             item: Item(kind: .note(note.id, text: shown(text, under: title)), title: title, line: "A note, \(when)",
                        facts: [ItemFact(number: "\(words)", label: words == 1 ? "Word" : "Words"),
-                               ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")]),
+                               ItemFact(number: "\(lines)", label: lines == 1 ? "Line" : "Lines")],
+                       isDone: isDone ? true : isWaiting ? false : nil),
             changed: note.updatedAt, pinned: store.value("pinned", of: note) == .bool(true),
-            mentions: body.contains("@"), fromTess: store.isKeptToSort(note)
+            mentions: body.contains("@"), fromTess: store.isKeptToSort(note),
+            isDone: isDone
         )
     }
 

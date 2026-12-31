@@ -53,6 +53,15 @@ struct NotesBackTests {
         #expect(found.more == "Send them before he visits" && found.written == at(12))
     }
 
+    @Test func aNoteTickedOffStaysAway() throws {
+        let landlord = try thing("Landlord")
+        let note = try note("Call @Landlord about the leak", day: 12)
+        _ = try task("Send photos", about: [landlord])
+        #expect(back().map(\.id) == [note.id])
+        try engine.perform(FinishNote(note: note.id, time: now), by: .user)
+        #expect(back().isEmpty)
+    }
+
     @Test func onlyTodaysOpenTasksCount() throws {
         let landlord = try thing("Landlord")
         try note("@Landlord wants photos", day: 12)
