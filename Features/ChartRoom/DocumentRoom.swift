@@ -57,9 +57,11 @@ struct DocumentRoom: RoomContent {
         func tree(_ place: Place) -> SlotPayload? {
             guard let list = nodes[place], !list.isEmpty else { return nil }
             let fitted = PartLook(look).fitted(list, height: ShellLayout.ownFrame(place).height)
-            let shown: [PartNode] = fitted.look == .designed ? fitted.nodes : fitted.nodes.map { .looked($0, fitted.look) }
+            let shown: [PartNode] = fitted.look == .designed ? fitted.nodes
+                : fitted.nodes.map { .looked($0, fitted.look) }
             // The Line runs the whole 354 pt unless the Needs beside it has words.
-            return .parts(PartTree(nodes: shown, accent: accent, width: place == .switcher && needs.isEmpty ? 354 : nil))
+            let width: CGFloat? = place == .switcher && needs.isEmpty ? 354 : nil
+            return .parts(PartTree(nodes: shown, accent: accent, width: width))
         }
         let title = nodes[.title]?.compactMap { node -> String? in
             if case let .title(_, text) = node {
