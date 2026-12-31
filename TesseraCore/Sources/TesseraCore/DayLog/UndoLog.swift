@@ -40,7 +40,8 @@ public enum UndoLog {
     public static func recent(engine: ActionEngine, now: Date, limit: Int = 20) -> [UndoEntry] {
         var entries: [UndoEntry] = []
         for record in engine.history(limit: 300) where entries.count < limit {
-            guard record.state == .committed, record.actor != .system, !record.ops.isEmpty else { continue }
+            guard record.state == .committed, record.actor != .system, !record.ops.isEmpty,
+                  !isHerOwnNaming(record, engine: engine) else { continue }
             let money = isMoney(record, engine: engine)
             entries.append(UndoEntry(
                 id: record.id,
@@ -51,6 +52,24 @@ public enum UndoLog {
             ))
         }
         return entries
+    }
+
+    /// A name Tess gave a training day by herself after launch, and the waiting session that took it: he did neither,
+    /// so neither is his to undo. A name he picked or asked for stays.
+    private static func isHerOwnNaming(_ record: OpRecord, engine: ActionEngine) -> Bool {
+        guard record.actor == .tess else { return false }
+        if record.action == ApplyDayName.descriptor.name {
+            return true
+        }
+        guard record.action == RenameObject.descriptor.name, let workoutClass = engine.classes[.workout] else {
+            return false
+        }
+        return record.objectIDs.contains { id in
+            guard let workout = engine.store.object(id: id), let classDef = workout.classDef,
+                  ClassResolver.isSubclass(classDef, of: workoutClass),
+                  let routine = engine.store.linkedObjects("routine", of: workout).first else { return false }
+            return routine.title == workout.title
+        }
     }
 
     /// Puts one change back. All of it or none of it.

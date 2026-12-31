@@ -1,0 +1,176 @@
+import Foundation
+import Observation
+
+/// The Bridge's centerpiece (sheet 407): the rest of the day in the mosaic, moved by his finger. It is the first of the
+/// mosaic's faces, so everything the mosaic did before stays. To the right the hours pass; to the left, from now, the
+/// other faces come as they always have. Let go, and it returns to now.
+///
+/// It belongs to the faces' model and is stepped by the mosaic's own clock. Nothing here is ever saved.
+@MainActor
+@Observable
+final class BridgeEvening {
+    private(set) var facts: EveningFacts?
+    /// The hour he is looking at; 0 is now.
+    private(set) var index = 0
+    /// He is holding it, or it stands at another hour: the line under it speaks that hour.
+    private(set) var isAway = false
+    private(set) var cue = HapticCue()
+    /// Goes up each time his finger moved the hours and let go: how the hint learns that he knows.
+    private(set) var pulls = 0
+
+    @ObservationIgnored private(set) var art: EveningArt?
+    @ObservationIgnored private(set) var hour = KeystoneSpring(0, stiffness: 60, damping: 15)
+    @ObservationIgnored private var from: Double?
+    @ObservationIgnored private var liftedAt: TimeInterval = -1
+    @ObservationIgnored private var stepped: TimeInterval?
+    @ObservationIgnored private var going: Task<Void, Never>?
+
+    /// Hours for one point of finger.
+    static let hoursPerPoint = 0.042
+    /// How long the hour he pulled to stays once he lets go.
+    static let stay = 2.6
+    /// VoiceOver reads slower than an eye.
+    static let spokenStay = 12.0
+
+    // MARK: Facts
+
+    /// This minute's facts. An hour he is looking at stays that hour.
+    func show(_ next: EveningFacts?) {
+        guard next != facts else { return }
+        let was = facts.flatMap { $0.hours.indices.contains(index) ? $0.hours[index] : nil }
+        facts = next
+        art = next.map(EveningArt.init)
+        guard let next else {
+            goBack()
+            return
+        }
+        if isAway, from == nil, index > 0 {
+            index = next.hours.firstIndex { $0 == was } ?? 0
+            hour.target = next.offset(index)
+        } else {
+            hour.target = min(hour.target, next.span)
+        }
+        art?.offset = hour.value
+    }
+
+    /// What stands under the mosaic: how to use it, or the hour he is looking at.
+    var line: String? {
+        facts.map { isAway ? $0.caption(index) : $0.hint }
+    }
+
+    /// The words at rest (sheet 415); nil while it speaks an hour.
+    var hint: RoomHint? {
+        isAway ? nil : facts.map { RoomHint($0.hint, .bridgeHours, fact: $0.fact) }
+    }
+
+    /// The one thing that hour is about; nil at rest.
+    var thing: String? {
+        isAway && index > 0 ? facts?.thing(at: facts?.offset(index) ?? 0) : nil
+    }
+
+    // MARK: Finger
+
+    /// Whether a drag is the hours' to take: forward from now, and both ways once it is away from now.
+    func takes(_ travel: CGFloat) -> Bool {
+        facts != nil && (travel > 0 || (isAway && index > 0))
+    }
+
+    func pull(_ travel: CGFloat) {
+        guard let facts else { return }
+        going?.cancel()
+        let start = from ?? min(max(hour.value, 0), facts.span)
+        from = start
+        isAway = true
+        hour.target = min(max(start + Double(travel) * Self.hoursPerPoint, 0), facts.span)
+        look(ticking: true)
+    }
+
+    func release(at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard let facts, from != nil else { return }
+        from = nil
+        liftedAt = uptime
+        if index > 0 {
+            pulls += 1
+        }
+        // It rests on a whole hour, the one its line names.
+        hour.target = facts.offset(index)
+        goBack(after: Self.stay)
+    }
+
+    /// A lift that ends a pull also reads as a tap to the system; this says which it was.
+    func isPulling(at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+        from != nil || uptime - liftedAt < 0.3
+    }
+
+    private func look(ticking: Bool) {
+        guard let next = facts?.nearest(to: hour.target), next != index else { return }
+        index = next
+        if ticking {
+            cue.play(.selection)
+        }
+    }
+
+    // MARK: Without a finger
+
+    /// One hour on or back, for VoiceOver.
+    func turn(by hours: Int) {
+        guard let facts else { return }
+        let next = min(max(index + hours, 0), facts.hours.count - 1)
+        guard next != index else { return }
+        index = next
+        isAway = next > 0
+        hour.target = facts.offset(next)
+        goBack(after: Self.spokenStay)
+    }
+
+    /// Shows a moment still ahead (sunset), then comes back. False when it is not ahead.
+    @discardableResult
+    func look(at date: Date, for seconds: Double) -> Bool {
+        guard let facts, from == nil, date > facts.now, facts.offset(of: date) < facts.span else { return false }
+        hour.target = facts.offset(of: date)
+        look(ticking: false)
+        isAway = true
+        goBack(after: seconds)
+        return true
+    }
+
+    /// Back to now.
+    func goBack() {
+        going?.cancel()
+        guard from == nil else { return }
+        hour.target = 0
+        index = 0
+        isAway = false
+    }
+
+    private func goBack(after seconds: Double) {
+        going?.cancel()
+        going = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
+            self?.goBack()
+        }
+    }
+
+    // MARK: Motion
+
+    /// The mosaic's own clock moves it, once a frame.
+    func step(to time: TimeInterval, calm: Bool) {
+        let seconds = min(max(time - (stepped ?? time), 0), 0.1)
+        stepped = time
+        if calm {
+            hour.settle()
+        } else {
+            hour.step(seconds)
+            if hour.isResting(within: 0.004) {
+                hour.settle()
+            }
+        }
+        art?.offset = hour.value
+    }
+
+    /// It needs the display's own rate.
+    var isMoving: Bool {
+        from != nil || !hour.isResting(within: 0)
+    }
+}

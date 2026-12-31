@@ -64,6 +64,10 @@ private struct PlaceRenderer: View {
             .accessibilityLabel("Back to \(word)")
         case let .lines(lines):
             linesView(lines)
+        case let .hint(hint):
+            KeystoneCaption { spoken in
+                HintLine(hint: hint, spoken: spoken) { captionView($0) }
+            }
         case let .switcher(across, vertical):
             LandingSwitcher(across: across, vertical: vertical,
                             acrossIndex: navigator.binding(\.switcherIndex),
@@ -88,9 +92,16 @@ private struct PlaceRenderer: View {
                 .frame(width: tree.width ?? size.width, height: size.height,
                        alignment: .topLeading)
         case let .widget(items):
-            LandingWidget(items: items, index: navigator.binding(\.widgetIndex),
+            LandingWidget(items: items, index: widgetIndex(of: items.count),
                           open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) }, glyph: { _ in Color.clear })
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                // A new set of items (the switcher turned) keeps the one he was on when it is still there, else starts
+                // at the first.
+                .onChange(of: items.map(\.id)) { old, new in
+                    let index = navigator.state.widgetIndex
+                    let shown = old.indices.contains(index) ? new.firstIndex(of: old[index]) : nil
+                    navigator.state.widgetIndex = shown ?? 0
+                }
         case let .glyph(item, color):
             LandingGlyph(item: item, color: color, formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)
         case let .dial(doors):
@@ -110,11 +121,9 @@ private struct PlaceRenderer: View {
             PageTitleView(title: title, size: size, navigator: navigator)
         case let .ranked(data):
             RankedPage(data: data, settle: style.context != .state, reduceMotion: reduceMotion,
-                       start: style.context == .route ? 0.2 : 0, merging: style.context == .merge)
-            {
-                act(.openItem($0))
-            }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                       start: style.context == .route ? 0.2 : 0, merging: style.context == .merge,
+                       open: { act(.openItem($0)) }, notNow: { act(.notNow($0)) })
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .item(data):
             ItemPage(data: data, settle: style.context != .state, reduceMotion: reduceMotion,
                      start: style.context == .route ? 0.2 : 0, merging: style.context == .merge)
@@ -135,6 +144,13 @@ private struct PlaceRenderer: View {
         }
     }
 
+    /// The widget's place in its list, never past the end: a list can get shorter under it.
+    private func widgetIndex(of count: Int) -> Binding<Int> {
+        let stored = navigator.binding(\.widgetIndex)
+        return Binding(get: { min(max(stored.wrappedValue, 0), max(count - 1, 0)) },
+                       set: { stored.wrappedValue = $0 })
+    }
+
     /// Needs: two 15/24 lines, the first 600 ink (hidden at accessibility sizes, as on the scaffold). The caption: one
     /// 15 pt ink 2 line on how to touch the keystone.
     @ViewBuilder
@@ -152,9 +168,19 @@ private struct PlaceRenderer: View {
                 .padding(.top, 6)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             }
-        } else if place == .caption, typeSize >= ShellLayout.captionWrapsFrom {
+        } else if place == .caption {
+            // The room's centerpiece may say its own line here while he touches it.
+            KeystoneCaption { spoken in captionView(spoken ?? lines.first ?? "") }
+        } else {
+            lineView(lines.first ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private func captionView(_ line: String) -> some View {
+        if typeSize >= ShellLayout.captionWrapsFrom {
             // Large sizes: the line wraps to two; the slot reserves the second line (`ShellLayout.captionExtra`).
-            Text(lines.first ?? "")
+            Text(line)
                 .font(.custom("Figtree", size: 15, relativeTo: .body))
                 .foregroundStyle(Theme.Colors.inkSecondary)
                 .lineLimit(2)
@@ -162,10 +188,14 @@ private struct PlaceRenderer: View {
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .frame(width: size.width, height: size.height, alignment: .topLeading)
         } else {
-            FitLine(forms: FitLine.cuts(lines.first ?? ""), size: 15, color: Theme.Colors.inkSecondary)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                .frame(width: size.width, height: size.height, alignment: .leading)
+            lineView(line)
         }
+    }
+
+    private func lineView(_ line: String) -> some View {
+        FitLine(forms: FitLine.cuts(line), size: 15, color: Theme.Colors.inkSecondary)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .frame(width: size.width, height: size.height, alignment: .leading)
     }
 
     /// The Door title, made from the Switcher and Needs: the door's name in the switcher's own type (Figtree 300 38)
@@ -228,10 +258,15 @@ private struct ShellKeystone: View {
     let act: (ShellIntent) -> Void
 
     @State private var token = String(UUID().uuidString.prefix(8))
+    @Environment(\.leaningWall) private var leaning
 
     var body: some View {
         LandingKeystone(label: label) {
-            WordWallView(words: words) { act(.openItem($0)) }
+            if let leaning {
+                LeaningWallKeystone(wall: leaning, words: words) { act(.openItem($0)) }
+            } else {
+                WordWallView(words: words) { act(.openItem($0)) }
+            }
         }
         .overlay(alignment: .topLeading) {
             if ShellProbe.enabled {

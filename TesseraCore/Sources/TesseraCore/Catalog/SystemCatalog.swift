@@ -154,6 +154,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "targetSets", name: "Target sets", kind: .number),
                       FieldSpec(key: "targetReps", name: "Target reps", kind: .number),
                       FieldSpec(key: "targetWeight", name: "Target weight", kind: .mass, unit: "kg"),
+                      // The weight he picked before starting; it counts while it is still the target.
+                      FieldSpec(key: "pickedWeight", name: "Picked weight", kind: .mass, unit: "kg"),
                       FieldSpec(key: "slot", name: "Slot", kind: .ref, target: .slot),
                       // Left without sets when the workout finished early.
                       FieldSpec(key: "skipped", name: "Skipped", kind: .bool),
@@ -163,6 +165,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "weight", name: "Weight", kind: .mass, unit: "kg"),
                       FieldSpec(key: "reps", name: "Reps", kind: .number),
                       FieldSpec(key: "rpe", name: "RPE", kind: .number),
+                      // His answer in the live workout. A word, never an RPE: it moves no estimate and makes no best.
+                      FieldSpec(key: "felt", name: "Felt", kind: .choice, options: SetFelt.allCases.map(\.rawValue)),
                       FieldSpec(key: "isWarmup", name: "Warm-up", kind: .bool, defaultValue: .bool(false)),
                       FieldSpec(
                           key: "kind",
@@ -212,6 +216,10 @@ public enum SystemCatalog {
                       FieldSpec(key: "autoNameTriedKey", name: "Asked for", kind: .text),
                       // Which grove its tree stands in on the Watch; empty reads as body, as every routine is today.
                       FieldSpec(key: "grove", name: "Grove", kind: .choice, options: ["body", "mind", "home"]),
+                      // What he chose to do it right after: another routine ("Read after Journal"), or something that
+                      // is not one ("Walk after dinner" keeps "dinner"). At most one is set; neither is no choice.
+                      FieldSpec(key: "after", name: "After", kind: .ref, target: .routine),
+                      FieldSpec(key: "cue", name: "Cue", kind: .text),
                   ]),
         // One day a routine was tended without a workout (a Watch tree held, or its steps opened): the tree reads these
         // with the finished workouts. The training ledger never reads a run.

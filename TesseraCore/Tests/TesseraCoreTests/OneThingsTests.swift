@@ -27,10 +27,10 @@ struct OneThingsTests {
 
     func things(_ now: Date, plan: ObjectRecord? = nil, routines: HomeSentence.RoutinesPart? = nil,
                 birthdays: [OneThingBirthday] = [], weather: OneThingWeather? = nil,
-                unit: MassUnit = .kilograms) -> [OneThing]
+                unit: MassUnit = .kilograms, daysAway: Int = 0) -> [OneThing]
     {
         OneThings.ranked(engine: engine, facts: facts(now), plan: plan, routines: routines, birthdays: birthdays,
-                         weather: weather, unit: unit, calendar: calendar)
+                         weather: weather, unit: unit, daysAway: daysAway, calendar: calendar)
     }
 
     func trainingPlan(lift: String = "Bench Press") throws -> ObjectRecord {
@@ -57,12 +57,17 @@ struct OneThingsTests {
 
     // MARK: Kinds
 
-    @Test func trainingReadsTimeToStartTheLiftAndHisBest() throws {
+    @Test func trainingReadsItsStartTheLiftAndHisBestThenHowLongHeHas() throws {
         let plan = try trainingPlan()
-        let thing = try #require(things(at(16, 5), plan: plan, unit: .pounds).first { $0.kind == .training })
-        #expect(thing.big == "2:10" && thing.mid == "Push A, bench press first" && thing.midKeyword == "Push A")
+        let thing = try #require(things(at(12), plan: plan, unit: .pounds).first { $0.kind == .training })
+        #expect(thing.big == "6:15 pm" && thing.startsAt == at(18, 15) && thing.mid == "Push A, bench press first" && thing.midKeyword == "Push A")
         #expect(thing.small == "Bench best 176.4 lb, yesterday" && thing.accent == .app(.training))
         #expect(thing.done == nil && !thing.isPrivate && !thing.small.lowercased().contains("record"))
+        // Close to it, how long until then takes the best's place. Past it, there is no "0:00" and no start.
+        let near = try #require(things(at(16, 5), plan: plan, unit: .pounds).first { $0.kind == .training })
+        #expect(near.big == "6:15 pm" && near.small.hasPrefix("In 2 hr 10 min"), "\(near.small)")
+        let past = try #require(things(at(20), plan: plan, unit: .pounds).first { $0.kind == .training })
+        #expect(past.big == "Today" && past.startsAt == nil && past.urgency == OneThings.Matters.usualPassed)
     }
 
     @Test func groceriesCountWhatIsToGetAndSayWhatTheyAreFor() throws {
@@ -82,8 +87,7 @@ struct OneThingsTests {
     @Test func aTaskIsStruckThroughAndItsUndoLineIsMasked() throws {
         let made = try engine.perform(CreateTask(title: "Pack the charger", startsAt: at(15)), by: .user).output
         let thing = try #require(things(at(12)).first { $0.kind == .task })
-        #expect(thing.big == "Pack the charger" && thing.mid == "Today at 3 pm" && thing
-            .small.isEmpty)
+        #expect(thing.big == "Pack the charger" && thing.mid == "Today at 3 pm" && thing.small == "In 3 hr")
         #expect(thing.done == .task(made.id) && thing.accent == .ink && thing.undoLine == "Pack the charger, done")
         // Doing it through the engine is the one op, and one Undo.
         let result = try engine.perform(SetTaskDone(task: made.id), by: .user)
@@ -279,7 +283,10 @@ struct OneThingsTests {
         let event = try store.create(#require(engine.classes[.event]), title: "Dentist")
         try store.set("start", to: .date(at(14)), on: event)
         #expect(things(at(12)).allSatisfy { !($0.big + $0.mid + $0.small).contains("Dentist") })
-        // The types stay out of every writer: widgets, Watch, Shared, intents, Tess, the app outside Home.
+        // The types stay out of every writer: widgets, Watch, Shared, intents, Tess, the app outside Home. One file may
+        // read Home's ranked lines for Tess (Kaushik, Oct 27: anything but the key may go to Claude), so "what should I
+        // do now?" has one answer. Never with a birthday or the weather, which only the app can hand in.
+        let reader = "/TesseraTess/Harness/RoomFacts/RoomFacts+Rooms.swift"
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         var checked = 0
@@ -297,7 +304,11 @@ struct OneThingsTests {
                 guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
                 checked += 1
                 inThisFolder += 1
-                for word in ["OneThing", "OneThingBirthday", "OneThingWeather", "OneThings"] {
+                let isReader = url.path.hasSuffix(reader)
+                #expect(!isReader || !text.contains("birthdays:"), "a birthday in \(url.path)")
+                for word in ["OneThing", "OneThingBirthday", "OneThingWeather", "OneThings"]
+                    where !(isReader && word == "OneThings")
+                {
                     let pattern = try Regex("\\b\(word)\\b")
                     #expect(text.firstMatch(of: pattern) == nil, "\(word) in \(url.path)")
                 }

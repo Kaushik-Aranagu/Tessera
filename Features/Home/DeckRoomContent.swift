@@ -5,15 +5,15 @@ import TesseraCore
 /// `TrainingWallLanding` (both read `TrainingWallFacts` and `TrainingDeckFacts`, and the words and foot below);
 /// level 1 is a door page: the Door title and a Page of that door's ranked rows (sheet 284); level 2 is an item page:
 /// the Item title, Facts and a Body drawn by the item's kind (sets for a lift, siblings for the rest). The keystone is
-/// the blackboard, drawn by
-/// the host through `shellScene`; its id is the same at both levels, so opening a door never touches it. Private
-/// routines read "Private workout" and never reach the board, the switcher or a page. Pure: no views, no store reads.
+/// tonight's loaded bar (sheet 407), drawn by the host through `shellScene`; its id is the same at every level, so
+/// opening a door never touches it. Private routines read "Private workout" and never reach the bar, the switcher or a
+/// page. Pure: no views, no store reads.
 struct DeckRoomContent: RoomContent {
     static let room = "deck"
     static let title = "Deck"
     static let boardKey = "deck.board"
-    static let boardLabel = "The board"
-    static let caption = ["Tap a number to open the lift. Swipe left to wipe"]
+    static let boardLabel = "Tonight's bar"
+    static let caption = ["Up and down for weight, across for the next lift"]
     static let firstDoor = "today"
 
     struct Facts: Equatable {
@@ -29,6 +29,31 @@ struct DeckRoomContent: RoomContent {
         var tessLine: String?
         /// Where he trains, the third word at Today's foot.
         var place = TrainingPlace.gym
+        /// What is on the bar.
+        var bar = DeckBarFacts()
+        /// Ten minutes of today's workout, for the day he comes back; nil with a workout running or none ever done.
+        var short: ShortWorkout?
+
+        /// The room opens with this after days away (sheet 417): "Just the bench", three sets, Start.
+        var back: RoomBack? {
+            short.map { short in
+                let sets = SpokenTime.number(short.sets)
+                return RoomBack(
+                    id: TrainingWallTarget.exercise(short.exercise).id, header: "Where you left it", big: short.name,
+                    middle: "\(sets.prefix(1).uppercased())\(sets.dropFirst()) \(short.sets == 1 ? "set" : "sets"), "
+                        + "about \(HouseTime.minutes(short.minutes))",
+                    step: ShellStep(id: "startShort", verb: "Start", object: "just this", hold: true)
+                )
+            }
+        }
+
+        /// What takes the bar's hint's place once he knows it: the first lift that opens heavier than last time.
+        var raised: String? {
+            guard let lift = bar.lifts.first(where: { lift in
+                lift.last.map { (lift.planned ?? 0) > $0 + 0.001 } ?? false
+            }), let planned = lift.planned, let last = lift.last else { return nil }
+            return "\(lift.name) goes up \(PlateLoad.number(planned - last)) \(lift.unit.symbol) today"
+        }
     }
 
     let facts: Facts
@@ -144,18 +169,20 @@ struct DeckRoomContent: RoomContent {
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("deck.item.\(id).\(itemID).page"), kind: .rows,
                                payload: .item(ItemPageData(facts: shownFacts, body: body, accent: accent))),
-            .actionWord: itemFoot(name: name, start: start, isPrivate: row?.isPrivate ?? false),
+            .actionWord: itemFoot(name: name, start: start, isPrivate: row?.isPrivate ?? false,
+                                  opens: !itemID.hasPrefix("muscle#")),
             .tess: nil,
         ])
     }
 
     /// Each door's own keystone hint (sheet 284): the caption eases to the new door's words when the Door title turns.
     static let doorCaptions = [
-        "today": "The board keeps what you chalk on it",
-        "week": "Swipe fast left on the board to wipe it",
-        "library": "Hold a name on the board to see it",
-        "bests": "Bests are written in gold",
-        "plan": "Drag on the board to write",
+        "today": "Slide across the bar for the next lift",
+        "week": "Up and down on the bar changes tonight's weight",
+        "muscles": "A helping muscle counts half a set",
+        "library": "Tap the bar to open its lift",
+        "bests": "Weight and reps together make a best",
+        "plan": "A weight picked on the bar is for next time only",
     ]
 
     private func doorCaption(_ door: String) -> SlotContent {
@@ -168,7 +195,7 @@ struct DeckRoomContent: RoomContent {
     /// Today also takes back a workout he only tried, and says where he trains (a tap turns it to the other place).
     private func doorFoot(_ id: String, name: String) -> SlotContent {
         // A best is made by logging a set, so Bests logs a workout until it has a page to add to (sheet 405).
-        let first = id == "bests" ? ShellStep(id: "log", verb: "Log", object: "a workout")
+        let first = id == "bests" || id == "muscles" ? ShellStep(id: "log", verb: "Log", object: "a workout")
             : ShellStep(id: "add", verb: "Add", object: "to \(name)")
         var steps = [first,
                      ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
@@ -187,14 +214,14 @@ struct DeckRoomContent: RoomContent {
 
     /// The foot at level 2: a lift starts its first set (hold) or swaps; any other row opens or asks. A private item
     /// only asks. Two lifts share one id, so only the object eases; lift to row changes the verbs.
-    private func itemFoot(name: String, start: String?, isPrivate: Bool) -> SlotContent {
+    private func itemFoot(name: String, start: String?, isPrivate: Bool, opens: Bool) -> SlotContent {
         if let start {
             return SlotContent(id: "deck.action.lift", kind: .action, payload: .action([
                 ShellStep(id: "start", verb: "Start", object: start, hold: true),
                 ShellStep(id: "swap", verb: "Swap", object: "for dumbbells"),
             ], accent: accent))
         }
-        var steps = isPrivate ? [] : [ShellStep(id: "open", verb: "Open", object: name)]
+        var steps = isPrivate || !opens ? [] : [ShellStep(id: "open", verb: "Open", object: name)]
         steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(isPrivate ? "this" : name)"))
         return SlotContent(id: "deck.action.row", kind: .action, payload: .action(steps, accent: accent))
     }
@@ -203,7 +230,8 @@ struct DeckRoomContent: RoomContent {
     static func plainFacts(_ row: LevelRow, index: Int, count: Int, door: String, doorID: String) -> [ItemFact] {
         var facts: [ItemFact] = []
         if !row.value.isEmpty {
-            let label = ["today": "Opens at", "library": "Best", "bests": "Best", "plan": "Takes"][doorID] ?? "Value"
+            let label = ["today": "Opens at", "library": "Best", "bests": "Best", "plan": "Takes",
+                         "muscles": "Done"][doorID] ?? "Value"
             facts.append(ItemFact(number: row.value, unit: row.unit, label: label, about: doorID == "plan"))
         }
         facts.append(ItemFact(number: "\(index + 1)", unit: "of \(count)", label: door))
@@ -221,7 +249,8 @@ struct DeckRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "deck.caption", kind: .text, payload: .lines(Self.caption))
+        SlotContent(id: "deck.caption", kind: .text,
+                    payload: .hint(RoomHint(Self.caption[0], .deckWeight, .deckLift, fact: facts.raised)))
     }
 
     private var action: SlotContent? {
@@ -329,7 +358,7 @@ struct DeckActions {
 
     /// The foot's steps that bring up the live workout.
     static func opensWorkout(_ id: String) -> Bool {
-        ["start", "pickUp", "startNext"].contains(id)
+        ["start", "pickUp", "startNext", "startShort"].contains(id)
     }
 
     /// One of the foot's steps, by id.
@@ -346,13 +375,29 @@ struct DeckActions {
         case "rest":
             // Nothing is written: the plan keeps its day; Tess only says so.
             TessVoice.shared.say("Rest it is. Nothing logged, the plan keeps its day")
-        case "walk": TessVoice.shared.say("Walks come in from Health")
+        case "walk": TessVoice.shared.say("I can't keep walks yet")
         case "startNext": startNext()
+        case "startShort": startShort()
         case "library": goTo(.library)
         case "undoTry": model.undoTryToday()
         case "place": TrainingPlace.set(TrainingPlace.current() == .gym ? .home : .gym)
         default: break
         }
+    }
+
+    /// Tonight's weight for a lift, picked on the bar: for the next workout only, with a 10 s Undo. False when it
+    /// didn't save.
+    func pick(_ lift: DeckBarLift, weight: Double) -> Bool {
+        let action = PickTonightWeight(item: lift.id, weight: lift.unit.toKilograms(weight))
+        guard let result = try? model.engine.perform(action, by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return false
+        }
+        // The lifts are the same, so the day keeps its name.
+        model.touch(naming: false)
+        TessVoice.shared.say(DeckBarWords.changed(lift.name, to: weight, unit: lift.unit), undo: result.record,
+                             holds: .seconds(10))
+        return true
     }
 
     /// The same start the Training page does: running picks up, tonight's workout starts, else the routine.
@@ -372,6 +417,18 @@ struct DeckActions {
         guard let plan = model.plan, let next = model.ledger.nextRoutine(in: plan, now: AppClock.now) else { return }
         model.workoutRisesFromLane = false
         withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) { model.startRoutine(next) }
+    }
+
+    /// One lift of today's workout, on the day he comes back.
+    private func startShort() {
+        let now = AppClock.now
+        guard model.session == nil, let short = model.ledger.shortWorkout(plan: model.plan, now: now),
+              let workout = try? model.engine.perform(StartShortWorkout(short, time: now), by: .user).output
+        else { return }
+        model.workoutRisesFromLane = false
+        model.session = WorkoutSession(workout: workout, model: model)
+        model.isWorkoutPresented = true
+        model.touch()
     }
 
     /// The scaffold's foot from the same steps.
@@ -394,12 +451,22 @@ extension DeckRoomContent.Facts {
     @MainActor
     static func load(model: AppModel, scheme: ColorScheme) -> Self {
         let wall = TrainingWallFacts.load(model, dark: scheme == .dark)
-        let deck = TrainingDeckFacts.load(model, wall: wall, dark: scheme == .dark)
+        let deck = TrainingDeckFacts.load(model, wall: wall)
+        // Where he left it means he was using it: a routine he never started is not something to come back to.
+        let hasLifted = wall.words.contains { word in
+            if case .exercise? = TrainingWallTarget(id: word.id) {
+                return true
+            }
+            return false
+        }
         return Self(wall: wall, deck: deck, rows: rows(wall: wall, deck: deck),
                     pages: DeckPages.load(model: model, wall: wall),
                     tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) },
                     tessLine: DeckPages.tessLine(model: model, wall: wall, now: AppClock.now),
-                    place: TrainingPlace.current())
+                    place: TrainingPlace.current(),
+                    bar: DeckBarFacts.load(model: model, wall: wall, now: AppClock.now),
+                    short: hasLifted && model.session == nil
+                        ? model.ledger.shortWorkout(plan: model.plan, now: AppClock.now) : nil)
     }
 
     /// Each door's page: Today's lifts, the week's days, the library's lifts, the bests and the plan's routines.
@@ -443,7 +510,7 @@ extension DeckRoomContent.Facts {
 
 /// Deck opened through the standing shell (`-shellRoom deck` on the simulator, and Home through `ShellRooms`). Taps
 /// come back as intents: a door pushes its page, a word, row or item opens its thing, the foot runs Deck's steps, and
-/// back pops (restoring every place). The blackboard is the keystone drawing; the chalk dust hands the widget over.
+/// back pops (restoring every place). The keystone is tonight's bar.
 struct DeckShellHost: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var scheme
@@ -455,6 +522,7 @@ struct DeckShellHost: View {
     @State private var libraryOpen = false
     @State private var statsOpen = false
     @State private var logOpen = false
+    @State private var bar = DeckBar()
 
     var body: some View {
         let _ = model.revision
@@ -464,11 +532,11 @@ struct DeckShellHost: View {
                   accent: Theme.Colors.Accent.training, act: { handle($0, pages: facts.pages) })
             .environment(\.shellScene) { key in
                 guard key == DeckRoomContent.boardKey else { return AnyView(EmptyView()) }
-                return AnyView(DeckRouting.board(facts, navigator: { navigator }, actions: actions))
+                return AnyView(DeckRouting.bar(facts, bar: bar, navigator: { navigator }, actions: actions))
             }
+            .environment(\.keystoneLine) { bar.line }
             .environment(\.doorSummaryStyle, .chalk)
             .environment(\.shellGlyphRoom, .deck)
-            .overlay { ChalkDustHandOver() }
             .sheet(item: $stop) { stop in
                 NavigationStack {
                     switch stop {
@@ -502,6 +570,8 @@ struct DeckShellHost: View {
     }
 
     private func handle(_ intent: ShellIntent, pages: DeckPages) {
+        bar.flush()
+        bar.quiet()
         switch intent {
         case .done, .notNow:
             break
@@ -518,25 +588,31 @@ struct DeckShellHost: View {
     }
 }
 
-/// What a tap does in the Deck (sheet 284): on the landing and on the board, the Deck's own page where it has one
+/// What a tap does in the Deck (sheet 284): on the landing and on the bar, the Deck's own page where it has one
 /// (`path`), else the old page; on a door page the row's item page; on an item page a sibling replaces it. "More" rows
 /// open the old library, stats or today page, which have no level yet.
 @MainActor
 enum DeckRouting {
-    /// The blackboard as the shell's keystone, at every level: its headline is Today, a best is that lift.
-    static func board(_ facts: DeckRoomContent.Facts, navigator: @escaping () -> ShellNavigator?, actions: DeckActions)
-        -> TrainingBlackboard
+    /// Tonight's bar as the shell's keystone, at every level. A tap opens the lift on it; on a lift's own page the bar
+    /// turns to that lift.
+    static func bar(_ facts: DeckRoomContent.Facts, bar: DeckBar, navigator: @escaping @MainActor () -> ShellNavigator?,
+                    actions: DeckActions) -> DeckBarKeystone
     {
-        TrainingBlackboard(board: facts.deck.board,
-                           openToday: { navigator()?.go([.door(DeckRoomContent.room, "today")]) },
-                           openLift: { lift in
-                               let id = TrainingWallTarget.exercise(lift).id
-                               guard let navigator = navigator(),
-                                     go(to: id, navigator: navigator, pages: facts.pages)
-                               else {
-                                   return actions.item(id)
-                               }
-                           })
+        bar.open = { lift in
+            let id = TrainingWallTarget.exercise(lift.exercise).id
+            guard let navigator = navigator(), go(to: id, navigator: navigator, pages: facts.pages) else {
+                return actions.item(id)
+            }
+        }
+        bar.save = { lift, weight in actions.pick(lift, weight: weight) }
+        return DeckBarKeystone(bar: bar, facts: facts.bar, focus: focus(navigator()?.route))
+    }
+
+    /// The lift whose page is open.
+    static func focus(_ route: ShellRoute?) -> UUID? {
+        guard let item = route?.item, case let .exercise(id)? = TrainingWallTarget(id: DeckPages.itemKey(item))
+        else { return nil }
+        return id
     }
 
     /// The foot's steps at levels 1 and 2 (the landing's keep `DeckActions.step`). Ask has no page of its own yet:

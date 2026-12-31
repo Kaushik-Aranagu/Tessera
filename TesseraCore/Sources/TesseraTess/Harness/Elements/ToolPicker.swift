@@ -66,7 +66,8 @@ public enum ToolPicker {
         let aboutThing = bindable.filter { entry in entry.call.inputs.contains { $0.source == .referent } }
         let single: (place: ElementPlace, call: ElementCall)? = bindable.count == 1 ? bindable.first
             : pointed && aboutThing.count == 1 ? aboutThing.first : nil
-        if let entry = single, words.count <= boundWords,
+        // A question never runs one: "am I done" is not "done".
+        if let entry = single, words.count <= boundWords, !isQuestion(ask),
            let bound = bind(entry.call, at: entry.place, frame: frame, pointed: pointed)
         {
             let plan = onPhone(entry.call) ? device(entry.call.name) : forced(entry.call.name)
@@ -76,13 +77,13 @@ public enum ToolPicker {
         // A money call named, while money stays off Claude: the phone's own model only, with that call.
         if let money = matched.first(where: { onPhone($0.call) }) {
             return Pick(tools: [money.call.name], plan: device(money.call.name), bound: nil,
-                        matched: matched.map { $0.call.name })
+                        matched: matched.map(\.call.name))
         }
 
-        let deviceOnly = Set(offered.filter { onPhone($0.call) }.map { $0.call.name })
+        let deviceOnly = Set(offered.filter { onPhone($0.call) }.map(\.call.name))
         var tools: [String] = []
-        let named: [String] = matched.map { $0.call.name }
-        let shown: [String] = offered.map { $0.call.name }
+        let named: [String] = matched.map(\.call.name)
+        let shown: [String] = offered.map(\.call.name)
         let candidates: [String] = named + shown + (agent?.tools ?? []) + reads
         // The look calls ride only on an ask about looks, so she never changes a look he didn't ask about.
         for name in candidates where !deviceOnly.contains(name) && !tools.contains(name)
@@ -111,10 +112,11 @@ public enum ToolPicker {
         if TessZoomTool.isAbout(ask), !tools.contains(TessZoomTool.name) {
             // His past by time: the pyramid rides right after the calls that lead and the guide, like the guide.
             let lead = tools.prefix { named.contains($0) || LookWords.calls.contains($0) || $0 == RehearseFlags.tool
-                || $0 == TessGuide.name }.count
+                || $0 == TessGuide.name
+            }.count
             tools.insert(TessZoomTool.name, at: lead)
         }
-        return Pick(tools: Array(tools.prefix(maxTools)), plan: plan, bound: nil, matched: matched.map { $0.call.name },
+        return Pick(tools: Array(tools.prefix(maxTools)), plan: plan, bound: nil, matched: matched.map(\.call.name),
                     looks: looks, rehearse: rehearse, count: rehearse == nil ? nil : RehearseFlags.count(ask))
     }
 
@@ -163,6 +165,22 @@ public enum ToolPicker {
         }
         let own: ElementItem? = frame.element(place)?.focused
         return own ?? frame.referent()?.item
+    }
+
+    /// Whether he asks something, so a call's word in it is what he asks about and not a command: "how did bench go"
+    /// has "did" in it, and "can I rest today" has "rest". "Can you log a set", "can I see my squats", "show me my
+    /// squats", "did it" and "did 3 sets" are commands or things done. Wider than the grammar's own reading: "so am I
+    /// done", "was that done" and "has this been done" ask too.
+    static func isQuestion(_ ask: String) -> Bool {
+        let text = TessGrammar.normalize(TessGrammar.withoutWakeWord(ask))
+            .replacing(/^(?:(?:so|and|but|ok|okay)\s+)+/, with: "")
+        if text.firstMatch(of: /^(was|were|has|(had|could) (i|we|it|he|she|they|the|my|that|this))\b/) != nil {
+            return text.firstMatch(of: /^could (i|we) (see|open)\b/) == nil
+        }
+        guard TessGrammar.isQuestion(text) else { return false }
+        return text.firstMatch(
+            of: /^(show|everything|(can|could) you|can (i|we) (see|open)|did (?!(i|we|you|my)\b))\b/
+        ) == nil
     }
 
     /// Whether `phrase` appears in `words` as whole words, in order.

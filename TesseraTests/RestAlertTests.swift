@@ -44,6 +44,19 @@ struct RestAlertTests {
         #expect(scheduler.log == ["schedule 90", "schedule 105", "cancel"], "\(scheduler.log)")
     }
 
+    /// Asked as the workout opens; a rest that starts while the box is up still rings once he has answered.
+    @Test func thePermissionIsAskedBeforeTheFirstRest() async {
+        let scheduler = RecordingScheduler()
+        let alerts = RestAlerts(scheduler: scheduler)
+        alerts.askAhead()
+        await alerts.settled()
+        #expect(scheduler.asked == 1 && scheduler.log.isEmpty)
+        alerts.askAhead()
+        alerts.sync(fireAt: now.addingTimeInterval(90))
+        await alerts.settled()
+        #expect(scheduler.log == ["schedule 90"], "\(scheduler.log)")
+    }
+
     @Test func theClosingFaceEndsWithASystemDismissalSixtySecondsOut() {
         #expect(RestActivityController.closingDismissal(from: now) == now.addingTimeInterval(60))
     }
@@ -66,9 +79,12 @@ struct RestAlertTests {
 @MainActor
 private final class RecordingScheduler: RestAlertScheduler {
     var log: [String] = []
+    var asked = 0
     private let base = Date(timeIntervalSince1970: 1_792_000_000)
 
-    func requestPermissionIfNeeded() async {}
+    func requestPermissionIfNeeded() async {
+        asked += 1
+    }
 
     func schedule(at date: Date) async {
         log.append("schedule \(Int(date.timeIntervalSince(base)))")

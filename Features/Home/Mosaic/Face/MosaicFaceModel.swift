@@ -129,7 +129,10 @@ final class MosaicFaceModel {
     /// Bumps when a swipe commits: the light impact.
     private(set) var impacts = 0
 
+    /// The hours of the evening face. A drag is theirs or the faces', decided once, as it starts.
+    let evening = BridgeEvening()
     @ObservationIgnored let drag = MosaicFaceDrag()
+    @ObservationIgnored private var pullsHours: Bool?
     @ObservationIgnored private var inputs = MosaicFaceInputs()
     @ObservationIgnored private var sequence: [MosaicScenery] = []
     @ObservationIgnored private var galleryStep = 0
@@ -165,10 +168,14 @@ final class MosaicFaceModel {
         let before = current
         let wasLive = Set(faces.filter(\.isLive).map(\.kind))
         inputs = new
+        evening.show(new.evening)
         self.sequence = sequence
         rebuild(on: on)
         let paused = now < touchedUntil
-        if let fresh = faces.firstIndex(where: { $0.isLive && !wasLive.contains($0.kind) }), !paused,
+        // The board's line says its own news, so it never pushes the evening aside; a workout does.
+        if let fresh = faces.firstIndex(where: {
+            $0.isLive && !wasLive.contains($0.kind) && ($0.kind == .workout || before?.kind != .evening)
+        }), !paused,
            faces[fresh].kind != before?.kind
         {
             go(to: fresh, forward: true, transition: .wipe(reverse: false))
@@ -212,6 +219,7 @@ final class MosaicFaceModel {
         guard faces.indices.contains(target) else { return }
         direction = forward ? 1 : -1
         index = target
+        evening.goBack()
         if faces[target].kind == .gallery, !sequence.isEmpty {
             // Each turn into the gallery is a new scene.
             galleryStep += 1
@@ -229,6 +237,13 @@ final class MosaicFaceModel {
            transition: .wipe(reverse: !forward))
     }
 
+    /// Back to the evening, after a while away.
+    func goHome() {
+        guard let first = faces.firstIndex(where: { $0.kind == .evening }), first != index,
+              current?.isLive != true || current?.kind == .now else { return }
+        go(to: first, forward: true, transition: .none)
+    }
+
     // MARK: Finger
 
     /// Any touch on the mosaic pauses the auto turn for 30 s.
@@ -239,6 +254,17 @@ final class MosaicFaceModel {
 
     /// 1:1 following: `travel` is the finger's horizontal travel in points.
     func dragged(travel points: CGFloat, step: CGFloat = MosaicScreenGrid.step) {
+        let hours = pullsHours ?? (current?.kind == .evening && evening.takes(points))
+        if pullsHours == nil {
+            pullsHours = hours
+            if hours {
+                touched()
+            }
+        }
+        guard !hours else {
+            evening.pull(points)
+            return
+        }
         guard faces.count > 1 else { return }
         glideTask?.cancel()
         drag.width = current?.width ?? 88
@@ -248,6 +274,11 @@ final class MosaicFaceModel {
     /// Let go: past 35% of the width or on a flick it commits and finishes the slide, else it slides back.
     func released(travel points: CGFloat, velocity: CGFloat, step: CGFloat = MosaicScreenGrid.step) {
         touched()
+        defer { pullsHours = nil }
+        if pullsHours == true {
+            evening.release()
+            return
+        }
         guard faces.count > 1, let width = current?.width else {
             drag.clear()
             return
@@ -307,9 +338,11 @@ final class MosaicFaceModel {
             fireAt = nil
             return
         }
+        let isEvening = current?.kind == .evening
+        let stands = isEvening && range == MosaicTurnPolicy.normal ? MosaicTurnPolicy.eveningStands : range
         if fireAt == nil {
-            fireAt = MosaicTurnPolicy.fireTime(after: now, interval: MosaicTurnPolicy.seconds(range, using: &generator),
-                                               line: line)
+            let interval = MosaicTurnPolicy.seconds(stands, using: &generator)
+            fireAt = MosaicTurnPolicy.fireTime(after: now, interval: interval, line: line)
         }
         guard let due = fireAt, now >= due else { return }
         // Never in a line flip's second: wait one more.

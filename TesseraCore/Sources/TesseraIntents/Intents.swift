@@ -51,7 +51,10 @@ public struct LogNextSetIntent: AppIntent {
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         let table = ProcessTable(engine: runtime.engine)
         guard let open = table.openWorkout(), let workout = open.subject,
-              let entry = WorkoutProgress(of: workout, store: runtime.store).entry
+              let entry = WorkoutProgress(
+                  of: workout,
+                  ledger: TrainingLedger(store: runtime.store, classes: runtime.engine.classes)
+              ).entry
         else { return .result(dialog: "No workout running") }
         let record = try runtime.engine.perform(LogNextSet(entry: entry.id, source: .lockScreen), by: .intent).record
         return .result(dialog: "\(record.summary)")
@@ -125,7 +128,10 @@ public struct FinishWorkoutIntent: AppIntent {
         let table = ProcessTable(engine: runtime.engine)
         guard let workout = table.openWorkout()?.subject else { return .result(dialog: "No workout running") }
         try runtime.engine.perform(FinishWorkout(workout: workout.id), by: .intent)
-        let progress = WorkoutProgress(of: workout, store: runtime.store)
+        let progress = WorkoutProgress(
+            of: workout,
+            ledger: TrainingLedger(store: runtime.store, classes: runtime.engine.classes)
+        )
         return .result(dialog: "Finished. \(progress.entriesStarted) of \(progress.entryCount) exercises")
     }
 }

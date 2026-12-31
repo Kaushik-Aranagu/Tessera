@@ -91,9 +91,26 @@ struct TrainingWallFacts: Equatable {
     /// The exercise behind each of the Today door's lines, in order (nil where a line names no lift), so a row on
     /// the Today page opens that one lift.
     var todayLiftIDs: [UUID?] = []
+    /// The lifts of the workout he can still do today, in his unit: the one place the bar, the doors, the opening line
+    /// and the pages read tonight's weights from. Empty on any other day, and for a private workout.
+    var tonight: [TonightLift] = []
+    /// This week by muscle, for the Muscles door and its page.
+    var muscles = MuscleWeek()
+
+    /// The weight a lift opens at tonight, in kilograms; nil when it isn't on tonight or has nothing to load.
+    func opening(_ exercise: UUID) -> Double? {
+        Self.opening(exercise, in: tonight)
+    }
+
+    static func opening(_ exercise: UUID, in tonight: [TonightLift]) -> Double? {
+        guard let lift = tonight.first(where: { $0.exercise == exercise }),
+              DeckBarLift.Kind(lift.equipment) != .body, let planned = lift.planned, planned > 0 else { return nil }
+        return Format.unit.toKilograms(planned)
+    }
 
     var stateLine: [String] {
-        Self.stateForms(day)
+        // Nothing lifted yet and nothing planned: the first thing to do, not what is missing.
+        day == .nothing && words.isEmpty ? ["Log your first set"] : Self.stateForms(day)
     }
 
     // MARK: Words
@@ -205,15 +222,47 @@ extension TrainingWallFacts {
                                   weight: isToday ? 0.95 : 0.4))
         }
 
-        let (doors, todayLiftIDs) = doors(model, day: day, lifts: lifts, routines: routines, shown: shown, now: now,
-                                          calendar: calendar, dark: dark)
-        let brief = brief(model, day: day, lifts: lifts, calendar: calendar)
+        let tonight = tonight(model, day: day, now: now)
+        let perWeek = NowPage.sessionsPerWeek(model: model, plan: plan) ?? 0
+        let muscles = model.ledger.muscleWeek(plan: plan, now: now, sessionsPerWeek: perWeek > 0 ? perWeek : nil,
+                                              calendar: calendar)
+        let (listed, todayLiftIDs) = Self.doors(model, day: day, lifts: lifts, routines: routines, shown: shown,
+                                                now: now, calendar: calendar, dark: dark, tonight: tonight)
+        let doors = Self.adding(musclesDoor(muscles), after: "week", to: listed)
+        let brief = brief(model, day: day, lifts: lifts, tonight: tonight)
         var restOption: String?
         if case let .rest(next, _) = day, let next {
             restOption = next
         }
         return TrainingWallFacts(day: day, words: words, doors: doors, brief: brief, action: actionWord(day),
-                                 restOption: restOption, todayLiftIDs: todayLiftIDs)
+                                 restOption: restOption, todayLiftIDs: todayLiftIDs, tonight: tonight,
+                                 muscles: muscles)
+    }
+
+    private static func adding(_ door: DialDoor?, after id: String, to doors: [DialDoor]) -> [DialDoor] {
+        guard let door, let place = doors.firstIndex(where: { $0.id == id }) else { return doors }
+        return Array(doors[...place]) + [door] + Array(doors[(place + 1)...])
+    }
+
+    /// The Muscles door: the ones this week has room for, or that it covers them all. None before there is anything to
+    /// say. A muscle's name only: no body data.
+    static func musclesDoor(_ week: MuscleWeek) -> DialDoor? {
+        guard !week.rows.isEmpty else { return nil }
+        let short = week.short.prefix(3).map { $0.id.prefix(1).uppercased() + $0.id.dropFirst() }
+        return DialDoor(id: "muscles", name: "Muscles", color: Theme.Colors.Accent.training,
+                        label: short.isEmpty ? "All covered this week" : "Room for more", lines: Array(short))
+    }
+
+    @MainActor
+    private static func tonight(_ model: AppModel, day: TrainingDay, now: Date) -> [TonightLift] {
+        switch day {
+        case let .ready(name, _, _), let .running(name, _):
+            guard name != ObjectPrivacy.routineLabel, let source = DeckPages.todaySource(model: model, now: now)
+            else { return [] }
+            return model.ledger.tonightLifts(of: source, unit: Format.unit)
+        case .done, .rest, .nothing:
+            return []
+        }
     }
 
     /// What today is, from the same sources the old page reads: running, tried, tonight's, the plan's, done, rest.
@@ -255,7 +304,7 @@ extension TrainingWallFacts {
     @MainActor
     private static func doors(_ model: AppModel, day: TrainingDay, lifts: [Lift], routines: [ObjectRecord],
                               shown: (String) -> String, now: Date, calendar: Calendar,
-                              dark: Bool) -> (doors: [DialDoor], todayLiftIDs: [UUID?])
+                              dark: Bool, tonight: [TonightLift]) -> (doors: [DialDoor], todayLiftIDs: [UUID?])
     {
         let store = model.store
         let blue = Theme.Colors.Accent.training
@@ -317,7 +366,8 @@ extension TrainingWallFacts {
             {
                 for slot in source.orderedChildren.filter({ !$0.isDeleted }).prefix(3) {
                     guard let exercise = store.linkedClass("exercise", of: slot) else { continue }
-                    let weight = model.ledger.sessions(of: exercise).first?.sets.first?.weight ?? 0
+                    let weight = opening(exercise.id, in: tonight)
+                        ?? model.ledger.sessions(of: exercise).first?.sets.first?.weight ?? 0
                     todayLines
                         .append(weight > 0 ? "\(lift(exercise.name)) \(Format.mass(weight))" : lift(exercise.name))
                     todayLiftIDs.append(exercise.id)
@@ -363,7 +413,7 @@ extension TrainingWallFacts {
     // MARK: Brief
 
     @MainActor
-    private static func brief(_ model: AppModel, day: TrainingDay, lifts: [Lift], calendar _: Calendar)
+    private static func brief(_ model: AppModel, day: TrainingDay, lifts: [Lift], tonight: [TonightLift])
         -> TrainingBrief?
     {
         switch day {
@@ -372,7 +422,9 @@ extension TrainingWallFacts {
             guard name != ObjectPrivacy.routineLabel else {
                 return TrainingBrief(before: "", name: name, after: " is ready when you are")
             }
-            if let opener = opener(model), !ObjectPrivacy.isPrivateWord(opener.name, in: model.store) {
+            if let opener = opener(model, tonight: tonight),
+               !ObjectPrivacy.isPrivateWord(opener.name, in: model.store)
+            {
                 if let weight = opener.weight {
                     return TrainingBrief(name: opener.name, after: " opens at \(Format.mass(weight))")
                 }
@@ -399,9 +451,9 @@ extension TrainingWallFacts {
         return TrainingBrief(name: lift.exercise.name, after: " best \(Format.mass(best.weight))\(when)")
     }
 
-    /// Today's first lift and the weight it opened at last time.
+    /// Today's first lift and the weight it opens at: tonight's, else last time's.
     @MainActor
-    private static func opener(_ model: AppModel) -> (name: String, weight: Double?)? {
+    private static func opener(_ model: AppModel, tonight: [TonightLift]) -> (name: String, weight: Double?)? {
         let store = model.store
         let first: ObjectRecord? = if let workout = model.tonightWorkout() {
             workout.orderedChildren.first { !$0.isDeleted }
@@ -409,7 +461,8 @@ extension TrainingWallFacts {
             (model.triedRoutine() ?? model.todaysRoutine())?.orderedChildren.first { !$0.isDeleted }
         }
         guard let first, let exercise = store.linkedClass("exercise", of: first) else { return nil }
-        let weight = model.ledger.sessions(of: exercise).first?.sets.first?.weight
+        let weight = opening(exercise.id, in: tonight)
+            ?? model.ledger.sessions(of: exercise).first?.sets.first?.weight
         return (exercise.name, weight.flatMap { $0 > 0 ? $0 : nil })
     }
 }

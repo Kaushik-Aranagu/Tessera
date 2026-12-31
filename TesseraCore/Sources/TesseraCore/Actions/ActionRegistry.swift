@@ -18,7 +18,7 @@ public enum ActionRegistry {
         AddRecipeToGroceries.descriptor, RemoveRecipeFromGroceries.descriptor, AddGroceries.descriptor,
         CreateRecipe.descriptor, EditRecipe.descriptor,
         CreateList.descriptor, CopyList.descriptor, AddListItem.descriptor, CheckListItem.descriptor,
-        MoveListItem.descriptor,
+        CheckListItems.descriptor, MoveListItem.descriptor,
         RenameListSection.descriptor, ClearDoneItems.descriptor, SetListReusable.descriptor, ResetList.descriptor,
         StartListRun.descriptor, FinishListRun.descriptor, PutAwayListRun.descriptor,
         SetListPickOne.descriptor, AcceptPick.descriptor,
@@ -26,6 +26,7 @@ public enum ActionRegistry {
         RollForwardTasks.descriptor, StartTask.descriptor,
         WaitOnTask.descriptor, KeepPlannedTask.descriptor, CreateClass.descriptor, SetRoutineKind.descriptor,
         AddRoutineStep.descriptor, EditRoutineStep.descriptor, SetWarmUp.descriptor,
+        PickTonightWeight.descriptor, SayHowSetFelt.descriptor, StartShortWorkout.descriptor,
         ApplyDayName.descriptor,
         SyncCalendar.descriptor, SyncHealth.descriptor, CloseDay.descriptor, CreatePlace.descriptor,
         RenamePlace.descriptor, SetPlaceSections.descriptor,
@@ -40,6 +41,7 @@ public enum ActionRegistry {
         CreatePool.descriptor, LogInflow.descriptor, ReassignSpend.descriptor, LogMove.descriptor,
         RecordRate.descriptor, ArchivePool.descriptor,
         AddBill.descriptor, EditBill.descriptor, StopBill.descriptor, PayBill.descriptor, SetSavingGoal.descriptor,
+        StartSaving.descriptor,
         AddDebt.descriptor, EditDebt.descriptor, PayDebt.descriptor, MakeIndex.descriptor, EditIndex.descriptor,
         MakeKind.descriptor, KeepNoteAsObject.descriptor, KeepAllNotes.descriptor,
         CreateOccasion.descriptor, LinkToOccasion.descriptor, UnlinkFromOccasion.descriptor, SetAway.descriptor,
@@ -102,6 +104,7 @@ public enum ActionRegistry {
         CreateList.descriptor.name: { try decode(CreateList.self, CreateList.descriptor.name, $0) },
         CopyList.descriptor.name: { try decode(CopyList.self, CopyList.descriptor.name, $0) },
         AddListItem.descriptor.name: { try decode(AddListItem.self, AddListItem.descriptor.name, $0) },
+        CheckListItems.descriptor.name: { try decode(CheckListItems.self, CheckListItems.descriptor.name, $0) },
         CheckListItem.descriptor.name: { try decode(CheckListItem.self, CheckListItem.descriptor.name, $0) },
         MoveListItem.descriptor.name: { try decode(MoveListItem.self, MoveListItem.descriptor.name, $0) },
         RenameListSection.descriptor
@@ -140,6 +143,12 @@ public enum ActionRegistry {
         AddRoutineStep.descriptor.name: { try decode(AddRoutineStep.self, AddRoutineStep.descriptor.name, $0) },
         EditRoutineStep.descriptor.name: { try decode(EditRoutineStep.self, EditRoutineStep.descriptor.name, $0) },
         SetWarmUp.descriptor.name: { try decode(SetWarmUp.self, SetWarmUp.descriptor.name, $0) },
+        SayHowSetFelt.descriptor
+            .name: { try decode(SayHowSetFelt.self, SayHowSetFelt.descriptor.name, $0) },
+        StartShortWorkout.descriptor
+            .name: { try decode(StartShortWorkout.self, StartShortWorkout.descriptor.name, $0) },
+        PickTonightWeight.descriptor
+            .name: { try decode(PickTonightWeight.self, PickTonightWeight.descriptor.name, $0) },
         ApplyDayName.descriptor.name: { try decode(ApplyDayName.self, ApplyDayName.descriptor.name, $0) },
         CreateClass.descriptor.name: { try decode(CreateClass.self, CreateClass.descriptor.name, $0) },
         SyncCalendar.descriptor.name: { try decode(SyncCalendar.self, SyncCalendar.descriptor.name, $0) },
@@ -181,6 +190,7 @@ public enum ActionRegistry {
         StopBill.descriptor.name: { try decode(StopBill.self, StopBill.descriptor.name, $0) },
         PayBill.descriptor.name: { try decode(PayBill.self, PayBill.descriptor.name, $0) },
         SetSavingGoal.descriptor.name: { try decode(SetSavingGoal.self, SetSavingGoal.descriptor.name, $0) },
+        StartSaving.descriptor.name: { try decode(StartSaving.self, StartSaving.descriptor.name, $0) },
         AddDebt.descriptor.name: { try decode(AddDebt.self, AddDebt.descriptor.name, $0) },
         EditDebt.descriptor.name: { try decode(EditDebt.self, EditDebt.descriptor.name, $0) },
         PayDebt.descriptor.name: { try decode(PayDebt.self, PayDebt.descriptor.name, $0) },

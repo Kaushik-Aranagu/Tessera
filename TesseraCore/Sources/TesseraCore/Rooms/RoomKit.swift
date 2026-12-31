@@ -30,7 +30,7 @@ public enum RoomKit {
              summary: "A ranked row of numerals over names, at most 4"),
         Kind(name: "list", places: ["widget", "page"], props: ["big", "small", "sort", "max", "cards", "way"],
              summary: "A ranked list, or with way latest the last one's details line by line: big field, small field, "
-                 + "sort, max rows; cards are static records, a|b|c|d|color"),
+                 + "sort, max rows; cards are static records, why it is here|its name|a line about it|a smaller line|color"),
         Kind(name: "stack", places: ["keystone", "widget"], props: ["children", "axis", "gap"],
              summary: "Layout only: child part ids in the same place, axis h or v"),
         Kind(name: "grid", places: ["keystone", "widget"], props: ["children", "columns"],

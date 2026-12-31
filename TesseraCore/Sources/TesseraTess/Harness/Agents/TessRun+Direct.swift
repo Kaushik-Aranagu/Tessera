@@ -17,6 +17,8 @@ struct RoomSitting {
     var messages: [BrainMessage] = []
     /// The handles named so far. One handle means one thing for the whole sitting.
     var handles: [String: UUID] = [:]
+    /// The room's facts as last sent: they go again only once something in them changed.
+    var facts: [PackFragment] = []
     /// What it has read: after a page, nothing in this sitting may teach the expert.
     var read: RunProvenance?
     var lastAt: Date
@@ -60,7 +62,8 @@ extension TessRun {
 
     /// Who a sentence goes to and what was said to them. By name first; then the expert just being talked to, while
     /// the person is still where that talk began; then the expert whose room is on screen. A command about something
-    /// on screen ("open this", a look change) and a question about how the app works stay with Tess.
+    /// on screen ("open this", a look change) and a question about how the app works stay with Tess. A question that
+    /// only has a command's word in it ("how did bench go") is the room's.
     public func address(_ sentence: String, frame: TessFrame?) -> RoomAddress {
         if let named = RoomAddress.parse(sentence, experts: experts) {
             return named
@@ -81,7 +84,7 @@ extension TessRun {
         if TessGuide.isAbout(sentence) || LookWords.isAbout(words) {
             return tess
         }
-        if let frame {
+        if let frame, !ToolPicker.isQuestion(sentence) {
             let pick = ToolPicker.pick(sentence, frame: frame, agent: agent,
                                        looks: SettingsStore(engine: engine).read().looks)
             guard pick.bound == nil, pick.matched.isEmpty else { return tess }
@@ -201,6 +204,11 @@ extension TessRun {
         var out = [PackFragment("Now: \(now().formatted(format))")] + plain
         if context.frame?.room.lowercased() == sitting.spec.title.lowercased() {
             out.append(PackFragment(Self.shortHere))
+        }
+        let facts = sendsRoomFacts ? roomFacts().fragments(for: sitting.spec) : []
+        if facts != sitting.facts || !onClaude {
+            sitting.facts = facts
+            out += facts
         }
         for (object, line) in zip(
             about,

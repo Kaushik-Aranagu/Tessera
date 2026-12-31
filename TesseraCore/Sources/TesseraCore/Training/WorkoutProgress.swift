@@ -36,7 +36,9 @@ public struct WorkoutProgress {
         ResumePoint(focus: entry?.id, index: setIndex, weight: weight, reps: reps)
     }
 
-    public init(of workout: ObjectRecord, store: ObjectStore) {
+    /// The weight is the one the workout really has for that set: what set 1 opens at, then the last set's.
+    public init(of workout: ObjectRecord, ledger: TrainingLedger) {
+        let store = ledger.store
         let entries = workout.orderedChildren
         // A warm-up never moves the next working set along (it is a kind, as the ledger reads it).
         let isWorking = { (set: ObjectRecord) in store.setKind(of: set) != .warmup }
@@ -50,8 +52,14 @@ public struct WorkoutProgress {
         entry = next?.0
         setIndex = next?.1.count ?? 0
         let last = next?.1.last
-        weight = next.flatMap { store.number("targetWeight", of: $0.0) } ?? last
-            .flatMap { store.number("weight", of: $0) }
+        weight = last.flatMap { store.number("weight", of: $0) } ?? next.flatMap { entry, _ in
+            // Nothing to load reads as before: no weight unless the plan has one.
+            let opening = ledger.openingWeight(of: entry).flatMap { $0 > 0 ? $0 : nil }
+            guard let opening, let exercise = store.linkedClass("exercise", of: entry) else {
+                return store.number("targetWeight", of: entry)
+            }
+            return store.weightDial(for: exercise).snap(opening)
+        }
         reps = next.flatMap { store.number("targetReps", of: $0.0) } ?? last.flatMap { store.number("reps", of: $0) }
         exerciseName = next.flatMap { store.linkedClass("exercise", of: $0.0)?.name }
     }
@@ -71,7 +79,7 @@ extension Transaction {
         if store.value("state", of: process)?.stringValue == ProcessState.suspended.rawValue {
             try makeRunning(process, at: now)
         }
-        let progress = WorkoutProgress(of: workout, store: store)
+        let progress = WorkoutProgress(of: workout, ledger: TrainingLedger(store: store, classes: classes))
         try saveContext(process, resumePoint: progress.resumePoint, nextStep: progress.nextStep, at: now)
     }
 }

@@ -43,7 +43,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
 
     /// Places that are kept but empty on this room's landing.
     var emptyPlaces: Set<String> {
-        self == .bridge ? ["Caption", "Action word"] : []
+        self == .bridge ? ["Action word"] : []
     }
 
     /// "the landing, 3 of 7": what the Title pane says under the room's name.
@@ -75,13 +75,14 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
                 "Masthead": "Settings word and the departure board (three rows that flip letter by letter)",
                 "Settings word": "The way into Settings",
                 "Departure board": "Three notice rows that flip letter by letter",
-                "Keystone": "The mosaic: gallery, weather, workout, now", "Widget": "The one thing",
+                "Keystone": "The mosaic: the evening, now, gallery, weather, workout",
+                "Caption": "The hour the mosaic is pulled to", "Widget": "The one thing",
                 "Dial": "The apps: seven rooms", "Door summary": "One fact for the focused room",
                 "Tess": "Tess, and the undo line above her",
             ]
         case .log: [
                 "Switcher": "Newest, Due, Pinned, From Tess; up and down: Today, This week, Earlier",
-                "Keystone": "The word wall", "Caption": "Tap a word to open its note",
+                "Keystone": "The word wall", "Caption": "Slide to lean the wall, tap a word to open it",
                 "Widget": "Four notes, glyphs by kind",
                 "Dial": "The doors: All notes, Ideas, From Tess, Voice, Private", "Action word": "Write, Speak, List",
             ]
@@ -92,13 +93,13 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .deck: [
                 "Switcher": "Today, This week, This month; up and down: Push A, Pull A, Legs",
-                "Keystone": "The blackboard", "Caption": "Drag to write. Swipe fast left to wipe",
+                "Keystone": "Tonight\u{2019}s bar", "Caption": "Up and down for weight, across for the next lift",
                 "Widget": "Tonight, this week, yesterday\u{2019}s walk",
                 "Dial": "Today, This week, Library, Bests, Plan", "Action word": "Start (hold), Log, Rest",
             ]
         case .galley: [
                 "Switcher": "Tonight, Tomorrow, This week", "Keystone": "The pass: printed tickets on a rail",
-                "Caption": "Swipe a ticket up for its next page", "Widget": "Tacos, rice, the shop, dishes",
+                "Caption": "Slide along the rail, pull a ticket down when it is done", "Widget": "Tacos, rice, the shop, dishes",
                 "Dial": "Tonight, Pantry, Recipes, Groceries, Leftovers", "Action word": "Cook, Get, Wash",
             ]
         case .watch: [
@@ -109,8 +110,8 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
         case .purse: [
                 "Switcher": "October, This year, Since May", "Keystone": "The indices",
                 "Caption": "Across for a category, up and down for an index",
-                "Widget": "Still yours, next drop, today (no strike)",
-                "Dial": "This month, Kinds, Saving, Investing, Debts, Mine", "Action word": "Log, Look, Plan",
+                "Widget": "Before your next pay, costs more, comes every month, this week (no strike)",
+                "Dial": "This month, Bills, Kinds, Saving, Debts, Mine", "Action word": "Log, Add, Look",
             ]
         }
     }

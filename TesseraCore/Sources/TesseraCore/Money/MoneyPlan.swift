@@ -154,19 +154,23 @@ public struct MoneyPlan {
 
     // MARK: The month
 
-    /// Where the month stands and where it closes. Bills come out on their days; only everyday spending is paced.
+    /// Where the month stands and where it closes. Bills come out on their days; only everyday spending is paced, and pay
+    /// that comes like clockwork is counted on.
     public struct Closing: Equatable, Sendable {
         public let currency: String
         /// In minus out so far.
         public let stillYours: Decimal
         /// Everything out so far, bills included.
         public let spent: Decimal
-        /// What is due this month and not paid yet (the chart's bills floor).
+        /// What is due this month and not paid yet, with last month's still owing (the chart's bills floor).
         public let billsLeft: Decimal
+        /// Regular pay still to come this month (`pays`), counted in the forecast on its days.
+        public let payAhead: Decimal
         /// Everyday spending a day, bills and debts apart.
         public let dailyPace: Decimal
         public let closesAt: Decimal
-        /// From today to the month's last day, `stillYours` first: the dashed line, dropping on each due day.
+        /// From today to the month's last day: the dashed line, dropping on each due day. It starts at `stillYours`
+        /// (on the last day itself, less what is still owed) and its end is always `closesAt`.
         public let forecast: [Decimal]
         /// This month's spends in another currency.
         public let leftOut: Int
@@ -188,19 +192,35 @@ public struct MoneyPlan {
         let today = calendar.component(.day, from: tessera.day(of: now))
         let days = calendar.range(of: .day, in: .month, for: tessera.day(of: now))?.count ?? today
         let pace = everyday / Decimal(today)
-        let owed = dues(monthOf: now).filter { !$0.isPaid && $0.currency == currency }
+        let owed = owing().filter { !$0.isPaid && $0.currency == currency }
+        let ahead = pays(until: month.end, currency: currency)
         let stillYours = income - spent
-        var forecast = [stillYours]
-        for day in stride(from: today + 1, through: days, by: 1) {
-            // A day already gone by unpaid still has to go out: it drops tomorrow.
-            let drops = owed.filter { max(calendar.component(.day, from: $0.due), today + 1) == day }
+        var end = stillYours
+        var forecast: [Decimal] = []
+        for day in today ... max(days, today) {
+            let drops = owed.filter { dropDay(of: $0, today: today, days: days) == day }
                 .reduce(Decimal(0)) { $0 + $1.amount }
-            forecast.append((forecast.last ?? stillYours) - pace - drops)
+            let comes = ahead.filter { payDay(of: $0, today: today, days: days) == day }
+                .reduce(Decimal(0)) { $0 + $1.amount }
+            end += comes - drops - (day == today ? 0 : pace)
+            forecast.append(end)
         }
         let billsLeft = owed.reduce(Decimal(0)) { $0 + $1.amount }
-        return Closing(currency: currency, stillYours: stillYours, spent: spent, billsLeft: billsLeft, dailyPace: pace,
-                       closesAt: stillYours - billsLeft - pace * Decimal(days - today), forecast: forecast,
-                       leftOut: rows.count - mine.count)
+        return Closing(currency: currency, stillYours: stillYours, spent: spent, billsLeft: billsLeft,
+                       payAhead: ahead.reduce(Decimal(0)) { $0 + $1.amount }, dailyPace: pace, closesAt: end, forecast: forecast, leftOut: rows.count - mine.count)
+    }
+
+    /// The day of the month something owed comes off the line: its due day. One due today or gone by unpaid still has
+    /// to go out, so it drops tomorrow, or today when the month ends today.
+    func dropDay(of due: Due, today: Int, days: Int) -> Int {
+        let day = due.due < tessera.start(of: now) ? today : calendar.component(.day, from: due.due)
+        return min(max(day, today + 1), max(days, today))
+    }
+
+    /// The day of the month a pay lands on the line: its own, or tomorrow when it is expected and not logged yet.
+    func payDay(of pay: Pay, today: Int, days: Int) -> Int {
+        let day = pay.day < tessera.start(of: now) ? today : calendar.component(.day, from: pay.day)
+        return min(max(day, today + 1), max(days, today))
     }
 
     // MARK: Saving
@@ -264,11 +284,11 @@ public struct MoneyPlan {
             let at = store.value("at", of: move)?.dateValue ?? move.createdAt
             return at >= month.start && at <= now
         }
-        let thisMonth = self.day(Int(day), in: month)
+        let thisMonth = dayOf(Int(day), in: month)
         if !moved, let thisMonth, thisMonth >= tessera.start(of: now) {
             return thisMonth
         }
-        return self.day(Int(day), in: tessera.month(containing: self.month(after: now)))
+        return dayOf(Int(day), in: tessera.month(containing: self.month(after: now)))
     }
 
     // MARK: Debts
@@ -406,7 +426,7 @@ public struct MoneyPlan {
         month(-1, from: date)
     }
 
-    private func month(back: Int) -> Date {
+    func month(back: Int) -> Date {
         month(-back, from: now)
     }
 
@@ -416,11 +436,11 @@ public struct MoneyPlan {
     }
 
     private func dueDay(of object: ObjectRecord, in month: DateInterval) -> Date? {
-        store.number("day", of: object).flatMap { day(Int($0), in: month) }
+        store.number("day", of: object).flatMap { dayOf(Int($0), in: month) }
     }
 
     /// The start of a day of the month, its last day when the month is short.
-    private func day(_ day: Int, in month: DateInterval) -> Date? {
+    func dayOf(_ day: Int, in month: DateInterval) -> Date? {
         let middle = month.start.addingTimeInterval(14 * 86400)
         guard let days = calendar.range(of: .day, in: .month, for: middle)?.count else { return nil }
         var parts = calendar.dateComponents([.year, .month], from: middle)
@@ -429,14 +449,26 @@ public struct MoneyPlan {
         return calendar.date(from: parts).map { tessera.start(of: $0) }
     }
 
-    private func moneyIn(from start: Date, to end: Date, currency: String) -> Decimal {
-        guard let inflowClass = classes[.inflow] else { return 0 }
-        return store.objects(of: inflowClass).reduce(Decimal(0)) { sum, inflow in
+    func moneyIn(from start: Date, to end: Date, currency: String) -> Decimal {
+        inflows(from: start, to: end, currency: currency).reduce(Decimal(0)) { $0 + $1.amount }
+    }
+
+    func inflows(from start: Date, to end: Date, currency: String) -> [(at: Date, amount: Decimal)] {
+        guard let inflowClass = classes[.inflow] else { return [] }
+        return store.objects(of: inflowClass).compactMap { inflow in
             guard !inflow.isDeleted, let at = store.value("at", of: inflow)?.dateValue, at >= start, at <= end,
                   PoolRules.code(of: store.linkedObjects("pool", of: inflow).first, in: store) == currency
-            else { return sum }
-            return sum + decimal("amountTyped", of: inflow)
+            else { return nil }
+            return (at, decimal("amountTyped", of: inflow))
         }
+    }
+
+    func allBills() -> [ObjectRecord] {
+        live(.bill)
+    }
+
+    func allDebts() -> [ObjectRecord] {
+        live(.debt)
     }
 
     private func live(_ key: SystemCatalog.Key) -> [ObjectRecord] {

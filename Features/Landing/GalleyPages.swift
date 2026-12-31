@@ -19,6 +19,8 @@ struct GalleyPages: Equatable {
         var steps: [String]
         /// The foot's object after "Cook": "start the 25 min".
         var start: String
+        /// When Plan puts it, tonight or tomorrow; nil when it is planned already or both are taken.
+        var plan: DinnerPlan.Slot?
         /// "Swap for dal": the next recipe he can make, if there is one.
         var swap: Swap?
     }
@@ -90,7 +92,7 @@ extension GalleyPages {
     }
 
     @MainActor
-    static func load(model: AppModel, front: KitchenFront, now: Date) -> Self {
+    static func load(model: AppModel, front: KitchenFront, eatFirst: GalleyEatFirst, now: Date) -> Self {
         let store = model.store
         let classes = model.classes
         let leftovers = Leftovers.rows(store: store, now: now).map { row in
@@ -108,7 +110,7 @@ extension GalleyPages {
         }
         let recipes: [Recipe] = RecipesRoomBoard(store: store, classes: classes, now: now).items.map { item in
             let lines = store.object(id: item.id).map { book.lines(of: $0) } ?? []
-            let needed = lines.filter { !$0.line.optional && !$0.line.toTaste && !$0.isStaple }
+            let needed = lines.filter(TesseraCore.KitchenLanding.isNeeded)
             var missing = needed, low = needed
             missing.removeAll()
             low.removeAll()
@@ -141,12 +143,12 @@ extension GalleyPages {
         let ordered = recipes.filter(\.canMake) + recipes.filter { !$0.canMake }
 
         var pages = Self()
-        pages.doors["tonight"] = tonight(model: model, front: front, recipes: recipes, now: now)
-        pages.doors["pantry"] = pantry(model: model)
+        pages.doors["tonight"] = tonight(model: model, front: front, recipes: recipes, eatFirst: eatFirst, now: now)
+        pages.doors["pantry"] = pantry(model: model, eatFirst: eatFirst)
         pages.doors["recipes"] = recipesDoor(ordered)
-        pages.doors["groceries"] = groceries(model: model)
+        pages.doors["groceries"] = groceries(model: model, eatFirst: eatFirst)
         pages.doors["leftovers"] = Door(
-            line: leftoverLine(leftovers.map { ($0.row, $0.shown) }),
+            line: GalleyEatFirst.leftoverLine(leftovers.map { ($0.row, $0.shown) }),
             rows: leftovers.map { kept in
                 LevelRow(id: "leftover:\(kept.row.id.uuidString)", title: kept.shown, value: kept.row.value,
                          sub: kept.row.sub,
@@ -154,18 +156,8 @@ extension GalleyPages {
                          isPrivate: kept.shown == RecipeStock.privateItem)
             }
         )
-        pages.items = items(model: model, book: book, front: front, recipes: ordered)
+        pages.items = items(model: model, book: book, front: front, recipes: ordered, now: now)
         return pages
-    }
-
-    private static func leftoverLine(_ rows: [(row: Leftovers.Row, shown: String)]) -> String {
-        if let first = rows.first(where: { $0.row.state == .today || $0.row.state == .overdue }) {
-            return "Eat the \(first.shown.lowercased()) today"
-        }
-        guard let next = rows.first(where: { $0.row.state == .later }) else {
-            return rows.isEmpty ? "Nothing here yet" : "\(rows.count) kept"
-        }
-        return "Eat the \(next.shown.lowercased()) by \(next.row.value)"
     }
 
     private static func sub(_ recipe: Recipe) -> String {
@@ -189,9 +181,11 @@ extension GalleyPages {
     }
 
     @MainActor
-    private static func tonight(model: AppModel, front: KitchenFront, recipes: [Recipe], now: Date) -> Door {
+    private static func tonight(model: AppModel, front: KitchenFront, recipes: [Recipe], eatFirst: GalleyEatFirst,
+                                now: Date) -> Door
+    {
         var rows: [LevelRow] = []
-        var line = "Nothing planned yet"
+        var line = eatFirst.tonightLine
         if let meal = front.tonight {
             let recipe = recipes.first { $0.item.id == meal.recipe }
             let name = recipe?.name ?? meal.title
@@ -206,9 +200,11 @@ extension GalleyPages {
             rows.append(LevelRow(id: meal.recipe.map(recipeID) ?? "meal", title: name,
                                  value: HouseTime.clock(meal.start), sub: recipe.map(sub) ?? "",
                                  isPrivate: recipe?.item.isPrivate ?? false))
+        } else {
+            rows += eatFirst.ideaRows
         }
         if let kept = Leftovers.rows(store: model.store, now: now)
-            .first(where: { $0.state == .today || $0.state == .overdue })
+            .first(where: { $0.state == .today })
         {
             let shown = ObjectPrivacy.isPrivateWord(kept.what, in: model.store) ? RecipeStock.privateItem : kept.what
             rows.append(LevelRow(id: "leftover:\(kept.id.uuidString)", title: shown, value: "side",
@@ -250,7 +246,7 @@ extension GalleyPages {
     }
 
     @MainActor
-    private static func pantry(model: AppModel) -> Door {
+    private static func pantry(model: AppModel, eatFirst: GalleyEatFirst) -> Door {
         let board = PantryBoard(store: model.store, classes: model.classes) { GroceriesCopy.name($0) }
         var total = 0
         var lowNames: [String] = []
@@ -272,11 +268,16 @@ extension GalleyPages {
             return LevelRow(id: "place:\(place.id.uuidString)", title: place.name, value: "\(entries.count)",
                             sub: capitalized(sub), state: low.isEmpty ? .none : .late)
         }
+        // His last place waits one row back rather than dropping off the end of the page.
+        let checked = rows + [eatFirst.checkRow].compactMap(\.self)
         var line = total == 1 ? "1 thing" : "\(total) things"
-        if !lowNames.isEmpty {
+        if let first = eatFirst.pantryLine(line) {
+            // What is low is on the rows below; what goes first is nowhere else on this page.
+            line = first
+        } else if !lowNames.isEmpty {
             line += ", \(joined(lowNames)) low"
         }
-        return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : rows)
+        return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : checked)
     }
 
     private static func recipesDoor(_ recipes: [Recipe]) -> Door {
@@ -292,7 +293,7 @@ extension GalleyPages {
     }
 
     @MainActor
-    private static func groceries(model: AppModel) -> Door {
+    private static func groceries(model: AppModel, eatFirst: GalleyEatFirst) -> Door {
         let groceries = Groceries(store: model.store, classes: model.classes)
         let rows: [LevelRow] = groceries.aisles().flatMap(\.items).map { item in
             let name = GroceriesCopy.name(item)
@@ -307,13 +308,16 @@ extension GalleyPages {
                             value: quantity.value, unit: quantity.unit,
                             sub: isPrivate || wanted.isEmpty ? "" : "For \(joined(wanted))", isPrivate: isPrivate)
         }
-        return Door(line: rows.isEmpty ? "Nothing to get" : "\(rows.count) to get on the way", rows: rows)
+        return Door(line: eatFirst.groceriesLine(toGet: rows.count), rows: rows + eatFirst.usualRows)
     }
 
     @MainActor
     private static func items(model: AppModel, book: RecipeBook, front: KitchenFront,
-                              recipes: [Recipe]) -> [String: Item]
+                              recipes: [Recipe], now: Date) -> [String: Item]
     {
+        let slot = DinnerPlan.slot(now: now, tonightTaken: front.tonight != nil,
+                                   tomorrowTaken: front.week.dropFirst().first?.meal != nil)
+        let planned = Set(front.week.compactMap { $0.meal?.recipe })
         var items: [String: Item] = [:]
         for recipe in recipes where !recipe.item.isPrivate {
             guard let object = model.store.object(id: recipe.item.id) else { continue }
@@ -336,6 +340,7 @@ extension GalleyPages {
                 recipe: recipe.item.id, title: recipe.name, line: capitalized(line.joined(separator: ", ")),
                 facts: facts, steps: book.steps(of: object).map(\.text),
                 start: recipe.item.minutes.map { "start the \($0) min" } ?? "start it",
+                plan: planned.contains(recipe.item.id) ? nil : slot,
                 swap: other.map { Swap(recipe: $0.item.id, name: $0.name.lowercased()) }
             )
         }

@@ -169,24 +169,33 @@ struct WeatherTests {
         let now = Date(timeIntervalSince1970: 1_792_000_000)
         _ = try await source.forecast(latitude: 37.7749, longitude: -122.4194, now: now)
         let urls = counter.all
-        #expect(urls.count == 2)
+        #expect(urls.count == 4)
         for url in urls {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            if url.host == "api.weather.gov" {
+                #expect(
+                    items == [URLQueryItem(name: "point", value: "37.8,-122.4")],
+                    "the rounded point and nothing else"
+                )
+                continue
+            }
             #expect(items.first { $0.name == "latitude" }?.value == "37.8")
             #expect(items.first { $0.name == "longitude" }?.value == "-122.4")
-            #expect(url.scheme == "https" && (url.host?.hasSuffix("open-meteo.com") == true))
+            #expect(url.scheme == "https" && (["api.open-meteo.com", "air-quality-api.open-meteo.com",
+                                               "previous-runs-api.open-meteo.com", "api.weather.gov"]
+                    .contains(url.host ?? "")))
             #expect(!url.absoluteString.lowercased().contains("key") && !url.absoluteString.contains("37.7749"))
         }
         // Inside 30 minutes, nearby: no new request. Past it, or elsewhere: a new one.
         _ = try await source.forecast(latitude: 37.78, longitude: -122.42, now: now.addingTimeInterval(1700))
-        #expect(counter.all.count == 2)
-        _ = try await source.forecast(latitude: 37.78, longitude: -122.42, now: now.addingTimeInterval(1801))
         #expect(counter.all.count == 4)
+        _ = try await source.forecast(latitude: 37.78, longitude: -122.42, now: now.addingTimeInterval(1801))
+        #expect(counter.all.count == 8)
         _ = try await source.forecast(latitude: 40.0, longitude: -74.0, now: now.addingTimeInterval(1802))
-        #expect(counter.all.count == 6)
+        #expect(counter.all.count == 12)
         source.forget()
         _ = try await source.forecast(latitude: 40.0, longitude: -74.0, now: now.addingTimeInterval(1803))
-        #expect(counter.all.count == 8)
+        #expect(counter.all.count == 16)
     }
 
     @Test func aBrokenResponseThrowsAndAnAirFailureJustLeavesAirOut() async throws {
@@ -217,11 +226,16 @@ struct WeatherTests {
 
     @Test func noClaudeSenderOrToolReadsTheForecast() throws {
         // Every source file outside Weather/ (Core builds the fragments Claude is sent), not only the Claude senders.
+        // The Lookout's room facts are the one way through (his Oct 27 rule: nothing but the key is kept from Claude);
+        // they hold no coordinates or place, and strict keeps them on the phone (RoomFactsTests).
+        let allowed: Set = ["RoomFacts.swift", "RoomFacts+Rooms.swift", "TessRun.swift"]
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources")
         let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }
-            .filter { $0.pathExtension == "swift" && !$0.path.contains("/TesseraCore/Weather/") } ?? []
+            .filter { $0.pathExtension == "swift" && !$0.path.contains("/TesseraCore/Weather/")
+                && !allowed.contains($0.lastPathComponent)
+            } ?? []
         #expect(files.count > 100)
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
@@ -249,6 +263,6 @@ struct WeatherTests {
         async let first = source.forecast(latitude: 37.7, longitude: -122.4, now: now)
         async let second = source.forecast(latitude: 37.7, longitude: -122.4, now: now)
         _ = try await (first, second)
-        #expect(counter.all.count == 2)
+        #expect(counter.all.count == 4)
     }
 }

@@ -2,11 +2,21 @@ import SwiftUI
 import TesseraCore
 import TesseraTess
 
+/// Where the question stands, and whether that is over the action word.
+struct HeardPlace: Equatable {
+    var frame: CGRect?
+    var isLifted: Bool
+}
+
 /// "80 for 8?" beside Tess, when "848" was heard in a workout. Nothing is saved until he taps the set (or says yes),
-/// so each one is a large word for a tired hand.
+/// so each one is a large word for a tired hand. "No" stands after them, lighter and just as easy to hit.
 struct HeardSetWords: View {
     let ask: TessHeardSetAsk
     let answer: (TessHeardSetAsk.Option) -> Void
+    let decline: () -> Void
+
+    /// The word that saves nothing, here and among her replies on Home.
+    static let noWord = "No"
 
     /// Each word's touch area: as tall as a one-line Undo beside her may be, so nothing rises over y 780.
     static let touch = CGSize(width: 64, height: 52)
@@ -65,6 +75,14 @@ struct HeardSetWords: View {
                     }
                 }
             }
+            Button(action: decline) {
+                quiet(Self.noWord)
+                    .frame(minWidth: Self.touch.width, minHeight: Self.touch.height)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.valueWash)
+            .accessibilityHint("Saves nothing")
+            .accessibilityIdentifier("heardSet.no")
         }
     }
 
@@ -88,6 +106,14 @@ struct HeardSetWords: View {
         line.range(of: " for ")?.lowerBound ?? line.endIndex
     }
 
+    /// How far over the foot of her touch box (`foot`) the question stands: at the largest text sizes, where it can't
+    /// fit beside the action word, it goes over it, like an Undo that can't, and the word stays and works. Its sides
+    /// don't move with it, so the answer holds once it has moved.
+    static func lift(_ frame: CGRect?, verb: CGRect?, foot: CGFloat, isLargest: Bool) -> CGFloat? {
+        guard isLargest, let frame, let verb, foot > 0, frame.minX < verb.maxX + FootWordsSpot.clear else { return nil }
+        return max(0, foot - verb.minY + FootWordsSpot.clear / 2)
+    }
+
     /// A short question stands beside the room's action word, which stays and works; a longer one moves it aside.
     static func movesActionWord(_ frame: CGRect, verb: CGRect?) -> Bool {
         guard frame.height <= FootWordsSpot.ceiling else { return true }
@@ -96,17 +122,20 @@ struct HeardSetWords: View {
 }
 
 #if DEBUG
-    /// `-talkWalk heardset|heardsettap|homeheardset`: what the microphone made of "eighty for eight", said for him in a
+    /// `-talkWalk heardset|heardsettap|heardsetno|homeheardset`: what the microphone made of "eighty for eight", said
+    /// for him in a
     /// demo workout, since a film can't speak.
     ///
     /// - heardset: in the Deck's bar; the question waits for a tap
     /// - heardsettap: the same, and the set is tapped after 4 s
+    /// - heardsetno: the same, and "No" is tapped after 4 s
     /// - homeheardset: in Tess's layer on Home; the set is one of the replies under her line
     @MainActor @Observable
     final class HeardSetWalk {
         static let shared = HeardSetWalk()
         var says: String?
         var taps = 0
+        var declines = 0
 
         /// A bench workout is under way, 80 kg for 8 so far, with its own screen put away.
         static func lift(_ model: AppModel) {
@@ -124,9 +153,13 @@ struct HeardSetWords: View {
         func play(_ scene: String, stage: BridgeStage) async {
             guard !scene.hasPrefix("home") else { return stage.tessHeard("848") }
             says = "848"
-            guard scene == "heardsettap" else { return }
+            guard scene != "heardset" else { return }
             try? await Task.sleep(for: .seconds(4))
-            taps += 1
+            if scene == "heardsetno" {
+                declines += 1
+            } else {
+                taps += 1
+            }
         }
     }
 #endif

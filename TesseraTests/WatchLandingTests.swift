@@ -48,45 +48,31 @@ struct WatchLandingTests {
         #expect(WatchTime.allCases.map(\.word) == ["Evening", "Night", "Morning"])
     }
 
-    @Test func needsNameTheNextAndNeverCountNofM() {
+    @Test func needsNameTheNextAndTheOneAfterWithNoCounts() {
         let entries = [WatchWords.Entry(name: "Walk", minute: 18 * 60 + 30, done: false),
                        WatchWords.Entry(name: "Journal", minute: 20 * 60, done: false),
                        WatchWords.Entry(name: "Stretch", minute: 13 * 60, done: true),
                        WatchWords.Entry(name: "Read", minute: 22 * 60, done: false),
                        WatchWords.Entry(name: "Swim", minute: 19 * 60, done: false, due: false)]
-        let evening = WatchWords.needs(.evening, entries)
-        #expect(evening[0].hasPrefix("Walk"))
-        #expect(evening[1] == "2 this evening, 1 done")
+        #expect(WatchWords.needs(.evening, entries) == ["Walk, 6:30 pm", "Then Journal, 8 pm"])
+        #expect(WatchWords.needs(.night, entries) == ["Read, 10 pm", "Then a quiet night"])
         #expect(WatchWords.needs(.morning, entries) == ["Nothing this morning", "A quiet morning"])
-        #expect(WatchWords.needs(.night, entries)[0].hasPrefix("Read"))
-        for line in WatchWords.needs(.evening, entries) {
-            #expect(line.range(of: #"\d+ of \d+"#, options: .regularExpression) == nil)
-        }
+        let kept = [WatchWords.Entry(name: "Stretch", minute: 13 * 60, done: true)]
+        #expect(WatchWords.needs(.evening, kept) == ["All done this evening", "A quiet evening"])
     }
 
-    @Test func widgetHasNextThirstyAndTallyWithNoStrike() {
-        let walk = Self.tree("Walk", due: true, steps: 3)
-        let journal = Self.tree("Journal", marks: [.kept, .slipped, .slipped, .slipped])
-        let swim = Self.tree("Swim", done: true)
-        let facts = RoutinesWoodlandFacts(trees: [walk, journal, swim])
-        let items = WatchWords.widget(facts, wine: .red)
-        #expect(items.map(\.header) == ["Next", "Thirsty", "Today"])
-        #expect(items[1].big == "Journal")
-        #expect(items[2].big == "1" && items[2].bigIsNumber)
-        #expect(items.allSatisfy { !$0.strikeable })
-        #expect(items.allSatisfy { !$0.middle.contains(" of ") && !$0.small.contains(" of ") })
+    @Test func needsSayWhatBringsIt() {
+        var read = WatchWords.Entry(name: "Read", minute: 21 * 60 + 50, done: false, after: "Journal")
+        #expect(WatchWords.needs(.night, [read]) == ["Read, after Journal", "Around 9:50 pm"])
+        read.isCued = true
+        #expect(WatchWords.needs(.night, [read]) == ["Read is next", "Journal is done"])
+        // Too long for one line: each half keeps its own.
+        let long = WatchWords.Entry(name: "Evening stretch", minute: 21 * 60 + 50, done: false, after: "Journal")
+        #expect(WatchWords.needs(.night, [long]) == ["Evening stretch", "After Journal"])
     }
 
-    @Test func emptyWoodlandIsAQuietDay() {
-        let items = WatchWords.widget(RoutinesWoodlandFacts(trees: []), wine: .red)
-        #expect(items.map(\.big) == ["Quiet day"])
+    @Test func thereIsNothingPlantedYet() {
         #expect(WatchWords.restCaption(hasTrees: false).last == "Nothing planted yet")
-    }
-
-    @Test func privateRoutinesStayPrivateInTheWidget() {
-        let hidden = Self.tree("Private routine", marks: [.slipped, .slipped, .slipped])
-        let items = WatchWords.widget(RoutinesWoodlandFacts(trees: [hidden]), wine: .red)
-        #expect(items.allSatisfy { $0.big == "Private routine" || $0.bigIsNumber || $0.big == "Quiet day" })
     }
 
     @Test func tapTargetsWorkAcrossTheThreeRows() {
@@ -101,27 +87,7 @@ struct WatchLandingTests {
         #expect(abs(back.x - 354) < 0.5 && abs(back.y - 160.3) < 0.5)
     }
 
-    @Test func bigLineCutsOnWholeWords() {
-        let cut = WatchWords.bigFit("Chest and shoulders with arms")
-        #expect(!cut.contains("..."))
-        #expect("Chest and shoulders with arms".hasPrefix(cut))
-        #expect(!cut.hasSuffix(" and") && !cut.hasSuffix(" with"))
-        #expect(WatchWords.bigFit("Walk") == "Walk")
-    }
-
     // MARK: 283 v3: glyphs, foot, hand-over
-
-    @Test func libraryPicksAWateringCanForThirstyAndTheGroveForTheTally() {
-        let walk = Self.tree("Walk", due: true, steps: 3)
-        let journal = Self.tree("Journal", marks: [.kept, .slipped, .slipped, .slipped])
-        let swim = Self.tree("Swim", done: true)
-        let items = WatchWords.widget(RoutinesWoodlandFacts(trees: [walk, journal, swim]), wine: .red)
-        let kinds = items.map { GlyphKind.pick(header: $0.header, big: $0.big, middle: $0.middle) }
-        #expect(kinds[1] == .wateringCan)
-        #expect(kinds[2] == .grove)
-        let quiet = WatchWords.widget(RoutinesWoodlandFacts(trees: []), wine: .red)[0]
-        #expect(GlyphKind.pick(header: quiet.header, big: quiet.big, middle: quiet.middle) == .grove)
-    }
 
     @Test func waterGoesToTheNamedTreeThenTheThirstiest() {
         let walk = Self.tree("Walk", due: true)

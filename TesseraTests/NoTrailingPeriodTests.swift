@@ -15,6 +15,7 @@ enum ShownLines {
         case let .title(text, _): [text]
         case let .navWord(word): [word]
         case let .lines(lines): lines
+        case let .hint(hint): [hint.text, hint.fact].compactMap(\.self)
         case let .switcher(across, vertical): across + vertical
         case let .wall(words, label): words.map(\.text) + [label]
         case let .widget(items): items.flatMap(item)
@@ -42,6 +43,7 @@ enum ShownLines {
         case let .ledger(ledger): ledger.rows.flatMap { [$0.what, $0.amount] } + [ledger.line]
         case let .week(week): week.days.map(\.word) + week.facts.map(\.words) + [week.line]
         case let .checks(checks): checks.lines.map(\.text)
+        case let .grown(grown): grown.blades.map(\.words) + grown.facts.flatMap { [$0.label, $0.words] } + [GrownBody.hint]
         }
     }
 

@@ -8,7 +8,7 @@ public struct OpZones {
     let zones: [UUID: TimeZone]
 
     /// Actions whose zone is the moment that files the object under a day.
-    static let starts: Set<String> = ["startWorkout", "startRoutine", "logExercise"]
+    static let starts: Set<String> = ["startWorkout", "startRoutine", "startShortWorkout", "logExercise"]
     static let finishes: Set<String> = ["setTaskDone", "finishCooking", "finishWorkout", "finishWorkoutEarly"]
 
     public init(store: ObjectStore) {

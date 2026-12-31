@@ -81,6 +81,8 @@ private struct WorkoutContent: View {
     /// A glint sweeps the numeral once when rest ends on its own.
     @State private var restEndedGlint = false
     @State private var summaryLine: String?
+    /// His words from the last ask, when nobody could answer it.
+    @State private var keptWords = ""
     /// Typing to Tess (LiveAskField) and her reply, shown in the bar for a few seconds.
     @State private var isAsking = false
     @State private var isSimilarOpen = false
@@ -163,7 +165,7 @@ private struct WorkoutContent: View {
             SimilarSheet(session: session, onReceipt: showReceipt)
         }
         .sheet(isPresented: $isAsking) {
-            LiveAskField(isShown: $isAsking, onAsk: { phrase in ask(phrase) }, onRefuse: {
+            LiveAskField(isShown: $isAsking, kept: keptWords, onAsk: { phrase in ask(phrase) }, onRefuse: {
                 askReply = claudeKeyLine
             })
             .presentationDetents([.height(84)])
@@ -324,7 +326,10 @@ private struct WorkoutContent: View {
         guard !LiveAskField.refuses(phrase) else { return }
         soul.handle(.liveAsk)
         Task { @MainActor in
+            keptWords = ""
             let reply = await model.ask(phrase)
+            // Tess couldn't be reached: his words are in the field again when he opens it.
+            keptWords = model.lastKeepsWords ? phrase : ""
             askReply = reply
             soul.handle(.liveAnswered)
             try? await Task.sleep(for: .seconds(4))

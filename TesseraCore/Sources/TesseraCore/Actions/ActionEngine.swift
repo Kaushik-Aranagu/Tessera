@@ -161,13 +161,33 @@ public final class ActionEngine {
 
     // MARK: Undo & redo
 
-    /// Reverts an action. Works on any committed or pending record, not only the latest.
+    /// Reverts an action. Works on any committed or pending record, not only the latest. What was logged since inside
+    /// something it made stays (`stepsBack`); a workout's start with sets in it is refused, and its state is as it was.
     @discardableResult
     public func undo(_ record: OpRecord) -> ReplayOutcome {
         guard record.state != .undone else { return .nothingToDo }
         guard record.isReadable else { return .unreadable }
-        let outcome = replay(record.ops.reversed().map(\.inverse), guarded: true)
+        guard let steps = stepsBack(of: record) else {
+            return .partial(skipped: record.ops.reversed().map(\.inverse))
+        }
+        let places = workoutProcesses(in: record)
+        // Places to write again: where the workout stays without this, or its place has been written since.
+        var moved = steps.count < record.ops.count ? workoutsKept(from: record) : []
+        var outcome = replay(steps, guarded: true)
         record.state = .undone
+        if case let .partial(skipped) = outcome {
+            let passed = skipped.filter { isPlace($0, in: places) }
+            moved.formUnion(passed.map(\.objectID))
+            let left = skipped.filter { !passed.contains($0) }
+            outcome = left.isEmpty ? .applied : .partial(skipped: left)
+        }
+        if outcome == .applied {
+            // The last of what a lift or a workout held is gone, and so is the set that made it.
+            for (holder, steps) in outlived(by: record) where isEmpty(holder) {
+                _ = replay(steps.reversed().map(\.inverse), guarded: true)
+            }
+        }
+        moved.forEach(keepPlace)
         return outcome
     }
 
@@ -175,6 +195,9 @@ public final class ActionEngine {
     public func redo(_ record: OpRecord) -> ReplayOutcome {
         guard record.state == .undone else { return .nothingToDo }
         guard record.isReadable else { return .unreadable }
+        for (holder, steps) in outlived(by: record).reversed() where holder.isDeleted {
+            _ = replay(steps, guarded: true)
+        }
         let outcome = replay(record.ops, guarded: true)
         record.state = .committed
         return outcome
@@ -194,7 +217,7 @@ public final class ActionEngine {
         }
         guard let record = history(limit: 200).first(where: match) else { return nil }
         // Nothing older goes in its place: that would take back something he didn't mean.
-        return undo(record) == .unreadable ? nil : record
+        return undo(record) == .unreadable || record.state != .undone ? nil : record
     }
 
     /// A set taken back by `takeBackLatestSet()`: the record that undid it and its number in its exercise.

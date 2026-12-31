@@ -353,6 +353,7 @@ struct ChartRoomTests {
         }
         #expect(items.map(\.big) == ["Orchid", "Monstera", "Basil"])
         #expect(items.first?.bigColor != nil && items.first?.middle == "Last watered Wednesday")
+        #expect(items.first?.small == "Ice cubes, not a pour", "and a smaller line under that")
         #expect(screen[.glyph]?.kind == .glyph)
         guard case let .dial(doors)? = screen[.dial]?.payload else {
             Issue.record("no doors")
@@ -450,12 +451,12 @@ struct ChartRoomTests {
         #expect(stored.reach == ["write Plant.lastWatered"])
     }
 
-    @Test func allTwelveSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
+    @Test func allTheSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let room = model()
         room.attach(app.engine, seedsPlants: true)
-        for index in 0 ..< 12 {
+        for index in ChartRoomModel.canned.indices {
             room.saySomething()
             #expect(room.pending != nil, "sentence \(index + 1) refused: \(room.note?.line ?? "nothing")")
             if room.pending?.needsAllow == true {
@@ -964,6 +965,19 @@ struct ChartRoomTests {
         #expect(room.document == before, "picking writes nothing")
         try await Task.sleep(for: .milliseconds(200))
         #expect(room.picked == nil && room.sayObject == "what to build")
+    }
+
+    @Test func placesThatTurnKeepTheirTouchesAndATapOnACardPicksTheWidget() {
+        let room = model()
+        room.setSentences(2)
+        #expect(!DocumentRoom.turns(.switcher, in: room.nodes) && !DocumentRoom.turns(.widget, in: room.nodes))
+        #expect(room.touched(item: "next.0") == nil && room.picked == nil, "no card to touch yet")
+        room.setSentences(ChartRoomModel.canned.count)
+        #expect(DocumentRoom.turns(.switcher, in: room.nodes) && DocumentRoom.turns(.widget, in: room.nodes))
+        #expect(!DocumentRoom.turns(.keystone, in: room.nodes))
+        #expect(room.touched(item: "next.1") == nil && room.picked == .widget)
+        let object = UUID()
+        #expect(room.touched(item: object.uuidString)?.id == object && room.picked == .widget, "his things still open")
     }
 
     @Test func aRefusalOffersAChangeThatPlaysAsAnOrdinaryGhost() {

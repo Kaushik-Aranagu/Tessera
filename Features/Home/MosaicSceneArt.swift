@@ -56,6 +56,18 @@ enum MosaicSceneArt {
         return (lab.lightness, lab.greenRed, lab.blueYellow)
     }
 
+    /// How far a colour is from the nearest reserved one, in delta E.
+    static func nearEmber(_ colour: MosaicTriple) -> Double {
+        func byte(_ value: Double) -> UInt32 {
+            UInt32((min(max(value, 0), 1) * 255).rounded())
+        }
+        let lab = SoulCloud.oklab(byte(colour.red) << 16 | byte(colour.green) << 8 | byte(colour.blue))
+        return reservedLab.map { reserved in
+            let dl = lab.lightness - reserved.l, da = lab.greenRed - reserved.a, db = lab.blueYellow - reserved.b
+            return 100 * (dl * dl + da * da + db * db).squareRoot()
+        }.min() ?? 100
+    }
+
     /// A colour pulled toward grey, at its own lightness, until it is clear of the reserved colours: a scene stays
     /// itself
     /// but never wears Tess's paint.

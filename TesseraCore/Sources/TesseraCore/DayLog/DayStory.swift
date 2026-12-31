@@ -101,8 +101,9 @@ public enum DayStory {
     }
 
     /// Workout actions that fold into the workout's one line.
-    static let workoutActions: Set = ["startWorkout", "startRoutine", "logSet", "logNextSet", "logExercise",
-                                      "addExercise", "swapExercise", "finishWorkout", "finishWorkoutEarly"]
+    static let workoutActions: Set = ["startWorkout", "startRoutine", "startShortWorkout", "logSet", "logNextSet",
+                                      "logExercise", "addExercise", "swapExercise", "finishWorkout",
+                                      "finishWorkoutEarly"]
     static let ownLines: [String: String] = [
         "createRecipe": "Saved",
         "createList": "New list:",
@@ -120,7 +121,7 @@ public enum DayStory {
         "goToCookStep",
         "startKitchenTimer", "stopKitchenTimer", "startProcess", "saveContext", "suspendProcess", "resumeProcess",
         "endProcess", "writeSettings", "createClass", "setRoutineKind", "addRoutineStep", "editRoutineStep",
-        "setWarmUp",
+        "setWarmUp", "pickTonightWeight", "sayHowSetFelt",
         "applyDayName", "syncCalendar", "syncHealth",
         "closeDay", "createPlace", "renamePlace", "setPlaceSections", "movePlace", "removePlace", "setItemPlace",
         "setMeProfile",
@@ -132,7 +133,7 @@ public enum DayStory {
         "finishCookSession",
         // Money pools: amounts and pool names never reach the Day log.
         "createPool", "logInflow", "reassignSpend", "logMove", "recordRate", "archivePool",
-        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "addDebt",
+        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "startSaving", "addDebt",
         "editDebt", "payDebt", "makeIndex", "editIndex",
         "makeKind", "keepNoteAsObject", "keepAllNotes",
         // Occasions: links and dates only; the page reads them, the Day log does not.
@@ -150,7 +151,8 @@ public enum DayStory {
 
     /// Actions with their own fold rule (the rest are workout, own-line or dropped).
     static let folded: Set = ["startCooking", "finishCooking", "startShop", "finishShop", "createTask", "addGroceries",
-                              "addRecipeToGroceries", "addListItem", "setTaskDone", "checkListItem", "createNote",
+                              "addRecipeToGroceries", "addListItem", "setTaskDone", "checkListItem",
+                              "checkListItems", "createNote",
                               "logSpend",
                               "setBookPage", "finishBook"]
 
@@ -344,7 +346,7 @@ public enum DayStory {
                     doneToday[$0] == true && !counted.contains($0) && lookup.kind(of: $0) == "task"
                 }
                 add(&dones, at: record.createdAt, objects: done, titles: done.compactMap(lookup.title))
-            case "checkListItem":
+            case "checkListItem", "checkListItems":
                 guard onDay(record.createdAt, zone: zone(of: record)), valueSet(record, "isDone") == .bool(true)
                 else { continue }
                 for item in record.objectIDs where lookup.kind(of: item) == "listItem" {
@@ -574,7 +576,7 @@ public struct StoreDayLookup: DayLookup {
         var started: [UUID: TimeZone?] = [:], made: [UUID: TimeZone?] = [:]
         for record in records {
             let zone = record.zone.flatMap(TimeZone.init(identifier:))
-            if ["startWorkout", "startRoutine", "logExercise"].contains(record.action) {
+            if OpZones.starts.contains(record.action) {
                 for id in record.objectIDs where started[id] == nil {
                     started[id] = .some(zone)
                 }

@@ -57,6 +57,43 @@ struct ElementsTests {
         #expect(bound.place == .widget && pick.tools == ["completeTask"])
     }
 
+    /// A question with a command's word in it changes nothing by itself.
+    @Test(arguments: ["am I done", "is that done", "what is done", "why did you move it", "when is it done",
+                      "so am I done", "and is that done", "ok so was that done", "has this been done",
+                      "were they done", "Okay Tess, am I done"])
+    func aQuestionNeverRunsACommand(ask: String) {
+        let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
+        #expect(ToolPicker.pick(ask, frame: frame("bridge", items: [task])).bound == nil)
+    }
+
+    /// Asking whether he may rest doesn't make today a rest day; saying so does.
+    @Test @MainActor func askingToRestIsNotRestingYet() {
+        let deck = ElementLooksTests().deckFrame()
+        for ask in ["can I rest today", "can I skip today", "could I skip today", "so can we rest today"] {
+            #expect(ToolPicker.pick(ask, frame: deck).bound == nil, "\(ask)")
+        }
+        for said in ["skip today", "rest", "can you skip today"] {
+            #expect(ToolPicker.pick(said, frame: deck).bound?.call == "restDay", "\(said)")
+        }
+    }
+
+    /// How he is runs nothing either, wherever he says it.
+    @Test(arguments: ["I'm tired today", "I'm away until Sunday"])
+    func howHeIsRunsNoCommand(said: String) {
+        for room in ["bridge", "deck", "galley", "watch", "log"] {
+            let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
+            let pick = ToolPicker.pick(said, frame: frame(room, items: [task]))
+            #expect(pick.bound == nil && pick.matched.isEmpty, "\(room): \(pick.matched)")
+        }
+    }
+
+    @Test(arguments: ["did it", "this is done", "okay that's done", "can you tick it", "open this",
+                      "ok did it", "and open this", "so could you tick it", "can I open this", "could we open this"])
+    func aCommandStillRunsAtOnce(said: String) {
+        let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
+        #expect(ToolPicker.pick(said, frame: frame("bridge", items: [task])).bound != nil)
+    }
+
     @Test func doneOnAListItemChecksItInstead() throws {
         let item = ElementItem(id: UUID(), kind: "list item", name: "Passport")
         let bound = try #require(ToolPicker.pick("got it", frame: frame("log", items: [item])).bound)

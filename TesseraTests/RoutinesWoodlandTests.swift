@@ -180,6 +180,56 @@ struct RoutinesWoodlandTests {
         #expect(marks == [.slipped, .kept, .open])
     }
 
+    // MARK: Coming back
+
+    private static let calendar = Calendar(identifier: .gregorian)
+    private static let today = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_790_000_000))
+
+    private static func ago(_ days: Int) -> Date {
+        calendar.date(byAdding: .day, value: -days, to: today) ?? today
+    }
+
+    private static func health(_ done: [Int], back: Date?, on day: Date = today) -> WoodlandHealth {
+        let days = Set(done.map(ago))
+        return WoodlandHealth(marks: WoodlandLog.marks(
+            runDays: days, daily: true, weekdays: [], today: day,
+            since: WoodlandLog.since(runDays: days, back: back, today: day), calendar: calendar
+        ))
+    }
+
+    private static func back(_ done: [Int], hasDaily: Bool = true) -> Date? {
+        WoodlandLog.back(days: Set(done.map(ago)), hasDaily: hasDaily, today: today, calendar: calendar)
+    }
+
+    @Test func threeEmptyDaysAreTimeAway() {
+        #expect(Self.back([4]) == Self.today)
+        #expect(Self.back([3, 4]) == nil)
+        #expect(Self.back([]) == nil)
+        // Weekly plans have quiet days of their own.
+        #expect(Self.back([9], hasDaily: false) == nil)
+        // The day he came back, and it stays that day.
+        #expect(Self.back([0, 6]) == Self.today)
+        #expect(Self.back([0, 1, 2, 8]) == Self.ago(2))
+    }
+
+    @Test func nothingDroopsWhenHeComesBack() {
+        let away = Self.back([12, 13])
+        #expect(!Self.health([12, 13], back: away).isBare && !Self.health([12, 13], back: away).isWithering)
+        // He does another one first: this one still asks for nothing.
+        let returned = Self.back([0, 12, 13])
+        #expect(!Self.health([12, 13], back: returned).isWithering && !Self.health([12, 13], back: returned).isBare)
+        // It droops again only after its own gap, counted from the day he came back.
+        #expect(!Self.health([14], back: Self.ago(2)).isWithering)
+        #expect(Self.health([14], back: Self.ago(3)).isWithering)
+        // While he kept going, one left alone still droops.
+        #expect(Self.health([5], back: nil).isWithering)
+    }
+
+    @Test func aNewRoutineAsksForNothing() {
+        let health = Self.health([], back: nil)
+        #expect(!health.isBare && !health.isWithering)
+    }
+
     // MARK: Words and fit
 
     @Test func stateLineFormsAreLongestFirstWithNoCounters() {

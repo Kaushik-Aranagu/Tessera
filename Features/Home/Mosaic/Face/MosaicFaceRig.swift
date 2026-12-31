@@ -30,7 +30,9 @@ struct MosaicFaceRig {
         let palette = setup.palette
         let bake = setup.bake
         func makeArt(_ face: MosaicFace, columns: Int) -> MosaicFaceArt {
-            MosaicFaceArt(face: face, columns: columns, rows: MosaicFaceArt.rowsDefault, palette: palette, now: bake)
+            MosaicFaceArt(face: face, columns: columns, rows: MosaicFaceArt.rowsDefault, palette: palette, now: bake,
+                          evening: face.kind == .evening ? setup.model?.evening.art ?? face.evening.map(EveningArt.init)
+                              : nil)
         }
         let current = setup.face.map { makeArt($0, columns: setup.columns) }
         art = current
@@ -53,15 +55,44 @@ struct MosaicFaceRig {
 
     /// The baked colour of a window tile, nil with no face.
     func colour(column: Int, row: Int) -> MosaicTriple? {
-        art.map { art in
+        if let evening = art?.evening {
+            // The evening's colors are clear of Ember already, and it runs on past the window.
+            return look(evening.bake(column: column, row: row))
+        }
+        return art.map { art in
             tint(art.colour(column: min(column, art.columns - 1), row: min(row, art.rows - 1), animation: 0,
                             now: bake))
+        }
+    }
+
+    /// The evening is drawn in the board's own colors in every look (most of it is night already, and a tint dulls its
+    /// lights): untinted, with the light grade taken back out.
+    private func look(_ colour: MosaicTriple) -> MosaicTriple {
+        MosaicColour.lightUngrade(colour, ground: ground)
+    }
+
+    /// Whether the picture runs on past its window instead of being mirrored there.
+    var continues: Bool {
+        art?.evening != nil
+    }
+
+    /// The evening moves as a whole, so every tile is drawn live, but only once its changeover has reached it.
+    private func eveningLight(_ evening: EveningArt) -> MosaicMoodField.Overlay {
+        let calm = calm
+        return { column, row, time, colour in
+            let still = look(evening.bake(column: column, row: row))
+            guard abs(colour.red - still.red) + abs(colour.green - still.green) + abs(colour.blue - still.blue) < 0.006
+            else { return colour }
+            return look(evening.colour(column: column, row: row, time: calm ? 0 : time))
         }
     }
 
     /// The live light: a tile that differs from its bake is drawn as it is now.
     var light: MosaicMoodField.Overlay? {
         guard let art else { return nil }
+        if let evening = art.evening {
+            return eveningLight(evening)
+        }
         let frame = FaceFrame()
         let calm = calm, bake = bake
         return { column, row, time, colour in
@@ -98,9 +129,17 @@ struct MosaicFaceRig {
         guard shift != 0, let current = drag.arts.current else { return nil }
         let x = column - shift
         func colour(_ art: MosaicFaceArt, _ own: Int) -> MosaicTriple {
-            tint(art.colour(column: own, row: min(row, art.rows - 1), animation: calm ? 0 : time, now: now))
+            if let evening = art.evening {
+                return look(evening.colour(column: own, row: row, time: calm ? 0 : time))
+            }
+            let row = MosaicRim.mirror(row, count: art.rows)
+            return tint(art.colour(column: own, row: min(row, art.rows - 1), animation: calm ? 0 : time, now: now))
         }
         if (0 ..< current.columns).contains(x) {
+            return colour(current, x)
+        }
+        if shift < 0, x < 0, current.evening != nil {
+            // The evening leaves with the edge it runs on past.
             return colour(current, x)
         }
         if shift < 0, let next = drag.arts.next {
@@ -157,6 +196,21 @@ extension MosaicColour {
         return (grade(colour.red), grade(colour.green), grade(colour.blue))
     }
 
+    /// What to hand the grade so that it gives `colour`: for a picture made in its final colors already.
+    static func ungraded(_ colour: MosaicTriple) -> MosaicTriple {
+        func ease(_ value: Double) -> Double {
+            max((value - lightLift) / (1 - lightLift), 0) / lightBrightness
+        }
+        let eased = (red: ease(colour.red), green: ease(colour.green), blue: ease(colour.blue))
+        let mean = (eased.red + eased.green + eased.blue) / 3
+        return (mean + (eased.red - mean) / lightSaturation, mean + (eased.green - mean) / lightSaturation,
+                mean + (eased.blue - mean) / lightSaturation)
+    }
+
+    static func lightUngrade(_ colour: MosaicTriple, ground: MosaicTriple) -> MosaicTriple {
+        isLightPage(ground) ? ungraded(colour) : colour
+    }
+
     static func lightGrade(_ colour: MosaicTriple, ground: MosaicTriple) -> MosaicTriple {
         isLightPage(ground) ? graded(colour) : colour
     }
@@ -165,6 +219,7 @@ extension MosaicColour {
 extension MosaicScreenEngine {
     /// The tile's side: 3.6 pt of the 4 pt cell on a light page, 3.2 pt on a dark one.
     var tileSide: CGFloat {
-        dark ? MosaicScreenGrid.side : MosaicScreenGrid.lightSide
+        // The evening's sky needs the room on a dark page too.
+        dark && !continues ? MosaicScreenGrid.side : MosaicScreenGrid.lightSide
     }
 }

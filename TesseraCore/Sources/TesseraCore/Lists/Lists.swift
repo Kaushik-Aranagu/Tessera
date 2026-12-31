@@ -382,6 +382,79 @@ public struct CheckListItem: EngineAction {
     }
 }
 
+/// Checks several items (or unchecks them) in one go, with one Undo: a whole "To get" torn off the rail. One already
+/// that
+/// way, or gone, is skipped, so Undo leaves it as it is; with none left to change it throws and logs nothing.
+public struct CheckListItems: EngineAction {
+    public static let descriptor = ActionDescriptor(
+        name: "checkListItems",
+        summary: "Check or uncheck several list items",
+        parameters: [
+            .init("items", .json, "Item ids"),
+            .init("done", .boolean, "False to uncheck", required: false),
+            .init("time", .date, "Defaults to now", required: false),
+        ],
+        isOfferedToModel: false
+    )
+
+    public var items: [UUID]
+    public var done: Bool?
+    /// When they were checked; the app passes its clock.
+    public var time: Date?
+
+    public init(items: [UUID], done: Bool? = true, time: Date? = nil) {
+        self.items = items
+        self.done = done
+        self.time = time
+    }
+
+    /// The items it changed.
+    @discardableResult
+    public func apply(_ transaction: inout Transaction) throws -> [UUID] {
+        let isDone = done ?? true
+        let now = time ?? .now
+        var changed: [UUID] = []
+        var lists: [ObjectRecord] = []
+        for id in items {
+            guard let found = transaction.store.object(id: id), !found.isDeleted else { continue }
+            let item = try transaction.object(id, is: .listItem)
+            guard (transaction.store.value("isDone", of: item) == .bool(true)) != isDone else { continue }
+            try transaction.set("isDone", to: .bool(isDone), on: item)
+            try transaction.set("checkedAt", to: isDone ? .date(now) : nil, on: item)
+            changed.append(id)
+            if let list = item.parent, !lists.contains(where: { $0.id == list.id }) {
+                lists.append(list)
+            }
+        }
+        guard !changed.isEmpty else {
+            throw ActionError.invalidArguments(action: Self.descriptor.name,
+                                               reason: isDone ? "nothing left to check" : "nothing checked")
+        }
+        for list in lists {
+            try transaction.refreshRunLine(of: list, at: now)
+        }
+        return changed
+    }
+
+    /// Counts only: no item's name, so nothing private can show.
+    private func words(_ count: Int) -> String {
+        "\(count) \(count == 1 ? "item" : "items")"
+    }
+
+    public func summary(in _: ObjectStore) -> String {
+        done ?? true ? "Checked items off" : "Put items back on the list"
+    }
+
+    public func receipt(in store: ObjectStore) -> String? {
+        receipt(in: store, output: items)
+    }
+
+    /// From what it changed, not what it was given.
+    public func receipt(in _: ObjectStore, output: [UUID]) -> String? {
+        done ?? true ? "\(words(output.count)), got" : "\(words(output.count)), back on the list"
+    }
+}
+
 /// Moves an item to another section and/or position within its list (0 = first).
 public struct MoveListItem: EngineAction {
     public static let descriptor = ActionDescriptor(name: "moveListItem", summary: "Move a list item", parameters: [

@@ -72,9 +72,12 @@ enum DeckSets {
     }
 
     /// Warm-up and working sets: the sets logged today are done, the first one still to do is next. A working set
-    /// shows what last time did at that place (else the opening weight); `planned` working sets at most six.
-    static func lines(last: [Entry], today: [Entry], planned: Int) -> [SetLine] {
+    /// shows what last time did at that place (else the opening weight); `planned` working sets at most six. When
+    /// tonight opens at another weight than last time (`tonight`), every set still to do is at that weight, as the
+    /// workout itself does it, and set 1 has its reps.
+    static func lines(last: [Entry], today: [Entry], planned: Int, tonight: Entry? = nil) -> [SetLine] {
         let working = min(max(planned, today.count, 1), 6)
+        let last = opened(last, at: today.isEmpty ? tonight : nil)
         guard let open = last.first ?? today.first else { return [] }
         var out: [SetLine] = []
         if open.weight >= rampFrom {
@@ -96,6 +99,12 @@ enum DeckSets {
             out[next].state = .next
         }
         return out
+    }
+
+    /// Last time's sets as tonight does them.
+    private static func opened(_ last: [Entry], at tonight: Entry?) -> [Entry] {
+        guard let tonight, abs(tonight.weight - (last.first?.weight ?? -1)) > 0.01 else { return last }
+        return [tonight] + last.dropFirst().map { Entry(weight: tonight.weight, reps: $0.reps) }
     }
 
     /// "180 lb, 4 sets of 5": the last session. Reps that differ are listed: "180 lb, 5, 5, 5 and 4". Different
@@ -173,6 +182,8 @@ extension DeckPages {
         var rows: [LevelRow] = []
         var planned: [UUID: Int] = [:]
         var position: [UUID: String] = [:]
+        /// What each lift opens at tonight, where it has a weight.
+        var opens: [UUID: DeckSets.Entry] = [:]
     }
 
     /// The workout or routine the Today page is about.
@@ -191,7 +202,7 @@ extension DeckPages {
 
     /// Today's source (the workout running, tonight's, the routine, or the one finished today). A private workout is
     /// one row and nothing else.
-    private static func today(model: AppModel, now: Date, calendar: Calendar) -> TodayPage {
+    private static func today(model: AppModel, wall: TrainingWallFacts, now: Date, calendar: Calendar) -> TodayPage {
         let store = model.store
         let source = todaySource(model: model, now: now)
         var page = TodayPage()
@@ -206,9 +217,18 @@ extension DeckPages {
             let count = max(Int(store.number("targetSets", of: slot) ?? 3), 1)
             page.planned[exercise.id] = count
             page.position[exercise.id] = "\(name), \(DeckSets.ordinal(index))"
+            if let weight = wall.opening(exercise.id),
+               let lift = wall.tonight.first(where: { $0.exercise == exercise.id })
+            {
+                page.opens[exercise.id] = DeckSets.Entry(weight: weight, reps: Double(lift.reps))
+            }
             let sessions = model.ledger.sessions(of: exercise)
             let logged = sessions.first.flatMap { calendar.isDate($0.date, inSameDayAs: now) ? $0 : nil }
-            let open = sessions.first { !calendar.isDate($0.date, inSameDayAs: now) }?.sets.first ?? logged?.sets.first
+            let before = sessions.first { !calendar.isDate($0.date, inSameDayAs: now) }?.sets.first
+                ?? logged?.sets.first
+            // Tonight's own weight, with last time's reps where he has done it before.
+            let open = page.opens[exercise.id].map { DeckSets.Entry(weight: $0.weight, reps: before?.reps ?? $0.reps) }
+                ?? before.map { DeckSets.Entry(weight: $0.weight, reps: $0.reps) }
             let text = DeckSets.weightText(open?.weight ?? 0)
             let doneCount = logged?.sets.count ?? 0
             var sub = open.map { "\(count) sets of \(DeckSets.repsText($0.reps))" } ?? "\(count) sets"
@@ -302,6 +322,19 @@ extension DeckPages {
         return DeckDoorPage(line: "\(done) of \(done + planned) done", rows: rows)
     }
 
+    /// Muscles: this week's sets, the ones the week leaves short first, then the most worked. The value is what is
+    /// done; the line under it says what the plan still brings and when.
+    static func muscles(_ week: MuscleWeek, now: Date, calendar: Calendar) -> DeckDoorPage {
+        DeckDoorPage(
+            line: week.short.isEmpty ? "The week covers them all" : "Room for more this week",
+            rows: week.rows.map { row in
+                LevelRow(id: "muscle#\(row.id)", title: row.id.prefix(1).uppercased() + row.id.dropFirst(),
+                         value: TrainingSentences.sets(row.done), unit: row.done == 1 ? "set" : "sets",
+                         sub: TrainingSentences.ahead(row, now: now, calendar: calendar))
+            }
+        )
+    }
+
     /// Library: the workouts of every plan, their lifts as the sub and their usual minutes as the value; a private
     /// one is "Private workout". Nil when no routine exists (the caller keeps the lift list).
     private static func workouts(model: AppModel, wall _: TrainingWallFacts) -> DeckDoorPage? {
@@ -326,30 +359,43 @@ extension DeckPages {
         return DeckDoorPage(line: "\(rows.count) \(rows.count == 1 ? "workout" : "workouts")", rows: rows)
     }
 
+    /// How a lift is going or, when it is stuck, only the one thing to try: "Try 72.5 kg for 8, then build back".
+    static func going(_ progress: LiftProgress) -> String {
+        progress.idea.map { TrainingSentences.idea($0, unit: Format.unit) } ?? TrainingSentences.progress(progress)
+    }
+
     /// A lift's item page: facts and sets.
-    private static func item(_ lift: Lift, today: TodayPage, now: Date, calendar: Calendar) -> DeckItem {
+    private static func item(_ lift: Lift, today: TodayPage, progress: LiftProgress?, now: Date,
+                             calendar: Calendar) -> DeckItem
+    {
         let logged = lift.sessions.first.flatMap { calendar.isDate($0.date, inSameDayAs: now) ? $0 : nil }
         let before = lift.sessions.first { !calendar.isDate($0.date, inSameDayAs: now) }
         func sets(_ session: TrainingLedger.Session?) -> [DeckSets.Entry] {
             session?.sets.map { DeckSets.Entry(weight: $0.weight, reps: $0.reps) } ?? []
         }
         let count = today.planned[lift.exercise.id] ?? before?.sets.count ?? logged?.sets.count ?? 3
-        let lines = DeckSets.lines(last: sets(before), today: sets(logged), planned: count)
+        let tonight = logged == nil ? today.opens[lift.exercise.id] : nil
+        let lines = DeckSets.lines(last: sets(before), today: sets(logged), planned: count, tonight: tonight)
         func fact(_ kilograms: Double?, _ label: String) -> ItemFact {
             guard let kilograms else { return ItemFact(number: "\u{2014}", label: label) }
             let text = DeckSets.weightText(kilograms)
             return ItemFact(number: text.number, unit: text.unit, label: label)
         }
-        let open = (before ?? logged)?.sets.first?.weight
+        let open = tonight?.weight ?? (before ?? logged)?.sets.first?.weight
         var best = fact(lift.best?.weight, "Best")
         best.isBest = lift.best != nil
         let estimate = lift.best.flatMap { $0.e1RM > 0 ? $0.e1RM.rounded() : nil }
-        let day = lift.last.formatted(.dateTime.month(.abbreviated).day())
+        var third = fact(estimate, "Est. 1 rep")
+        // With no added weight the reps are the lift: its best is a number of reps and there is nothing to estimate.
+        if let progress, progress.measure == .reps {
+            best = ItemFact(number: DeckSets.repsText(progress.best.value), unit: "reps", label: "Best", isBest: true)
+            third = ItemFact(number: "\(progress.sessions)", label: progress.sessions == 1 ? "Workout" : "Workouts")
+        }
         return DeckItem(
             title: lift.exercise.name,
-            line: today.position[lift.exercise.id] ?? "Last \(day)",
+            line: progress.map(going) ?? today.position[lift.exercise.id] ?? "",
             facts: [fact(open, today.planned[lift.exercise.id] == nil ? "Last" : "Today"),
-                    best, fact(estimate, "Est. 1 rep")],
+                    best, third],
             sets: SetsBody(lines: lines, lastTime: DeckSets.lastTime(sets(before))),
             start: DeckSets.startObject(lines)
         )
@@ -371,7 +417,9 @@ extension DeckPages {
             return Lift(exercise: exercise, sessions: sessions, best: model.ledger.bestSet(of: exercise))
         }.sorted { $0.last > $1.last }
 
-        let today = today(model: model, now: now, calendar: calendar)
+        let today = today(model: model, wall: wall, now: now, calendar: calendar)
+
+        let progress = model.ledger.progress(of: lifts.map(\.exercise), now: now)
 
         // Bests: the newest bests first, every one in gold. A best from the last month says how long ago in words.
         let bests = lifts.compactMap { lift -> (Lift, TrainingLedger.LoggedSet, Date)? in
@@ -387,8 +435,19 @@ extension DeckPages {
             return LevelRow(id: "best:\(lift.exercise.id.uuidString)#b", title: lift.exercise.name, value: text.number,
                             unit: text.unit, sub: "\(reps) \(reps == 1 ? "rep" : "reps"), \(whenText)", state: .best)
         }
+        // A lift done without added weight has its best in reps, after the weights.
+        let repBests = lifts.compactMap { lift -> (row: LevelRow, date: Date)? in
+            guard let reading = progress[lift.exercise.id], reading.measure == .reps, reading.best.value > 0
+            else { return nil }
+            let when = DeckSets.ago(reading.best.date, now: now, calendar: calendar) ?? day(reading.best.date)
+            let row = LevelRow(id: "best:\(lift.exercise.id.uuidString)#b", title: lift.exercise.name,
+                               value: DeckSets.repsText(reading.best.value), unit: "reps", sub: "In one set, \(when)",
+                               state: .best)
+            return (row, reading.best.date)
+        }.sorted { $0.date > $1.date }
+        let allBests = bestRows + repBests.map(\.row)
         let monthStart = calendar.dateInterval(of: .month, for: now)?.start ?? now
-        let fresh = bests.filter { $0.2 >= monthStart }.count
+        let fresh = (bests.map(\.2) + repBests.map(\.date)).filter { $0 >= monthStart }.count
 
         // Library: the workouts; the lift list when no routine exists yet.
         let library = workouts(model: model, wall: wall) ?? DeckDoorPage(
@@ -425,15 +484,17 @@ extension DeckPages {
             rows: today.rows
         )
         pages.doors["week"] = week(model: model, now: now, calendar: calendar)
+        pages.doors["muscles"] = muscles(wall.muscles, now: now, calendar: calendar)
         pages.doors["library"] = library
         pages.doors["bests"] = DeckDoorPage(
-            line: bestRows.isEmpty ? "None yet" : (fresh == 0 ? "None new" : "\(fresh) new since \(day(monthStart))"),
-            rows: bestRows
+            line: allBests.isEmpty ? "None yet" : (fresh == 0 ? "None new" : "\(fresh) new since \(day(monthStart))"),
+            rows: allBests
         )
         pages.doors["plan"] = DeckDoorPage(line: line("plan", "No plan yet"), rows: planRows)
         for lift in lifts {
-            pages.items[TrainingWallTarget.exercise(lift.exercise.id).id] = item(lift, today: today, now: now,
-                                                                                 calendar: calendar)
+            pages.items[TrainingWallTarget.exercise(lift.exercise.id).id] = item(
+                lift, today: today, progress: progress[lift.exercise.id], now: now, calendar: calendar
+            )
         }
         return pages
     }

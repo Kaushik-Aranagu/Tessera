@@ -10,6 +10,28 @@ import TesseraCore
 // tiles collapse where they stand, edges inward, each shrinking to nothing with a 4 pt sink over 0.3 s, and 140 ms
 // later the mosaic feeds in the new sign. Reduce Motion: no flights, the sign is simply there.
 
+/// What Home asks the mosaic to build: the kind of sign, where its top-left tile sits on the screen grid, and its
+/// colours. Only the share and the kind are data; a sign never carries an amount or a name.
+struct MosaicSignRequest: Equatable {
+    var kind: ThingSignKind
+    var share: Double = 0.5
+    var column: Int
+    var row: Int
+    var accent: MosaicTriple
+    var alt: MosaicTriple?
+    /// Which thing this is: a new one collapses the old sign and lends again, even of the same kind.
+    var token = ""
+
+    /// The same sign: where it sits may move with the scroll without lending again.
+    func isSameSign(as other: Self) -> Bool {
+        kind == other.kind && share == other.share && token == other.token
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.isSameSign(as: rhs) && lhs.column == rhs.column && lhs.row == rhs.row
+    }
+}
+
 /// One tile of a sign on the screen grid, and the mosaic tile it was lent by.
 struct MosaicSignTile: Equatable {
     let cell: ThingSignCell
@@ -152,7 +174,7 @@ struct MosaicSignSpec: Equatable {
 }
 
 extension ThingSignKind {
-    /// The sign for a ranked thing: Core's seven kinds are the seven signs.
+    /// The sign for a ranked thing: each of Core's kinds has its own.
     init(_ kind: OneThing.Kind) {
         self = switch kind {
         case .training: .training
@@ -162,6 +184,8 @@ extension ThingSignKind {
         case .list: .list
         case .weather: .weather
         case .routine: .routine
+        case .meal: .meal
+        case .tomorrow: .night
         // No sign of its own yet.
         case .made: .task
         }

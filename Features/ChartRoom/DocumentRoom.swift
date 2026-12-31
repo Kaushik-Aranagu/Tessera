@@ -116,6 +116,18 @@ struct DocumentRoom: RoomContent {
         }
     }
 
+    /// Whether a place turns under his finger: the Switcher with its words, the widget with its cards. The shell draws
+    /// those and takes their touches, so nothing may lie over them.
+    static func turns(_ place: Place, in nodes: [Place: [PartNode]]) -> Bool {
+        (nodes[place] ?? []).contains { node in
+            switch (place, node) {
+            case let (.switcher, .line(_, text)): text.contains("|")
+            case let (.widget, .lines(_, texts)): texts.contains { $0.contains("|") }
+            default: false
+            }
+        }
+    }
+
     /// The Switcher's across words (a `line` part with `words`), pipe-joined in its node.
     private var switcherWords: [String] {
         (nodes[.switcher] ?? []).flatMap { node -> [String] in
@@ -132,17 +144,22 @@ struct DocumentRoom: RoomContent {
         }
     }
 
-    /// The widget's items (a `list` part with `cards`): header, big, middle, small and a colour role, pipe-joined.
+    /// The widget's items (a `list` part with `cards`), pipe-joined: why it is here, its name, a line about it, a
+    /// smaller line and a color role. A room made while the widget had one line has the role earlier.
     private var widgetCards: [WidgetItem] {
         (nodes[.widget] ?? []).flatMap { node -> [WidgetItem] in
             guard case let .lines(id, texts) = node, texts.contains(where: { $0.contains("|") }) else { return [] }
             return texts.enumerated().map { index, text in
-                let f = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+                var f = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+                let wine = f.last == "wine"
+                if wine {
+                    f.removeLast()
+                }
                 func at(_ i: Int) -> String {
                     f.indices.contains(i) ? f[i] : ""
                 }
                 return WidgetItem(id: "\(id).\(index)", header: at(0), big: at(1), middle: at(2), small: at(3),
-                                  bigColor: at(4) == "wine" ? Theme.Colors.Accent.wine : nil, strikeable: false)
+                                  bigColor: wine ? Theme.Colors.Accent.wine : nil, strikeable: false)
             }
         }
     }

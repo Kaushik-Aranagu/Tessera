@@ -352,6 +352,12 @@ public enum TessTools {
     static let countable: [SystemCatalog.Key] = [.workout, .exerciseEntry, .set, .routine, .exercise, .task, .note,
                                                  .list, .listItem, .recipe, .cook, .ingredient]
 
+    /// What `query` may look up: the countable classes, and his spending and his nights while Claude sees everything
+    /// (his Oct 27 call), as `zoom` already reads them. Never through a link from something else.
+    static var readable: [SystemCatalog.Key] {
+        ClaudeSees.everything ? countable + [.spend, .sleepNight] : countable
+    }
+
     /// Whether an object is private for what goes to Claude: the one title check for every countable class (a list,
     /// an item, an ingredient, a workout, a routine, a set), the cook rule for a cook, and the note, task, memory and
     /// recipe rules. An object inside a private one (a set of a private workout) is private with it. Nothing is,
@@ -380,15 +386,18 @@ public enum TessTools {
     }
 
     /// Read-only: the query AST (docs/research/questions-eval.md), answered from the store on the phone. Counts, bests,
-    /// averages and lists come from the data, never from a model's arithmetic. It sees only `countable` classes minus
-    /// anything private for Claude, exactly as `answerQuery` did.
+    /// averages and lists come from the data, never from a model's arithmetic. It sees only `readable` classes minus
+    /// anything private for Claude.
     static var query: Tool {
         Tool(name: "query", description: """
              Look things up in the log; read only. from: classes (workouts, sets, cooks, recipes, tasks, list items, notes, \
-             lists, routines, exercises). where: field op value (ops: = != < <= > >= ~ isa has none; a field may be a path \
+             lists, routines, exercises, spends, sleep nights). where: field op value (ops: = != < <= > >= ~ isa has none; a field may be a path \
              like exercise.pattern or workout.routine; value nil means empty). during: a range on a date field (default \
-             field per class). agg: list, count, sum, avg, min, max (a numeric field like weight, reps, e1rm, volume) or \
-             latest. group splits a count or sum by a field. Use this for every number: never work one out yourself.
+             field per class). agg: list, count, sum, avg, min, max (a numeric field like weight, reps, e1rm, volume; \
+             amount on spends, asleepMinutes on sleep nights), latest or earliest (the first time). group splits by a \
+             field, or by day, week or month; sort descending false puts the smallest first. A spend has a category, \
+             like groceries. A best is the max weight unless he says e1rm. \
+             Use this for every number: never work one out yourself.
              """,
              input: .object([
                  ("from", .array(.string("Class names, e.g. sets, workouts, tasks"))),
@@ -401,15 +410,19 @@ public enum TessTools {
                      (
                          "range",
                          .string(
-                             "today, tomorrow, thisWeek, lastWeek, thisMonth, lastMonth, thisYear, last7d, last30d, last90d, date:YYYY-MM-DD or month:YYYY-MM"
+                             "today, tomorrow, thisWeek, lastWeek, thisMonth, lastMonth, thisYear, last7d, last30d, last90d, "
+                                 + "date:YYYY-MM-DD, week:YYYY-MM-DD, month:YYYY-MM or days:YYYY-MM-DD..YYYY-MM-DD"
                          )
                      ),
                      ("field", .nullable(.string("Date field; null for the class's own"))),
                  ]))),
-                 ("group", .nullable(.string("Field to split by"))),
+                 ("group", .nullable(.string("Field to split by, or day, week, month"))),
                  ("agg", .object([
                      ("kind", .choice(Array(Query.aggs.sorted()), "What to work out")),
-                     ("field", .nullable(.string("Numeric field for sum, avg, min, max; date field for latest"))),
+                     (
+                         "field",
+                         .nullable(.string("Numeric field for sum, avg, min, max; date field for latest, earliest"))
+                     ),
                  ])),
                  ("sort", .nullable(.object([
                      ("field", .string("Field to sort by")),

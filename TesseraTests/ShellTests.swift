@@ -292,10 +292,10 @@ struct RootShellTests {
     @Test func bridgeHoldsItsPlacesAndKeepsTheRestEmpty() {
         let screen = BridgeRoomContent().screen(for: .landing("bridge"), state: RoomState())
         #expect(screen.layout == .bridge)
-        for place in [Place.title, .switcher, .keystone, .widget, .dial, .actionWord] {
+        for place in [Place.title, .switcher, .keystone, .caption, .widget, .dial, .actionWord] {
             #expect(screen[place]?.kind == .scene, "\(place)")
         }
-        for place in [Place.navWord, .caption, .glyph, .tess, .needs, .doorSummary] {
+        for place in [Place.navWord, .glyph, .tess, .needs, .doorSummary] {
             #expect(screen[place] == nil, "\(place) is kept empty on Bridge")
         }
     }

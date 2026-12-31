@@ -77,7 +77,7 @@ final class ShellUITests: SimulatorOnlyTestCase {
         let switcher = app.descendants(matching: .any)["shell.switcher"]
         XCTAssertTrue(switcher.waitForExistence(timeout: 5))
         switcher.tap()
-        XCTAssertTrue(switcher.label == "Due" || app.descendants(matching: .any)["Due"].waitForExistence(timeout: 3))
+        XCTAssertTrue(switcher.label == "To do" || app.descendants(matching: .any)["To do"].waitForExistence(timeout: 3))
         // The dial: tap the neighbour to turn to it.
         let neighbour = app.buttons
             .matching(NSPredicate(format: "label BEGINSWITH 'Pinned' OR label BEGINSWITH 'Private'"))
@@ -102,7 +102,7 @@ final class ShellUITests: SimulatorOnlyTestCase {
         back(app)
         let after = settledState(app)
         XCTAssertEqual(after, before, "Every place's state came back")
-        XCTAssertEqual(app.descendants(matching: .any)["shell.switcher"].label, "Due", "The switcher still reads Due")
+        XCTAssertEqual(app.descendants(matching: .any)["shell.switcher"].label, "To do", "The switcher still reads To do")
     }
 
     func testTheReduceMotionPathEntersAndComesBack() {

@@ -91,6 +91,7 @@ struct TessRoom: View {
                 close()
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Tess's room")
     }

@@ -7,7 +7,8 @@ import TesseraCore
 ///
 /// Walls, by construction:
 /// - A private object's path and text use its shown label ("Private note"), never its title.
-/// - A belief that stays on the phone is not in the index.
+/// - Under strict, a belief marked for this phone only is not in the index. Otherwise it is: only code sets that mark,
+///   and Claude sees everything (his Oct 27 call). Shared copies, logs and widgets still never carry it.
 /// - Untitled records (sets, entries) are left to the `query` tool, which counts them on the phone.
 @MainActor
 public struct MemoryIndex {
@@ -30,6 +31,11 @@ public struct MemoryIndex {
     public private(set) var entries: [String: Entry] = [:]
     public private(set) var graph = RecallGraph()
     private var pathByID: [UUID: String] = [:]
+
+    /// Whether a belief may be read under a policy: one marked for this phone only, not under strict or the old walls.
+    static func shows(_ belief: TessBelief, policy: DoorPolicy) -> Bool {
+        !belief.isPrivate || (ClaudeSees.everything && policy != .strict)
+    }
 
     public init(engine: ActionEngine, scope: MemoryScope, calendar: Calendar = .current) {
         self.scope = scope
@@ -60,7 +66,9 @@ public struct MemoryIndex {
         }
 
         let beliefs = TessBeliefStore(engine: engine)
-        for belief in beliefs.open() where !belief.isPrivate && Self.inScope(belief, scope: scope, engine: engine) {
+        for belief in beliefs.open()
+            where Self.shows(belief, policy: scope.policy) && Self.inScope(belief, scope: scope, engine: engine)
+        {
             let base = "/beliefs/" + ObjectPath.Segment(target: .object(belief.id), title: belief.words).slug
             let importance: RecallImportance = switch belief.source {
             case .told: belief.kept ? .correction : .told

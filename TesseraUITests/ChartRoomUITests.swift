@@ -74,6 +74,51 @@ final class ChartRoomUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(app.buttons["Say, what to build"].waitForExistence(timeout: 5), "Undo took the word back")
     }
 
+    /// A made room's widget and its word turn on a swipe like every room's, a tap on a card picks the widget, and one
+    /// on the lines beside the word picks the Line.
+    func testTheWidgetAndTheWordTurnOnASwipeAndATapStillPicks() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoTime", "18:10", "-resetChart", "-chartSentences", "12", "-shellProbe",
+                               "-shellWalk", "chart"]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Don’t Allow"]
+        if ask.waitForExistence(timeout: 4) {
+            ask.tap()
+        }
+        let probe = app.descendants(matching: .any)["shell.state"]
+        func wait(_ format: String, _ words: String, _ element: XCUIElement, _ timeout: TimeInterval = 5) {
+            let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, words), object: element)
+            XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: timeout), .completed,
+                           "\(words); the shell is at \(probe.label)")
+        }
+        wait("label BEGINSWITH 'route chart/0' AND label ENDSWITH %@", "changing no", probe, 90)
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        func swipe(x: CGFloat, y: CGFloat, by step: CGFloat) {
+            let start = origin.withOffset(CGVector(dx: x, dy: y))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: step, dy: 0)))
+        }
+        // From the words, back again, then from the picture at the right.
+        for (x, step, shown) in [(200.0, -150.0, 1), (90.0, 150.0, 0), (338.0, -150.0, 1)] {
+            swipe(x: x, y: 484, by: step)
+            wait("label CONTAINS %@", "widget \(shown),", probe)
+        }
+        swipe(x: 180, y: 144, by: -120)
+        wait("label CONTAINS %@", "switcher 1,", probe)
+        let picked = { (place: String) in
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "what to change about the \(place)")).firstMatch
+        }
+        let say = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Watered'")).firstMatch
+        XCTAssertTrue(say.waitForExistence(timeout: 5), "The foot shows Watered")
+        // The foot turns to Say, whose line names the place he picked.
+        let foot = say.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        foot.press(forDuration: 0.05, thenDragTo: foot.withOffset(CGVector(dx: -90, dy: 0)))
+        origin.withOffset(CGVector(dx: 120, dy: 484)).tap()
+        XCTAssertTrue(picked("widget").waitForExistence(timeout: 4), "A tap on a card picks the widget")
+        origin.withOffset(CGVector(dx: 300, dy: 124)).tap()
+        XCTAssertTrue(picked("line").waitForExistence(timeout: 4), "A tap beside the word picks the Line")
+    }
+
     /// A thing made by typing, then its first entry typed in the room that was just made (`-rehearse coffee` types both
     /// and a script answers). The first recording froze as the second line opened.
     func testASecondSentenceIsTypedInTheRoomThatWasJustMade() {

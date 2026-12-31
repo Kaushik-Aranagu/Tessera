@@ -24,6 +24,9 @@ struct BottomChrome: View {
     @State private var setAsk: TessSetCountAsk?
     /// "80 for 8?", up until he answers it or a minute has gone.
     @State private var heardAsk: TessHeardSetAsk?
+    /// Where the question and the line about Claude stand (global), so neither is ever over the action word.
+    @State private var heardFrame: CGRect?
+    @State private var statusFrame = CGRect.zero
     private let voice = Tessera.TessVoice.shared
     /// Her touch box on the screen, which her words stand beside.
     @State private var soulFrame = CGRect.zero
@@ -210,6 +213,7 @@ struct BottomChrome: View {
                     answerHeard(option)
                 }
             }
+            .onChange(of: HeardSetWalk.shared.declines) { declineHeard() }
         #endif
     }
 
@@ -227,13 +231,21 @@ struct BottomChrome: View {
                     .transition(FootTurn.words(reduceMotion: reduceMotion))
             }
             if !model.isCommandExpanded, let heardAsk {
-                HeardSetWords(ask: heardAsk, answer: answerHeard)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                        voice.foot.say($0, movesActionWord: HeardSetWords.movesActionWord($0, verb: voice.foot.verb),
-                                       by: askOwner)
+                let lift = HeardSetWords.lift(heardFrame, verb: voice.foot.verb, foot: soulFrame.maxY,
+                                              isLargest: typeSize.isAccessibilitySize)
+                HeardSetWords(ask: heardAsk, answer: answerHeard, decline: declineHeard)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { heardFrame = $0 }
+                    .onChange(of: HeardPlace(frame: heardFrame, isLifted: lift != nil)) { _, now in
+                        guard let frame = now.frame else { return }
+                        voice.foot.say(frame, movesActionWord: !now.isLifted
+                            && HeardSetWords.movesActionWord(frame, verb: voice.foot.verb), by: askOwner)
                     }
-                    .onDisappear { voice.foot.say(nil, movesActionWord: false, by: askOwner) }
-                    .frame(minHeight: Self.soulHeight)
+                    .onDisappear {
+                        heardFrame = nil
+                        voice.foot.say(nil, movesActionWord: false, by: askOwner)
+                    }
+                    .frame(minHeight: lift == nil ? Self.soulHeight : nil)
+                    .padding(.bottom, lift ?? 0)
                     .shadow(color: Theme.Colors.paper.opacity(0.9), radius: 6)
                     .padding(.trailing, Self.besideHer)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -296,11 +308,17 @@ struct BottomChrome: View {
                     if let word = model.roomTalk.followWord {
                         RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
                     } else {
-                        // The corner Tess says whether Claude is behind her (the key's presence only).
+                        // The corner Tess says whether Claude is behind her (the key's presence only). It stops
+                        // growing where the other words beside her do, and a longer action word has the foot alone.
+                        let nears = statusFrame.minX < (voice.foot.verb?.maxX ?? 0) + FootWordsSpot.clear
                         Text(TessLayerModel.statusLine(keyPresent: model.claudeKeyPresent))
                             .font(Theme.voice(size: 12))
                             .foregroundStyle(Theme.Colors.inkSecondary)
                             .lineLimit(1)
+                            .fixedSize()
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { statusFrame = $0 }
+                            .opacity(nears && !statusFrame.isEmpty ? 0 : 1)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                             .accessibilityIdentifier("tess.claudeStatus")
                     }
                 }
@@ -975,7 +993,15 @@ extension BottomChrome {
     }
 
     private func answerHeard(_ option: TessHeardSetAsk.Option) {
-        let line = model.answer(option)
+        heardAnswered(model.answer(option))
+    }
+
+    private func declineHeard() {
+        guard let heardAsk else { return }
+        heardAnswered(model.decline(heardAsk))
+    }
+
+    private func heardAnswered(_ line: String) {
         opens += 1
         withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = nil }
         // Answered or dropped by something said meanwhile: there is nothing to say.
@@ -1069,12 +1095,10 @@ extension BottomChrome {
             voice.undo(note, in: model, reduceMotion: reduceMotion)
         case .capture(.discard):
             // Still wet: the ghost goes and nothing is written.
-            model.discardCapture()
-            say(UndoCopy.takenBack(after: shown.text))
+            say(model.discardCapture() ? UndoCopy.takenBack(after: shown.text) : UndoCopy.stays)
         case .capture(.undo):
-            model.undoLastCapture()
             // A capture's UNDO says what it took back too, thing first (Design on #995).
-            say(UndoCopy.takenBack(after: shown.text))
+            say(model.undoLastCapture() ? UndoCopy.takenBack(after: shown.text) : UndoCopy.stays)
         }
         undos += 1
     }

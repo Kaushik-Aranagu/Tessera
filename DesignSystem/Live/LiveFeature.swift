@@ -139,14 +139,28 @@ enum LiveReturn: Equatable, Sendable {
 enum LiveFeatures {
     static let deckChalk = LiveFeature(id: "keystone.deck.chalk", title: "Deck blackboard", owner: .builderA,
                                        mode: .uiRead, cost: .frames(perSecond: 15))
+    /// Drawn only while touched or settling, so it costs nothing at rest.
+    static let deckBar = LiveFeature(id: "keystone.deck.bar", title: "Deck's loaded bar", owner: .builderA,
+                                     mode: .uiRead, cost: .still)
+    /// The same bar on the workout's slate, driven by that screen.
+    static let workoutBar = LiveFeature(id: "workout.bar", title: "Workout's loaded bar", owner: .builderA,
+                                        mode: .uiRead, cost: .still)
     static let galleyRail = LiveFeature(id: "keystone.galley.rail", title: "Galley ticket rail", owner: .builderB,
                                         mode: .uiRead, cost: .periodic(seconds: 30))
     static let purseChart = LiveFeature(id: "keystone.purse.chart", title: "Purse index chart", owner: .builderB,
                                         mode: .uiRead, cost: .still)
     static let watchWoodland = LiveFeature(id: "keystone.watch.woodland", title: "Watch woodland", owner: .builderB,
                                            mode: .uiRead, cost: .frames(perSecond: 30))
-    static let lookoutSky = LiveFeature(id: "keystone.lookout.sky", title: "Lookout sky and glass", owner: .builderA,
-                                        mode: .uiRead, cost: .frames(perSecond: 60))
+    static let lookoutSky = LiveFeature(id: "keystone.lookout.sky", title: "Lookout glass", owner: .builderA,
+                                        mode: .uiRead, cost: .frames(perSecond: 30))
+    static let purseLine = LiveFeature(id: "keystone.purse.line", title: "Purse line", owner: .builderB,
+                                       mode: .uiRead, cost: .still)
+    static let leaningWall = LiveFeature(id: "keystone.log.wall", title: "Log wall", owner: .builderB,
+                                         mode: .uiRead, cost: .still)
+    static let ticketRail = LiveFeature(id: "keystone.galley.tickets", title: "Galley tickets", owner: .builderB,
+                                        mode: .uiRead, cost: .still)
+    static let watchMeadow = LiveFeature(id: "keystone.watch.meadow", title: "Watch meadow", owner: .builderB,
+                                         mode: .uiRead, cost: .frames(perSecond: 30))
     static let mosaicHome = LiveFeature(id: "home.mosaic", title: "Bridge mosaic", owner: .builderB,
                                         mode: .uiRead, cost: .frames(perSecond: 30))
     static let landingGlyph = LiveFeature(id: "landing.glyph", title: "Landing glyph", owner: .builderA,
@@ -240,7 +254,9 @@ enum LiveFeatures {
                                           mode: .uiRead, cost: .frames(perSecond: 1))
 
     static let all: [LiveFeature] = [
-        deckChalk, galleyRail, purseChart, watchWoodland, lookoutSky, mosaicHome, landingGlyph, tessSoul,
+        deckChalk, deckBar, workoutBar, galleyRail, purseChart, watchWoodland, watchMeadow, purseLine, ticketRail,
+        leaningWall,
+        lookoutSky, mosaicHome, landingGlyph, tessSoul,
         lookoutHandover, wallHandover, watchHandover, thinking,
         tessGlint, tessRoundRobin, processSeam, inkDrops, groundSky, driftWash, soulBreath, doorway, tessConversation,
         exerciseStrip, workoutSetMarks, swapPanel, weatherWords, cookClock, nowBreath, planBlock, routineClock,

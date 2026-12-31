@@ -250,6 +250,8 @@ struct TessConversationLayer: View {
             guard !Task.isCancelled else { return }
             withTesseraAnimation(.easeOut(duration: 0.16), reduceMotion: reduceMotion) { hasRoom = true }
         }
+        // Her name is the layer's own: without a container of its own every word in it would read "Tess".
+        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Tess")
     }
@@ -270,8 +272,9 @@ struct TessConversationLayer: View {
                 .accessibilityHidden(model.stateLine.isEmpty)
             conversation
                 // The conversation keeps inside its own room: when the keyboard is up it gives way at its top
-                // (older lines go first) instead of running over the state line.
-                .frame(maxHeight: .infinity, alignment: .bottom)
+                // (older lines go first) instead of running over the state line. The 0 lets it: without it the frame is
+                // never shorter than its words, and at the largest text the replies and the field ran down onto her.
+                .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
                 .clipShape(OpenBelow())
                 .layoutPriority(-1)
             if !model.liveSpeech.isEmpty {
@@ -285,7 +288,7 @@ struct TessConversationLayer: View {
         }
         .padding(.horizontal, 28)
         .padding(.top, 76)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
         .pullGesture { down in
             if down {
                 close()

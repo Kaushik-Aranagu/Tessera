@@ -22,11 +22,11 @@
     /// - homehand: the same, passed to Tess
     /// - burst, burststop, homeburst, homeagain, homeagainundo: two things said quickly (`AskLineWalk`)
     /// - homedone, homeundo, backundo: a change's line with Undo beside her on Home (`UndoWalk`)
-    /// - heardset, heardsettap, homeheardset: "848" heard in a workout, and "80 for 8?" (`HeardSetWalk`)
+    /// - heardset, heardsettap, heardsetno, homeheardset: "848" heard in a workout, and "80 for 8?" (`HeardSetWalk`)
     @MainActor
     enum RoomTalkWalk {
         static func playIfRequested(_ model: AppModel, stage: BridgeStage, enter: (String) -> Void) async {
-            guard let scene = LaunchFlags.value(after: "-talkWalk") else { return }
+            guard let scene = LaunchFlags.value(after: "-talkWalk"), !scene.hasPrefix("workout") else { return }
             let talk = model.roomTalk
             talk.isStill = UIAccessibility.isReduceMotionEnabled
             await wait(3)

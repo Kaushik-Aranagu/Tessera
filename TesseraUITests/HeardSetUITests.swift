@@ -29,6 +29,32 @@ final class HeardSetUITests: SimulatorOnlyTestCase {
                       "Its Undo is beside her once the layer has closed")
     }
 
+    func testNoSavesNothing() {
+        let app = launch("heardset")
+        let no = app.buttons["heardSet.no"]
+        XCTAssertTrue(no.waitForExistence(timeout: 40), "She asks\n\(app.debugDescription)")
+        XCTAssertGreaterThanOrEqual(no.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(no.frame.width, 44)
+        XCTAssertFalse(no.frame.intersects(app.buttons["heardSet.0"].frame))
+        no.tap()
+        XCTAssertTrue(no.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["heardSet.0"].exists)
+        XCTAssertFalse(app.buttons.matching(identifier: "Undo").firstMatch.exists, "There is nothing to take back")
+    }
+
+    func testNoSavesNothingOnHome() {
+        let app = launch("homeheardset")
+        let no = app.buttons["No"]
+        XCTAssertTrue(no.waitForExistence(timeout: 40), "It is one of her replies\n\(app.debugDescription)")
+        no.tap()
+        let end = app.buttons["That's all"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["80 for 8"].exists)
+        end.tap()
+        XCTAssertTrue(end.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons.matching(identifier: "Undo").firstMatch.waitForExistence(timeout: 3))
+    }
+
     private func launch(_ scene: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-talkWalk", scene]

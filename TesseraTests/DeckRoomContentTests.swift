@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// Deck through the standing shell (sheet 283 v5): the board keystone, title, caption and foot keep their ids when a
@@ -100,6 +101,25 @@ struct DeckRoomContentTests {
             return
         }
         #expect(key == DeckRoomContent.boardKey)
+    }
+
+    @Test func comingBackOffersOneLiftAndStartsOnlyThat() throws {
+        let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        let short = try #require(model.ledger.shortWorkout(plan: model.plan, now: AppClock.now))
+        var facts = Self.facts()
+        #expect(facts.back == nil)
+        facts.short = short
+        let back = try #require(facts.back)
+        #expect(back.big == short.name && back.big.hasPrefix("Just the "))
+        #expect(back.middle.contains(", about \(short.minutes) min"))
+        #expect(back.step.id == "startShort" && back.step.hold)
+
+        let actions = DeckActions(model: model, reduceMotion: true) { _ in }
+        actions.step("startShort")
+        #expect(model.isWorkoutPresented)
+        #expect(try #require(model.session).entries.count == 1)
     }
 
     @Test func theDoorPageFillsTitleAndPage() {
@@ -306,9 +326,9 @@ struct DeckRoomContentTests {
             else { return nil }
             return lines.first
         }
-        #expect(caption(.door("deck", "today")) == "The board keeps what you chalk on it")
-        #expect(caption(.door("deck", "bests")) == "Bests are written in gold")
-        #expect(caption(.door("deck", "plan")) == "Drag on the board to write")
+        #expect(caption(.door("deck", "today")) == "Slide across the bar for the next lift")
+        #expect(caption(.door("deck", "bests")) == "Weight and reps together make a best")
+        #expect(caption(.door("deck", "plan")) == "A weight picked on the bar is for next time only")
         #expect(caption(Self.benchRoute) == caption(.door("deck", "today")))
         let door = content.screen(for: .door("deck", "today"), state: RoomState())
         let week = content.screen(for: .door("deck", "week"), state: RoomState())

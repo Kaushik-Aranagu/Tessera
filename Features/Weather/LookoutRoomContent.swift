@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Lookout (Weather) as content for the standing shell (sheet 283 v5): level 0 is the landing, the same content as
 /// `WeatherLandingPage` (both read `Facts`, the one source); level 1 is a door page (Hours, Week, Air), the Door title
-/// and a Page of its lines. The skypiece is a scene keystone ("lookout.sky") the host draws over the plate, so it is
+/// and a Page of its lines. The glass is a scene keystone ("lookout.sky") the host draws over the sky, so it is
 /// untouched when a door opens. Never a city. Pure: no views.
 struct LookoutRoomContent: RoomContent {
     static let room = "lookout"
@@ -12,15 +12,26 @@ struct LookoutRoomContent: RoomContent {
         var snapshot: WeatherSnapshot
         var alertOn = false
 
+        /// Without a forecast nothing here says anything: no card, no door, no caption.
+        var isEmpty: Bool {
+            snapshot.missing != nil
+        }
+
+        /// What the glass draws: nothing without a forecast.
+        var night: LookoutNight {
+            isEmpty ? LookoutNight() : LookoutNight(snapshot)
+        }
+
         var cards: [LookoutCard] {
-            WeatherWords.cards(snapshot, alertOn: alertOn)
+            isEmpty ? [] : WeatherWords.cards(snapshot, alertOn: alertOn)
         }
 
         var widget: [WidgetItem] {
             cards.map { card in
                 WidgetItem(id: card.id, header: card.header, big: card.big, bigIsNumber: card.bigIsNumber,
                            unit: card.unit, middle: card.middle, small: card.small,
-                           bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false)
+                           bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false,
+                           smallShort: card.smallShort)
             }
         }
 
@@ -29,13 +40,18 @@ struct LookoutRoomContent: RoomContent {
             if id == "tonight", available.contains(.tonight) {
                 return .tonight
             }
-            return cards.first { $0.id == id }?.opens == .week ? .week : .hours
+            return switch cards.first(where: { $0.id == id })?.opens {
+            case .week: .week
+            case .outside: .outside
+            default: .hours
+            }
         }
 
         /// The doors the snapshot can answer: Tonight and Sky need the forecast's night, sun and moon.
         var available: [WeatherDoor] {
-            WeatherDoor.allCases.filter { door in
+            isEmpty ? [] : WeatherDoor.allCases.filter { door in
                 switch door {
+                case .outside: snapshot.plan != nil
                 case .tonight: snapshot.extras?.night != nil
                 case .sky: snapshot.extras != nil
                 default: true
@@ -57,6 +73,10 @@ struct LookoutRoomContent: RoomContent {
                          label: snapshot.hours.first
                              .map { _ in "Now \(WeatherWords.degrees(snapshot.temperature)), next hours" },
                          lines: WeatherWords.hourLines(snapshot))
+            case .outside:
+                DialDoor(id: "outside", name: "Outside", color: WeatherAccent.good,
+                         label: snapshot.plan?.walk?.isToday == false ? "Tomorrow" : "When to go out",
+                         lines: WeatherWords.outsideLines(snapshot))
             case .tonight:
                 DialDoor(id: "tonight", name: "Tonight", color: Theme.Colors.Accent.rain, label: "After dark",
                          lines: WeatherWords.nightLines(snapshot))
@@ -75,16 +95,22 @@ struct LookoutRoomContent: RoomContent {
         }
 
         var caption: [String] {
-            WeatherWords.briefForms(snapshot).map { $0.lead + $0.rest }
+            isEmpty ? [] : WeatherWords.briefForms(snapshot).map { $0.lead + $0.rest }
         }
 
         func needs(_ switcher: Int) -> [String] {
-            WeatherWords.needs(snapshot, switcher: switcher)
+            isEmpty ? [] : WeatherWords.needs(snapshot, switcher: switcher)
         }
 
         /// Verb over object (283 v3): Alert (rain), then Hours and Walk across.
         var steps: [ShellStep] {
-            [
+            switch snapshot.missing {
+            case .place: return [ShellStep(id: LookoutActions.allowID, verb: "Allow", object: "location")]
+            case .forecast: return [ShellStep(id: LookoutActions.allowID, verb: "Try again")]
+            case .waiting, .loading: return []
+            case nil: break
+            }
+            return [
                 ShellStep(id: "alert", verb: "Alert", object: WeatherWords.alertObject(on: alertOn)),
                 ShellStep(id: "hours", verb: "Hours", object: "Next 12 hours"),
                 ShellStep(id: "walk", verb: "Walk", object: "Best time today"),
@@ -107,7 +133,7 @@ struct LookoutRoomContent: RoomContent {
                 }
             case .air:
                 WeatherWords.airLines(snapshot)
-            case .tonight, .sky:
+            case .outside, .tonight, .sky:
                 rows(door, calendar: calendar).map(Self.plain)
             }
         }
@@ -126,6 +152,7 @@ struct LookoutRoomContent: RoomContent {
             case .hours: "The next \(min(snapshot.hours.count, RankedLayout.maxRows)) hours"
             case .week: WeatherWords.weekLines(snapshot).isEmpty ? "A steady week" : "The days to note"
             case .air: snapshot.extras.map { WeatherWords.airLine(snapshot, $0) } ?? "Air, sun and wind now"
+            case .outside: snapshot.plan.map { WeatherWords.outsideLine(snapshot, $0) } ?? "When to go out"
             case .tonight: snapshot.extras?.night.map { WeatherWords.nightLine($0) } ?? "After dark"
             case .sky: snapshot.extras.map { WeatherWords.skyLine($0.sky) } ?? "The sun and the moon"
             }
@@ -144,8 +171,10 @@ struct LookoutRoomContent: RoomContent {
                 snapshot.week.dropFirst().enumerated().map { index, day in
                     let weekday = calendar.weekdaySymbols[calendar.component(.weekday, from: day.date) - 1]
                     return LevelRow(id: "week.\(index)", title: weekday, value: "\(day.high)", unit: "\u{00B0}",
-                                    sub: WeatherWords.name(day.kind, night: false))
+                                    sub: Self.dayWords(day))
                 }
+            case .outside:
+                snapshot.plan.map { WeatherWords.outsideRows(snapshot, $0, calendar: calendar) } ?? []
             case .tonight:
                 snapshot.extras?.night.map { WeatherWords.nightRows($0, snapshot: snapshot, calendar: calendar) } ?? []
             case .sky:
@@ -215,7 +244,15 @@ struct LookoutRoomContent: RoomContent {
         private static func hourWords(_ hour: WeatherHour) -> String {
             let word = WeatherWords.name(hour.kind, night: hour.isNight)
             guard let chance = hour.rainChance, chance >= 20 else { return word }
-            return WeatherWords.isWet(hour.kind) ? "\(word), \(chance)%" : "\(word), \(chance)% rain"
+            return LookoutNight.falls(hour.kind) ? "\(word), \(chance)%" : "\(word), \(chance)% rain"
+        }
+
+        /// A day's word, its chance of rain when it is worth a thought, and its low: "Rain, 60%, low 48°".
+        private static func dayWords(_ day: WeatherDay) -> String {
+            let word = WeatherWords.name(day.kind, night: false)
+            let chance = day.rainChance.flatMap { $0 >= 20 ? $0 : nil }
+            let rain = chance.map { LookoutNight.falls(day.kind) ? ", \($0)%" : ", \($0)% rain" } ?? ""
+            return "\(word)\(rain), low \(WeatherWords.degrees(day.low))"
         }
 
         private func advice(_ hour: WeatherHour, wet: Bool) -> String {
@@ -233,6 +270,7 @@ struct LookoutRoomContent: RoomContent {
             let day = Array(snapshot.week.dropFirst())[index]
             return [ItemFact(number: "\(day.high)", unit: "\u{00B0}", label: "High"),
                     ItemFact(number: "\(day.low)", unit: "\u{00B0}", label: "Low")]
+                + (day.rainChance.map { [ItemFact(number: "\($0)", unit: "%", label: "Rain")] } ?? [])
         }
 
         /// What a door page row opens: one hour, one day, or the air now (`ShellRow.id` is "door.index").
@@ -262,7 +300,7 @@ struct LookoutRoomContent: RoomContent {
                 ])
             case .air:
                 return LookoutDetail(id: id, title: "Air", lines: WeatherWords.airLines(snapshot))
-            case .tonight, .sky:
+            case .outside, .tonight, .sky:
                 let all = rows(door, calendar: calendar)
                 guard all.indices.contains(index) else { return nil }
                 return LookoutDetail(id: id, title: all[index].title, lines: [Self.plain(all[index])])
@@ -279,6 +317,9 @@ struct LookoutRoomContent: RoomContent {
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         let door = WeatherDoor(rawValue: route.door ?? "hours") ?? .hours
+        if let missing = facts.snapshot.missing {
+            return empty(missing, door: route.level == 0 ? nil : door, back: route.level == 2 ? door.name : "Doors")
+        }
         return switch route.level {
         case 0: landing(state)
         case 1: self.door(door)
@@ -288,6 +329,39 @@ struct LookoutRoomContent: RoomContent {
 
     private var accent: Color {
         WeatherAccent.room
+    }
+
+    // MARK: Without a forecast
+
+    /// The hour's sky, one line and one word. A page already open when the forecast ran out keeps its name.
+    private func empty(_ missing: WeatherSnapshot.Missing, door: WeatherDoor?, back: String) -> Screen {
+        let line = WeatherWords.missingLine(missing)
+        let foot = facts.steps.isEmpty ? nil : SlotContent(id: ContentID("lookout.action.\(missing)"), kind: .action,
+                                                           payload: .action(facts.steps, accent: accent))
+        guard let door else {
+            return Screen(layout: .landing, slots: [
+                .title: title,
+                .navWord: SlotContent(id: "lookout.nav.bridge", kind: .text, payload: .navWord("Bridge")),
+                // The line runs the whole width: nothing stands beside it.
+                .switcher: line.map {
+                    SlotContent(id: ContentID("lookout.missing.\(missing)"), kind: .parts, payload: .parts(
+                        PartTree(nodes: [.line(id: "missing", text: $0)], accent: accent, width: 354)
+                    ))
+                },
+                .keystone: keystone,
+                .actionWord: foot,
+                .tess: nil,
+            ])
+        }
+        return Screen(layout: .door, slots: [
+            .title: title,
+            .navWord: SlotContent(id: ContentID("lookout.nav.\(back)"), kind: .text, payload: .navWord(back)),
+            .doorTitle: SlotContent(id: ContentID("lookout.door.\(door.rawValue).missing.\(missing)"), kind: .text,
+                                    payload: .pageTitle(PageTitle(name: door.name, line: line ?? ""))),
+            .keystone: keystone,
+            .actionWord: foot,
+            .tess: nil,
+        ])
     }
 
     // MARK: Level 0
@@ -404,11 +478,22 @@ struct LookoutRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "lookout.caption", kind: .text, payload: .lines(facts.caption))
+        // The hint leaves once he has pulled the night across a few times, and never stands before news.
+        SlotContent(id: "lookout.caption", kind: .text,
+                    payload: WeatherWords.captionIsUrgent(facts.snapshot) ? .lines(facts.caption)
+                        : .hint(RoomHint("Drag across for the night", .lookoutNight, fact: facts.caption.first)))
     }
 
     private var action: SlotContent {
         SlotContent(id: "lookout.action", kind: .action, payload: .action(facts.steps, accent: accent))
+    }
+}
+
+extension LookoutRoomContent.Facts {
+    /// The sky behind the page: one for each of the glass's hours, or only this hour's by the clock.
+    func plates(dark: Bool) -> [LookoutPlate] {
+        isEmpty ? [LookoutPlate.pick(kind: snapshot.kind, at: snapshot.now, dark: dark)]
+            : LookoutPlate.night(night, dark: dark)
     }
 }
 
@@ -461,6 +546,13 @@ struct LookoutDetailPage: View {
 /// and Tess's walk line (nothing written, no place named).
 @MainActor
 enum LookoutActions {
+    /// The foot's word when there is no forecast: "Allow" or "Try again".
+    nonisolated static let allowID = "allow"
+
+    static func allow() {
+        Task { await LiveWeather.shared.allow() }
+    }
+
     static func toggleAlert(changed: @escaping (Bool) -> Void) {
         let was = WeatherRainAlert.isOn()
         WeatherRainAlert.set(!was)
@@ -497,25 +589,38 @@ struct LookoutShellHost: View {
     @State private var navigator = ShellNavigator(root: .landing(LookoutRoomContent.room))
     @State private var alertOn = WeatherRainAlert.isOn()
     @State private var detail: LookoutDetail?
+    @State private var glass = LookoutGlass()
 
     var body: some View {
         let facts = LookoutRoomContent.Facts(snapshot: LiveWeather.shared.snapshot(now: Self.minute(AppClock.now)),
                                              alertOn: alertOn)
         let snapshot = facts.snapshot
-        let plate = LookoutPlate.pick(kind: snapshot.kind, at: snapshot.now, dark: scheme == .dark)
+        let night = facts.night
         ShellView(room: LookoutRoomContent(facts: facts), navigator: navigator, accent: WeatherAccent.room,
                   act: { handle($0, facts) })
             .environment(\.shellScene) { _ in
-                AnyView(LookoutSkypiece(snapshot: snapshot) { navigator.push(.door(LookoutRoomContent.room, "hours")) })
+                AnyView(LookoutGlassKeystone(glass: glass, night: night, focus: LookoutRouting.focus(navigator.route)))
             }
-            .environment(\.shellBackdrop, AnyView(LookoutPlateView(plate: plate, fallback: AnyView(
-                LookoutSkyView(kind: snapshot.kind, now: snapshot.now)
-            ))))
+            .environment(\.keystoneLine) { glass.line }
+            .environment(\.shellBackdrop, AnyView(LookoutNightSky(
+                glass: glass, plates: facts.plates(dark: scheme == .dark),
+                fallback: AnyView(LookoutSkyView(kind: snapshot.kind, now: snapshot.now))
+            )))
             .environment(\.doorSummaryStyle, .fog)
             .environment(\.shellGlyphRoom, .lookout)
-            // The text colour comes from the plate (256), so the page wears the plate's scheme.
-            .environment(\.colorScheme, plate.lightInk ? .dark : .light)
-            .overlay { LookoutDropHandover() }
+            // Every sky is graded for light ink, so the page wears the dark scheme over it.
+            .environment(\.colorScheme, .dark)
+            .overlay {
+                if WeatherWords.isWet(snapshot.kind) {
+                    LookoutDropHandover()
+                }
+            }
+            .onAppear {
+                glass.open = {
+                    guard !glass.night.points.isEmpty else { return }
+                    LookoutRouting.hours(navigator)
+                }
+            }
             .modifier(LiveWeatherLife())
             .sheet(item: $detail) { LookoutDetailPage(detail: $0) }
         #if DEBUG
@@ -552,6 +657,8 @@ struct LookoutShellHost: View {
             LookoutRouting.open(id, navigator: navigator, facts: facts)
         case .action("hours"):
             navigator.push(.door(LookoutRoomContent.room, "hours"))
+        case .action(LookoutActions.allowID):
+            LookoutActions.allow()
         case .action("walk"):
             LookoutActions.walk(facts.snapshot)
         case .action("ask"):
@@ -568,19 +675,30 @@ struct LookoutShellHost: View {
 enum LookoutRouting {
     static func open(_ id: String, navigator: ShellNavigator, facts: LookoutRoomContent.Facts) {
         let route = navigator.route
-        guard id != LookoutTess.skyID else {
-            // The sky opens the hours, as a tap on it does; from an hour's page that is one level up.
-            if route.level == 2 {
-                navigator.pop()
-            }
-            let hours = ShellRoute.door(route.room, "hours")
-            navigator.route.level == 0 ? navigator.push(hours) : navigator.replace(hours)
-            return
-        }
+        guard id != LookoutTess.skyID else { return hours(navigator) }
         switch route.level {
         case 0: navigator.push(.door(route.room, facts.door(forItem: id).rawValue))
         case 1: navigator.push(.item(route.room, route.door ?? "hours", id))
         default: navigator.replace(.item(route.room, route.door ?? "hours", id))
         }
+    }
+
+    /// The sky opens the hours, as a tap on it does; from an hour's page that is one level up.
+    static func hours(_ navigator: ShellNavigator) {
+        let route = navigator.route
+        guard route.level < 2 || route.door != "hours" else { return navigator.pop() }
+        if route.level == 2 {
+            navigator.pop()
+        }
+        let hours = ShellRoute.door(route.room, "hours")
+        guard navigator.route != hours else { return }
+        navigator.route.level == 0 ? navigator.push(hours) : navigator.replace(hours)
+    }
+
+    /// The hour whose page is open, by its place on the glass, where the first is now.
+    static func focus(_ route: ShellRoute?) -> Int? {
+        guard let parts = route?.item?.split(separator: "."), parts.count == 2, parts[0] == "hours",
+              let index = Int(parts[1]) else { return nil }
+        return index + 1
     }
 }

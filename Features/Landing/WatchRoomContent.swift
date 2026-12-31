@@ -15,6 +15,8 @@ struct WatchRoomContent: RoomContent {
     struct Begin: Equatable {
         let id: UUID
         let name: String
+        /// How long it usually takes; nil when nothing says.
+        var minutes: Int?
     }
 
     struct Facts: Equatable {
@@ -28,11 +30,20 @@ struct WatchRoomContent: RoomContent {
         var pages: [String: WatchPages.Door] = [:]
         var paused = false
         var now = Date.now
+        /// The meadow's five, chosen once a day when the room loads.
+        var meadow = MeadowFacts()
         /// The tree named in the caption (the host's first tap); nil at rest.
         var selected: UUID?
-        /// The routine Begin starts (sheet 329): the named tree's if it has steps, else the first that has. Nil when
-        /// none has steps or Routine mode is off.
+        /// The routine Begin starts (sheet 329): the named tree's if it has steps, else the one to start with, else
+        /// the first that has. Nil when none has steps or Routine mode is off.
         var begin: Begin?
+        /// The one to start with now.
+        var lead: UUID?
+        /// The one small thing after days away, and whether it has steps to begin.
+        var small: Begin?
+        var smallHasSteps = false
+        /// What takes the hint's place once he knows the meadow.
+        var fact: String?
 
         var trees: [WoodlandTree] {
             woodland.trees
@@ -43,22 +54,30 @@ struct WatchRoomContent: RoomContent {
             pages.mapValues { $0.rows.compactMap { UUID(uuidString: $0.id) } }
         }
 
-        /// The routine Begin starts: the named tree's if it has steps, else the first that does.
+        /// The first of these that has steps, in this order: the named one, the one to start with, the rest.
         @MainActor
-        static func beginTarget(model: AppModel, trees: [WoodlandTree], selected: UUID?) -> Begin? {
+        static func beginTarget(model: AppModel, items: [WatchPages.Item], first: [UUID?]) -> Begin? {
             let book = RoutineSteps(store: model.store, classes: model.classes)
-            let ordered = trees.filter { $0.id == selected } + trees.filter { $0.id != selected }
-            for tree in ordered {
-                guard !tree.isPrivate, let routine = model.store.object(id: tree.id),
+            let ordered = first.compactMap { id in items.first { $0.id == id } } + items
+            for item in ordered {
+                guard !item.isPrivate, let routine = model.store.object(id: item.id),
                       !book.steps(of: routine).isEmpty else { continue }
-                return Begin(id: tree.id, name: tree.name)
+                return Begin(id: item.id, name: item.name, minutes: item.length)
             }
             return nil
         }
 
-        /// The two needs lines for one part of the day.
+        /// The two needs lines for one part of the day; on the first day, how to start.
         func needs(_ time: WatchTime) -> [String] {
-            WatchWords.needs(time, entries)
+            if trees.isEmpty {
+                return ["Plant your first one", "Say read after dinner"]
+            }
+            return WatchWords.needs(time, entries)
+        }
+
+        /// Whether the page already names it for this part of the day, so the foot can say how long instead.
+        private func isNamed(_ id: UUID, _ time: WatchTime) -> Bool {
+            selected == nil && WatchWords.next(time, entries)?.id == id
         }
 
         /// The caption: the tapped tree's name and state, else how to touch the woodland.
@@ -67,28 +86,47 @@ struct WatchRoomContent: RoomContent {
                 ?? WatchWords.restCaption(hasTrees: !trees.isEmpty)
         }
 
-        /// What the foot's Water waters (the named tree, the thirstiest, the first due).
-        var waterTarget: WoodlandTree? {
-            WatchWords.waterTarget(woodland, selected: selected)
+        /// The one small thing the room opens with after days away; nil when nothing short fits now.
+        var back: RoomBack? {
+            guard let small, let minutes = small.minutes else { return nil }
+            let step = smallHasSteps ? ShellStep(id: "begin.small", verb: "Begin", object: "just this", hold: true)
+                : ShellStep(id: "water.small", verb: "Water", object: "just this")
+            return RoomBack(id: small.id.uuidString, header: "It fits now", big: small.name,
+                            middle: "About \(minutes) \(minutes == 1 ? "minute" : "minutes")", step: step)
         }
 
-        /// The foot as data (283 v3): Plant a routine; across, Water the target and Pause (or Resume) today.
-        var steps: [ShellStep] {
-            var steps = [ShellStep(id: "plant", verb: "Plant", object: "a routine")]
+        /// What the foot's Water waters (the named tree, the one to start with, the thirstiest, the first due).
+        var waterTarget: WoodlandTree? {
+            WatchWords.waterTarget(woodland, selected: selected ?? lead,
+                                   later: Set(items.filter(\.isLater).map(\.id)))
+        }
+
+        /// The foot as data: Begin what the page names, or Water it when it has no steps; across, Plant and Pause (or
+        /// Resume) today. Before the first routine there is only Plant.
+        func steps(_ time: WatchTime) -> [ShellStep] {
+            let plant = ShellStep(id: "plant", verb: "Plant", object: "a routine")
+            guard !trees.isEmpty else { return [plant] }
+            var steps: [ShellStep] = []
             if let begin {
-                steps.append(ShellStep(id: "begin", verb: "Begin", object: begin.name, hold: true))
+                let length = begin.minutes.map { "\($0) \($0 == 1 ? "minute" : "minutes")" }
+                steps.append(ShellStep(id: "begin", verb: "Begin",
+                                       object: isNamed(begin.id, time) ? length ?? begin.name : begin.name,
+                                       hold: true))
             }
             if let target = waterTarget {
-                steps.append(ShellStep(id: "water", verb: "Water", object: target.name))
+                let water = ShellStep(id: "water", verb: "Water", object: target.name)
+                // Begin leads only when it starts the same one.
+                steps.insert(water, at: begin?.id == target.id ? steps.count : 0)
             }
-            steps.append(ShellStep(id: "pause", verb: paused ? "Resume" : "Pause", object: "today"))
-            return steps
+            let pause = ShellStep(id: "pause", verb: paused ? "Resume" : "Pause", object: "today")
+            // With today's all done there is nothing to start: a new one leads.
+            return selected == nil && lead == nil ? [plant] + steps + [pause] : steps + [plant, pause]
         }
 
         /// What the pages say about each routine, read once.
         @MainActor
         static func items(_ woodland: RoutinesWoodlandFacts, front: RoutinesFront, model: AppModel,
-                          now: Date) -> [WatchPages.Item]
+                          now: Date, later: Set<UUID>) -> [WatchPages.Item]
         {
             let book = RestBook(store: model.store, classes: model.classes)
             return front.items.map { item in
@@ -103,21 +141,41 @@ struct WatchRoomContent: RoomContent {
                     dueToday: tree?.dueToday ?? false,
                     thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
                     pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now },
-                    days: item.runDays, stage: tree?.stageWords ?? ""
+                    days: item.runDays, pattern: item.pattern,
+                    after: before(item, front: front, store: model.store),
+                    isLater: later.contains(item.id) && item.doneAt == nil && tree?.dueToday == true
                 )
             }
         }
 
-        /// The dial's doors in their meaning colours: Across the lake slate, the groves plum.
-        static func doors(_ woodland: RoutinesWoodlandFacts, scheme: ColorScheme) -> [DialDoor] {
+        /// What it comes right after: what he chose, else what his own days show. A private one is never named.
+        @MainActor
+        private static func before(_ item: RoutinesFront.Item, front: RoutinesFront,
+                                   store: ObjectStore) -> WatchPages.Before?
+        {
+            guard !item.isPrivate else { return nil }
+            let chosen = store.linkedObjects("after", of: item.record).first.flatMap { front.item($0.id) }
+            if chosen == nil, let cue = store.value("cue", of: item.record)?.stringValue, !cue.isEmpty {
+                return WatchPages.Before(name: cue)
+            }
+            guard let other = chosen ?? item.pattern.follows.flatMap({ front.item($0.routine) }),
+                  !other.isPrivate, other.id != item.id else { return nil }
+            return WatchPages.Before(id: other.id, name: other.name, doneAt: other.doneAt,
+                                     moments: other.pattern.moments)
+        }
+
+        /// The dial's doors in their meaning colours: Across the lake slate, the groves plum. Names only, no counts.
+        static func doors(_ woodland: RoutinesWoodlandFacts, items: [WatchPages.Item], now: Date,
+                          scheme: ColorScheme) -> [DialDoor]
+        {
             let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
             return woodland.doors.filter { WatchPages.doorIDs.contains($0.id) }.map { door in
                 let color: Color = switch door.id {
                 case "lake": slate
                 default: WatchRoomContent.accent
                 }
-                return DialDoor(id: door.id, name: door.name, count: door.count > 0 ? "\(door.count)" : nil,
-                                color: color, lines: door.lines)
+                return DialDoor(id: door.id, name: door.name, color: color,
+                                lines: WatchPages.doorLines(door.id, items, now: now))
             }
         }
 
@@ -129,23 +187,17 @@ struct WatchRoomContent: RoomContent {
             let now = AppClock.now
             let front = RoutinesFront(model: model, now: now)
             let today = TesseraDay().today(now)
-            let woodland = RoutinesWoodlandFacts(front: front, notNow: RoutinesNotNow.ids(on: today))
+            let later = RoutinesNotNow.ids(on: today)
+            let woodland = RoutinesWoodlandFacts(front: front, notNow: later)
             var facts = Self()
             facts.woodland = woodland
-            facts.doors = doors(woodland, scheme: scheme)
-            let items = items(woodland, front: front, model: model, now: now)
+            let items = items(woodland, front: front, model: model, now: now, later: later)
             facts.items = items
-            let landing = WatchPages.landing(items, accent: WatchRoomContent.accent, wine: WatchRoomContent.wine)
-            facts.entries = landing.entries
-            facts.widget = landing.widget.isEmpty ? WatchWords.widget(woodland, wine: WatchRoomContent.wine)
-                : landing.widget
-            facts.doors = facts.doors.map { door in
-                guard door.id == "today" else { return door }
-                var door = door
-                door.count = landing.count > 0 ? "\(landing.count)" : nil
-                door.lines = landing.lines
-                return door
-            }
+            let lead = WatchPages.lead(items, now: now)
+            facts.lead = lead?.id
+            facts.entries = WatchPages.entries(items, now: now)
+            facts.widget = WatchPages.widget(items, lead: lead, accent: WatchRoomContent.accent, now: now)
+            facts.doors = doors(woodland, items: items, now: now, scheme: scheme)
             facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
                 ($0, WatchPages.page($0, items: items, now: now, held: held[$0] ?? []))
             })
@@ -153,7 +205,16 @@ struct WatchRoomContent: RoomContent {
             facts.now = now
             facts.selected = selected
             facts.begin = Tier1b
-                .routineModeIsOn ? beginTarget(model: model, trees: woodland.trees, selected: selected) : nil
+                .routineModeIsOn ? beginTarget(model: model, items: items.filter { !$0.isLater },
+                                              first: [selected, lead?.id]) : nil
+            facts.small = WatchPages.small(items, now: now).map {
+                Begin(id: $0.id, name: $0.name, minutes: $0.length)
+            }
+            facts.smallHasSteps = Tier1b.routineModeIsOn && beginTarget(
+                model: model, items: items.filter { $0.id == facts.small?.id }, first: []
+            ) != nil
+            facts.fact = WatchPages.fact(items, now: now)
+            facts.meadow = MeadowFacts(items: facts.items, now: facts.now)
             return facts
         }
     }
@@ -193,7 +254,8 @@ struct WatchRoomContent: RoomContent {
                 door.label == nil && door.lines.isEmpty ? nil
                     : SlotContent(id: ContentID("watch.summary.\(door.id)"), kind: .summary, payload: .summary(door))
             },
-            .actionWord: action,
+            .actionWord: SlotContent(id: "watch.action", kind: .action,
+                                     payload: .action(facts.steps(time), accent: Self.accent)),
             .tess: nil,
         ])
     }
@@ -221,7 +283,8 @@ struct WatchRoomContent: RoomContent {
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("watch.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: color,
-                                                               empty: "Nothing planted here yet", swipes: true))),
+                                                               empty: page?.line ?? "Nothing planted here yet",
+                                                               swipes: true, swipesLeft: true))),
             .actionWord: doorAction(id, name),
             .tess: nil,
         ])
@@ -289,17 +352,14 @@ struct WatchRoomContent: RoomContent {
     }
 
     private var keystone: SlotContent {
-        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your woodland"))
+        SlotContent(id: "watch.woods", kind: .scene, payload: .scene("watch.woods", label: "Your meadow"))
     }
 
     /// The caption's id follows the tapped tree, so naming a tree plays the caption's own move.
     private var caption: SlotContent {
         SlotContent(id: ContentID("watch.caption.\(facts.selected?.uuidString ?? "rest")"), kind: .text,
-                    payload: .lines(facts.caption))
-    }
-
-    private var action: SlotContent {
-        SlotContent(id: "watch.action", kind: .action, payload: .action(facts.steps, accent: Self.accent))
+                    payload: facts.selected == nil && !facts.trees.isEmpty
+                        ? .hint(RoomHint(MeadowFacts.hint, .meadowHold, fact: facts.fact)) : .lines(facts.caption))
     }
 }
 
@@ -329,17 +389,38 @@ enum WatchActions {
     }
 
     /// Water: the routine is done for today, once, with a 10 s Undo. A second time changes nothing and says so.
-    static func water(_ id: UUID, name: String, model: AppModel) {
+    /// False when nothing was saved.
+    @discardableResult
+    static func water(_ id: UUID, name: String, model: AppModel) -> Bool {
         guard let result = try? model.engine.perform(TendRoutine(routine: id, at: AppClock.now), by: .user) else {
             TessVoice.shared.say("Didn't save that. Try again")
-            return
+            return false
         }
         guard result.output else {
             TessVoice.shared.say("\(name) is done for today")
-            return
+            return false
         }
         model.touch()
         TessVoice.shared.say("\(name), watered", undo: result.record, holds: .seconds(10))
+        return true
+    }
+
+    /// Not now: it leaves today's list and stops being next, until tomorrow. Nothing is marked missed, and the 10 s
+    /// Undo puts it back where it was (sheet 355).
+    static func notNow(_ id: UUID, name: String, model: AppModel) {
+        let now = AppClock.now
+        let front = RoutinesFront(model: model, now: now)
+        guard front.item(id)?.doneAt == nil else {
+            TessVoice.shared.say("\(name) is done for today")
+            return
+        }
+        let today = TesseraDay().today(now)
+        RoutinesNotNow.set(id, on: today, hidden: true)
+        model.touch()
+        TessVoice.shared.say("\(name) can wait", holds: .seconds(10), takeBack: { [model] in
+            RoutinesNotNow.set(id, on: today, hidden: false)
+            model.touch()
+        })
     }
 
     /// Pause (or resume) today, on this phone only, with a take-back.
@@ -409,7 +490,7 @@ struct WatchShellHost: View {
                 NavigationStack { ObjectPage(route: .object(item.id)) }
             }
             .alert("Plant a routine", isPresented: $planting) {
-                TextField("Name", text: $draft)
+                TextField("Read after Journal", text: $draft)
                 Button("Plant") {
                     if let id = WatchActions.plant(draft, model: model) {
                         opened = Opened(id: id)
@@ -456,8 +537,12 @@ struct WatchShellHost: View {
             held = facts.rowOrder
         }
         switch intent {
-        case .done, .notNow:
+        case .done:
             break
+        case let .notNow(id):
+            if let uuid = UUID(uuidString: id) {
+                WatchActions.notNow(uuid, name: facts.trees.first { $0.id == uuid }?.name ?? "It", model: model)
+            }
         case .back:
             navigator.pop()
         case let .openDoor(id):

@@ -71,12 +71,6 @@ struct TrainingWallLandingTests {
         #expect(TrainingWallFacts.actionWord(hidden)?.verb.contains(" ") == false)
     }
 
-    @Test func deckBigLineCutsOnWholeWords() {
-        #expect(TrainingDeckFacts.deckBig("Chest and shoulders") == "Chest")
-        #expect(TrainingDeckFacts.deckBig("Push A") == "Push A")
-        #expect(!TrainingDeckFacts.deckBig("Romanian deadlift and more").hasSuffix("and"))
-    }
-
     @Test func dustHandOverIsSeventyGrainsUnderFiveSeconds() {
         #expect(ChalkDustHandOver.grains == 70)
         #expect(ChalkDustHandOver.duration <= 5)
@@ -106,12 +100,12 @@ struct TrainingWallLandingTests {
 
     // MARK: Facts from data
 
-    @Test func seededDataGivesFiveDoorsAndAWall() {
+    @Test func seededDataGivesSixDoorsAndAWall() {
         let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         DemoData.prepare(model)
         let facts = TrainingWallFacts.load(model)
-        // Board r66: Today, This week, Library, Bests, Plan, each with a label over its summary.
-        #expect(facts.doors.map(\.name) == ["Today", "This week", "Library", "Bests", "Plan"])
+        // Board r66's five doors, with Muscles after This week; each has a label over its summary.
+        #expect(facts.doors.map(\.name) == ["Today", "This week", "Muscles", "Library", "Bests", "Plan"])
         #expect(facts.doors.allSatisfy { $0.label != nil })
         #expect(!facts.words.isEmpty)
         #expect(facts.doors.allSatisfy { $0.lines.count <= 3 })
@@ -150,8 +144,9 @@ struct TrainingWallLandingTests {
     }
 
     @Test func weekWordsNeverCount() {
-        #expect(TrainingDeckFacts.weekNumber(done: 1) == ("1", "day"))
-        #expect(TrainingDeckFacts.weekNumber(done: 3) == ("3", "days"))
+        #expect(TrainingDeckFacts.backLine(LookBack(workouts: 11, sets: 142, more: 2))
+            == "Two more than the four before")
+        #expect(TrainingDeckFacts.backLine(LookBack(workouts: 9, sets: 120, more: nil)) == "120 sets in all")
         #expect(TrainingDeckFacts.leftWords(done: 2, perWeek: 4) == "2 to go")
         #expect(TrainingDeckFacts.leftWords(done: 4, perWeek: 4) == "Week done")
         #expect(TrainingDeckFacts.leftWords(done: 0, perWeek: 0) == "No plan days")
@@ -168,13 +163,34 @@ struct TrainingWallLandingTests {
         #expect(deck.board.headline.count <= 18)
         #expect(deck.needs.count == TrainingDeckFacts.across.count)
         #expect(deck.needs.allSatisfy { $0.count == 2 })
-        #expect(!deck.widget.isEmpty && deck.widget.count <= 3)
+        #expect(!deck.widget.isEmpty && deck.widget.count <= 2)
+        #expect(!deck.widget.contains { $0.id == "today" })
         #expect(deck.widget.allSatisfy { !$0.strikeable })
         // Every Big line wears a colour: Deck blue, or its split's colour (241); never plain ink or rust.
         #expect(deck.widget.allSatisfy { $0.bigColor != nil })
+        // Four lines and a picture, as on his phone: a smaller line and the Deck's own letters on every item.
+        #expect(deck.widget.allSatisfy { !$0.middle.isEmpty && !$0.small.isEmpty && $0.face == .deck })
         let shown = deck.needs.flatMap(\.self) + deck.widget.flatMap { [$0.big, $0.middle, $0.small] }
             + [deck.board.headline, deck.board.detail]
         #expect(shown.allSatisfy { !$0.contains(" of ") && !$0.contains("...") && !$0.contains("…") }, "\(shown)")
+    }
+
+    @Test func aLongLiftHasAShorterTrueName() {
+        func short(_ name: String, _ aliases: String) -> String? {
+            TrainingDeckFacts.shortName(name, aliases: aliases)
+        }
+        #expect(short("Close-Grip Bench Press", "CGBP, Close-Grip Bench") == "Close-Grip Bench")
+        #expect(short("Dumbbell Lateral Raise", "Side Raise, DB Lateral") == "Side Raise")
+        #expect(short("Romanian Deadlift", "RDL, BB RDL") == nil, "it fits as it is")
+        #expect(short("Machine Shoulder Press", "Seated Shoulder Press Machine") == nil, "a longer name is no help")
+        let hidden = TrainingDeckFacts.shortName("Dumbbell Lateral Raise", aliases: "Side Raise") { _ in true }
+        #expect(hidden == nil)
+    }
+
+    @Test func theGoingUpLineSaysTheBestSet() {
+        #expect(TrainingDeckFacts.bestLine(weight: 82.5, reps: 8) == "\(Format.mass(82.5)) for 8")
+        #expect(TrainingDeckFacts.bestLine(weight: 0, reps: 12) == "12 reps")
+        #expect(TrainingDeckFacts.bestLine(weight: 0, reps: 1) == "1 rep")
     }
 
     @Test func privateRoutinesStayOffTheBoardAndSwitcher() throws {

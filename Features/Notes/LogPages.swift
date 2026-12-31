@@ -19,10 +19,18 @@ struct LogPages: Equatable {
         var title: String
         var line: String
         var facts: [ItemFact]
+
+        /// A list's own lines as one text, without the private ones.
+        var listWords: String {
+            guard case let .list(_, lines) = kind else { return "" }
+            return lines.map(\.text).filter { $0 != RecipeStock.privateItem }.joined(separator: "\n")
+        }
     }
 
     var doors: [String: Door] = [:]
     var items: [String: Item] = [:]
+    /// Lists used again and again that he has not started on: nothing in them is waiting for him.
+    var resting: Set<String> = []
 
     static let privateRow = "private"
 
@@ -34,15 +42,10 @@ struct LogPages: Equatable {
         id.hasPrefix("\(kind):") ? UUID(uuidString: String(id.dropFirst(kind.count + 1))) : nil
     }
 
-    /// "noon" or "9:12" today, "Mon" within the week, then "Oct 19".
+    /// "9:12 am" today, "Mon" within the week, then "Oct 19".
     static func when(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) {
-            let parts = calendar.dateComponents([.hour, .minute], from: date)
-            if parts.hour == 12, parts.minute == 0 {
-                return "noon"
-            }
-            let hour = (parts.hour ?? 0) % 12
-            return "\(hour == 0 ? 12 : hour):\(String(format: "%02d", parts.minute ?? 0))"
+            return HouseTime.clock(date, calendar: calendar)
         }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                            to: calendar.startOfDay(for: now)).day ?? 0
@@ -51,6 +54,17 @@ struct LogPages: Equatable {
         formatter.timeZone = calendar.timeZone
         formatter.locale = Locale(identifier: "en_US")
         formatter.dateFormat = days < 7 ? "EEE" : "MMM d"
+        return formatter.string(from: date)
+    }
+
+    /// "Oct 19", with its year when it isn't this one; "today" on the day itself.
+    static func day(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        guard !calendar.isDate(date, inSameDayAs: now) else { return "today" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMM d" : "MMM d, yyyy"
         return formatter.string(from: date)
     }
 
@@ -82,6 +96,7 @@ extension LogPages {
         var pinned: Bool
         var mentions = false
         var fromTess = false
+        var resting = false
     }
 
     @MainActor
@@ -125,7 +140,50 @@ extension LogPages {
         )
         for entry in entries {
             pages.items[entry.row.id] = entry.item
+            if entry.resting {
+                pages.resting.insert(entry.row.id)
+            }
         }
+        return pages
+    }
+
+    static let foundDoor = "found"
+
+    /// What a search shows: a door of its own, and the pages behind its rows. It reads every note, not only the ones
+    /// the other doors hold, since the old ones are what he has to look for. A private one is never in it.
+    @MainActor
+    static func found(_ query: String, model: AppModel, now: Date) -> Self {
+        let landing = NotesLanding(store: model.store, classes: model.classes)
+        let notes = NoteList(store: model.store, classes: model.classes).recent(limit: .max)
+            .filter { !landing.isPrivate($0) }
+        let checkable = lists(model: model, now: now).filter { $0.row.title != RecipeStock.privateItem }
+        let byList = Dictionary(checkable.compactMap { entry in
+            uuid(entry.row.id, kind: "list").map { ($0, entry) }
+        }, uniquingKeysWith: { first, _ in first })
+        let byNote = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let texts = notes.map { note in
+            NoteSearch.Text(id: note.id, title: note.title.replacingOccurrences(of: "@", with: ""),
+                            body: (model.store.value("body", of: note)?.stringValue ?? note.title)
+                                .replacingOccurrences(of: "@", with: ""),
+                            changed: note.updatedAt)
+        } + byList.map { id, entry in
+            NoteSearch.Text(id: id, title: entry.row.title, body: entry.item.listWords, changed: entry.changed)
+        }
+        var pages = Self()
+        let matches = NoteSearch.find(query, in: texts)
+        let rows = matches.prefix(RankedLayout.maxRows).compactMap { match -> LevelRow? in
+            guard var entry = byList[match.id] ?? byNote[match.id].map({ note($0, model: model, now: now) })
+            else { return nil }
+            if let line = match.line {
+                entry.row.sub = line
+            }
+            pages.items[entry.row.id] = entry.item
+            return entry.row
+        }
+        // As many as the page holds; past that, a longer ask finds it sooner than a longer page.
+        let line = rows.isEmpty ? "Nothing says \(query)"
+            : matches.count > rows.count ? "The \(rows.count) closest to \(query)" : "\(rows.count) for \(query)"
+        pages.doors[foundDoor] = Door(line: line, rows: rows)
         return pages
     }
 
@@ -138,8 +196,11 @@ extension LogPages {
         let when = when(note.updatedAt, now: now)
         let text = body.replacingOccurrences(of: "@", with: "")
         let words = text.split(whereSeparator: \.isWhitespace).count
-        // What the note is, not its first line cut off.
-        let sub = store.isKeptToSort(note) ? "To sort" : "A note, \(count(words, "word"))"
+        // What the note is about when it links to something, never its first line cut off.
+        let about = store.linkedObjects("about", of: note)
+            .first { !$0.isDeleted && !ObjectPrivacy.isPrivateWord($0.title, in: store) }?.title
+        let sub = store.isKeptToSort(note) ? "To sort" : about.map { "About \($0)" }
+            ?? "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count
         return Entry(
             row: LevelRow(id: id, title: title, value: when, sub: sub),
@@ -176,7 +237,8 @@ extension LogPages {
                 item: Item(kind: .list(list.id, lines: lines), title: title, line: line,
                            facts: [ItemFact(number: "\(left)", label: "Left"),
                                    ItemFact(number: "\(done)", label: "Done")]),
-                changed: changed, pinned: store.value("pinned", of: list) == .bool(true)
+                changed: changed, pinned: store.value("pinned", of: list) == .bool(true),
+                resting: done == 0 && contents.isReusable(list)
             )
         }
     }

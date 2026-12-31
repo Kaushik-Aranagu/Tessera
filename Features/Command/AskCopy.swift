@@ -1,4 +1,6 @@
 import Foundation
+import TesseraCore
+import TesseraTess
 
 /// What UNDO says once it has taken something back.
 enum UndoCopy {
@@ -8,6 +10,17 @@ enum UndoCopy {
         guard let comma = receipt.range(of: ", ") else { return "Taken back" }
         let thing = receipt[..<comma.lowerBound].trimmingCharacters(in: .whitespaces)
         return thing.isEmpty ? "Taken back" : "\(thing), taken back"
+    }
+
+    /// A workout's start can't be taken back once a set is logged in it: the set would go too.
+    static let stays = "It has a set in now, so it stays"
+
+    /// What a talk's Undo says. When none of it went because its workout has a set in now, that is why.
+    @MainActor static func takenBack(who: String?, records: [OpRecord], left: [OpRecord]) -> String {
+        guard !records.isEmpty, records.allSatisfy({ $0.state != .undone && $0.isReadable }) else {
+            return ChangeLine.takenBack(who: who, records: records, left: left)
+        }
+        return stays
     }
 }
 

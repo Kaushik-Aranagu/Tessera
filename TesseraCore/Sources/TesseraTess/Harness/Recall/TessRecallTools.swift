@@ -95,7 +95,7 @@ public enum TessRecallTools {
             return answer(lines.isEmpty ? ["Nothing links to it."] : lines)
         case history:
             guard let path = args["path"] as? String, let entry = index.entry(path) else { return nothingThere }
-            return answer(historyLines(entry, engine: engine, calendar: calendar))
+            return answer(historyLines(entry, engine: engine, policy: index.scope.policy, calendar: calendar))
         case remember:
             return runRemember(args, index: index, engine: engine, now: now)
         default:
@@ -130,12 +130,15 @@ public enum TessRecallTools {
         })
     }
 
-    static func historyLines(_ entry: MemoryIndex.Entry, engine: ActionEngine, calendar: Calendar) -> [String] {
+    static func historyLines(_ entry: MemoryIndex.Entry, engine: ActionEngine, policy: DoorPolicy,
+                             calendar: Calendar) -> [String]
+    {
         let format = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Locale(identifier: "en_US"),
                                       calendar: calendar, timeZone: calendar.timeZone)
         switch entry.kind {
         case .belief:
-            let chain = TessBeliefStore(engine: engine).history(of: entry.id).filter { !$0.isPrivate }
+            let chain = TessBeliefStore(engine: engine).history(of: entry.id)
+                .filter { MemoryIndex.shows($0, policy: policy) }
             return chain.map { belief in
                 let span = belief.validUntil.map { "until \($0.formatted(format))" } ?? "now"
                 return "\(belief.validFrom.formatted(format)), \(span): \(belief.spoken)"
@@ -173,7 +176,7 @@ public enum TessRecallTools {
         }
         let store = engine.store, classes = engine.classes
         // Built from a private thing, it stays on the phone too.
-        let touchesPrivate = (evidence.map(\.id) + [subject].compactMap { $0 }).contains { id in
+        let touchesPrivate = (evidence.map(\.id) + [subject].compactMap(\.self)).contains { id in
             store.object(id: id).map { ObjectPrivacy.shownLabel(of: $0, in: store, classes: classes) != nil } ?? false
         }
         let action = RecordBelief(words: words, key: key, source: .inferred, confidence: inferredConfidence,

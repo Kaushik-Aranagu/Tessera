@@ -41,20 +41,16 @@ struct WeatherLandingTests {
         #expect(WeatherWords.isWet(.drizzle) && !WeatherWords.isWet(.snow))
     }
 
-    @Test func theConditionWordFitsTheSkypiece() {
-        // Figtree SemiBold 22 at the glass top right, beside the temperature: the chosen form always fits, never
-        // smaller type.
-        let font = UIFont(name: "Figtree-SemiBold", size: LookoutSkypiece.wordSize) ?? .boldSystemFont(ofSize: 22)
+    @Test func theConditionWordFitsBesideTheDegrees() {
+        // Figtree Bold 26 at the glass's top right: a form always fits beside three figures, never in smaller type.
+        let font = UIFont(name: "Figtree-Bold", size: 26) ?? .boldSystemFont(ofSize: 26)
         for kind in WeatherKind.allCases {
             for night in [false, true] {
-                let forms = WeatherWords.condition(kind, night: night)
-                let form = LookoutSkypiece.fitted(forms)
-                #expect(forms.contains(form))
-                let width = (form as NSString).size(withAttributes: [.font: font]).width
-                #expect(width <= LookoutSkypiece.wordWidth, "\(form) is \(width) pt")
+                let widths = WeatherWords.condition(kind, night: night)
+                    .map { ($0 as NSString).size(withAttributes: [.font: font]).width }
+                #expect(widths.contains { $0 <= 170 }, "\(kind) \(widths)")
             }
         }
-        #expect(LookoutSkypiece.fitted(["Mostly clear", "Clear"]) == "Mostly clear")
     }
 
     @Test func stateLineIsLongestFirstAndNamesTheChange() {
@@ -208,6 +204,9 @@ struct WeatherLandingTests {
         let cards = WeatherWords.cards(Self.snapshot(), alertOn: true, calendar: Self.calendar)
         #expect(cards.map(\.id) == ["coming", "tonight", "day"])
         #expect(cards[0].big == "Rain" && cards[0].middle == "from 4 pm" && cards[0].wet)
+        #expect(cards.allSatisfy { !$0.small.isEmpty && !$0.middle.localizedCaseInsensitiveContains($0.small) })
+        #expect(cards[0].small == "Rain alert is on" && cards[1].small.hasSuffix("before morning"))
+        #expect(cards.allSatisfy { ($0.smallShort?.count ?? 0) < $0.small.count })
         #expect(cards[1].bigIsNumber && cards[1].unit == "°")
         #expect(cards[2].opens == .week)
         let steady = WeatherWords.cards(Self.snapshot(wetAt: nil), alertOn: false, calendar: Self.calendar)

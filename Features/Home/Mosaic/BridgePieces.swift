@@ -74,12 +74,46 @@ struct BridgeMosaicCore: View {
     }
 }
 
+/// The line under the mosaic while it shows the evening: how to use it, or the hour he pulled to and what is still
+/// ahead from there. Empty under every other face. VoiceOver hears it as the mosaic's own value.
+struct BridgeCaption: View {
+    let stage: BridgeStage
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if stage.layerOn, stage.moment == nil, stage.faces.current?.kind == .evening,
+               let line = stage.faces.evening.line
+            {
+                HintLine(hint: stage.faces.evening.hint ?? RoomHint(line),
+                         spoken: stage.faces.evening.isAway ? line : nil)
+                { words in
+                    FitLine(forms: FitLine.cuts(words), size: 15, color: Theme.Colors.inkSecondary)
+                        .mosaicShield()
+                }
+            }
+        }
+        .frame(width: LandingPlace.caption.frame.width, height: LandingPlace.caption.frame.height, alignment: .leading)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: stage.faces.evening.isAway) { _, away in
+            if away {
+                HintStore.shared.hold()
+            }
+        }
+        .onChange(of: stage.faces.evening.pulls) { HintStore.shared.lifted(.bridgeHours) }
+    }
+}
+
 /// The one-thing box in the widget place (24, 412, 354 x 200), one thing at a time.
 struct BridgeOneThing: View {
     @Bindable var stage: BridgeStage
 
     var body: some View {
-        HomeOneThing(things: stage.things, index: $stage.thingIndex, turn: { stage.turnThing($0) },
+        // While he looks at another hour it holds that hour's thing.
+        let hours = stage.hourThing.map { [$0] }
+        HomeOneThing(things: hours ?? stage.things, index: hours == nil ? $stage.thingIndex : .constant(0),
+                     turn: { stage.turnThing($0) },
                      done: { stage.finishThing($0) }, open: { stage.openThing($0) }, onSlot: { stage.signSlot = $0 })
             .frame(width: BridgePlace.widget.width, height: BridgePlace.widget.height)
             .mosaicShield()
@@ -155,7 +189,9 @@ struct BridgeTess: View {
             ZStack {
                 if stage.roomOpen {
                     TessRoom(entries: stage.roomEntries, watching: "Watching today", undo: { entry in
-                        switch TessRoomLog.undo(entry, engine: model.engine) {
+                        let outcome = TessRoomLog.undo(entry, engine: model.engine)
+                        model.touch(naming: false)
+                        return switch outcome {
                         case let .putBack(line): line
                         default: nil
                         }
@@ -340,6 +376,14 @@ struct BridgeLife: ViewModifier {
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(250))
                     stage.tickFaces()
+                }
+            }
+            .task {
+                // The board says when rain starts, so Home keeps the forecast fresh too. Only the Lookout may ask for
+                // his location; here it is read when he has already said yes.
+                while !Task.isCancelled {
+                    await LiveWeather.shared.refresh(mayAsk: false)
+                    try? await Task.sleep(for: .seconds(WeatherFetchRules.cacheLife))
                 }
             }
             .task(id: stage.faces.faces.count > 1) {

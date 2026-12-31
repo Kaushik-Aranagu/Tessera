@@ -64,7 +64,53 @@ public enum TrainingSentences {
         return ranked.compactMap { strength($0, range: range, unit: unit) }.first
     }
 
+    // MARK: One lift
+
+    /// How a lift is going, in a few words: "Still going up", "Holding near its best". Never "down", and never
+    /// how long it has been stuck: that counts what he hasn't done.
+    public static func progress(_ progress: LiftProgress) -> String {
+        switch progress.direction {
+        case .new: progress.sessions == 1 ? "Done once" : "Done twice"
+        case .climbing: "Still going up"
+        case .steady, .stuck: "Holding near its best"
+        case let .away(days): "Not for \(days / 7) weeks"
+        }
+    }
+
+    /// The one thing to try, said in place of how a stuck lift is going: "Try 72.5 kg for 8, then build back".
+    public static func idea(_ idea: LiftProgress.Idea, unit: MassUnit) -> String {
+        switch idea {
+        case let .lighter(weight, reps):
+            "Try \(StatsMass.text(kg: weight, unit: unit)) for \(reps), then build back"
+        case let .anotherSet(sets): "Try \(sets) sets"
+        }
+    }
+
     // MARK: Volume and habit (S6 to S9)
+
+    /// A muscle's sets as shown: "8", "4.5".
+    public static func sets(_ count: Double) -> String {
+        setsText(count)
+    }
+
+    /// What the week still brings a muscle: "6 more from Thursday", or what it has room for: "Room for 6 more".
+    /// Empty when the week is done with it. Never what he missed.
+    public static func ahead(_ row: MuscleWeek.Row, now: Date, calendar: Calendar = .current) -> String {
+        var coming = ""
+        if row.coming > 0 {
+            coming = "\(setsText(row.coming)) more"
+            if let next = row.next {
+                let isToday = TesseraDay(calendar: calendar).today(now) == next
+                coming += " from " + (isToday ? "today"
+                    : calendar.weekdaySymbols[calendar.component(.weekday, from: next) - 1])
+            } else {
+                coming += " to come"
+            }
+        }
+        guard row.isShort else { return coming }
+        let room = setsText(row.low - row.total)
+        return coming.isEmpty ? "Room for \(room) more" : "\(coming), room for \(room)"
+    }
 
     /// S6: "Chest 4 sets this week, toward a usual 10." / "..., in its usual 10 to 20." / "Chest 24 sets this week."
     public static func volume(_ row: TrainingStats.MuscleRow) -> String {

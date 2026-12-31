@@ -1426,6 +1426,18 @@ final class ChartRoomModel {
         }
     }
 
+    /// A tap on one of the room's items: his object to open, or a widget card ("next.0"), which picks the widget.
+    func touched(item id: String) -> ObjectStop? {
+        if let object = UUID(uuidString: id) {
+            return ObjectStop(id: object)
+        }
+        let isCard = (nodes[.widget] ?? []).contains { id.hasPrefix($0.id + ".") }
+        if isCard, DocumentRoom.turns(.widget, in: nodes) {
+            pick(.widget)
+        }
+        return nil
+    }
+
     /// What the Say word's small line reads: "what to change about the keystone", or "what to build".
     var sayObject: String {
         if let picked {
