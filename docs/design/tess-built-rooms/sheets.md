@@ -975,11 +975,11 @@ Number 11 on the board, page https://claude.ai/artifact/NDKCxyDFfct9pJ5Aw65m5c. 
 Changed from the input, so no fact stands twice on what he can see at 7:45 pm:
 
 1. Galley's line is "The rest is here". "2 to get" repeats the big line
-2. The Deck's line is "Done at 6:58 pm". "Push A, done at 6:58 pm" repeats the line at the top
+2. The Deck's line is "Done at 6:32 pm". "Push A, done at 6:32 pm" repeats the line at the top
 
 What drawing it showed:
 
-1. **Three things to get don't fit.** The middle line holds about 25 letters. From three on it needs "Avocado, lime and 1 more"
+1. **Three things to get don't fit.** The middle line holds about 25 letters. From three on it says the count and the reason, "4 things for the tacos"
 2. **"Push A and the call, done" is two things in one line,** so a tap can't open either. It opens the evening
 3. **Home has no action word,** so "Tomorrow instead" is two taps away at 7:45 pm, when it matters most. Not solved here
-4. **Two files disagree:** Push A took 31 minutes last time in the Training draft, and usually takes about 55 here
+4. **Push A takes about 30 minutes,** from its logged start and finish. The input's 55 was added later and is dropped, so Push A ends at 6:32 pm. That leaves a second free stretch of about 35 minutes before the tacos. Home's reason is therefore "The longest free time is before Push A" at 5:20 pm. At 5:40 pm only 20 minutes are left, so it says "The next free time"
