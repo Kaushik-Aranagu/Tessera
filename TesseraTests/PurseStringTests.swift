@@ -32,6 +32,23 @@ struct PurseStringTests {
         string.flush()
     }
 
+    /// Money: pay still to come lifts the line after today, where the big figure stands.
+    @Test func aLineThatClimbsOnALaterPayDayPassesUnderTheFigure() {
+        let rise = 112.0, room = 56.0
+        let lines: [[Double]] = [[3000, 2600, 2200, 1800, 4800, 4700], [3000, 2950, 2900, 2850, 2800, 2750],
+                                 [900, -200, 2400]]
+        for values in lines {
+            let line = PurseLineFacts(values: values, first: 1, today: 2, end: values[values.count - 1])
+            let (low, high) = line.scale(rise: rise, underFigure: room, from: 0.48)
+            let height = { (value: Double) in (value - low) / (high - low) * rise }
+            #expect(height(values[values.count - 1]) <= room + 0.001 && height(values[values.count - 2]) <= room + 0.001)
+            #expect(values.allSatisfy { height($0) >= 0 && height($0) <= rise })
+        }
+        // A line that has already fallen by then keeps the full height.
+        let fallen = PurseLineFacts(values: [3000, 2000, 1500, 800, 700, 600], first: 1, today: 2, end: 600)
+        #expect(fallen.scale(rise: rise, underFigure: room, from: 0.48).high == 3000 * 1.03)
+    }
+
     @Test func theTryStopsAtSixHundredDownAndFourHundredUp() {
         #expect(pulled(600).tried == 600)
         #expect(pulled(-600).line == "If about 400 comes in today")
