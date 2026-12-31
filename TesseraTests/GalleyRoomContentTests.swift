@@ -182,6 +182,25 @@ struct GalleyRoomContentTests {
         #expect(GalleyRoomContent.tone(door: "pantry", lowEmpty: false) == .wine)
     }
 
+    @Test func everyLineOfTonightLeadsToWhatItCameFrom() throws {
+        let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        // Nothing yet: only "Plan it from Recipes" leads somewhere.
+        let empty = GalleyRoomContent.Facts.load(model: model, scheme: .light)
+        #expect(empty.needsLeads == [[nil, nil], [nil, "recipes"], [nil, nil]])
+        #expect(empty.asks.isEmpty)
+
+        let recipe = try model.engine.perform(CreateRecipe(text: "Dal\n1 cup lentils\nSimmer 20 minutes"), by: .user)
+            .output
+        try model.engine.perform(CreateTask(title: "Cook dal", startsAt: AppClock.now, about: [recipe.id]), by: .user)
+        let facts = GalleyRoomContent.Facts.load(model: model, scheme: .light)
+        let id = GalleyPages.recipeID(recipe.id)
+        #expect(facts.needs[0].first == "Dal tonight" && facts.needsLeads[0].first == id)
+        #expect(facts.needsLeads[2].first == "tonight")
+        #expect(zip(facts.needs, facts.needsLeads).allSatisfy { $0.count == $1.count })
+        #expect(facts.asks[id]?.last?.word == "Tell me" && facts.asks["dinner"] == facts.asks[id])
+    }
+
     @Test func theRoomIsRegistered() {
         #expect(ShellRooms.ids.contains(GalleyRoomContent.room))
     }

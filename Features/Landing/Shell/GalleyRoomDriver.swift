@@ -246,6 +246,8 @@ final class GalleyRoomDriver: ShellRoomDriver {
         case "sink": navigator?.push(.item(room, "tonight", "sink"))
         case "due": navigator?.push(.door(room, "groceries"))
         case "runsout": link = .pantry
+        // The week's dinners are the Tonight door's.
+        case "tonight": navigator?.push(.door(room, "tonight"))
         default:
             // The dish he comes back to opens by its own id.
             if let dish = GalleyPages.uuid(id, kind: "recipe") {
