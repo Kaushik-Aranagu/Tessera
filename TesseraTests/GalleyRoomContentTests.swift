@@ -188,17 +188,21 @@ struct GalleyRoomContentTests {
         // Nothing yet: only "Plan it from Recipes" leads somewhere.
         let empty = GalleyRoomContent.Facts.load(model: model, scheme: .light)
         #expect(empty.needsLeads == [[nil, nil], [nil, "recipes"], [nil, nil]])
-        #expect(empty.asks.isEmpty)
+        #expect(empty.holds.isEmpty && empty.held("sink") == nil)
 
         let recipe = try model.engine.perform(CreateRecipe(text: "Dal\n1 cup lentils\nSimmer 20 minutes"), by: .user)
             .output
-        try model.engine.perform(CreateTask(title: "Cook dal", startsAt: AppClock.now, about: [recipe.id]), by: .user)
+        let task = try model.engine.perform(CreateTask(title: "Cook dal", startsAt: AppClock.now, about: [recipe.id]),
+                                            by: .user).output
         let facts = GalleyRoomContent.Facts.load(model: model, scheme: .light)
         let id = GalleyPages.recipeID(recipe.id)
         #expect(facts.needs[0].first == "Dal tonight" && facts.needsLeads[0].first == id)
         #expect(facts.needsLeads[2].first == "tonight")
         #expect(zip(facts.needs, facts.needsLeads).allSatisfy { $0.count == $1.count })
-        #expect(facts.asks[id]?.last?.word == "Tell me" && facts.asks["dinner"] == facts.asks[id])
+        // Tonight's dinner is held as its task; another thing is held as itself.
+        #expect(facts.held(id) == task.id && facts.held("dinner") == task.id)
+        let other = UUID()
+        #expect(facts.held("toget:\(other.uuidString)") == other && facts.held("place:\(other.uuidString)") == nil)
     }
 
     @Test func theRoomIsRegistered() {

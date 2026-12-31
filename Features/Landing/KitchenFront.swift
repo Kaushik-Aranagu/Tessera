@@ -16,6 +16,8 @@ struct KitchenFront {
         let start: Date
         let minutes: Double?
         let recipe: UUID?
+        /// The planned task itself: what a new time moves.
+        let task: UUID
     }
 
     struct Day: Identifiable {
@@ -138,11 +140,12 @@ struct KitchenFront {
                   }) else {
                 return Self.dish(ofTask: task.title).map { dish in
                     Meal(title: RecipeCopy.shownTitle(dish, isPrivate: RecipeCopy.isPrivate(dish, model: model)),
-                         start: start, minutes: nil, recipe: nil)
+                         start: start, minutes: nil, recipe: nil, task: task.id)
                 }
             }
             let title = RecipeCopy.shownTitle(recipe.title, isPrivate: RecipeCopy.isPrivate(recipe.title, model: model))
-            return Meal(title: title, start: start, minutes: book.totalMinutes(recipe), recipe: recipe.id)
+            return Meal(title: title, start: start, minutes: book.totalMinutes(recipe), recipe: recipe.id,
+                        task: task.id)
         }
         .sorted { $0.start < $1.start }
     }

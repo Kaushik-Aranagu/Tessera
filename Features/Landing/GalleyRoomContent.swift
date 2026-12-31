@@ -18,8 +18,15 @@ struct GalleyRoomContent: RoomContent {
         var needs: [[String]] = [[], [], []]
         /// What each line of `needs` came from (427), in the same order.
         var needsLeads: [[String?]] = [[], [], []]
-        /// What Tess can answer about a thing handed to her (428), by the id its line or widget item carries.
-        var asks: [String: [GalleyAsk]] = [:]
+        /// The object behind an id that doesn't hold it itself: "dinner", "runsout" (428).
+        var holds: [String: UUID] = [:]
+
+        /// What he holds when he lifts the line, row or widget item with this id, for `HandedThings.about`. Nil for
+        /// one that is no single thing ("sink", a door, a place).
+        func held(_ id: String) -> UUID? {
+            holds[id] ?? ["recipe", "usefirst", "leftover", "toget", "usual"].lazy
+                .compactMap { GalleyPages.uuid(id, kind: $0) }.first
+        }
         var caption: String?
         /// What takes the rail's hint's place once he knows both gestures: the last dish he cooked.
         var captionFact: String?
@@ -276,7 +283,11 @@ extension GalleyRoomContent.Facts {
         let eatFirst = GalleyEatFirst.load(model: model, dinner: front.tonight?.recipe, now: AppClock.now)
         facts.needs = (0 ..< GalleyRoomContent.switcher.count).map { needs(front, pass, eatFirst, window: $0) }
         facts.needsLeads = facts.needs.indices.map { needsLeads(front, pass, eatFirst, window: $0) }
-        facts.asks = asks(front, eatFirst, isPrivate: dinner(model: model, front: front)?.isPrivate ?? false)
+        let low = pass.low.first.flatMap { name in
+            PantryLedger(store: model.store, classes: model.classes).entries()
+                .first { !$0.isPrivate && $0.label == name }?.ingredient.id
+        }
+        facts.holds = holds(front, eatFirst, low: low)
         facts.rail = RailFacts.load(model: model, dinner: dinner(model: model, front: front), now: AppClock.now)
         facts.caption = facts.rail.tickets.isEmpty ? RailFacts.empty : RailFacts.hint
         facts.widget = widget(front, pass, eatFirst)
@@ -446,22 +457,19 @@ extension GalleyRoomContent.Facts {
         }
     }
 
-    /// The questions for tonight's dinner and for each food to use first.
-    @MainActor
-    static func asks(_ front: KitchenFront, _ eatFirst: GalleyEatFirst, isPrivate: Bool) -> [String: [GalleyAsk]] {
-        var asks: [String: [GalleyAsk]] = [:]
-        for food in eatFirst.first {
-            asks["usefirst:\(food.id.uuidString)"] = eatFirst.asks(food: food)
-        }
-        if let meal = front.tonight, !isPrivate {
-            let about = eatFirst.asks(dinner: meal.title, start: HouseTime.clock(meal.start),
-                                      minutes: meal.minutes.map { Int($0) }, isPrivate: isPrivate)
-            // The widget and the line name the same dinner by different ids.
-            for id in ["dinner", meal.recipe.map(GalleyPages.recipeID)].compactMap(\.self) {
-                asks[id] = about
+    /// The object each line and widget item stands for, by the id it carries (428). Tonight's dinner is held as its
+    /// task, so it can be moved. Row ids that end in an object's own id need no entry: `Facts.held(_:)` reads them.
+    static func holds(_ front: KitchenFront, _ eatFirst: GalleyEatFirst, low: UUID?) -> [String: UUID] {
+        var holds: [String: UUID] = [:]
+        holds["runsout"] = low
+        holds["due"] = eatFirst.usual.first?.id
+        if let meal = front.tonight {
+            holds["dinner"] = meal.task
+            if let recipe = meal.recipe {
+                holds[GalleyPages.recipeID(recipe)] = meal.task
             }
         }
-        return asks
+        return holds
     }
 
     /// The widget (283): what he would not have looked for, so never what the rail or the line under the title says
