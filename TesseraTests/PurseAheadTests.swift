@@ -139,7 +139,7 @@ struct PurseAheadTests {
 
     @Test func aMonthlySpendIsOfferedAsABill() throws {
         for month in 7 ... 10 {
-            try spend("15", "Music", at(month, 3))
+            try spend("15", "music", at(month, 3))
         }
         let ahead = ahead(at(10, 5))
         let found = try #require(ahead.widget().first { $0.header == "Comes every month" })

@@ -142,7 +142,7 @@ public extension MoneyPlan {
             "\(currency):\(name.lowercased())"
         }
 
-        /// His own words for it, as last logged.
+        /// His own words for it, as last logged, opening with a capital.
         public let name: String
         /// What it came to last time.
         public let amount: Decimal
@@ -176,7 +176,7 @@ public extension MoneyPlan {
             guard days[days.count - 1] - days[0] <= 5,
                   amounts[0] >= middle * Decimal(0.8), amounts[amounts.count - 1] <= middle * Decimal(1.2)
             else { return nil }
-            return Repeating(name: last.words.trimmingCharacters(in: .whitespaces), amount: last.amount,
+            return Repeating(name: PurseReader.lead(last.words.trimmingCharacters(in: .whitespaces)), amount: last.amount,
                              currency: last.currency, day: days[days.count / 2], months: run.count + byMonth[0].count)
         }.sorted { ($1.amount, $0.name) < ($0.amount, $1.name) }
     }
