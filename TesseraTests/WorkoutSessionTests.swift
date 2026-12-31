@@ -47,6 +47,20 @@ struct WorkoutSessionTests {
         #expect(model.session == nil && !model.isWorkoutPresented)
     }
 
+    /// A board in pounds saves what it shows: 80 lb was turned into kilograms twice and saved as 36.
+    @Test(arguments: [MassUnit.pounds, .kilograms])
+    func aSetIsSavedAsTheBoardShowsIt(unit: MassUnit) throws {
+        let (model, session) = try startedSession()
+        let entry = try #require(session.currentEntry)
+        let kilograms = unit.toKilograms(80)
+        let set = try model.engine.perform(
+            WorkoutSession.set(entry: entry.id, kilograms: kilograms, reps: 8, rpe: nil, source: .hold, unit: unit),
+            by: .user
+        )
+        #expect(try abs(#require(model.store.number("weight", of: set.output)) - kilograms) < 0.001)
+        #expect(set.record.summary.contains("80 \(unit.symbol) "))
+    }
+
     /// Gym day: after every set hit the top of the range, the live dial opens at the raised weight, not last week's.
     @Test func aRaisedTargetOpensTheLiveDial() throws {
         let routine = try #require(model.todaysRoutine())
