@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A day on Home</title>
+<meta name="claude:search" content="A touchable phone mock-up of a personal app's home screen over one made-up day. Slide the clock from 6 am to 11 pm, swap between the current version and the new one, and swipe the main item. Pixel evening scene, large plain type, with the research behind the changes below.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Outfit:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F5F0,#000);--ink:light-dark(#1D1B19,#E8E3DA);--ink2:light-dark(#66615A,#A49E96);--training:light-dark(#0B62AE,#8FB0EE);--kitchen:light-dark(#8A5A15,#C49A5E);--routines:light-dark(#8E4A78,#D59AC4);--lists:light-dark(#5B2277,#BB70E1);--date:light-dark(#9A2541,#EE8E9C);--sun:light-dark(#A85A1C,#E8A06A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1080px;margin:auto;padding:0 16px}h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:30px 0 8px;text-wrap:balance}h2{font-size:28px;line-height:1.12;letter-spacing:-.015em;margin:0 0 14px}h3{font-size:19px;margin:0 0 4px}p{margin:0 0 12px;max-width:62ch}.q{color:var(--ink2)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;min-height:44px}button:focus-visible,input:focus-visible,#thing:focus-visible{outline:2px solid var(--training);outline-offset:4px}
+.main{display:grid;grid-template-columns:402px minmax(0,1fr);gap:18px 52px;align-items:start;margin-top:18px;grid-template-rows:auto 1fr}#slot{grid-row:1/3}#ctl{grid-column:2;grid-row:1}.side{grid-column:2;grid-row:2}
+#slot{width:100%;max-width:402px;position:relative}
+#ph{width:402px;height:700px;position:absolute;left:0;top:0;transform-origin:0 0;border-radius:46px;overflow:hidden;background:var(--bg);outline:1px solid light-dark(#DDD8CE,#2C2926);user-select:none;-webkit-user-select:none}
+#ph>*{position:absolute}#clock{left:36px;top:18px;font-weight:600;font-size:16px}
+#board{right:24px;top:66px;width:354px;text-align:right;font:500 23px/33px Figtree}#board div{white-space:nowrap}#board b{font-weight:700}
+#sky{left:0;top:176px;width:402px;height:232px}
+#thing{left:24px;top:414px;width:354px;height:200px;touch-action:pan-y;cursor:grab;overflow:hidden}
+#thing>div{position:absolute;inset:0;padding-right:92px}#thing .k{position:absolute;top:16px;font-weight:600;font-size:13px;line-height:16px;letter-spacing:.12em;color:var(--ink2)}
+#thing .b{position:absolute;top:32px;height:78px;width:262px;display:flex;align-items:center;font:700 38px/39px Figtree;letter-spacing:-.01em}#thing .b.w2{font-size:33px;line-height:36px;text-wrap:balance}#thing .b.n{font:300 56px/64px Outfit;white-space:nowrap}
+#thing .m{position:absolute;top:114px;font-size:20px;line-height:28px;white-space:nowrap}#thing .s{position:absolute;top:146px;font-weight:500;font-size:15px;line-height:22px;color:var(--ink2);white-space:nowrap}
+#sign{left:298px;top:446px;width:80px;height:80px;pointer-events:none}#more{left:24px;top:634px;font-size:15px;color:var(--ink2)}
+.ver{display:flex;gap:26px;font-size:21px}.ver button{color:var(--ink2);font-weight:500}.ver [aria-pressed=true]{color:var(--ink);font-weight:800}
+#at{font:300 40px/44px Outfit;margin-left:auto;white-space:nowrap}input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--sun);display:block}
+#why{min-height:108px}#why h2{font-size:25px;margin-bottom:6px}#mo{display:flex;flex-wrap:wrap;gap:0 22px;margin:4px 0 0}#mo button{font-weight:600;color:var(--sun)}
+section{padding:58px 0 0}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 48px}.two p{margin:0}
+a{color:inherit}footer{padding:48px 0 60px;color:var(--ink2);font-size:15px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr);gap:12px;grid-template-rows:none}#slot,#ctl,.side{grid-column:1;grid-row:auto}#slot{margin:auto}#ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding:4px 0}#why{min-height:112px}.two{grid-template-columns:minmax(0,1fr)}#at{font-size:32px}.ver{gap:18px;font-size:19px}}
+</style></head><body><div class="wrap">
+<h1>Home that keeps up with your day</h1>
+<p class="q">Slide the clock through one made-up Wednesday, then swap to what Home says today. Swipe the big line to see what else is waiting.</p>
+<div class="main"><div id="ctl"><div class="ver" id="ver"><button data-v="after" aria-pressed="true">New</button><button data-v="before" aria-pressed="false">Today’s app</button><span id="at"></span></div><input type="range" id="time" min="360" max="1380" step="5" value="1100" aria-label="Time of day"></div><div id="slot"><div id="ph"><div id="clock"></div><div id="board"></div><canvas id="sky" role="img" aria-label="Pixel town at this hour, one lit window for each thing still ahead"></canvas><div id="thing" tabindex="0" role="group" aria-label="One thing at a time, swipe or use the arrow keys"></div><canvas id="sign" width="240" height="240" aria-hidden="true"></canvas><div id="more"></div></div></div>
+<div class="side"><div id="why" aria-live="polite"><h2></h2><p></p></div><div id="mo"></div></div></div>
+
+<section><h2>What changed</h2><div class="two">
+<div><h3>It knows what you’re in the middle of</h3><p>A workout, cook or shop that is under way leads Home. One you set aside comes back with the exact step you stopped at.</p></div>
+<div><h3>A start is a clock, then how long you have</h3><p>“2:10” looked like ten past two but meant two hours and ten minutes. Now it says 6:25 pm, and once it is near, “In 25 min”.</p></div>
+<div><h3>Something old no longer blocks today</h3><p>One task from Sunday sat on top until the evening. It now steps back for anything starting within three hours.</p></div>
+<div><h3>Dinner, food going out, and rain</h3><p>When to start dinner and what’s still missing, the rice that goes out today, and when rain begins.</p></div>
+<div><h3>Nothing is said twice</h3><p>What’s in the big line isn’t repeated above it, and your workout is no longer listed again as a routine.</p></div>
+<div><h3>The day has an end</h3><p>After 8 pm, once tonight is clear, Home shows the first thing tomorrow and what you got done. It never lists what you missed.</p></div>
+</div></section>
+
+<section><h2>Why these, and not more</h2>
+<p>In <a href="https://chadd.org/attention-article/remembering-the-future-how-adhd-affects-prospective-memory-and-how-to-work-with-it/">a study of adults with ADHD</a>, remembering to act at a certain time was much harder, while remembering to act when something happened was not. So Home says when to begin and what comes next, instead of only a list. It was a small study, with 25 people in each group.</p>
+<p><a href="https://escholarship.org/content/qt18b4r661/qt18b4r661.pdf">A cue to where you stopped</a> helps people pick a task back up faster. <a href="https://pubmed.ncbi.nlm.nih.gov/21688924/">Having a plan for unfinished things</a> keeps them from nagging at you, which is why the evening names tomorrow’s first thing. Neither was tested on people with ADHD in particular.</p>
+<p>Samsung’s daily brief was <a href="https://www.sammobile.com/opinion/now-brief-borderline-useless-something-i-use-every-day/">criticized for repeating widgets and going stale</a>. That is the trap here, so Home drops a line as soon as it stops being useful.</p>
+<p>None of this has been tried on you yet. Your reaction counts for more than any of these studies.</p></section>
+<section><h2>Still off Home</h2><p>Money, body, health and calendar names, as you asked. Private things only say “Private”. I also found that a task called “Pay rent” could show there, and closed that.</p></section>
+<footer>The words on this phone come from the app’s real picking code, run over a made-up day. The page draws them, so spacing and motion will differ a little from the app. Long names on two lines are drawn here but not built yet.</footer></div>
+<script src="day.js"></script><script src="home.js"></script></body></html>

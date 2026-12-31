@@ -48,18 +48,18 @@ enum RoutinesLandingWords {
         "\(name), \(countWords(count, workout: workout))"
     }
 
-    /// "Morning, 14 days, usually 6:40, 22 min" (seven or more runs). Nothing here counts a streak or a miss.
+    /// "Morning, 14 days, usually 6:40 am, 22 min" (seven or more runs). Nothing here counts a streak or a miss.
     static func usualLine(name: String, days: Int, startMinuteOfDay: Int, lengthMinutes: Int?) -> String {
         "\(name), \(days) \(days == 1 ? "day" : "days"), usually \(clock(startMinuteOfDay))"
             + (lengthMinutes.map { ", \(HouseTime.minutes($0))" } ?? "")
     }
 
-    /// "Morning, done at 6:58"; skipped steps change nothing.
+    /// "Morning, done at 6:58 am"; skipped steps change nothing.
     static func doneLine(name: String, at date: Date, calendar: Calendar = .current) -> String {
         "\(name), done at \(clock(minuteOfDay(date, calendar: calendar)))"
     }
 
-    /// The rail row's plain value on the right: "14 days, usually 6:40, 22 min" or "6 steps".
+    /// The rail row's plain value on the right: "14 days, usually 6:40 am, 22 min" or "6 steps".
     static func railValue(days: Int?, startMinuteOfDay: Int?, lengthMinutes: Int?, count: Int,
                           workout: Bool) -> String
     {
@@ -68,7 +68,7 @@ enum RoutinesLandingWords {
             + (lengthMinutes.map { ", \(HouseTime.minutes($0))" } ?? "")
     }
 
-    /// Read aloud: "Morning. Ran 14 of the last 30 days. Usually starts 6:40. Usually 22 minutes."
+    /// Read aloud: "Morning. Ran 14 of the last 30 days. Usually starts 6:40 am. Usually 22 minutes."
     static func spokenLine(name: String, days: Int, startMinuteOfDay: Int, lengthMinutes: Int?) -> String {
         "\(name). Ran \(days) of the last 30 days. Usually starts \(clock(startMinuteOfDay))"
             + (lengthMinutes.map { ". Usually \($0 == 1 ? "1 minute" : "\($0) minutes")" } ?? "")
@@ -81,17 +81,11 @@ enum RoutinesLandingWords {
 
     // MARK: Time
 
-    /// "6:40" before noon, "6:40 pm" from noon; the first hour after midnight reads "12:10 am".
+    /// The house words for a minute of the day, whatever day it counts from: "6:40 am", "10 pm".
     static func clock(_ minuteOfDay: Int) -> String {
-        let minute = ((minuteOfDay % 1440) + 1440) % 1440
-        let hour = minute / 60, rest = minute % 60
-        let twelve = hour % 12 == 0 ? 12 : hour % 12
-        let time = "\(twelve):" + String(format: "%02d", rest)
-        if hour >= 12 {
-            return time + " pm"
-        }
-        return hour == 0 ? time + " am" : time
+        HouseTime.clock(minuteOfDay: ((minuteOfDay % 1440) + 1440) % 1440)
     }
+
 
     static func minuteOfDay(_ date: Date, calendar: Calendar = .current) -> Int {
         let parts = calendar.dateComponents([.hour, .minute], from: date)

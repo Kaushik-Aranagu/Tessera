@@ -3,7 +3,9 @@ import Foundation
 /// Open-Meteo (free, no key, no account): the forecast and the air quality for a coordinate. Kaushik, Oct 23 10:28 PM:
 /// on by default, any free service is fine.
 ///
-/// What leaves the phone: one HTTPS request per half hour at most, carrying the coordinate rounded to 0.1 degree (about
+/// What leaves the phone: one round of HTTPS requests per half hour at most (three to Open-Meteo, one to the US
+/// National
+/// Weather Service for its warnings), each carrying the coordinate rounded to 0.1 degree (about
 /// 11 km) and nothing else: no key, no id, no cookie, no name. The rounded coordinate is never stored, logged or
 /// backed up, no place name is ever shown, and the response is held in memory only. A failed fetch throws; the host
 /// falls
@@ -19,12 +21,20 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
     public static let cacheSeconds: TimeInterval = 1800
 
     private let fetch: Fetch
+    private let extraSeconds: Double
     private let lock = NSLock()
     private var cached: (key: String, at: Date, forecast: WeatherReport)?
     private var inFlight: (key: String, task: Task<WeatherReport, any Error>)?
 
     public init(fetch: @escaping Fetch = OpenMeteoSource.liveFetch) {
         self.fetch = fetch
+        extraSeconds = Self.extraSeconds
+    }
+
+    /// For tests: how long the optional parts may take.
+    init(extraSeconds: Double, fetch: @escaping Fetch) {
+        self.fetch = fetch
+        self.extraSeconds = extraSeconds
     }
 
     /// One session for every fetch: no cookies, no disk cache.
@@ -39,9 +49,12 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
 
     /// A plain GET with no cookies, no redirects away from Open-Meteo, and no caching on disk.
     public static let liveFetch: Fetch = { url in
-        let (data, response) = try await session.data(from: url, delegate: SameHostOnly())
+        var request = URLRequest(url: url)
+        // Without it the system sends the app's name; the weather service asks for one.
+        request.setValue("PersonalWeather/1.0", forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await session.data(for: request, delegate: SameHostOnly())
         guard let http = response as? HTTPURLResponse, (200 ..< 300).contains(http.statusCode) else {
-            throw WeatherError("Open-Meteo answered with an error")
+            throw WeatherError("the weather service answered with an error")
         }
         return data
     }
@@ -55,18 +68,28 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
             .init(name: "longitude", value: String(format: "%.1f", rounded(longitude))),
             .init(
                 name: "current",
-                value: "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,pressure_msl"
+                value: "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m," +
+                    "wind_direction_10m,relative_humidity_2m,pressure_msl"
             ),
             .init(
                 name: "hourly",
-                value: "temperature_2m,apparent_temperature,precipitation_probability,weather_code,is_day,wind_speed_10m,wind_gusts_10m,uv_index,relative_humidity_2m,pressure_msl"
+                value: "temperature_2m,apparent_temperature,precipitation_probability,weather_code,is_day," +
+                    "wind_speed_10m,wind_gusts_10m,uv_index,relative_humidity_2m,pressure_msl,dew_point_2m," +
+                    "precipitation"
             ),
+            .init(name: "minutely_15", value: "precipitation"),
             .init(
                 name: "daily",
-                value: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset"
+                value: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max," +
+                    "precipitation_probability_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset," +
+                    "precipitation_sum"
             ),
             .init(name: "forecast_days", value: "7"),
             .init(name: "forecast_hours", value: "48"),
+            .init(name: "forecast_minutely_15", value: "13"),
+            // Yesterday, to say how today compares.
+            .init(name: "past_days", value: "1"),
+            .init(name: "past_hours", value: "25"),
             .init(name: "timezone", value: "auto"),
         ]
         return parts?.url
@@ -78,9 +101,42 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
             .init(name: "latitude", value: String(format: "%.1f", rounded(latitude))),
             .init(name: "longitude", value: String(format: "%.1f", rounded(longitude))),
             .init(name: "current", value: "us_aqi,pm2_5,pm10"),
+            .init(name: "hourly", value: "us_aqi"),
+            .init(name: "forecast_hours", value: "24"),
             .init(name: "timezone", value: "auto"),
         ]
         return parts?.url
+    }
+
+    /// The next day as it was forecast a day earlier. Asked for each time, so no old forecast is ever kept.
+    static func dayBeforeURL(latitude: Double, longitude: Double) -> URL? {
+        var parts = URLComponents(string: "https://previous-runs-api.open-meteo.com/v1/forecast")
+        parts?.queryItems = [
+            .init(name: "latitude", value: String(format: "%.1f", rounded(latitude))),
+            .init(name: "longitude", value: String(format: "%.1f", rounded(longitude))),
+            .init(name: "hourly", value: "temperature_2m_previous_day1,precipitation_previous_day1"),
+            .init(name: "forecast_hours", value: "24"),
+            .init(name: "timezone", value: "auto"),
+        ]
+        return parts?.url
+    }
+
+    /// The forecast never waits longer than this for the parts it can do without.
+    static let extraSeconds = 4.0
+
+    /// One optional part: nil when it fails or takes too long.
+    private static func extra(_ url: URL?, seconds: Double, _ fetch: @escaping Fetch) async -> Data? {
+        guard let url else { return nil }
+        return await withTaskGroup(of: Data?.self) { group in
+            group.addTask { try? await fetch(url) }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(seconds))
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 
     // MARK: WeatherSource
@@ -134,12 +190,17 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
         }
         // A fetch already going for this place is joined, not repeated.
         let airURL = Self.airURL(latitude: latitude, longitude: longitude)
-        let task = joinOrStart(key: key) { [fetch] in
+        let beforeURL = Self.dayBeforeURL(latitude: latitude, longitude: longitude)
+        let alertsURL = NationalWeather.url(latitude: latitude, longitude: longitude)
+        let task = joinOrStart(key: key) { [fetch, extraSeconds] in
+            // Everything but the forecast is optional and asked for beside it; a failure leaves that part out.
+            async let air = Self.extra(airURL, seconds: extraSeconds, fetch)
+            async let before = Self.extra(beforeURL, seconds: extraSeconds, fetch)
+            async let alerts = Self.extra(alertsURL, seconds: extraSeconds, fetch)
             var forecast = try await Self.parse(forecast: fetch(url), fetchedAt: now)
-            // Air quality is a second, optional request; a failure leaves it out.
-            if let airURL, let data = try? await fetch(airURL) {
-                forecast.air = Self.parse(air: data)
-            }
+            forecast.air = await air.flatMap(Self.parse(air:))
+            forecast.dayBefore = await before.map(Self.parse(dayBefore:)) ?? []
+            forecast.alerts = await alerts.flatMap(NationalWeather.parse)
             return forecast
         }
         defer { finish(key: key) }
@@ -159,6 +220,7 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
 
     private struct ForecastResponse: Decodable {
         struct Current: Decodable {
+            let time: String?
             let temperature_2m: Double
             let apparent_temperature: Double
             let weather_code: Int
@@ -182,6 +244,13 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
             let uv_index: [Double?]
             let relative_humidity_2m: [Double?]?
             let pressure_msl: [Double?]?
+            let dew_point_2m: [Double?]?
+            let precipitation: [Double?]?
+        }
+
+        struct Quarters: Decodable {
+            let time: [String]
+            let precipitation: [Double?]
         }
 
         struct Daily: Decodable {
@@ -195,12 +264,14 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
             let uv_index_max: [Double?]
             let sunrise: [String?]
             let sunset: [String?]
+            let precipitation_sum: [Double?]?
         }
 
         let utc_offset_seconds: Int
         let current: Current
         let hourly: Hourly
         let daily: Daily
+        let minutely_15: Quarters?
     }
 
     private struct AirResponse: Decodable {
@@ -210,7 +281,25 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
             let pm10: Double?
         }
 
+        struct Hourly: Decodable {
+            let time: [String]
+            let us_aqi: [Double?]
+        }
+
         let current: Current
+        let hourly: Hourly?
+        let utc_offset_seconds: Int?
+    }
+
+    private struct DayBeforeResponse: Decodable {
+        struct Hourly: Decodable {
+            let time: [String]
+            let temperature_2m_previous_day1: [Double?]
+            let precipitation_previous_day1: [Double?]
+        }
+
+        let utc_offset_seconds: Int
+        let hourly: Hourly
     }
 
     /// "2026-10-24T14:00" or "2026-10-24" read in the place's own offset (timezone=auto sends local times, no zone).
@@ -254,7 +343,9 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
                 gustKph: (h.wind_gusts_10m[safe: index] ?? nil) ?? 0,
                 uvIndex: (h.uv_index[safe: index] ?? nil) ?? 0,
                 humidity: (h.relative_humidity_2m?[safe: index] ?? nil).map { Int($0.rounded()) },
-                pressureHpa: (h.pressure_msl?[safe: index] ?? nil)
+                pressureHpa: (h.pressure_msl?[safe: index] ?? nil),
+                dewPointC: (h.dew_point_2m?[safe: index] ?? nil),
+                precipitationMm: (h.precipitation?[safe: index] ?? nil)
             ))
         }
         let d = response.daily
@@ -270,18 +361,58 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
                 gustKph: (d.wind_gusts_10m_max[safe: index] ?? nil) ?? 0,
                 uvIndex: (d.uv_index_max[safe: index] ?? nil) ?? 0,
                 sunrise: (d.sunrise[safe: index] ?? nil).flatMap { date($0, offset: offset) },
-                sunset: (d.sunset[safe: index] ?? nil).flatMap { date($0, offset: offset) }
+                sunset: (d.sunset[safe: index] ?? nil).flatMap { date($0, offset: offset) },
+                precipitationMm: (d.precipitation_sum?[safe: index] ?? nil)
             ))
         }
+        // What is behind him goes apart, so every reader's first hour is this one and first day is today.
+        let thisHour = response.current.time.flatMap { date($0.prefix(13) + ":00", offset: offset) }
+        let today = response.current.time.flatMap { date(String($0.prefix(10)), offset: offset) }
+        let earlier = hours.filter { hour in thisHour.map { hour.time < $0 } ?? false }
+        let past = days.filter { day in today.map { day.date < $0 } ?? false }
+        hours.removeFirst(earlier.count)
+        days.removeFirst(past.count)
         guard !hours.isEmpty, !days.isEmpty else { throw WeatherError("the forecast had no hours or days") }
-        return WeatherReport(fetchedAt: fetchedAt, now: now, hourly: hours, daily: days)
+        var report = WeatherReport(fetchedAt: fetchedAt, now: now, hourly: hours, daily: days)
+        report.earlier = earlier
+        report.yesterday = past.last
+        report.quarters = quarters(response.minutely_15, offset: offset)
+        return report
+    }
+
+    /// Open-Meteo's rain is what fell in the quarter hour before its time.
+    private static func quarters(_ response: ForecastResponse.Quarters?, offset: Int) -> [WeatherReport.Quarter] {
+        guard let response else { return [] }
+        return zip(response.time, response.precipitation).compactMap { time, mm in
+            guard let end = date(time, offset: offset), let mm else { return nil }
+            return WeatherReport.Quarter(start: end.addingTimeInterval(-900), mm: mm)
+        }
+    }
+
+    static func parse(dayBefore data: Data) -> [WeatherReport.HourBefore] {
+        guard let response = try? JSONDecoder().decode(DayBeforeResponse.self, from: data) else { return [] }
+        let h = response.hourly
+        return h.time.indices.compactMap { index in
+            guard let time = date(h.time[index], offset: response.utc_offset_seconds),
+                  let degrees = h.temperature_2m_previous_day1[safe: index] ?? nil,
+                  let mm = h.precipitation_previous_day1[safe: index] ?? nil else { return nil }
+            return WeatherReport.HourBefore(time: time, temperatureC: degrees, precipitationMm: mm)
+        }
     }
 
     static func parse(air data: Data) -> WeatherReport.AirQuality? {
         guard let response = try? JSONDecoder().decode(AirResponse.self, from: data), let aqi = response.current.us_aqi,
               aqi.isFinite else { return nil }
         return WeatherReport.AirQuality(usAQI: Int(aqi.rounded()), pm25: response.current.pm2_5,
-                                        pm10: response.current.pm10)
+                                        pm10: response.current.pm10, hours: airHours(response))
+    }
+
+    private static func airHours(_ response: AirResponse) -> [WeatherReport.AirQuality.AirHour] {
+        guard let hourly = response.hourly, let offset = response.utc_offset_seconds else { return [] }
+        return zip(hourly.time, hourly.us_aqi).compactMap { time, index in
+            guard let time = date(time, offset: offset), let index, index.isFinite else { return nil }
+            return .init(time: time, usAQI: Int(index.rounded()))
+        }
     }
 }
 

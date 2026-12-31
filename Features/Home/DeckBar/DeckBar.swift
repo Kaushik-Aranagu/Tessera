@@ -115,7 +115,6 @@ final class DeckBar: KeystonePiece {
 // MARK: - Facts
 
 extension DeckBar {
-
     /// New facts from the room, and the lift whose page is open. What he sees now stays unless it is what changed.
     func show(_ next: DeckBarFacts, focus lifted: UUID?) {
         if next != facts {
@@ -193,7 +192,6 @@ extension DeckBar {
             plates.append(DeckPlate(size: size, order: order))
         }
     }
-
 }
 
 // MARK: - Changing it
@@ -381,6 +379,11 @@ extension DeckBar {
         }
     }
 
+    func taught(_ travel: CGSize, seconds _: Double) -> HintGesture? {
+        HintGesture.way(travel, across: facts.lifts.count > 1 ? .deckLift : nil,
+                        along: lift?.canChange == true ? .deckWeight : nil)
+    }
+
     /// A row of today's page: its lift comes to the bar.
     func point(_ id: String?) {
         guard let id, case let .exercise(exercise)? = TrainingWallTarget(id: id),
@@ -406,7 +409,6 @@ extension DeckBar {
             settleOn(animated: true)
         }
     }
-
 }
 
 // MARK: - Motion

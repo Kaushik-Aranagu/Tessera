@@ -42,6 +42,12 @@ struct KitchenFront {
     let covers: Int
     let cooking: Cooking?
 
+    /// Nothing to work from yet: no recipe, no dinner planned, nothing to get and nothing known in any place.
+    var isEmpty: Bool {
+        saved == 0 && toGet == 0 && cooking == nil && week.allSatisfy { $0.meal == nil }
+            && places.allSatisfy { $0.level == nil }
+    }
+
     init(model: AppModel, now: Date, calendar: Calendar = .current, days: Int = 4) {
         let house = TesseraDay(calendar: calendar)
         let today = house.today(now)
@@ -110,7 +116,15 @@ struct KitchenFront {
 
     // MARK: Reading
 
-    /// Planned meals: a timed task about a recipe (Home's "Tacos, 7 pm"), from today for `days` days.
+    /// The dish in a task he said with no recipe behind it ("Cook tacos"): "Tacos". Nil for any other task.
+    static func dish(ofTask title: String) -> String? {
+        guard title.lowercased().hasPrefix("cook ") else { return nil }
+        let name = title.dropFirst("cook ".count).trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? nil : name.prefix(1).uppercased() + name.dropFirst()
+    }
+
+    /// Planned meals: a timed task about a recipe (Home's "Tacos, 7 pm"), or one that says to cook a dish he has no
+    /// recipe for, from today for `days` days.
     private static func meals(_ model: AppModel, from today: Date, days: Int, calendar: Calendar,
                               book: RecipeBook) -> [Meal]
     {
@@ -118,10 +132,15 @@ struct KitchenFront {
               let end = calendar.date(byAdding: .day, value: days, to: today) else { return [] }
         return model.objects(of: .task).compactMap { task in
             guard !task.isDeleted, case let .date(start)? = model.store.value("startsAt", of: task),
-                  start >= today, start < end,
-                  let recipe = model.store.linkedObjects("about", of: task).first(where: { object in
+                  start >= today, start < end else { return nil }
+            guard let recipe = model.store.linkedObjects("about", of: task).first(where: { object in
                       !object.isDeleted && object.classDef.map { ClassResolver.isSubclass($0, of: recipeClass) } == true
-                  }) else { return nil }
+                  }) else {
+                return Self.dish(ofTask: task.title).map { dish in
+                    Meal(title: RecipeCopy.shownTitle(dish, isPrivate: RecipeCopy.isPrivate(dish, model: model)),
+                         start: start, minutes: nil, recipe: nil)
+                }
+            }
             let title = RecipeCopy.shownTitle(recipe.title, isPrivate: RecipeCopy.isPrivate(recipe.title, model: model))
             return Meal(title: title, start: start, minutes: book.totalMinutes(recipe), recipe: recipe.id)
         }
