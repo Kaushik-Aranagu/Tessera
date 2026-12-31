@@ -32,7 +32,7 @@ struct RoutineModePage: View {
                 LiveClock(LiveFeatures.routineClock, minimumInterval: 1, paused: scenePhase != .active) { context in
                     let now = AppClock.adjust(context.date)
                     let data = RoutineScreen(run, name: name, totalMinutes: total, now: now, bookPage: bookPage,
-                                             streak: streak)
+                                             streak: streak, evening: RoutineFinish.isEvening(now))
                     screen(data, now: now)
                         // Sheet 335: the sky and the words dim together on the last step; kept under Reduce Motion.
                         .overlay {
@@ -91,7 +91,7 @@ struct RoutineModePage: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityHint(data.finished ? "" : "Hold to finish the evening")
+                .accessibilityHint(data.finished ? "" : "Hold to finish")
             }
             .padding(.top, 8)
             if data.finished {

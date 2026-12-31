@@ -246,6 +246,7 @@ enum ElementRegistry {
         ItemPageElement.steps,
         ItemPageElement.checks,
         ItemPageElement.week,
+        ItemPageElement.grown,
         ItemPageElement.ledger,
         ItemPageElement.text,
     ]

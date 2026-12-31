@@ -33,6 +33,8 @@ public enum RoomRefusals {
         "box": "boxes", "card": "cards", "pill": "pills", "border": "borders", "frame": "frames", "badge": "badges",
         "chip": "chips", "tile": "tiles", "shadow": "shadows", "underline": "underlines", "bar": "bars", "dot": "dots",
     ]
+    /// What he or Claude may call a small drawing. The name has that space now (sheet 414), so none is made or promised.
+    static let drawings: Set<String> = [RoomKit.undrawn, "drawing", "icon", "picture", "image", "symbol", "emoji"]
     /// A word after the offered color, so "Olive, like the leaves?" reads as Tess says it.
     static let flavor: [String: String] = [
         "olive": "like the leaves",
@@ -48,6 +50,10 @@ public enum RoomRefusals {
     {
         let validator = RoomPatchValidator(store: store, classes: classes)
         for step in patch.ops {
+            if asksForDrawing(step) {
+                return RoomRefusal(line: "No small drawings in a room now, so names get the whole width",
+                                   receipt: "Drawings, not here")
+            }
             // A kind is looked up as said and then ignoring case ("actionWord" is a kind however it is capitalised).
             if let said = step.kind, step.op == "add" || step.op == "set", RoomKit.kind(said) == nil,
                !RoomKit.kinds.contains(where: { $0.name.caseInsensitiveCompare(said) == .orderedSame })
@@ -65,6 +71,14 @@ public enum RoomRefusals {
         case let .refused(reason):
             return RoomRefusal(line: reason, receipt: "Not changed", offer: nil,
                                offerLabel: nil, queue: nil)
+        }
+    }
+
+    private static func asksForDrawing(_ step: RoomPatch.Step) -> Bool {
+        switch step.op {
+        case "add": drawings.contains(step.kind?.lowercased() ?? "") || step.place == RoomKit.undrawn
+        case "look": step.trait == RoomKit.undrawn
+        default: false
         }
     }
 

@@ -54,14 +54,24 @@ extension NotesView {
     @MainActor
     enum NotesDemo {
         static func seedIfRequested(_ model: AppModel) {
-            guard LaunchFlags.has("-demoNotes"),
-                  NoteList(store: model.store, classes: model.classes).recent().isEmpty else { return }
-            for body in [
-                "Sleep is training too\nEight hours this week and the bar moved faster.",
-                "@Bench Press felt heavy on the third set\nMaybe the grip. Try a touch narrower on Thursday.",
-                "Ideas for the garage gym\nRubber floor, a second bench, chalk that doesn't get everywhere.",
-            ] {
-                _ = try? model.engine.perform(CreateNote(body: body), by: .user)
+            guard LaunchFlags.has("-demoNotes") else { return }
+            if NoteList(store: model.store, classes: model.classes).recent().isEmpty {
+                for body in [
+                    "Sleep is training too\nEight hours this week and the bar moved faster.",
+                    "@Bench Press felt heavy on the third set\nMaybe the grip. Try a touch narrower on Thursday.",
+                    "Ideas for the garage gym\nRubber floor, a second bench, chalk that doesn't get everywhere.",
+                ] {
+                    _ = try? model.engine.perform(CreateNote(body: body), by: .user)
+                }
+            }
+            // A list with something left, so the Log's switcher has a second word.
+            let trip = "Weekend trip"
+            if CreateList.existing(named: trip, in: model.store, classes: model.classes) == nil,
+               let list = try? model.engine.perform(CreateList(name: trip), by: .user).output
+            {
+                for item in ["Book the train", "Charge the camera"] {
+                    _ = try? model.engine.perform(AddListItem(list: list.id, text: item), by: .user)
+                }
             }
             model.touch()
         }
@@ -302,12 +312,12 @@ enum NotesCopy {
             return spoken ? "just now" : "now"
         }
         if seconds < 3600 {
-            return spoken ? "\(Int(seconds / 60)) minutes ago" : "\(Int(seconds / 60)) min"
+            return spoken ? ago(Int(seconds / 60), "minute") : "\(Int(seconds / 60)) min"
         }
         // His day (04:00 to 04:00): a note from 23:30 is "2 h" at 01:30, not "yesterday".
         let tesseraDay = TesseraDay(calendar: calendar)
         if tesseraDay.isSameDay(date, now) {
-            return spoken ? "\(Int(seconds / 3600)) hours ago" : "\(Int(seconds / 3600)) h"
+            return spoken ? ago(Int(seconds / 3600), "hour") : "\(Int(seconds / 3600)) h"
         }
         if tesseraDay.day(of: date) == tesseraDay.day(-1, after: now) {
             return "yesterday"
@@ -316,6 +326,10 @@ enum NotesCopy {
             return date.formatted(.dateTime.weekday(.abbreviated))
         }
         return date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    private static func ago(_ count: Int, _ unit: String) -> String {
+        "\(count) \(unit)\(count == 1 ? "" : "s") ago"
     }
 
     /// @ mentions in cobalt, the rest in the surrounding ink.

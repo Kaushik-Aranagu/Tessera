@@ -1,41 +1,47 @@
 import SwiftUI
+import UIKit
 
-/// One card of the landing widget: Bridge's one-thing box (sheet 283), x 24-378, y 400-612. Header, Big line, Middle
-/// line, Small line and an 80 pt glyph on the right. Rooms fill the text and supply the glyph.
+/// One item of the landing widget (sheet 414): something he would be glad to know and wouldn't have looked for. Never
+/// what the title, the centerpiece or a door already says.
+///
+/// How a room fills it: `header` says why it is here ("Eat first"), `big` is the whole name or one number, and `middle`
+/// is one line about it ("Open since Sunday").
 struct WidgetItem: Identifiable, Equatable {
     let id: String
-    /// 13 pt 600 caps, tracked .12 em, at y 429.
+    /// Sentence case, 15 pt 600 gray. Written as the room wants it read: never in capitals.
     var header: String
-    /// A word at 38 pt 700, or (with `bigIsNumber`) an Outfit 56 number with its unit at half size.
+    /// A whole name (Figtree 700, 36 pt, up to two lines) or, with `bigIsNumber`, a number (Outfit 300, 58 pt).
     var big: String
     var bigIsNumber = false
     var unit: String?
-    /// 20 pt 500.
+    /// The one line under it, 18 pt ink.
     var middle = ""
-    /// 15 pt 500 ink 2.
+    /// Not drawn since sheet 414, nor is `smallShort`. They go once every room has stopped filling them.
     var small = ""
     /// The Big line's color (a role color); nil is ink.
     var bigColor: Color?
     /// Hold the Big line to strike it (Done, Undo 10 s). Lookout and Purse have no strike.
     var strikeable = true
-    /// The Big line's face (sheet 283 v3): Figtree 700 38, Deck's Barlow Condensed 600 at 50 in caps, or Galley's
-    /// IBM Plex Sans Condensed 700 at 40 in caps (.04 em). Numbers stay Outfit.
+    /// Not used since sheet 414: every room's name is Figtree. It goes with `small`.
     var face = BigFace.figtree
-    /// The room's own short Middle and Small lines, shown at accessibility sizes (contract §8); nil keeps the cuts.
+    /// The room's own short Middle line, shown at accessibility sizes (contract §8); nil keeps the cuts.
     var middleShort: String?
     var smallShort: String?
+    /// A shorter true name, for one too long at every size ("Tacos" for black bean tacos, never "Black bean").
+    var bigShort: String?
+    /// "about" before the number.
+    var isAbout = false
 
     enum BigFace { case figtree, deck, galley }
 }
 
-/// The widget section. Swipes across or up and down (past 50 / 44 pt) to the next item; hold the Big line 180 ms and
-/// then 600 ms to strike it; tap opens. Reduce Motion: a plain swap.
-struct LandingWidget<Glyph: View>: View {
+/// The widget section. Swipes across or up and down (past 50 / 44 pt) to the next item; hold the Big line to strike it;
+/// tap opens. Reduce Motion: a plain swap.
+struct LandingWidget: View {
     let items: [WidgetItem]
     @Binding var index: Int
     var open: (WidgetItem) -> Void
     var strike: (WidgetItem) -> Void = { _ in }
-    @ViewBuilder let glyph: (WidgetItem) -> Glyph
 
     static var size: CGSize {
         LandingPlace.widget.frame.size
@@ -46,15 +52,22 @@ struct LandingWidget<Glyph: View>: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag = CGSize.zero
     @State private var struck: Set<String> = []
     @State private var cue = HapticCue()
 
+    /// The item shown. A list that got shorter shows its last one, never an empty place.
+    private var shown: Int {
+        min(max(index, 0), items.count - 1)
+    }
+
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if items.indices.contains(index) {
-                card(items[index])
-                    .id(items[index].id)
+            if items.indices.contains(shown) {
+                let item = items[shown]
+                page(item)
+                    .id(item.id)
                     .offset(x: lockedHorizontal ? drag.width * 0.9 : 0, y: lockedHorizontal ? 0 : drag.height * 0.9)
                     // Sheet 298: held back until it arrives (clear, then rising), never drawn and then hidden.
                     .transition(.asymmetric(insertion: .offset(y: reduceMotion ? 0 : 18).combined(with: .opacity),
@@ -75,76 +88,111 @@ struct LandingWidget<Glyph: View>: View {
         abs(drag.width) > abs(drag.height)
     }
 
-    private func card(_ item: WidgetItem) -> some View {
-        let done = struck.contains(item.id)
-        return ZStack(alignment: .topLeading) {
-            Text(item.header.uppercased())
-                .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.semibold))
-                .tracking(13 * 0.12)
+    /// Header at y 434, the Big line under it and one line under that, wherever the name ends.
+    private func page(_ item: WidgetItem) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(item.header)
+                .font(.custom("Figtree", size: 15, relativeTo: .body).weight(.semibold))
                 .foregroundStyle(Theme.Colors.inkSecondary)
                 .lineLimit(1)
-                .offset(y: 17)
-            bigLine(item, done: done).offset(y: 32)
-            FitLine(forms: FitLine.cuts(item.middle), size: 20, color: Theme.Colors.ink, weight: .medium,
-                    short: item.middleShort)
-                .frame(width: 262, alignment: .leading)
-                .offset(y: 110)
-            FitLine(forms: FitLine.cuts(item.small), size: 15, color: Theme.Colors.inkSecondary, weight: .medium,
-                    short: item.smallShort)
-                .frame(width: 262, alignment: .leading)
-                .offset(y: 142)
-            glyph(item)
-                .frame(width: 80, height: 80)
-                .offset(x: 354 - 80, y: 32)
-                .allowsHitTesting(false)
+                .minimumScaleFactor(0.8)
+            bigLine(item, done: struck.contains(item.id))
+                .padding(.top, 4)
+            line(item)
+                .padding(.top, 6)
         }
+        .padding(.top, 22)
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
+        .contentShape(Rectangle())
         .onTapGesture { open(item) }
     }
 
+    /// Large text wraps to two lines, as the caption does.
     @ViewBuilder
+    private func line(_ item: WidgetItem) -> some View {
+        if typeSize >= ShellLayout.captionWrapsFrom {
+            Text(typeSize.isAccessibilitySize ? item.middleShort ?? item.middle : item.middle)
+                .font(.custom("Figtree", size: 18, relativeTo: .body))
+                .foregroundStyle(Theme.Colors.ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .accessibilityLabel(item.middle)
+        } else if !item.middle.isEmpty {
+            FitLine(forms: FitLine.cuts(item.middle), size: 18, color: Theme.Colors.ink, short: item.middleShort)
+        }
+    }
+
     private func bigLine(_ item: WidgetItem, done: Bool) -> some View {
         let color = item.bigColor ?? Theme.Colors.ink
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
+        return Group {
             if item.bigIsNumber {
-                Text(item.big).font(.custom("Outfit", size: 56, relativeTo: .largeTitle).weight(.light))
-                if let unit = item.unit {
-                    Text(unit).font(.custom("Figtree", size: 28, relativeTo: .title2).weight(.regular))
-                        .foregroundStyle(Theme.Colors.inkSecondary)
-                }
+                number(item)
             } else {
-                switch item.face {
-                case .figtree:
-                    Text(item.big).font(.custom("Figtree", size: 38, relativeTo: .largeTitle).weight(.bold))
-                case .deck:
-                    Text(item.big.uppercased()).font(.custom(
-                        "BarlowCondensed-SemiBold",
-                        size: 50,
-                        relativeTo: .largeTitle
-                    ))
-                case .galley:
-                    Text(item.big.uppercased()).font(.custom("IBMPlexSansCond-Bold", size: 40, relativeTo: .largeTitle))
-                        .tracking(40 * 0.04)
-                }
+                name(item)
             }
         }
         .foregroundStyle(done ? Theme.Colors.inkSecondary : color)
         .strikethrough(done, color: color)
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .frame(width: 262, height: 64, alignment: .leading)
+        .frame(width: Self.size.width, alignment: .leading)
         .contentShape(Rectangle())
-        .onLongPressGesture(minimumDuration: 0.78) {
-            guard item.strikeable, !done else { return }
-            withTesseraAnimation(Theme.Motion.firm, reduceMotion: reduceMotion) { _ = struck.insert(item.id) }
-            cue.play(.done)
-            strike(item)
-        }
-        .accessibilityAction(named: item.strikeable ? "Done" : "") {
-            if item.strikeable {
-                strike(item)
+        .onLongPressGesture(minimumDuration: 0.78) { finish(item) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spoken(item))
+        .accessibilityActions {
+            if item.strikeable, !done {
+                Button("Done") { finish(item) }
             }
         }
+    }
+
+    static func spoken(_ item: WidgetItem) -> String {
+        [item.isAbout ? "about" : nil, item.big, item.unit].compactMap(\.self).joined(separator: " ")
+    }
+
+    /// Already larger than any text size makes the words around it, so it keeps its size and the name stays whole.
+    private func name(_ item: WidgetItem) -> some View {
+        let set = WidgetName.set(item.big, short: item.bigShort, width: Self.size.width, measure: Self.width)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(set.lines.enumerated()), id: \.offset) { _, words in
+                Text(words)
+                    .font(.custom("Figtree", fixedSize: set.size).weight(.bold))
+                    .tracking(set.size * Self.tracking)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .frame(height: set.size + 4, alignment: .leading)
+            }
+        }
+    }
+
+    private func number(_ item: WidgetItem) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if item.isAbout {
+                Text("about").font(.custom("Figtree", fixedSize: 16)).foregroundStyle(Theme.Colors.inkSecondary)
+            }
+            Text(item.big).font(.custom("Outfit", fixedSize: 58).weight(.light))
+            if let unit = item.unit {
+                Text(unit).font(.custom("Figtree", fixedSize: 28)).foregroundStyle(Theme.Colors.inkSecondary)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .frame(height: 62, alignment: .leading)
+    }
+
+    private nonisolated static let tracking: CGFloat = -0.01
+
+    /// A name's drawn width at a size.
+    nonisolated static func width(_ words: String, _ size: CGFloat) -> CGFloat {
+        let font = GlyphOutline.font("Figtree", weight: 700, size: size)
+        return NSAttributedString(string: words, attributes: [.font: font, .kern: size * tracking]).size().width
+            .rounded(.up)
+    }
+
+    private func finish(_ item: WidgetItem) {
+        guard item.strikeable, !struck.contains(item.id) else { return }
+        withTesseraAnimation(Theme.Motion.firm, reduceMotion: reduceMotion) { _ = struck.insert(item.id) }
+        cue.play(.done)
+        strike(item)
     }
 
     private var swipe: some Gesture {
@@ -162,7 +210,7 @@ struct LandingWidget<Glyph: View>: View {
     }
 
     private func turn(_ delta: Int) {
-        let next = index + delta
+        let next = shown + delta
         guard items.indices.contains(next) else { return }
         withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) { index = next }
         cue.play(.pageTurn)

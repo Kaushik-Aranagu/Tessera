@@ -25,6 +25,7 @@ struct LandingScaffold<Keystone: View, Glyph: View>: View {
     @Binding var widgetIndex: Int
     var openWidget: (WidgetItem) -> Void = { _ in }
     var strikeWidget: (WidgetItem) -> Void = { _ in }
+    /// Not drawn since sheet 414: the widget's name has the whole width.
     @ViewBuilder let glyph: (WidgetItem) -> Glyph
     let doors: [DialDoor]
     @Binding var focus: Int
@@ -56,10 +57,10 @@ struct LandingScaffold<Keystone: View, Glyph: View>: View {
                         .landingSection(.caption)
                         .offset(x: 24, y: 388 * k)
                 }
-                LandingWidget(items: widget, index: $widgetIndex, open: openWidget, strike: strikeWidget, glyph: glyph)
+                LandingWidget(items: widget, index: $widgetIndex, open: openWidget, strike: strikeWidget)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .landingSection(.widget)
-                    .offset(x: 24, y: LandingWidget<Glyph>.top * k)
+                    .offset(x: 24, y: LandingWidget.top * k)
                 DoorsDial(doors: doors, focus: $focus, open: openDoor, style: .landing)
                     .frame(width: 160)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)

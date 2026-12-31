@@ -30,7 +30,7 @@ public enum RoomKit {
              summary: "A ranked row of numerals over names, at most 4"),
         Kind(name: "list", places: ["widget", "page"], props: ["big", "small", "sort", "max", "cards", "way"],
              summary: "A ranked list, or with way latest the last one's details line by line: big field, small field, "
-                 + "sort, max rows; cards are static records, a|b|c|d|color"),
+                 + "sort, max rows; cards are static records, why it is here|the whole name|one line about it|color"),
         Kind(name: "stack", places: ["keystone", "widget"], props: ["children", "axis", "gap"],
              summary: "Layout only: child part ids in the same place, axis h or v"),
         Kind(name: "grid", places: ["keystone", "widget"], props: ["children", "columns"],
@@ -65,6 +65,9 @@ public enum RoomKit {
     ]
     /// Places that hold exactly one part.
     public nonisolated static let singleOccupantPlaces: Set<String> = ["title", "glyph", "actionWord"]
+    /// Kept so older rooms still open, but drawn nowhere since the widget's name took the whole width (sheet 414). Claude
+    /// isn't told about it, and asking for one is refused (`RoomRefusals`).
+    public nonisolated static let undrawn = "glyph"
     public nonisolated static let maxParts = 24
     public nonisolated static let maxText = 80
     public nonisolated static let maxRows = 12
@@ -104,14 +107,13 @@ public enum RoomKit {
     /// What the model reads: the kit, generated from the table above.
     public nonisolated static var description: String {
         var lines = ["Parts (kind: places; props; what it is):"]
-        for kind in kinds {
+        for kind in kinds where kind.name != undrawn {
             lines.append("- \(kind.name): \(kind.places.joined(separator: ", ")); \(kind.props.joined(separator: ", ")); "
                 + kind.summary)
         }
-        lines.append("Single-occupant places: \(singleOccupantPlaces.sorted().joined(separator: ", ")).")
+        lines.append("Single-occupant places: \(singleOccupantPlaces.subtracting([undrawn]).sorted().joined(separator: ", ")).")
         lines.append("At most \(maxParts) parts, \(maxText) characters a line, no full stop at the end of a line.")
         lines.append("Colors are roles only: \(colorRoles.joined(separator: ", ")); at most \(maxColors) in use.")
-        lines.append("Glyph symbols: \(glyphs.joined(separator: ", ")).")
         return lines.joined(separator: "\n")
     }
 }

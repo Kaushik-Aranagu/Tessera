@@ -57,10 +57,17 @@ struct RailFacts: Equatable {
     }
 
     static func leftover(id: UUID, what: String, days: Int?, note: String) -> Ticket {
-        let big = days.map { $0 > 0 ? "\($0)" : "now" } ?? "1"
-        let unit = days.map { $0 > 1 ? "days left" : $0 == 1 ? "day left" : "eat it" } ?? "kept"
+        let isPast = days.map { $0 < 0 } ?? false
+        let big = days.map { $0 > 0 ? "\($0)" : isPast ? "past" : "now" } ?? "1"
+        let unit = days.map { $0 > 1 ? "days left" : $0 == 1 ? "day left" : isPast ? "its day" : "eat it" } ?? "kept"
         return Ticket(id: "leftover:\(id.uuidString)", kind: .leftover(id), name: what, big: big, unit: unit,
-                      lines: note.isEmpty ? [] : [note], caption: note.isEmpty ? what : "\(what), \(note.lowercased())")
+                      lines: note.isEmpty ? [] : [note],
+                      caption: note.isEmpty ? what : "\(what), \(note.prefix(1).lowercased() + note.dropFirst())")
+    }
+
+    /// The first one still good to eat. Only when none is left, the one that went past its day last.
+    static func nearest<Row>(_ rows: [Row], isPast: (Row) -> Bool) -> Row? {
+        rows.first { !isPast($0) } ?? rows.last
     }
 
     static func dishes(waiting: Int, since: String?, minutes: Int) -> Ticket? {
@@ -84,8 +91,8 @@ extension RailFacts {
             .map { (id: $0.id, name: GalleyPages.capitalized(GroceriesCopy.name($0))) }
         facts.tickets += [toGet(wanted)].compactMap(\.self)
         let kept = Leftovers.rows(store: model.store, now: now, calendar: calendar)
-            .first { !ObjectPrivacy.isPrivateWord($0.what, in: model.store) }
-        if let kept {
+            .filter { !ObjectPrivacy.isPrivateWord($0.what, in: model.store) }
+        if let kept = nearest(kept, isPast: { $0.state == .overdue }) {
             let days = kept.goesOutOn.map {
                 calendar.dateComponents([.day], from: calendar.startOfDay(for: now),
                                         to: calendar.startOfDay(for: $0)).day ?? 0

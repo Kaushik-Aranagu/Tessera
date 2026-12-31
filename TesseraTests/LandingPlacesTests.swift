@@ -42,7 +42,7 @@ struct LandingPlacesTests {
     @Test func theKitSlotsAreThePlaces() {
         #expect(LandingKeystone<EmptyView>.size == LandingPlace.keystone.frame.size)
         #expect(LandingKeystone<EmptyView>.top == LandingPlace.keystone.frame.minY)
-        #expect(LandingWidget<EmptyView>.top == LandingPlace.widget.frame.minY)
+        #expect(LandingWidget.top == LandingPlace.widget.frame.minY)
     }
 
     @Test func childrenStayInsideTheirParent() {
