@@ -9,6 +9,7 @@ A mode is a small app that believes he is doing the thing right now. This page i
 **New here, not agreed yet:** parts 2, 4, 5, 6 and 8. Draw them, show him, then build.
 
 ## 1. Going in
+- A mode keeps its own material in light and in black: the board is always dark, the ticket is always cream. Only the shared places below are the same
 - Hold the room's action word, or say it. The centerpiece grows to the whole screen in 560 ms. Reduce Motion: a plain cut
 - If something isn't ready (no avocado, a lift with no weight), the mode still starts and says it in one line. Never a form first
 
@@ -19,13 +20,15 @@ A mode is a small app that believes he is doing the thing right now. This page i
 | **All of it** | The whole list: lifts, steps or aisles. Move one, skip one, swap one, add one | Tap the "then" line |
 | **How** | How to do this one: the picture or moving picture, three short cues, last time | Tap the name of the thing |
 
+All of it and How slide in from the right, over Now, and go back with the same pull. The clock and the verb stay on the screen, so he never leaves the mode to look something up.
+
 This is the rule from idea 13: every line leads to what it is about. No tabs and no menu. After 20 seconds without a touch, or when the timer ends, it goes back to Now by itself.
 
 ## 3. What Now always shows, top to bottom
-1. The mode's name at top left (goes back to the room, the mode keeps running) and the clock at top right
+1. The mode's name at top left (goes back to the room, the mode keeps running) and the one time that matters at top right (minutes in, or when he eats). Under it, small, "hold to finish". Leaving and ending are two different things in two fixed places
 2. The one big thing: 84 to 178 pt, in the room's face
 3. What serves it: two or three facts, no more
-4. **Then:** one line with what comes next
+4. **Then:** one line with what comes next. Everything else that is running is a small line here too, and comes forward when it needs him. The steps stand down the right edge, above Tess
 5. The verb at bottom left, 44 pt. Swipe up anywhere does the same
 6. Tess at bottom right. She listens without a touch only if he turned that on
 
