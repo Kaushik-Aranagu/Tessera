@@ -181,7 +181,7 @@ struct DeckRoomContent: RoomContent {
         "week": "Up and down on the bar changes tonight's weight",
         "muscles": "A helping muscle counts half a set",
         "library": "Tap the bar to open its lift",
-        "bests": "Each best is the most you have lifted",
+        "bests": "Weight and reps together make a best",
         "plan": "A weight picked on the bar is for next time only",
     ]
 

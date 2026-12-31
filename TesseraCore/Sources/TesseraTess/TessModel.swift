@@ -115,7 +115,14 @@ public struct TessRouter {
         let secret = SecretWords.mentions(request.text)
         let walled = PrivateFacts.isWalled(request.text, lastWeightKg: request.lastWeightKg(engine))
         let stayHome = Self.staysOnPhone(request.text, engine: engine)
+        // A question is Tess's to answer: the phone's small model would make something of it ("should I train today" as
+        // a task) and she would never hear it.
+        let isForTess = tessIsNext && !request.context.commitImmediately && TessGrammar
+            .isQuestion(request.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         for model in models where model.isAvailable(for: request.use) {
+            if isForTess, model.route == .onDevice {
+                continue
+            }
             // A phrase that stays on the phone counts as held back, when Claude was on and would have been asked.
             if model.route == .claude, stayHome || ((secret || walled) && asked?.source == .grammar) {
                 (model as? ClaudeTessModel)?.flags.heldBack += 1
@@ -184,7 +191,8 @@ public struct TessRouter {
             return kept
         }
         var held = TessCapture(records: [], line: line, source: .none)
-        held.keepsWords = true
+        // A pasted key never goes back into the box.
+        held.keepsWords = !looksLikeClaudeKey(request.text)
         return held
     }
 
