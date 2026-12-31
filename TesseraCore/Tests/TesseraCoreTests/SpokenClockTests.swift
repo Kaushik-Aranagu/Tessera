@@ -52,7 +52,9 @@ struct SpokenClockTests {
     @Test(arguments: [
         "meeting 3 to 4 PM", "meeting tomorrow 3 to 4 PM", "gym between 5 and 6 PM", "call mom before 5 PM",
         "call mom tomorrow after 5 p.m.", "call Sam 3 PM and Dana 4 PM", "take vitamins at 8 AM and 8 PM",
-        "bench 80x8 at 7 p.m.",
+        "bench 80x8 at 7 p.m.", "meeting 3-4 PM tomorrow", "meeting tomorrow 3–4 p.m.", "gym 9 AM - 10 AM Friday",
+        "meeting tomorrow 3:00-4:00", "meeting 3pm-4pm tomorrow", "remind me meeting 3-4 PM tomorrow",
+        "cook tacos tomorrow 6-7 PM",
     ])
     func aTimeThatSaysMoreThanWhenIsLeftToClaude(_ said: String) {
         #expect(grammar.parse(said, context: TessContext(now: now, calendar: calendar)) == nil, "\(said)")
@@ -63,6 +65,11 @@ struct SpokenClockTests {
         let found = try #require(read(said))
         #expect(found.title == "I'm at the dentist")
         #expect(try calendar.component(.hour, from: #require(found.at)) == 15)
+    }
+
+    @Test(arguments: ["book room 3-4 tomorrow 2 PM", "call 555-0123 tomorrow 2 PM", "read pages 10-12 tomorrow 2 PM"])
+    func aDashBetweenOtherNumbersIsNoRange(_ said: String) throws {
+        #expect(try calendar.component(.hour, from: #require(read(said)?.at)) == 14)
     }
 
     @Test func aReminderKeepsMorningAndTheWholeTitle() throws {

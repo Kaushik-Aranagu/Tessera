@@ -146,6 +146,7 @@ extension TessGrammar {
 
     /// "cook carbonara" (now) or "cook carbonara thu" / "carbonara thursday" (a dated task) for a known recipe.
     private func parseCook(_ phrase: String, context: TessContext) -> Parse? {
+        guard !TessDates.saysRange(phrase) else { return nil }
         var words = phrase.split(separator: " ").map(String.init)
         let explicit = words.first?.lowercased() == "cook" || words.first?.lowercased() == "make"
         if explicit {

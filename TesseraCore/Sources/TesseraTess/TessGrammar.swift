@@ -597,6 +597,8 @@ public struct TessGrammar {
     ]
 
     func parseTask(_ phrase: String, context: TessContext) -> Parse? {
+        // "Meeting 3-4 PM tomorrow" has an end too, which a task here can't keep. Claude reads it, as "3 to 4 PM".
+        guard !TessDates.saysRange(phrase) else { return nil }
         var words = phrase.split(separator: " ").map(String.init)
         var explicit = false
         if let first = words.first?.lowercased().trimmingCharacters(in: .punctuationCharacters),

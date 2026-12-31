@@ -38,3 +38,14 @@ extension TessGrammar {
         ))
     }
 }
+
+extension TessDates {
+    /// Two times with a dash between them: "3-4 PM", "9 AM – 5 PM", "3:00-4:00". Bare numbers ("room 3-4", "8-10
+    /// reps") are not times.
+    static func saysRange(_ phrase: String) -> Bool {
+        phrase.lowercased().firstMatch(of: #/
+            \b\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?\s*[-\u{2013}\u{2014}]\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m\b
+            |\b\d{1,2}:\d{2}\s*[-\u{2013}\u{2014}]\s*\d{1,2}:\d{2}\b
+        /#) != nil
+    }
+}
