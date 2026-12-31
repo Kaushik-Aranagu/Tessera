@@ -118,6 +118,28 @@ struct TicketRailTests {
         #expect(rail.hung.map(\.id) == ["dinner", "toget", "sink"])
     }
 
+    /// The unit under the number and the list stand in the same place, so they never show together, moving or still.
+    @Test func theUnitIsGoneBeforeTheListComes() {
+        for step in 0 ... 100 {
+            let shown = TicketRailArt.words(Double(step) / 100)
+            #expect(shown.under == 0 || shown.beside == 0)
+        }
+        for count in 2 ... 4 {
+            var facts = facts()
+            facts.tickets.append(RailFacts.leftover(id: UUID(), what: "Rice", days: 1, note: ""))
+            facts.tickets = Array(facts.tickets.prefix(count))
+            let rail = TicketRail()
+            rail.show(facts)
+            for _ in 0 ..< 600 {
+                _ = rail.step(1.0 / 120, calm: false)
+            }
+            for (index, place) in rail.places().enumerated() {
+                let shown = TicketRailArt.words(TicketRailArt.opened(place.width))
+                #expect(index == rail.focus ? shown.beside == 1 : shown.under == 1, "\(count) tickets, number \(index)")
+            }
+        }
+    }
+
     @Test func itStopsWhenNothingMoves() {
         #expect(rail().step(1.0 / 120, calm: false) == .still)
     }

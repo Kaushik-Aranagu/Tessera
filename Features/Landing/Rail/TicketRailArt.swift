@@ -103,6 +103,18 @@ struct TicketRailArt {
         page.draw(text, at: .zero, anchor: .leading)
     }
 
+    /// How much shows of the unit under the number, and of the unit beside it with the list below. The list takes the
+    /// unit's place, so one is gone before the other comes.
+    static func words(_ wide: Double) -> (under: Double, beside: Double) {
+        (under: min(max((0.5 - wide) / 0.3, 0), 1), beside: min(max((wide - 0.5) / 0.4, 0), 1))
+    }
+
+    /// How far a ticket has opened, from 0 (narrow) to 1.
+    static func opened(_ width: Double) -> Double {
+        let along = min(max((width - 92) / 46, 0), 1)
+        return along * along * (3 - 2 * along)
+    }
+
     private func sheet(_ ticket: RailFacts.Ticket, width: Double, in context: GraphicsContext) {
         let cut = shape(width)
         context.fill(Path(roundedRect: CGRect(x: -width / 2 + 3, y: 8, width: width, height: Self.height - 2),
@@ -113,8 +125,7 @@ struct TicketRailArt {
         page.clip(to: cut)
         page.fill(Path(CGRect(x: -width / 2, y: 5, width: width, height: 5)), with: .color(edge))
         page.fill(Path(CGRect(x: width / 2 - 2, y: 5, width: 2, height: Self.height - 5)), with: .color(edge))
-        let along = min(max((width - 92) / 46, 0), 1)
-        let wide = along * along * (3 - 2 * along)
+        let wide = Self.opened(width)
         let left = -width / 2 + 8 + 4 * wide
         let room = width - 14 - 4 * wide
         draw(words(ticket.name.uppercased(), font: condensed(14, bold: true), color: ink(ticket), in: page),
@@ -124,22 +135,24 @@ struct TicketRailArt {
         draw(big, at: CGPoint(x: left - 1, y: 56 + 3 * wide), room: room, in: page)
         let bigWidth = big.measure(in: CGSize(width: 400, height: 90)).width
         let soft = Color(hex: 0x625B50)
-        if wide > 0.5 {
+        let shown = Self.words(wide)
+        if shown.beside > 0 {
             var fading = page
-            fading.opacity *= wide
+            fading.opacity *= shown.beside
             draw(words(ticket.unit, font: condensed(15), color: soft, in: fading),
                  at: CGPoint(x: left + bigWidth + 5, y: 68), room: max(room - bigWidth - 5, 20), in: fading)
-        } else {
+        }
+        if shown.under > 0 {
             var fading = page
-            fading.opacity *= 1 - wide
+            fading.opacity *= shown.under
             for (index, part) in ticket.unit.split(separator: " ").enumerated() {
                 draw(words(String(part), font: condensed(15), color: soft, in: fading),
                      at: CGPoint(x: left, y: 82 + Double(index) * 17), room: room, in: fading)
             }
         }
-        if wide > 0.02 {
+        if shown.beside > 0 {
             var fading = page
-            fading.opacity *= wide
+            fading.opacity *= shown.beside
             for (index, line) in ticket.lines.enumerated() {
                 draw(words(line, font: condensed(14), color: Color(hex: 0x38332B), in: fading),
                      at: CGPoint(x: left, y: 90 + Double(index) * 16), room: room, in: fading)
