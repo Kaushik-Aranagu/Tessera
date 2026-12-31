@@ -34,6 +34,7 @@ struct FitLineCutsTests {
         #expect(FitLine.cuts("Bench Press opens at 82.5 kg").dropFirst().first == "Bench Press")
         #expect(FitLine.cuts("Last one this week").contains("Last one"))
         #expect(!FitLine.cuts("Last one this week").contains("Last one this"))
+        #expect(FitLine.cuts("Journal, 22 days, usually 6:40")[1] == "Journal, 22 days")
     }
 
     @Test func numberIsCutWithItsNoun() {
