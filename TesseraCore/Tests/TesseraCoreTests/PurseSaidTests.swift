@@ -67,15 +67,9 @@ struct PurseSaidTests {
     @Test(arguments: [
         ("got paid 2150", "pay 2150 paycheck -"), ("I got paid $2,150 yesterday", "pay 2150 USD paycheck 2026-10-24"),
         ("got paid 2150 on the 15th", "pay 2150 paycheck 2026-10-15"), ("paycheck 2150", "pay 2150 paycheck -"),
-        ("got a refund", "-"), ("got 60 refund", "pay 60 refund -"), (
-            "salary came in, 2150.50",
-            "pay 2150.5 paycheck -"
-        ),
+        ("got a refund", "-"), ("got 60 refund", "pay 60 refund -"), ("salary came in, 2150.50", "pay 2150.5 paycheck -"),
         ("rent is 1500 now", "change Rent 1500 -"), ("rent 1500 on the 1st", "change Rent 1500 1"),
-        ("netflix is 15.99 on the 12th", "bill Netflix 15.99 12"), (
-            "Phone 45 on the 3rd every month",
-            "bill Phone 45 3"
-        ),
+        ("netflix is 15.99 on the 12th", "bill Netflix 15.99 12"), ("Phone 45 on the 3rd every month", "bill Phone 45 3"),
         ("add a bill: water 60 due the 9th", "bill Water 60 9"), ("gym 30 a month on the 5th", "bill Gym 30 5"),
         ("car insurance, 120 monthly, 14th", "bill Car insurance 120 14"),
         ("spotify 11.99 a month", "ask Which day is Spotify due? Say it like spotify 11.99 on the 12th"),
@@ -84,10 +78,7 @@ struct PurseSaidTests {
         ("paid rent 1475", "paid Rent 1475 -"), ("paid 1475 for rent", "paid Rent 1475 -"),
         ("paid the car", "toward Car loan -"), ("paid 500 toward the car loan", "toward Car loan 500"),
         ("paid 30 for lunch", "-"), ("stop rent", "stop Rent"), ("cancelled rent", "stop Rent"), ("stop netflix", "-"),
-        (
-            "I owe 3680 on the India loan, 280 a month on the 10th until May 2028",
-            "debt India loan 3680 280 10 2028-5-31"
-        ),
+        ("I owe 3680 on the India loan, 280 a month on the 10th until May 2028", "debt India loan 3680 280 10 2028-5-31"),
         ("I owe Sam 40", "debt Sam 40 - - -"), ("I still owe 7000 on the car loan", "owe Car loan 7000 - - -"),
         ("save 4200 for Japan by May, 300 a month on the 2nd", "save Japan 4200 2027-5-31 300 2"),
         ("saving for a bike, 900", "save Bike 900 - - -"), ("track badminton", "follow Badminton [\"badminton\"]"),
@@ -102,10 +93,7 @@ struct PurseSaidTests {
         ("got paid 2150", "pay 2150 paycheck -"), ("got 8", "-"), ("got milk", "-"), ("got 6 eggs", "-"),
         ("rent is 1500 now", "change Rent 1500 -"), ("netflix is 15.99 on the 12th", "bill Netflix 15.99 12"),
         ("gym 30 a month on the 5th", "bill Gym 30 5"), ("bench 80 on the 5th", "-"), ("dentist 3 on the 12th", "-"),
-        ("rent 1450", "-"), ("pay rent 650 fri", "-"), ("paid rent", "paid Rent - -"), (
-            "paid rent 1475",
-            "paid Rent 1475 -"
-        ),
+        ("rent 1450", "-"), ("pay rent 650 fri", "-"), ("paid rent", "paid Rent - -"), ("paid rent 1475", "paid Rent 1475 -"),
         ("paid 12.40 lunch", "-"), ("cancel rent", "-"), ("track badminton", "-"), ("squat is 100", "-"),
         ("80 x5", "-"), ("80 for 8", "-"), ("save the date for Japan", "-"), ("milk, eggs, 2 lemons", "-"),
         ("bw 82.4", "-"), ("bed is 200 on the 12th", "bill Bed 200 12"),
