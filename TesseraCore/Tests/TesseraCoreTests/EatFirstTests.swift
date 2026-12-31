@@ -55,7 +55,11 @@ struct EatFirstTests {
     }
 
     var rows: [EatFirst.Row] {
-        EatFirst.rows(store: store, classes: classes, now: now, calendar: calendar)
+        rows(at: now)
+    }
+
+    func rows(at time: Date) -> [EatFirst.Row] {
+        EatFirst.rows(store: store, classes: classes, now: time, calendar: calendar)
     }
 
     var ideas: [DinnerIdeas.Row] {
@@ -82,7 +86,8 @@ struct EatFirstTests {
         try buy(["Broccoli"], days: 4)
         try buy(["Lettuce"], days: 1)
         try engine.perform(AddLeftover(what: "Dal", cookedOn: ago(2), goesOutOn: now), by: .user)
-        #expect(rows.map(\.name) == ["Dal", "Spinach", "Broccoli"], "lettuce has days yet; rice and milk are not judged")
+        #expect(rows.map(\.name) == ["Dal", "Spinach", "Broccoli"],
+                "lettuce has days yet; rice and milk are not judged")
         #expect(rows.map(\.daysLeft) == [0, 0, 1])
         #expect(rows.map(\.line) == ["Goes out today", "Bought Sunday", "Bought Saturday"])
     }
@@ -91,11 +96,11 @@ struct EatFirstTests {
         try buy(["Salmon", "Spinach"], days: 2)
         #expect(rows.map(\.name) == ["Salmon", "Spinach"])
         let later = try #require(calendar.date(byAdding: .day, value: 1, to: now))
-        #expect(EatFirst.rows(store: store, classes: classes, now: later, calendar: calendar).map(\.name) == ["Spinach"])
+        #expect(rows(at: later).map(\.name) == ["Spinach"])
         let past = try #require(calendar.date(byAdding: .day, value: 4, to: now))
-        #expect(EatFirst.rows(store: store, classes: classes, now: past, calendar: calendar).map(\.daysLeft) == [-3])
+        #expect(rows(at: past).map(\.daysLeft) == [-3])
         let gone = try #require(calendar.date(byAdding: .day, value: 5, to: now))
-        #expect(EatFirst.rows(store: store, classes: classes, now: gone, calendar: calendar).isEmpty)
+        #expect(rows(at: gone).isEmpty)
     }
 
     @Test func aLeftoverPastItsDayIsNotSomethingToEat() throws {
@@ -109,7 +114,8 @@ struct EatFirstTests {
         try engine.perform(AddLeftover(what: "Dal", cookedOn: ago(1)), by: .user)
         let row = try #require(rows.first)
         #expect(row.daysLeft == 2 && row.line == "Cooked Tuesday")
-        #expect(Leftovers.rows(store: store, now: now, calendar: calendar).first?.goesOutOn == nil, "nothing was written")
+        #expect(Leftovers.rows(store: store, now: now, calendar: calendar).first?.goesOutOn == nil,
+                "nothing was written")
     }
 
     @Test func whatACookUsedOrHeFrozeOrSaidIsOutIsLeftOut() throws {
@@ -117,7 +123,8 @@ struct EatFirstTests {
         try buy(["Spinach", "Chicken breasts", "Mushrooms", "Strawberries", "Pork"], days: 3)
         _ = try cook(curry, days: 1)
         PantryPlaces(store: store, classes: classes).ensureDefaults()
-        try engine.perform(SetItemPlace(item: ingredient("pork").id, place: PantryPlaces.defaultID("freezer")), by: .user)
+        try engine.perform(SetItemPlace(item: ingredient("pork").id, place: PantryPlaces.defaultID("freezer")),
+                           by: .user)
         try engine.perform(SetIngredientStock(item: ingredient("strawberries").id, level: .out), by: .user)
         #expect(rows.map(\.name) == ["Mushrooms"])
     }
@@ -153,6 +160,17 @@ struct EatFirstTests {
         #expect(ideas.map(\.reason) == ["Uses the spinach", "Everything is here", "Uses the spinach, needs paneer"])
     }
 
+    @Test func thePlannedDinnerSaysWhatItStillNeeds() throws {
+        let tacos = try recipe("Tacos", ["200 g beef mince", "4 tortillas", "1 lime", "Salt"])
+        try buy(["Beef mince", "Tortillas"], days: 1)
+        #expect(DinnerIdeas.needs(tacos.id, store: store, classes: classes) == "Needs lime")
+        try buy(["Lime"], days: 0)
+        #expect(DinnerIdeas.needs(tacos.id, store: store, classes: classes) == "Everything is here")
+        let hidden = try recipe("Password soup", ["1 lime"])
+        #expect(DinnerIdeas.needs(hidden.id, store: store, classes: classes) == nil)
+        #expect(!ideas.contains { $0.title.contains("Password") })
+    }
+
     @Test func amongEqualsTheOneNotMadeForLongestLeads() throws {
         let first = try recipe("A pasta", ["200 g pasta"])
         _ = try recipe("B pasta", ["200 g pasta"])
@@ -167,7 +185,8 @@ struct EatFirstTests {
         let omelette = try recipe("Omelette", ["3 eggs", "20 g butter"])
         PantryPlaces(store: store, classes: classes).ensureDefaults()
         for name in ["eggs", "butter"] {
-            try engine.perform(SetItemPlace(item: ingredient(name).id, place: PantryPlaces.defaultID("fridge")), by: .user)
+            try engine.perform(SetItemPlace(item: ingredient(name).id, place: PantryPlaces.defaultID("fridge")),
+                               by: .user)
         }
         let landing = KitchenLanding(store: store, classes: classes)
         #expect(landing.coveredRecipes().map(\.id) == [omelette.id])
@@ -184,9 +203,11 @@ struct EatFirstTests {
         let cook = try cook(dal, days: 0)
         #expect(Leftovers.kept(from: cook.id, store: store, now: now, calendar: calendar) == nil)
         let last = Leftovers.usualDay(cookedOn: now, calendar: calendar)
-        let kept = try engine.perform(AddLeftover(what: "Dal", cookedOn: now, goesOutOn: last, cook: cook.id), by: .user)
+        let kept = try engine.perform(AddLeftover(what: "Dal", cookedOn: now, goesOutOn: last, cook: cook.id),
+                                      by: .user)
         let row = try #require(Leftovers.kept(from: cook.id, store: store, now: now, calendar: calendar))
-        #expect(row.value == "Sat" && Leftovers.line(store: store, now: now, calendar: calendar) == "Eat the dal by Saturday")
+        #expect(row.value == "Sat")
+        #expect(Leftovers.line(store: store, now: now, calendar: calendar) == "Eat the dal by Saturday")
         engine.undo(kept.record)
         #expect(Leftovers.kept(from: cook.id, store: store, now: now, calendar: calendar) == nil)
     }

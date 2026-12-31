@@ -90,7 +90,7 @@ extension GalleyPages {
     }
 
     @MainActor
-    static func load(model: AppModel, front: KitchenFront, now: Date) -> Self {
+    static func load(model: AppModel, front: KitchenFront, eatFirst: GalleyEatFirst, now: Date) -> Self {
         let store = model.store
         let classes = model.classes
         let leftovers = Leftovers.rows(store: store, now: now).map { row in
@@ -108,7 +108,7 @@ extension GalleyPages {
         }
         let recipes: [Recipe] = RecipesRoomBoard(store: store, classes: classes, now: now).items.map { item in
             let lines = store.object(id: item.id).map { book.lines(of: $0) } ?? []
-            let needed = lines.filter { !$0.line.optional && !$0.line.toTaste && !$0.isStaple }
+            let needed = lines.filter(TesseraCore.KitchenLanding.isNeeded)
             var missing = needed, low = needed
             missing.removeAll()
             low.removeAll()
@@ -141,12 +141,12 @@ extension GalleyPages {
         let ordered = recipes.filter(\.canMake) + recipes.filter { !$0.canMake }
 
         var pages = Self()
-        pages.doors["tonight"] = tonight(model: model, front: front, recipes: recipes, now: now)
-        pages.doors["pantry"] = pantry(model: model)
+        pages.doors["tonight"] = tonight(model: model, front: front, recipes: recipes, eatFirst: eatFirst, now: now)
+        pages.doors["pantry"] = pantry(model: model, eatFirst: eatFirst)
         pages.doors["recipes"] = recipesDoor(ordered)
         pages.doors["groceries"] = groceries(model: model)
         pages.doors["leftovers"] = Door(
-            line: leftoverLine(leftovers.map { ($0.row, $0.shown) }),
+            line: GalleyEatFirst.leftoverLine(leftovers.map { ($0.row, $0.shown) }),
             rows: leftovers.map { kept in
                 LevelRow(id: "leftover:\(kept.row.id.uuidString)", title: kept.shown, value: kept.row.value,
                          sub: kept.row.sub,
@@ -156,16 +156,6 @@ extension GalleyPages {
         )
         pages.items = items(model: model, book: book, front: front, recipes: ordered)
         return pages
-    }
-
-    private static func leftoverLine(_ rows: [(row: Leftovers.Row, shown: String)]) -> String {
-        if let first = rows.first(where: { $0.row.state == .today || $0.row.state == .overdue }) {
-            return "Eat the \(first.shown.lowercased()) today"
-        }
-        guard let next = rows.first(where: { $0.row.state == .later }) else {
-            return rows.isEmpty ? "Nothing here yet" : "\(rows.count) kept"
-        }
-        return "Eat the \(next.shown.lowercased()) by \(next.row.value)"
     }
 
     private static func sub(_ recipe: Recipe) -> String {
@@ -189,9 +179,11 @@ extension GalleyPages {
     }
 
     @MainActor
-    private static func tonight(model: AppModel, front: KitchenFront, recipes: [Recipe], now: Date) -> Door {
+    private static func tonight(model: AppModel, front: KitchenFront, recipes: [Recipe], eatFirst: GalleyEatFirst,
+                                now: Date) -> Door
+    {
         var rows: [LevelRow] = []
-        var line = "Nothing planned yet"
+        var line = eatFirst.tonightLine
         if let meal = front.tonight {
             let recipe = recipes.first { $0.item.id == meal.recipe }
             let name = recipe?.name ?? meal.title
@@ -206,9 +198,11 @@ extension GalleyPages {
             rows.append(LevelRow(id: meal.recipe.map(recipeID) ?? "meal", title: name,
                                  value: HouseTime.clock(meal.start), sub: recipe.map(sub) ?? "",
                                  isPrivate: recipe?.item.isPrivate ?? false))
+        } else {
+            rows += eatFirst.ideaRows
         }
         if let kept = Leftovers.rows(store: model.store, now: now)
-            .first(where: { $0.state == .today || $0.state == .overdue })
+            .first(where: { $0.state == .today })
         {
             let shown = ObjectPrivacy.isPrivateWord(kept.what, in: model.store) ? RecipeStock.privateItem : kept.what
             rows.append(LevelRow(id: "leftover:\(kept.id.uuidString)", title: shown, value: "side",
@@ -250,7 +244,7 @@ extension GalleyPages {
     }
 
     @MainActor
-    private static func pantry(model: AppModel) -> Door {
+    private static func pantry(model: AppModel, eatFirst: GalleyEatFirst) -> Door {
         let board = PantryBoard(store: model.store, classes: model.classes) { GroceriesCopy.name($0) }
         var total = 0
         var lowNames: [String] = []
@@ -273,7 +267,10 @@ extension GalleyPages {
                             sub: capitalized(sub), state: low.isEmpty ? .none : .late)
         }
         var line = total == 1 ? "1 thing" : "\(total) things"
-        if !lowNames.isEmpty {
+        if let first = eatFirst.pantryLine(line) {
+            // What is low is on the rows below; what goes first is nowhere else on this page.
+            line = first
+        } else if !lowNames.isEmpty {
             line += ", \(joined(lowNames)) low"
         }
         return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : rows)

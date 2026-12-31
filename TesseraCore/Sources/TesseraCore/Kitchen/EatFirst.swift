@@ -48,7 +48,8 @@ public enum EatFirst {
     private static func leftovers(_ store: ObjectStore, _ now: Date, _ calendar: Calendar) -> [Row] {
         Leftovers.rows(store: store, now: now, calendar: calendar).compactMap { kept in
             guard !ObjectPrivacy.isPrivateWord(kept.what, in: store),
-                  let last = kept.goesOutOn ?? kept.cookedOn.map({ Leftovers.usualDay(cookedOn: $0, calendar: calendar) })
+                  let last = kept.goesOutOn
+                  ?? kept.cookedOn.map({ Leftovers.usualDay(cookedOn: $0, calendar: calendar) })
             else { return nil }
             let left = days(from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: last), calendar)
             guard left >= 0 else { return nil }

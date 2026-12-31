@@ -3,8 +3,9 @@ import Foundation
 /// How many days fresh food usually keeps in a fridge, for ordering what to eat first. Never shown as a use-by date:
 /// a row says when he bought a thing, and this only decides which one comes first.
 ///
-/// Days are the low to middle end of published charts. Meat and fish: University of Delaware Extension, "Keep Food
-/// Safe" (ground meat and poultry 1 to 2 days, steaks and chops 3 to 5, bacon a week, fatty fish 1 to 3, shrimp 3 to 5).
+/// Days are the low to middle end of published charts. Meat and fish: University of Delaware Extension, "Keep
+/// Food Safe" (ground meat and poultry 1 to 2 days, steaks and chops 3 to 5, bacon a week, fatty fish 1 to 3, shrimp
+/// 3 to 5).
 /// Fruit and vegetables: Texas A&M AgriLife E-200 and University of Maryland Extension. Anything the charts did not
 /// cover (milk, cheese, avocado) is left out rather than guessed.
 public enum FoodKeeping {

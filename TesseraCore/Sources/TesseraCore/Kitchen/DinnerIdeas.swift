@@ -33,16 +33,13 @@ public enum DinnerIdeas {
         let ideas = book.recipes().compactMap { recipe -> (row: Row, soonest: Int, made: Date)? in
             guard !ObjectPrivacy.isPrivateRecipe(recipe, in: store) else { return nil }
             let lines = book.lines(of: recipe)
-            let needed = lines.filter(KitchenLanding.isNeeded)
-            guard !needed.isEmpty else { return nil }
-            let missing = needed.filter { !landing.isHere($0, facts: facts) }
+            guard lines.contains(where: KitchenLanding.isNeeded) else { return nil }
+            let names = missing(lines, landing: landing, facts: facts)
             let used = first.filter { row in lines.contains { matches(row, $0) } }
-            guard missing.count <= (used.isEmpty ? 0 : mostMissing) else { return nil }
-            let names = missing.map {
-                ObjectPrivacy.isPrivateWord($0.line.name, in: store) ? RecipeStock.privateItem : $0.line.name.lowercased()
-            }
+            guard names.count <= (used.isEmpty ? 0 : mostMissing) else { return nil }
+            let uses = used.map(\.name)
             let row = Row(id: recipe.id, title: recipe.title, minutes: book.totalMinutes(recipe).map { Int($0) },
-                          uses: used.map(\.name), missing: names, reason: reason(uses: used.map(\.name), missing: names))
+                          uses: uses, missing: names, reason: reason(uses: uses, missing: names))
             return (row, used.first?.daysLeft ?? .max, log.lastCooked(recipe) ?? .distantPast)
         }
         return ideas.sorted { left, right in
@@ -58,6 +55,25 @@ public enum DinnerIdeas {
             }
             return left.made != right.made ? left.made < right.made : left.row.title < right.row.title
         }.map(\.row)
+    }
+
+    /// What one dish still needs, as a line: "Needs avocado and lime", "Everything is here". For the dinner he has
+    /// planned. Nil for a private recipe, or one with nothing to check.
+    public static func needs(_ recipe: UUID, store: ObjectStore, classes: [SystemCatalog.Key: ClassDef]) -> String? {
+        guard let object = store.object(id: recipe),
+              !ObjectPrivacy.isPrivateRecipe(object, in: store) else { return nil }
+        let lines = RecipeBook(store: store, classes: classes).lines(of: object)
+        guard lines.contains(where: KitchenLanding.isNeeded) else { return nil }
+        let names = missing(lines, landing: KitchenLanding(store: store, classes: classes),
+                            facts: PantryFacts(store: store, classes: classes))
+        return names.isEmpty ? "Everything is here" : "Needs \(RecipeStock.join(names))"
+    }
+
+    private static func missing(_ lines: [RecipeBook.Line], landing: KitchenLanding, facts: PantryFacts) -> [String] {
+        lines.filter { KitchenLanding.isNeeded($0) && !landing.isHere($0, facts: facts) }.map { line in
+            ObjectPrivacy.isPrivateWord(line.line.name, in: landing.store) ? RecipeStock.privateItem
+                : line.line.name.lowercased()
+        }
     }
 
     static func rank(_ row: Row) -> Int {

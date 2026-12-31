@@ -39,9 +39,11 @@ public struct KitchenLanding {
         }
     }
 
-    /// Not optional, not "to taste" and not a staple.
-    static func isNeeded(_ line: RecipeBook.Line) -> Bool {
+    /// Not optional, not "to taste" and not a staple, by his own flag or the shop guide's (plain "Salt", "1 tbsp olive
+    /// oil"), as the Pantry reads it.
+    public static func isNeeded(_ line: RecipeBook.Line) -> Bool {
         !line.line.optional && !line.line.toTaste && !line.isStaple
+            && !AisleGuide.isStaple(IngredientLine.key(for: line.line.name))
     }
 
     /// In a place he put it, and not known to be out.

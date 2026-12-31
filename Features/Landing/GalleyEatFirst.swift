@@ -1,0 +1,80 @@
+import Foundation
+import TesseraCore
+
+/// The Galley's words for what to eat first and what to cook with it, over Core's `EatFirst` and `DinnerIdeas`. Pure
+/// once loaded, so every line has a test. Core already leaves private things out.
+struct GalleyEatFirst: Equatable {
+    var first: [EatFirst.Row] = []
+    var ideas: [DinnerIdeas.Row] = []
+    /// What the planned dinner still needs; nil with none planned or a private one.
+    var dinnerNeeds: String?
+
+    /// How many ideas the Tonight door lists: few enough to choose from.
+    static let mostIdeas = 4
+
+    @MainActor
+    static func load(model: AppModel, dinner: UUID?, now: Date) -> Self {
+        Self(first: EatFirst.rows(store: model.store, classes: model.classes, now: now),
+             ideas: DinnerIdeas.rows(store: model.store, classes: model.classes, now: now),
+             dinnerNeeds: dinner.flatMap { DinnerIdeas.needs($0, store: model.store, classes: model.classes) })
+    }
+
+    /// Fresh food only: leftovers have their own ticket, door and lines.
+    var fresh: [EatFirst.Row] {
+        first.filter { $0.kind == .ingredient }
+    }
+
+    /// "Use the spinach first": the Tonight and Pantry doors' line, over fresh food. Nil with nothing to say.
+    var useFirst: String? {
+        fresh.first.map { "Use the \($0.name.lowercased()) first" }
+    }
+
+    /// "Then mushrooms": the next one to go, for the widget.
+    var alsoGoing: String? {
+        fresh.dropFirst().first.map { "Then \($0.name.lowercased())" }
+    }
+
+    /// The Tonight door with nothing planned: a few dishes, each with its reason and time.
+    var ideaRows: [LevelRow] {
+        ideas.prefix(Self.mostIdeas).map { idea in
+            LevelRow(id: GalleyPages.recipeID(idea.id), title: idea.title, value: idea.minutes.map(String.init) ?? "",
+                     unit: idea.minutes == nil ? "" : "min", sub: idea.reason)
+        }
+    }
+
+    /// The Tonight door's line with nothing planned.
+    var tonightLine: String {
+        useFirst ?? (ideas.isEmpty ? "Nothing planned yet" : "Nothing planned, \(ideas.count) you could make")
+    }
+
+    /// The landing's two lines with nothing planned: the best idea and why. What to use first is the widget's.
+    var landingLines: [String]? {
+        ideas.first.map { ["\($0.title) tonight?", $0.reason] }
+    }
+
+    /// The Pantry door's line: "14 things, use the spinach first".
+    func pantryLine(_ count: String) -> String? {
+        useFirst.map { "\(count), \($0.prefix(1).lowercased() + $0.dropFirst())" }
+    }
+
+    /// "until Saturday": the last good day offered with Keep.
+    static func keepUntil(cookedOn: Date, calendar: Calendar = .current) -> String {
+        let last = Leftovers.usualDay(cookedOn: cookedOn, calendar: calendar)
+        return "until \(TesseraDay.weekdayName(of: last, calendar: calendar))"
+    }
+
+    /// The Leftovers door's line, over names already masked: today's, then the next, then one past its day, which is
+    /// said as a fact and never as something to eat.
+    static func leftoverLine(_ rows: [(row: Leftovers.Row, shown: String)]) -> String {
+        if let first = rows.first(where: { $0.row.state == .today }) {
+            return "Eat the \(first.shown.lowercased()) today"
+        }
+        if let next = rows.first(where: { $0.row.state == .later }) {
+            return "Eat the \(next.shown.lowercased()) by \(next.row.value)"
+        }
+        if let past = rows.first(where: { $0.row.state == .overdue }) {
+            return "The \(past.shown.lowercased()) \(past.row.sub.prefix(1).lowercased() + past.row.sub.dropFirst())"
+        }
+        return rows.isEmpty ? "Nothing here yet" : "\(rows.count) kept"
+    }
+}
