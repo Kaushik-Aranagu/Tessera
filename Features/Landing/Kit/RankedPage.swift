@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 // Sheet 284, level 1: the Page of a door. Rows split the block by rank weights so it is always full, the first row is
 // always the biggest and no two rows are equal. Shared by every room (the Deck first); a room hands the shell
