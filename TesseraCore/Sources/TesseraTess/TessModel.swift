@@ -117,8 +117,7 @@ public struct TessRouter {
         let stayHome = Self.staysOnPhone(request.text, engine: engine)
         // A question is Tess's to answer: the phone's small model would make something of it ("should I train today" as
         // a task) and she would never hear it.
-        let isForTess = tessIsNext && !request.context.commitImmediately && TessGrammar
-            .isQuestion(request.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        let isForTess = tessIsNext && !request.context.commitImmediately && TessGrammar.asks(request.text)
         for model in models where model.isAvailable(for: request.use) {
             if isForTess, model.route == .onDevice {
                 continue

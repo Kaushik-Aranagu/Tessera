@@ -64,7 +64,10 @@ struct SoulBeatTests {
             started.yield(false)
         }
         defer { limit.cancel() }
-        return await changes.first { _ in true } ?? false
+        for await change in changes {
+            return change
+        }
+        return false
     }
 
     @Test func aDoneWhileSheListensBeatsWhenSheStops() async throws {
