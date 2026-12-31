@@ -94,6 +94,29 @@ struct GalleyRoomContentTests {
         }
     }
 
+    @Test func theRailHintGivesWayToTheLastCook() {
+        var facts = Self.facts
+        facts.caption = RailFacts.hint
+        facts.captionFact = "Last cooked dal on Monday"
+        let screen = GalleyRoomContent(facts: facts).screen(for: .landing("galley"), state: RoomState())
+        guard case let .hint(hint)? = screen[.caption]?.payload else {
+            Issue.record("hint")
+            return
+        }
+        #expect(hint.line(learned: [.railSlide]) == RailFacts.hint)
+        #expect(hint.line(learned: [.railSlide, .railPull]) == "Last cooked dal on Monday")
+    }
+
+    @Test func comingBackIsAQuickDishElseASmallSink() {
+        let dish = DinnerIdeas.Row(id: UUID(), title: "Omelette", minutes: 10, uses: [], missing: [], reason: "")
+        let cook = GalleyRoomContent.Facts.back(dish: dish, dishes: 3)
+        #expect(cook?.big == "Omelette" && cook?.middle == "10 minutes, all here" && cook?.step.id == "cookQuick")
+        #expect(cook?.id == GalleyPages.recipeID(dish.id))
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 3)?.step.id == "wash")
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 0) == nil)
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 20) == nil)
+    }
+
     @Test func aThingDueAgainIsAdded() {
         var facts = Self.facts
         let row = LevelRow(id: "usual:\(UUID().uuidString)", title: "Oat milk", sub: "You buy it about every 9 days")

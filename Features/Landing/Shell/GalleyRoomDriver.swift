@@ -51,6 +51,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
             .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
         return AnyView(EmptyView())
@@ -198,6 +202,7 @@ final class GalleyRoomDriver: ShellRoomDriver {
             } else {
                 cookTonight()
             }
+        case "cookQuick": (facts?.back?.id).flatMap { GalleyPages.uuid($0, kind: "recipe") }.map { cook($0) }
         case "wash": wash()
         case "plan":
             if let shown, let slot = shown.plan {
@@ -234,9 +239,16 @@ final class GalleyRoomDriver: ShellRoomDriver {
         case "cooking": cookCover = front?.cooking.map { KitchenCookCover(id: $0.id) }
         case "dinner": go(front?.tonight?.recipe.map { GalleyTicket.Opens.recipe($0) } ?? .recipes)
         case "toget": link = .groceries
+        case "sink": navigator?.push(.item(room, "tonight", "sink"))
         case "due": navigator?.push(.door(room, "groceries"))
         case "runsout": link = .pantry
-        default: link = .recipes
+        default:
+            // The dish he comes back to opens by its own id.
+            if let dish = GalleyPages.uuid(id, kind: "recipe") {
+                recipe = .init(id: dish)
+            } else {
+                link = .recipes
+            }
         }
     }
 

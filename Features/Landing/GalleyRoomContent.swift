@@ -17,6 +17,10 @@ struct GalleyRoomContent: RoomContent {
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = [[], [], []]
         var caption: String?
+        /// What takes the rail's hint's place once he knows both gestures: the last dish he cooked.
+        var captionFact: String?
+        /// The one small thing after days away (sheet 417); nil leaves the whole room.
+        var back: RoomBack?
         /// The tickets on the rail (sheet 407).
         var rail = RailFacts()
         var widget: [WidgetItem] = []
@@ -205,7 +209,10 @@ struct GalleyRoomContent: RoomContent {
     }
 
     private var caption: SlotContent? {
-        facts.caption.map { SlotContent(id: "galley.caption", kind: .text, payload: .lines([$0])) }
+        facts.caption.map { text in
+            SlotContent(id: "galley.caption", kind: .text, payload: text == RailFacts.hint
+                ? .hint(RoomHint(text, .railSlide, .railPull, fact: facts.captionFact)) : .lines([text]))
+        }
     }
 
     private var action: SlotContent {
@@ -262,6 +269,11 @@ extension GalleyRoomContent.Facts {
         facts.rail = RailFacts.load(model: model, dinner: dinner(model: model, front: front), now: AppClock.now)
         facts.caption = facts.rail.tickets.isEmpty ? RailFacts.empty : RailFacts.hint
         facts.widget = widget(front, pass, eatFirst)
+        facts.captionFact = LastCook.line(store: model.store, classes: model.classes, now: AppClock.now)
+        if !front.isEmpty, front.cooking == nil, front.tonight == nil {
+            facts.back = back(dish: eatFirst.quickDish,
+                              dishes: Sink.facts(store: model.store, now: AppClock.now).waiting)
+        }
         if front.isEmpty {
             // The first day: the lines under the title and the widget say how to begin, so nothing here repeats it.
             facts.caption = facts.rail.tickets.isEmpty ? nil : facts.caption
@@ -276,6 +288,23 @@ extension GalleyRoomContent.Facts {
         facts.shopMode = Tier1b.shopModeIsOn
         return facts
     }
+
+    /// After days away: a dish of ten minutes or less with everything here, else a small sink. Never how long he was
+    /// gone. With a cook going on or a dinner planned the room opens whole, since that comes first.
+    static func back(dish: DinnerIdeas.Row?, dishes: Int) -> RoomBack? {
+        if let dish, let minutes = dish.minutes {
+            return RoomBack(id: GalleyPages.recipeID(dish.id), header: "Something quick", big: dish.title,
+                            middle: "\(GalleyEatFirst.cookObject(title: dish.title, minutes: minutes)), all here",
+                            step: ShellStep(id: "cookQuick", verb: "Cook", object: "just this"))
+        }
+        guard (1 ... mostDishes).contains(dishes) else { return nil }
+        return RoomBack(id: "sink", header: "Something small", big: "Just the dishes",
+                        middle: dishes == 1 ? "One thing in the sink" : "A few things in the sink",
+                        step: ShellStep(id: "wash", verb: "Wash", object: "just these"))
+    }
+
+    /// More than this in the sink isn't a small thing.
+    static let mostDishes = 6
 
     @MainActor
     static func dinner(model: AppModel, front: KitchenFront) -> GalleyPass.Dinner? {
