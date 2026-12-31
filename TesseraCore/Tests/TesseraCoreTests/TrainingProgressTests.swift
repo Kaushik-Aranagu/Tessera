@@ -83,9 +83,9 @@ struct TrainingProgressTests {
             return
         }
         #expect(weight == 72.5 && reps > 0)
-        #expect(TrainingSentences.progress(progress) == "Same best for 5 workouts")
+        #expect(TrainingSentences.progress(progress) == "Holding near its best")
         #expect(TrainingSentences.idea(.lighter(weight: 72.5, reps: 8), unit: .kilograms)
-            == "try 72.5 kg for 8")
+            == "Try 72.5 kg for 8, then build back")
     }
 
     @Test func fourSessionsInOneWeekAreNotStuckYet() throws {
@@ -143,7 +143,16 @@ struct TrainingProgressTests {
         #expect(target.reps == 5 && target.reason == "One more rep than last time")
     }
 
-    @Test func addedWeightMakesItAWeightedLift() throws {
+    @Test func repsStopAtThePlansNumber() throws {
+        let pullUp = try exercise("Pull-Up")
+        try train("Pull-Up", daysAgo: 3, [(0, 30), (0, 30)])
+        let target = ledger.nextTarget(for: pullUp)
+        let slot = try #require(store.planSlot(for: pullUp))
+        let high = store.number("repMax", of: slot) ?? store.classValue("repMax", of: pullUp)?.numericValue
+        #expect(try Double(target.reps) == #require(high) && target.reason == "The plan's number")
+    }
+
+        @Test func addedWeightMakesItAWeightedLift() throws {
         try train("Pull-Up", daysAgo: 10, [(0, 10)])
         try train("Pull-Up", daysAgo: 5, [(10, 5)])
         let pullUp = try exercise("Pull-Up")
@@ -229,11 +238,11 @@ struct TrainingProgressTests {
             .init(id: "back", done: done, coming: coming, low: 10, high: 20, isMain: true, next: next)
         }
         #expect(TrainingSentences.ahead(row(8, 6, next: thursday), now: now, calendar: calendar)
-            == "6 to come from Thursday")
+            == "6 more from Thursday")
         #expect(TrainingSentences.ahead(row(4, 0, next: nil), now: now, calendar: calendar)
-            == "6 short of 10")
+            == "Room for 6 more")
         #expect(TrainingSentences.ahead(row(2, 3, next: thursday), now: now, calendar: calendar)
-            == "3 to come, 5 short of 10")
+            == "3 more from Thursday, room for 5")
         #expect(TrainingSentences.ahead(row(12, 0, next: nil), now: now, calendar: calendar) == "")
     }
 }

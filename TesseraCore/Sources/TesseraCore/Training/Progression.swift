@@ -72,9 +72,11 @@ public extension TrainingLedger {
         let working = last.sets.filter { $0.weight >= top.weight - 0.001 }
         let reps = working.map { Int($0.reps.rounded()) }
         guard case let .doubleProgression(increment, _, _)? = rule else {
-            // No weight to add: reps are the only thing that can go up.
+            // No weight to add: reps go up one at a time, and the plan's number is the goal. It never climbs past it.
             if top.weight <= 0, let fewest = reps.min(), store.equipmentKind(of: exercise) == .bodyweight {
-                return SetTarget(weight: top.weight, reps: fewest + 1, reason: "One more rep than last time")
+                return fewest < high
+                    ? SetTarget(weight: top.weight, reps: fewest + 1, reason: "One more rep than last time")
+                    : SetTarget(weight: top.weight, reps: high, reason: "The plan's number")
             }
             return SetTarget(weight: top.weight, reps: reps.min() ?? low, reason: "Same as last time")
         }

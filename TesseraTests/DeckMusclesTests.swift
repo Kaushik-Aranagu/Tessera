@@ -13,7 +13,7 @@ struct DeckMusclesTests {
     @Test func theDoorNamesTheLightOnesAndSaysNothingWithoutAny() {
         #expect(TrainingWallFacts.musclesDoor(MuscleWeek()) == nil)
         let light = TrainingWallFacts.musclesDoor(MuscleWeek(rows: [row("calves", 4, 0), row("back", 12, 6)]))
-        #expect(light?.label == "Light this week" && light?.lines == ["Calves"])
+        #expect(light?.label == "Room for more" && light?.lines == ["Calves"])
         let covered = TrainingWallFacts.musclesDoor(MuscleWeek(rows: [row("back", 12, 6)]))
         #expect(covered?.label == "All covered this week" && covered?.lines.isEmpty == true)
     }
@@ -21,10 +21,10 @@ struct DeckMusclesTests {
     @Test func aRowSaysWhatIsDoneAndWhatIsToCome() {
         let page = DeckPages.muscles(MuscleWeek(rows: [row("calves", 4.5, 2), row("back", 1, 12)]), now: Date(),
                                      calendar: .current)
-        #expect(page.line == "1 is light this week")
+        #expect(page.line == "Room for more this week")
         #expect(page.rows.map(\.title) == ["Calves", "Back"])
         #expect(page.rows.map(\.value) == ["4.5", "1"] && page.rows.map(\.unit) == ["sets", "set"])
-        #expect(page.rows.map(\.sub) == ["2 to come, 3.5 short of 10", "12 to come"])
+        #expect(page.rows.map(\.sub) == ["2 more to come, room for 3.5", "12 more to come"])
         #expect(Set(page.rows.map(\.id)).count == 2)
     }
 }

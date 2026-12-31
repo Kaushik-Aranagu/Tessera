@@ -109,7 +109,8 @@ struct TrainingWallFacts: Equatable {
     }
 
     var stateLine: [String] {
-        Self.stateForms(day)
+        // Nothing lifted yet and nothing planned: the first thing to do, not what is missing.
+        day == .nothing && words.isEmpty ? ["Log your first set"] : Self.stateForms(day)
     }
 
     // MARK: Words
@@ -243,13 +244,13 @@ extension TrainingWallFacts {
         return Array(doors[...place]) + [door] + Array(doors[(place + 1)...])
     }
 
-    /// The Muscles door: the ones this week leaves short, or that it covers them all. None before there is anything to
+    /// The Muscles door: the ones this week has room for, or that it covers them all. None before there is anything to
     /// say. A muscle's name only: no body data.
     static func musclesDoor(_ week: MuscleWeek) -> DialDoor? {
         guard !week.rows.isEmpty else { return nil }
         let short = week.short.prefix(3).map { $0.id.prefix(1).uppercased() + $0.id.dropFirst() }
         return DialDoor(id: "muscles", name: "Muscles", color: Theme.Colors.Accent.training,
-                        label: short.isEmpty ? "All covered this week" : "Light this week", lines: Array(short))
+                        label: short.isEmpty ? "All covered this week" : "Room for more", lines: Array(short))
     }
 
     @MainActor
