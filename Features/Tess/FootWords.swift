@@ -120,8 +120,9 @@ final class FootPlaces {
     }
 
     private var words: [Words] = []
-    /// The line he can read now, and whose it is.
-    @ObservationIgnored private var standing: (owner: UUID, text: String)?
+    /// The lines that stand, the newest last. One that leaves stands until it is gone, and stands on if it is
+    /// called back while it still leaves.
+    @ObservationIgnored private var standing: [(owner: UUID, text: String)] = []
     private var verbs: [(owner: UUID, frame: CGRect, color: Color)] = []
 
     /// Tess's words, nil when there are none: the room under them makes way (`TessLineRoom`).
@@ -150,14 +151,13 @@ final class FootPlaces {
 
     /// Her line that has come in whole; nil while it still waits for its place.
     var read: String? {
-        standing?.text
+        standing.last?.text
     }
 
     func stands(_ text: String?, by owner: UUID) {
+        standing.removeAll { $0.owner == owner }
         if let text {
-            standing = (owner, text)
-        } else if standing?.owner == owner {
-            standing = nil
+            standing.append((owner, text))
         }
     }
 

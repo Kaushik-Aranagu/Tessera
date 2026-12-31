@@ -39,8 +39,8 @@ struct FootWordsTests {
         return window
     }
 
-    /// Whether `text` can be read within a while; a busy Mac may take longer than the quarter second it needs.
-    private func isRead(_ text: String) async -> Bool {
+    /// Whether `text` (nil: nothing) can be read in a while; a busy Mac may need more than a quarter second.
+    private func isRead(_ text: String?) async -> Bool {
         let end = ContinuousClock.now + .seconds(10)
         while TessVoice.shared.foot.read != text, ContinuousClock.now < end {
             try? await Task.sleep(for: .milliseconds(20))
@@ -49,7 +49,9 @@ struct FootWordsTests {
     }
 
     /// The payment's line comes up as her surface closes, and her answer takes its place some milliseconds later.
-    @Test(arguments: [0, 8, 60, 400]) func anAnswerInPlaceOfAnUndoIsRead(after wait: Int) async throws {
+    /// It comes back at once, while it may still be leaving, or after a while, as it does for him.
+    @Test(arguments: [0, 8, 60, 400], [0, 1000])
+    func anAnswerInPlaceOfAnUndoIsRead(after wait: Int, back pause: Int) async throws {
         let foot = Foot()
         let window = try show(foot)
         defer { window.isHidden = true }
@@ -67,8 +69,14 @@ struct FootWordsTests {
         }
         #expect(await isRead(answer))
         #expect(TessVoice.shared.foot.movesActionWord, "two lines or more, so it was measured")
+        if pause > 0 {
+            try await Task.sleep(for: .milliseconds(pause))
+        }
         foot.text = "Rent, paid"
         foot.canUndo = true
         #expect(await isRead("Rent, paid"))
+        // Nothing of this line is left for the next one to count.
+        foot.text = nil
+        #expect(await isRead(nil))
     }
 }
