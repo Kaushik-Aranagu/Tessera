@@ -45,6 +45,19 @@ public enum EatFirst {
         }
     }
 
+    /// Meat and fish past their days that he may still have: one plain line in the Pantry, never an idea for dinner.
+    /// The newest first, and gone after `forgotten` days, since by then it is not there.
+    public static func toCheck(store: ObjectStore, classes: [SystemCatalog.Key: ClassDef], now: Date,
+                               calendar: Calendar = .current) -> [Row]
+    {
+        fresh(PantryFacts(store: store, classes: classes), now, calendar, past: true).sorted { left, right in
+            left.daysLeft != right.daysLeft ? left.daysLeft > right.daysLeft : left.name < right.name
+        }
+    }
+
+    /// How many days past its last good one meat still shows in `toCheck`.
+    public static let forgotten = 14
+
     private static func leftovers(_ store: ObjectStore, _ now: Date, _ calendar: Calendar) -> [Row] {
         Leftovers.rows(store: store, now: now, calendar: calendar).compactMap { kept in
             guard !ObjectPrivacy.isPrivateWord(kept.what, in: store),
@@ -57,7 +70,7 @@ public enum EatFirst {
         }
     }
 
-    private static func fresh(_ facts: PantryFacts, _ now: Date, _ calendar: Calendar) -> [Row] {
+    private static func fresh(_ facts: PantryFacts, _ now: Date, _ calendar: Calendar, past: Bool = false) -> [Row] {
         let store = facts.store
         let day = TesseraDay(calendar: calendar)
         let places = PantryPlaces(store: store, classes: facts.classes)
@@ -70,9 +83,12 @@ public enum EatFirst {
                   !ObjectPrivacy.isPrivateWord(ingredient.title, in: store) else { return nil }
             let had = days(from: day.day(of: since), to: day.day(of: now), calendar)
             let left = rule.days - had
-            guard had >= 0, left <= window, left >= (rule.kind == .meat ? 0 : -rule.days) else { return nil }
+            let shows = past ? rule.kind == .meat && left < 0 && left >= -forgotten
+                : left <= window && left >= (rule.kind == .meat ? 0 : -rule.days)
+            guard had >= 0, shows else { return nil }
             return Row(id: id, name: ingredient.title, kind: .ingredient, daysLeft: left,
-                       line: line(isBought: fact.isBought, days: had, since: day.day(of: since), calendar))
+                       line: past ? "\(from(days: had, since: day.day(of: since), calendar)), check it first"
+                           : line(isBought: fact.isBought, days: had, since: day.day(of: since), calendar))
         }
     }
 
@@ -84,6 +100,17 @@ public enum EatFirst {
         case 2 ... 6: "\(verb) \(Leftovers.weekday(since, calendar))"
         default: isBought ? "Bought \(days) days ago" : "Here for \(days) days"
         }
+    }
+
+    /// "From Monday", "From Dec 18".
+    private static func from(days: Int, since: Date, _ calendar: Calendar) -> String {
+        guard days > 6 else { return "From \(Leftovers.weekday(since, calendar))" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MMM d"
+        return "From \(formatter.string(from: since))"
     }
 
     private static func days(from: Date, to: Date, _ calendar: Calendar) -> Int {

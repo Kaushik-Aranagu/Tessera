@@ -266,6 +266,8 @@ extension GalleyPages {
             return LevelRow(id: "place:\(place.id.uuidString)", title: place.name, value: "\(entries.count)",
                             sub: capitalized(sub), state: low.isEmpty ? .none : .late)
         }
+        // His last place waits one row back rather than dropping off the end of the page.
+        let checked = rows + [eatFirst.checkRow].compactMap(\.self)
         var line = total == 1 ? "1 thing" : "\(total) things"
         if let first = eatFirst.pantryLine(line) {
             // What is low is on the rows below; what goes first is nowhere else on this page.
@@ -273,7 +275,7 @@ extension GalleyPages {
         } else if !lowNames.isEmpty {
             line += ", \(joined(lowNames)) low"
         }
-        return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : rows)
+        return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : checked)
     }
 
     private static func recipesDoor(_ recipes: [Recipe]) -> Door {

@@ -8,6 +8,7 @@ struct GalleyEatFirst: Equatable {
     var ideas: [DinnerIdeas.Row] = []
     /// What the planned dinner still needs; nil with none planned or a private one.
     var dinnerNeeds: String?
+    var toCheck: [EatFirst.Row] = []
 
     /// How many ideas the Tonight door lists: few enough to choose from.
     static let mostIdeas = 4
@@ -16,7 +17,16 @@ struct GalleyEatFirst: Equatable {
     static func load(model: AppModel, dinner: UUID?, now: Date) -> Self {
         Self(first: EatFirst.rows(store: model.store, classes: model.classes, now: now),
              ideas: DinnerIdeas.rows(store: model.store, classes: model.classes, now: now),
-             dinnerNeeds: dinner.flatMap { DinnerIdeas.needs($0, store: model.store, classes: model.classes) })
+             dinnerNeeds: dinner.flatMap { DinnerIdeas.needs($0, store: model.store, classes: model.classes) },
+             toCheck: EatFirst.toCheck(store: model.store, classes: model.classes, now: now))
+    }
+
+    /// The longest dish that still counts as one small thing.
+    static let quickMinutes = 10
+
+    /// For the shell's coming back after days away: a dish of ten minutes or less with everything here.
+    var quickDish: DinnerIdeas.Row? {
+        ideas.first { $0.missing.isEmpty && ($0.minutes ?? .max) <= Self.quickMinutes }
     }
 
     /// Fresh food only: leftovers have their own ticket, door and lines.
@@ -29,9 +39,17 @@ struct GalleyEatFirst: Equatable {
         fresh.first.map { "Use the \($0.name.lowercased()) first" }
     }
 
-    /// "Then mushrooms": the next one to go, for the widget.
-    var alsoGoing: String? {
-        fresh.dropFirst().first.map { "Then \($0.name.lowercased())" }
+    /// The first day, before he has a recipe or anything in the Pantry: how to fill it, in words he can say.
+    static let firstDay = ["What's for dinner?", "Say cook tacos Thursday"]
+
+    /// "25 minutes" under Cook: the title already names the dish. The dish's own name when no time is known.
+    static func cookObject(title: String, minutes: Int?) -> String {
+        minutes.map { $0 == 1 ? "1 minute" : $0 < 60 ? "\($0) minutes" : HouseTime.minutes($0) } ?? title
+    }
+
+    /// Meat past its days, as the Pantry door's one plain row.
+    var checkRow: LevelRow? {
+        toCheck.first.map { LevelRow(id: "check:\($0.id.uuidString)", title: $0.name, sub: $0.line) }
     }
 
     /// The Tonight door with nothing planned: a few dishes, each with its reason and time.

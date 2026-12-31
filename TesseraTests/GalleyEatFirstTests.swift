@@ -33,7 +33,7 @@ struct GalleyEatFirstTests {
 
     @Test func aLeftoverIsNotCalledFreshFood() {
         let words = GalleyEatFirst(first: [Self.food("Dal", .leftover), Self.food("Spinach")])
-        #expect(words.useFirst == "Use the spinach first" && words.alsoGoing == nil)
+        #expect(words.useFirst == "Use the spinach first")
     }
 
     @Test func atMostFourIdeasAndNoTimeIsMadeUp() {
@@ -59,11 +59,43 @@ struct GalleyEatFirstTests {
         #expect(GalleyEatFirst.leftoverLine([]) == "Nothing here yet")
     }
 
+    @Test func cookSaysHowLongAndNamesTheDishOnlyWithoutATime() {
+        #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: 25) == "25 minutes")
+        #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: 90) == "1 hr 30 min")
+        #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: nil) == "Tacos")
+    }
+
+    @Test func theQuickDishTakesTenMinutesAndNeedsNoShop() {
+        func idea(_ title: String, _ minutes: Int?, missing: [String] = []) -> DinnerIdeas.Row {
+            .init(id: UUID(), title: title, minutes: minutes, uses: [], missing: missing, reason: "")
+        }
+        let ideas = [idea("Stew", 90), idea("Toast", 5, missing: ["bread"]), idea("Soup", nil), idea("Omelette", 10)]
+        #expect(GalleyEatFirst(ideas: ideas).quickDish?.title == "Omelette")
+        #expect(GalleyEatFirst(ideas: [ideas[0]]).quickDish == nil)
+    }
+
+    @Test func meatToCheckIsOneRow() {
+        let words = GalleyEatFirst(toCheck: [Self.food("Chicken", days: -2), Self.food("Salmon", days: -3)])
+        #expect(words.checkRow?.title == "Chicken" && GalleyEatFirst().checkRow == nil)
+        #expect(words.useFirst == nil && words.landingLines == nil)
+    }
+
     @Test func keepNamesTheLastGoodDay() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = try #require(TimeZone(identifier: "UTC"))
         // Wednesday, Oct 28, 2026, 18:00 UTC.
         let cooked = Date(timeIntervalSince1970: 1_793_210_400)
         #expect(GalleyEatFirst.keepUntil(cookedOn: cooked, calendar: utc) == "until Saturday")
+    }
+}
+
+/// A dinner he only said ("cook tacos thursday") is a dinner too.
+@MainActor
+struct SaidDinnerTests {
+    @Test func onlyATaskThatCooksIsADish() {
+        #expect(KitchenFront.dish(ofTask: "Cook tacos") == "Tacos")
+        #expect(KitchenFront.dish(ofTask: "cook ") == nil)
+        #expect(KitchenFront.dish(ofTask: "Cookbook back to the library") == nil)
+        #expect(KitchenFront.dish(ofTask: "Call the bank") == nil)
     }
 }

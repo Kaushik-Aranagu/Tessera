@@ -149,13 +149,33 @@ struct GalleyCookModePage: View {
             VStack(alignment: .leading, spacing: 0) {
                 GalleyModeReceipt()
                 if canKeep(session) {
-                    GalleyModeVerb(word: "Keep", object: "some \(GalleyEatFirst.keepUntil(cookedOn: AppClock.now))",
-                                   tint: GalleyPaper.ink) { keep(session) }
+                    keepWord(session)
                         .transition(.opacity)
                 }
                 GalleyModeVerb(word: "Done") { dismiss() }
             }
         }
+    }
+
+    /// Keep sits above Done and well under its size: Done is the one big thing here (UI/UX ruling, Dec 30).
+    private func keepWord(_ session: CookClockSession) -> some View {
+        let object = "some \(GalleyEatFirst.keepUntil(cookedOn: AppClock.now))"
+        return Button { keep(session) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Keep")
+                    .font(GalleyPaper.plex(.bold, 25))
+                    .foregroundStyle(GalleyPaper.ink)
+                Text(object)
+                    .font(GalleyPaper.plex(.regular, 15))
+                    .foregroundStyle(GalleyPaper.inkSecondary)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Keep \(object)")
     }
 
     /// Keep shows until some of this cook is kept; Undo brings it back. A private dish is never kept by name.

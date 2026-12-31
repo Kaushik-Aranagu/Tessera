@@ -1,5 +1,6 @@
 import Foundation
 @testable import TesseraCore
+@testable import TesseraTess
 import Testing
 
 /// What to eat first, dinner ideas from it, and what the pantry knows.
@@ -101,6 +102,20 @@ struct EatFirstTests {
         #expect(rows(at: past).map(\.daysLeft) == [-3])
         let gone = try #require(calendar.date(byAdding: .day, value: 5, to: now))
         #expect(rows(at: gone).isEmpty)
+    }
+
+    @Test func meatPastItsDaysIsOneLineToCheckThenGone() throws {
+        try buy(["Salmon", "Spinach"], days: 3)
+        let check = EatFirst.toCheck(store: store, classes: classes, now: now, calendar: calendar)
+        #expect(check.map(\.name) == ["Salmon"] && check.first?.line == "From Sunday, check it first")
+        func later(_ days: Int) -> [EatFirst.Row] {
+            EatFirst.toCheck(store: store, classes: classes, now: now.addingTimeInterval(Double(days) * 86400),
+                             calendar: calendar)
+        }
+        #expect(later(7).first?.line == "From Oct 25, check it first")
+        #expect(later(13).count == 1 && later(14).isEmpty)
+        try engine.perform(SetIngredientStock(item: ingredient("salmon").id, level: .out), by: .user)
+        #expect(EatFirst.toCheck(store: store, classes: classes, now: now, calendar: calendar).isEmpty)
     }
 
     @Test func aLeftoverPastItsDayIsNotSomethingToEat() throws {
@@ -210,5 +225,25 @@ struct EatFirstTests {
         #expect(Leftovers.line(store: store, now: now, calendar: calendar) == "Eat the dal by Saturday")
         engine.undo(kept.record)
         #expect(Leftovers.kept(from: cook.id, store: store, now: now, calendar: calendar) == nil)
+    }
+}
+
+/// The words the Galley suggests on the first day have to work when he says them.
+@MainActor
+struct FirstDayWordsTests {
+    @Test func bothSuggestedLinesAreUnderstoodWithNothingSaved() throws {
+        let store = ObjectStore.open(inMemory: true)
+        let grammar = try TessGrammar(store: store, classes: store.prepareCatalog())
+        let context = TessContext(now: TesseraDayTests.at(10, 13, 18, 10), calendar: TesseraDayTests.calendar)
+        guard case let .groceries(lines)? = grammar.parse("Buy spinach and eggs", context: context) else {
+            Issue.record("not groceries")
+            return
+        }
+        #expect(lines == ["spinach", "eggs"])
+        guard case let .task(title, startsAt)? = grammar.parse("cook tacos Thursday", context: context) else {
+            Issue.record("not a task")
+            return
+        }
+        #expect(title == "Cook tacos" && startsAt != nil)
     }
 }
