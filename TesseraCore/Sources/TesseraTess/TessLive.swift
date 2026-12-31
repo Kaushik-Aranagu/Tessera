@@ -195,9 +195,14 @@ public final class TessLive {
         if keys.read() == nil {
             return .noKey
         }
-        let spans = await door.trace.all().filter { $0.kind == .brain }
-        guard let last = spans.last else { return door.asksClaude() ? nil : nil }
+        guard let last = await Self.lastAskSpan(door.trace.all()) else { return door.asksClaude() ? nil : nil }
         return ClaudeFailure(outcome: last.outcome.split(separator: " ").first.map(String.init) ?? last.outcome)
+    }
+
+    /// The last call to Claude made for an ask. A summary written in the background says nothing about why an ask
+    /// failed.
+    static func lastAskSpan(_ spans: [TraceSpan]) -> TraceSpan? {
+        spans.last { $0.kind == .brain && $0.name != PyramidDistiller.jobName }
     }
 
     /// Who a sentence is said to, and the words left once the address is gone. The host asks before the phone's own

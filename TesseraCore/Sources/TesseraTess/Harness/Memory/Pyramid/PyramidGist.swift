@@ -102,6 +102,8 @@ public enum PyramidMiss: Error, Sendable, Equatable {
 @MainActor
 public struct PyramidDistiller {
     public static let toolName = "writeGist"
+    /// The Door job's name, as the trace and the sent log carry it.
+    public static let jobName = "pyramid-gist"
     /// What a forced tool call adds to a request beyond its words, padded onto every pyramid job's estimate.
     public static let toolOverheadTokens = 400
     /// Room for the words and for the paths each sentence cites, which take far more tokens than the words: a month's
@@ -366,7 +368,7 @@ public struct PyramidDistiller {
             maxTokens: request.maxTokens + PyramidDistiller.toolOverheadTokens,
             model: ClaudeBrain.Model.haiku.rawValue
         )
-        let job = DoorJob(name: "pyramid-gist", ladder: [.haiku], request: request, fragments: material.fragments,
+        let job = DoorJob(name: jobName, ladder: [.haiku], request: request, fragments: material.fragments,
                           estimateNano: estimate, validator: { Self.drafts(from: $0) != nil })
         var input: Data?, outcome = ClaudeOutcome.other
         do {
