@@ -68,6 +68,8 @@ struct WeatherSnapshot: Equatable {
     var extras: WeatherExtras?
     /// Why the sample shows, after "Sample sky"; nil is the plain words.
     var sampleReason: String?
+    /// The hours past the ones the pages list, through tomorrow morning, for the glass. Empty goes by `hours`.
+    var ahead: [WeatherHour] = []
 
     var night: Bool {
         isDay.map { !$0 } ?? WeatherKind.isNight(at: now)

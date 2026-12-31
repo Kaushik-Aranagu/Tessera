@@ -74,6 +74,10 @@ Springs below are stiffness / damping at mass 1.
 - Drag across: 1 pt is 0.042 h, from now to tomorrow morning. The sky, sun or moon, rain and the one thing below move to that hour. It goes back to now 2.6 s after he lets go (60 / 15).
 - Houses with one lit window for each thing still ahead tonight, up to four. A window goes dark when its thing is over or done.
 - Edges: the picture warms toward the horizon color, then toward the page, over about 12 cells. No blur.
+- **As built** (`Features/Home/Mosaic/Evening/`): the evening is a new first face of the mosaic, with its own switch, so Now, Gallery, Weather and Workout stay as they were. From now, a drag to the right moves the hours and a drag to the left turns to the next face, as before. Away from now, both ways move the hours. The other faces still turn in by themselves, after 15 to 20 s on the evening. The board's news no longer pushes the evening aside; a workout still does.
+- Its line stands in the Caption place, empty until now on the Bridge: "9 pm, one thing still ahead". The one thing below shows that hour's thing, and a swipe there goes back to now.
+- It ends at 9 am or 18 hours ahead, the same as the Lookout. Rain is the Lookout's own forecast; a sample's rain is never drawn over his own day. Tapping "Sunset" on the board moves the picture to sunset.
+- VoiceOver: a swipe up or down moves an hour, and "Next picture" turns the face.
 
 ## Galley: tickets with weight
 
@@ -93,6 +97,7 @@ Springs below are stiffness / damping at mass 1.
 - The panel goes. The whole slot is the glass. Keep the real sky photos and cross-fade them by the hour. The board draws a stand-in sky.
 - Degrees: Outfit 200, 96. One temperature line across the slot, with rain hanging under the hours that have it.
 - Drag across: 1 pt is 0.05 h, now to 9 am (90 / 18). It goes back to now after 3 s.
+- **As built** (`Features/Weather/Glass/`): the photographs are graded by the hour so light words always read over them. Drops leave the glass only while it rains.
 - Up to 150 beads gather with the chance of rain, stamped from ready-made images. The finger clears them within 34 pt.
 - White text must keep 4.5 to 1 over every photo. Darken the photo's foot where it doesn't.
 

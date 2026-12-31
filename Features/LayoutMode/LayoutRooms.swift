@@ -43,7 +43,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
 
     /// Places that are kept but empty on this room's landing.
     var emptyPlaces: Set<String> {
-        self == .bridge ? ["Caption", "Action word"] : []
+        self == .bridge ? ["Action word"] : []
     }
 
     /// "the landing, 3 of 7": what the Title pane says under the room's name.
@@ -75,7 +75,8 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
                 "Masthead": "Settings word and the departure board (three rows that flip letter by letter)",
                 "Settings word": "The way into Settings",
                 "Departure board": "Three notice rows that flip letter by letter",
-                "Keystone": "The mosaic: gallery, weather, workout, now", "Widget": "The one thing",
+                "Keystone": "The mosaic: the evening, now, gallery, weather, workout",
+                "Caption": "The hour the mosaic is pulled to", "Widget": "The one thing",
                 "Dial": "The apps: seven rooms", "Door summary": "One fact for the focused room",
                 "Tess": "Tess, and the undo line above her",
             ]
@@ -98,7 +99,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .galley: [
                 "Switcher": "Tonight, Tomorrow, This week", "Keystone": "The pass: printed tickets on a rail",
-                "Caption": "Swipe a ticket up for its next page", "Widget": "Tacos, rice, the shop, dishes",
+                "Caption": "Slide along the rail, pull a ticket down when it is done", "Widget": "Tacos, rice, the shop, dishes",
                 "Dial": "Tonight, Pantry, Recipes, Groceries, Leftovers", "Action word": "Cook, Get, Wash",
             ]
         case .watch: [

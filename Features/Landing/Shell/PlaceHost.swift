@@ -88,9 +88,16 @@ private struct PlaceRenderer: View {
                 .frame(width: tree.width ?? size.width, height: size.height,
                        alignment: .topLeading)
         case let .widget(items):
-            LandingWidget(items: items, index: navigator.binding(\.widgetIndex),
+            LandingWidget(items: items, index: widgetIndex(of: items.count),
                           open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) }, glyph: { _ in Color.clear })
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                // A new set of items (the switcher turned) keeps the one he was on when it is still there, else starts
+                // at the first.
+                .onChange(of: items.map(\.id)) { old, new in
+                    let index = navigator.state.widgetIndex
+                    let shown = old.indices.contains(index) ? new.firstIndex(of: old[index]) : nil
+                    navigator.state.widgetIndex = shown ?? 0
+                }
         case let .glyph(item, color):
             LandingGlyph(item: item, color: color, formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)
         case let .dial(doors):
@@ -133,6 +140,13 @@ private struct PlaceRenderer: View {
                     }
                 }
         }
+    }
+
+    /// The widget's place in its list, never past the end: a list can get shorter under it.
+    private func widgetIndex(of count: Int) -> Binding<Int> {
+        let stored = navigator.binding(\.widgetIndex)
+        return Binding(get: { min(max(stored.wrappedValue, 0), max(count - 1, 0)) },
+                       set: { stored.wrappedValue = $0 })
     }
 
     /// Needs: two 15/24 lines, the first 600 ink (hidden at accessibility sizes, as on the scaffold). The caption: one
@@ -242,10 +256,15 @@ private struct ShellKeystone: View {
     let act: (ShellIntent) -> Void
 
     @State private var token = String(UUID().uuidString.prefix(8))
+    @Environment(\.leaningWall) private var leaning
 
     var body: some View {
         LandingKeystone(label: label) {
-            WordWallView(words: words) { act(.openItem($0)) }
+            if let leaning {
+                LeaningWallKeystone(wall: leaning, words: words) { act(.openItem($0)) }
+            } else {
+                WordWallView(words: words) { act(.openItem($0)) }
+            }
         }
         .overlay(alignment: .topLeading) {
             if ShellProbe.enabled {

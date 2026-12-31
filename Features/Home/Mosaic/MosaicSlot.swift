@@ -27,8 +27,8 @@ struct MosaicSlot: View {
         if HomeMosaic.moodsIsOn {
             frame
                 .frame(maxWidth: .infinity, alignment: .trailing)
-                .modifier(MosaicWords(words: caption, face: faces?.current, turn: { faces?.turn(forward: $0) },
-                                      open: openRoom))
+                .modifier(MosaicWords(words: caption, face: faces?.current, evening: faces?.evening,
+                                      turn: { faces?.turn(forward: $0) }, open: openRoom))
         } else if let facts {
             // With the moods off the mosaic keeps its own accessibility element and scrub; no outer label over it.
             MosaicView(facts: facts, scene: $scene, caption: $caption)
@@ -51,12 +51,13 @@ struct MosaicSlot: View {
                 .contentShape(Rectangle())
                 .onTapGesture {
                     // A short slide that settled back still ends as a tap to the system; it never opens the room.
-                    if !faces.drag.isSliding {
+                    if !faces.drag.isSliding, !faces.evening.isPulling() {
                         openRoom()
                     }
                 }
                 .mosaicFaceSwipe(faces)
                 .tesseraFeedback(.pageTurn, trigger: faces.impacts)
+                .tesseraFeedback(faces.evening.cue)
         } else {
             clear
         }
@@ -71,16 +72,29 @@ struct MosaicSlot: View {
 }
 
 /// The mosaic speaks for itself, so its words ride in its accessibility label (sheet 211), never as text on its edge.
-/// The face is a button that opens its room; swiping turns it.
+/// The face is a button that opens its room; swiping turns it. On the evening face a swipe moves an hour, and the other
+/// pictures are actions.
 private struct MosaicWords: ViewModifier {
     let words: String
     var face: MosaicFace?
+    var evening: BridgeEvening?
     var turn: (Bool) -> Void = { _ in }
     var open: () -> Void = {}
 
     func body(content: Content) -> some View {
         if words.isEmpty, face == nil {
             content.accessibilityHidden(true)
+        } else if let face, face.kind == .evening, let evening {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(face.spoken)
+                .accessibilityValue(evening.facts?.caption(evening.index) ?? words)
+                .accessibilityIdentifier("mosaicFace")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { open() }
+                .accessibilityAdjustableAction { evening.turn(by: $0 == .increment ? 1 : -1) }
+                .accessibilityAction(named: "Next picture") { turn(true) }
+                .accessibilityAction(named: "Previous picture") { turn(false) }
         } else if let face {
             content
                 .accessibilityElement(children: .ignore)

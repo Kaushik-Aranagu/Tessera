@@ -2,8 +2,8 @@ import SwiftUI
 
 /// Bridge as content for the standing shell (sheet 283 v4/v5). Bridge draws its own parts, so every place holds a
 /// scene key the host renders from `BridgeStage`: the Settings word in the Title's place, the departure board in the
-/// Switcher's, the mosaic in the keystone, the one-thing box in the widget, the apps dial across the doors band and
-/// the undo line at the foot. The Nav word, Caption and Glyph are kept and empty; Tess is her own layer.
+/// Switcher's, the mosaic in the keystone, the hours' line in the caption, the one-thing box in the widget, the apps
+/// dial across the doors band and the undo line at the foot. The Nav word and Glyph are kept and empty; Tess is her own layer.
 struct BridgeRoomContent: RoomContent {
     static let room = "bridge"
 
@@ -11,6 +11,7 @@ struct BridgeRoomContent: RoomContent {
         static let settings = "bridge.settings"
         static let board = "bridge.board"
         static let mosaic = "bridge.mosaic"
+        static let caption = "bridge.caption"
         static let oneThing = "bridge.oneThing"
         static let apps = "bridge.apps"
         static let undo = "bridge.undo"
@@ -22,7 +23,7 @@ struct BridgeRoomContent: RoomContent {
             .navWord: nil,
             .switcher: Self.scene(Key.board, "The day"),
             .keystone: Self.scene(Key.mosaic, "The mosaic"),
-            .caption: nil,
+            .caption: Self.scene(Key.caption, "The hour"),
             .widget: Self.scene(Key.oneThing, "The one thing"),
             .glyph: nil,
             .dial: Self.scene(Key.apps, "The apps"),
@@ -42,6 +43,7 @@ struct BridgeRoomContent: RoomContent {
         case Key.settings: BridgeSettingsWord(stage: stage)
         case Key.board: BridgeBoard(stage: stage)
         case Key.mosaic: BridgeMosaicCore(stage: stage)
+        case Key.caption: BridgeCaption(stage: stage)
         case Key.oneThing: BridgeOneThing(stage: stage)
         case Key.apps: BridgeApps(stage: stage)
         case Key.undo: UndoFootLine()

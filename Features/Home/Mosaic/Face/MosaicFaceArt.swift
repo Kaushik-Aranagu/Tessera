@@ -36,6 +36,8 @@ struct MosaicFaceArt {
     let palette: MosaicFacePalette
     /// The clock the numbers were read at (the bake); a ticking face is drawn again at the live clock.
     let now: Date
+    /// The evening's picture: the one its piece moves, or its own at now.
+    var evening: EveningArt?
 
     static let paper: MosaicTriple = (0.96, 0.94, 0.88)
     static let rowsDefault = 28
@@ -58,6 +60,8 @@ struct MosaicFaceArt {
 
     func backdrop(column: Int, row: Int, animation: Double, now: Date) -> MosaicTriple {
         switch face.kind {
+        case .evening:
+            return evening?.colour(column: column, row: row, time: animation) ?? palette.sky
         case .gallery:
             guard let scenery = face.scenery else { return palette.rain }
             return MosaicSceneArt.colour(scenery, column: column, row: row, columns: columns, rows: rows,
@@ -138,10 +142,10 @@ struct MosaicFaceArt {
         return placed
     }
 
-    /// The tiles the face's numbers and words cover. Gallery and Now carry none (they are pictures).
+    /// The tiles the face's numbers and words cover. Evening, Gallery and Now carry none (they are pictures).
     func inkTiles(now: Date) -> [(column: Int, row: Int)] {
         switch face.kind {
-        case .gallery, .now: []
+        case .evening, .gallery, .now: []
         case .weather: weatherInk()
         case .workout: workoutInk(now: now)
         }

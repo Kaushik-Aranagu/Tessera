@@ -153,6 +153,9 @@ final class WatchRoomDriver: ShellRoomDriver {
     var selected: UUID?
     var waterRequest: WoodlandWaterRequest?
     var opened: Opened?
+    /// The meadow (sheet 407). It lives here, so loading the room again never restarts it.
+    @ObservationIgnored let meadow = Meadow()
+    @ObservationIgnored private weak var navigator: ShellNavigator?
     var planting = false
     var draft = ""
     @ObservationIgnored private var plantingFrom: String?
@@ -170,28 +173,31 @@ final class WatchRoomDriver: ShellRoomDriver {
         return WatchRoomContent(facts: facts)
     }
 
+    var keystoneLine: String? {
+        meadow.line
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key.hasPrefix("watch."), let facts else { return nil }
-        return AnyView(RoutinesWoodlandScene(trees: facts.trees, selected: selected, hour: WatchActions.hour(facts.now),
-                                             tap: { [weak self] id in self?.tapTree(id) },
-                                             water: { [weak self] in self?.water($0) }, waterRequest: waterRequest)
+        meadow.done = { [weak self] in self?.water($0.id) ?? false }
+        meadow.name = { [weak self] in self?.selected = $0 }
+        meadow.open = { [weak self] flower in
+            guard let self, let navigator else { return }
+            openRoutine(flower.id, navigator: navigator)
+        }
+        return AnyView(MeadowKeystone(meadow: meadow, facts: facts.meadow,
+                                      focus: navigator?.route.item.flatMap(UUID.init(uuidString:)))
                 .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
-    private func tapTree(_ id: UUID) {
-        if selected == id {
-            opened = Opened(id: id)
-        } else {
-            withTesseraAnimation(Theme.Motion.snappy, reduceMotion: false) { selected = id }
-        }
-    }
-
     func entered(navigator: ShellNavigator) {
+        self.navigator = navigator
         navigator.state.switcherIndex = WatchTime.current(AppClock.now).rawValue
         handOver = .init(kind: .bird, at: Date())
     }
 
     func overlay(navigator: ShellNavigator) -> AnyView {
+        self.navigator = navigator
         let widget = navigator.state.widgetIndex
         if widget != lastWidget {
             lastWidget = widget
@@ -304,9 +310,10 @@ final class WatchRoomDriver: ShellRoomDriver {
         TessVoice.shared.say("Back on", undo: result.record, holds: .seconds(10))
     }
 
-    private func water(_ id: UUID) {
-        guard let model else { return }
-        WatchActions.water(id, name: facts?.trees.first { $0.id == id }?.name ?? "It", model: model)
+    @discardableResult
+    private func water(_ id: UUID) -> Bool {
+        guard let model else { return false }
+        return WatchActions.water(id, name: facts?.trees.first { $0.id == id }?.name ?? "It", model: model)
     }
 
     func plant() {
@@ -361,6 +368,8 @@ final class PurseRoomDriver: ShellRoomDriver {
     var adding = false
     var draft = ""
     var opened: Opened?
+    /// The month's line (sheet 407). It lives here, so loading the room again never restarts it.
+    @ObservationIgnored let string = PurseString()
     @ObservationIgnored private var facts: PurseRoomContent.Facts?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
@@ -372,30 +381,14 @@ final class PurseRoomDriver: ShellRoomDriver {
         return PurseRoomContent(facts: facts)
     }
 
+    var keystoneLine: String? {
+        string.line
+    }
+
     func scene(_ key: String) -> AnyView? {
-        guard key == PurseRoomContent.sceneKey, let facts, let navigator else { return nil }
-        // Behind a door the chart is that door's; on a kind's page it is that kind's line.
-        let dial = navigator.binding(\.dialFocus), page = navigator.binding(\.keystonePage)
-        let category = Binding<Int> {
-            let route = navigator.route
-            guard route.level > 0 else { return dial.wrappedValue }
-            return facts.categories.firstIndex { $0.id == route.door } ?? dial.wrappedValue
-        } set: { next in
-            let route = navigator.route
-            if route.level > 0, facts.categories.indices.contains(next) {
-                navigator.replace(.door(PurseRoomContent.room, facts.categories[next].id))
-            } else {
-                dial.wrappedValue = next
-            }
-        }
-        let index = Binding<Int> {
-            guard let kind = navigator.route.item?.dropFirst("kind:".count),
-                  let kinds = facts.categories.first(where: { $0.id == "kinds" }),
-                  let found = kinds.indices.firstIndex(where: { $0.name == String(kind) })
-            else { return page.wrappedValue }
-            return found
-        } set: { page.wrappedValue = $0 }
-        return AnyView(PurseIndexView(categories: facts.categories, category: category, index: index))
+        guard key == PurseRoomContent.sceneKey, let facts else { return nil }
+        return AnyView(PurseStringKeystone(string: string, facts: facts.line)
+            .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
     func entered(navigator: ShellNavigator) {
@@ -404,7 +397,7 @@ final class PurseRoomDriver: ShellRoomDriver {
 
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
-        return AnyView(KeystoneHandover(kind: .purseDot, from: MoneyLandingView.lineEnd()))
+        return AnyView(EmptyView())
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
@@ -570,7 +563,10 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     var alertOn = WeatherRainAlert.isOn()
     @ObservationIgnored private var facts: LookoutRoomContent.Facts?
-    @ObservationIgnored private var plate: LookoutPlate?
+    /// The night across the glass (sheet 407). It lives here, so a new forecast never restarts it.
+    @ObservationIgnored let glass = LookoutGlass()
+    @ObservationIgnored private var night = LookoutNight()
+    @ObservationIgnored private var plates: [LookoutPlate] = []
     @ObservationIgnored private weak var navigator: ShellNavigator?
 
     func content(model _: AppModel, scheme: ColorScheme) -> any RoomContent {
@@ -579,7 +575,8 @@ final class LookoutRoomDriver: ShellRoomDriver {
             alertOn: alertOn
         )
         self.facts = facts
-        plate = LookoutPlate.pick(kind: facts.snapshot.kind, at: facts.snapshot.now, dark: scheme == .dark)
+        night = LookoutNight(facts.snapshot)
+        plates = LookoutPlate.night(night, dark: scheme == .dark)
         return LookoutRoomContent(facts: facts)
     }
 
@@ -589,23 +586,28 @@ final class LookoutRoomDriver: ShellRoomDriver {
     }
 
     func scene(_ key: String) -> AnyView? {
-        guard key.hasPrefix("lookout."), let facts else { return nil }
-        return AnyView(LookoutSkypiece(snapshot: facts.snapshot) { [weak self] in
-            guard let self else { return }
-            navigator?.push(.door(room, "hours"))
-        })
+        guard key.hasPrefix("lookout."), facts != nil else { return nil }
+        glass.open = { [weak self] in
+            guard let navigator = self?.navigator else { return }
+            LookoutRouting.hours(navigator)
+        }
+        return AnyView(LookoutGlassKeystone(glass: glass, night: night, focus: LookoutRouting.focus(navigator?.route)))
+    }
+
+    var keystoneLine: String? {
+        glass.line
     }
 
     var backdrop: AnyView? {
-        guard let facts, let plate else { return nil }
-        return AnyView(LookoutPlateView(plate: plate, fallback: AnyView(
+        guard let facts else { return nil }
+        return AnyView(LookoutNightSky(glass: glass, plates: plates, fallback: AnyView(
             LookoutSkyView(kind: facts.snapshot.kind, now: facts.snapshot.now)
         )))
     }
 
-    /// The text colour comes from the plate (256), so the page wears the plate's scheme.
+    /// Every sky is graded for light ink, so the page wears the dark scheme over it (sheet 407).
     var scheme: ColorScheme? {
-        plate.map { $0.lightInk ? .dark : .light }
+        .dark
     }
 
     func entered(navigator: ShellNavigator) {
@@ -614,7 +616,14 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
-        return AnyView(LookoutDropHandover().modifier(LiveWeatherLife()))
+        return AnyView(Group {
+            // Drops fall onto the first update only while it rains.
+            if let kind = facts?.snapshot.kind, WeatherWords.isWet(kind) {
+                LookoutDropHandover()
+            } else {
+                Color.clear.allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }.modifier(LiveWeatherLife()))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {

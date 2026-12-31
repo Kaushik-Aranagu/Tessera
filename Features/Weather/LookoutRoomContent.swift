@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Lookout (Weather) as content for the standing shell (sheet 283 v5): level 0 is the landing, the same content as
 /// `WeatherLandingPage` (both read `Facts`, the one source); level 1 is a door page (Hours, Week, Air), the Door title
-/// and a Page of its lines. The skypiece is a scene keystone ("lookout.sky") the host draws over the plate, so it is
+/// and a Page of its lines. The glass is a scene keystone ("lookout.sky") the host draws over the sky, so it is
 /// untouched when a door opens. Never a city. Pure: no views.
 struct LookoutRoomContent: RoomContent {
     static let room = "lookout"
@@ -497,25 +497,33 @@ struct LookoutShellHost: View {
     @State private var navigator = ShellNavigator(root: .landing(LookoutRoomContent.room))
     @State private var alertOn = WeatherRainAlert.isOn()
     @State private var detail: LookoutDetail?
+    @State private var glass = LookoutGlass()
 
     var body: some View {
         let facts = LookoutRoomContent.Facts(snapshot: LiveWeather.shared.snapshot(now: Self.minute(AppClock.now)),
                                              alertOn: alertOn)
         let snapshot = facts.snapshot
-        let plate = LookoutPlate.pick(kind: snapshot.kind, at: snapshot.now, dark: scheme == .dark)
+        let night = LookoutNight(snapshot)
         ShellView(room: LookoutRoomContent(facts: facts), navigator: navigator, accent: WeatherAccent.room,
                   act: { handle($0, facts) })
             .environment(\.shellScene) { _ in
-                AnyView(LookoutSkypiece(snapshot: snapshot) { navigator.push(.door(LookoutRoomContent.room, "hours")) })
+                AnyView(LookoutGlassKeystone(glass: glass, night: night, focus: LookoutRouting.focus(navigator.route)))
             }
-            .environment(\.shellBackdrop, AnyView(LookoutPlateView(plate: plate, fallback: AnyView(
-                LookoutSkyView(kind: snapshot.kind, now: snapshot.now)
-            ))))
+            .environment(\.keystoneLine) { glass.line }
+            .environment(\.shellBackdrop, AnyView(LookoutNightSky(
+                glass: glass, plates: LookoutPlate.night(night, dark: scheme == .dark),
+                fallback: AnyView(LookoutSkyView(kind: snapshot.kind, now: snapshot.now))
+            )))
             .environment(\.doorSummaryStyle, .fog)
             .environment(\.shellGlyphRoom, .lookout)
-            // The text colour comes from the plate (256), so the page wears the plate's scheme.
-            .environment(\.colorScheme, plate.lightInk ? .dark : .light)
-            .overlay { LookoutDropHandover() }
+            // Every sky is graded for light ink, so the page wears the dark scheme over it.
+            .environment(\.colorScheme, .dark)
+            .overlay {
+                if WeatherWords.isWet(snapshot.kind) {
+                    LookoutDropHandover()
+                }
+            }
+            .onAppear { glass.open = { LookoutRouting.hours(navigator) } }
             .modifier(LiveWeatherLife())
             .sheet(item: $detail) { LookoutDetailPage(detail: $0) }
         #if DEBUG
@@ -568,19 +576,30 @@ struct LookoutShellHost: View {
 enum LookoutRouting {
     static func open(_ id: String, navigator: ShellNavigator, facts: LookoutRoomContent.Facts) {
         let route = navigator.route
-        guard id != LookoutTess.skyID else {
-            // The sky opens the hours, as a tap on it does; from an hour's page that is one level up.
-            if route.level == 2 {
-                navigator.pop()
-            }
-            let hours = ShellRoute.door(route.room, "hours")
-            navigator.route.level == 0 ? navigator.push(hours) : navigator.replace(hours)
-            return
-        }
+        guard id != LookoutTess.skyID else { return hours(navigator) }
         switch route.level {
         case 0: navigator.push(.door(route.room, facts.door(forItem: id).rawValue))
         case 1: navigator.push(.item(route.room, route.door ?? "hours", id))
         default: navigator.replace(.item(route.room, route.door ?? "hours", id))
         }
+    }
+
+    /// The sky opens the hours, as a tap on it does; from an hour's page that is one level up.
+    static func hours(_ navigator: ShellNavigator) {
+        let route = navigator.route
+        guard route.level < 2 || route.door != "hours" else { return navigator.pop() }
+        if route.level == 2 {
+            navigator.pop()
+        }
+        let hours = ShellRoute.door(route.room, "hours")
+        guard navigator.route != hours else { return }
+        navigator.route.level == 0 ? navigator.push(hours) : navigator.replace(hours)
+    }
+
+    /// The hour whose page is open, by its place on the glass, where the first is now.
+    static func focus(_ route: ShellRoute?) -> Int? {
+        guard let parts = route?.item?.split(separator: "."), parts.count == 2, parts[0] == "hours",
+              let index = Int(parts[1]) else { return nil }
+        return index + 1
     }
 }

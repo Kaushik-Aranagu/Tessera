@@ -94,6 +94,8 @@ public struct OneThing: Equatable, Sendable, Identifiable {
     public let target: Target
     /// For `.made` only.
     public var madeRoom: MadeRoom?
+    /// When it starts, for a thing with a time of its own; nil for the rest.
+    public internal(set) var startsAt: Date?
     /// Lower is more important: minutes until it matters.
     let urgency: Int
 
@@ -201,7 +203,7 @@ public enum OneThings {
             }
         }
         let gap = start.map { Int(max(0, $0.timeIntervalSince(now)) / 60) } ?? 600
-        return OneThing(
+        var thing = OneThing(
             id: "training",
             kind: .training,
             big: name.1 ? "Today" : (start.map { clockGap(from: now, to: $0) } ?? "Today"),
@@ -214,6 +216,8 @@ public enum OneThings {
             target: planned.map { .object($0.id) } ?? .room(.training),
             urgency: gap
         )
+        thing.startsAt = start
+        return thing
     }
 
     /// "Bench best 205 lb, three weeks ago": his heaviest estimated set and when it was.
@@ -278,6 +282,19 @@ public enum OneThings {
         )
     }
 
+    /// A task's name as Home may say it. Money and body words count on their own here, with no amount beside them ("Pay
+    /// rent"), and so does what it is about: its title often says the name of a bill, a private dish or a private
+    /// thing.
+    static func taskName(_ task: ObjectRecord, engine: ActionEngine) -> (text: String, isPrivate: Bool) {
+        let store = engine.store, classes = engine.classes
+        let isWalled = TrackedKind.saysMoneyOrBody(task.title)
+            || store.linkedObjects("about", of: task).contains { about in
+                PrivateKinds.holds(about)
+                    || AppSummaryLines.shown(about.title, in: store, classes: classes, of: about).isPrivate
+            }
+        return isWalled ? ("Private", true) : AppSummaryLines.shown(task.title, in: store, classes: classes, of: task)
+    }
+
     private static func task(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
         let store = engine.store, classes = engine.classes
         guard let taskClass = classes[.task] else { return nil }
@@ -293,13 +310,16 @@ public enum OneThings {
             return (task, when)
         }
         guard let top = candidates.min(by: { $0.1 < $1.1 }) else { return nil }
-        let name = AppSummaryLines.shown(top.0.title, in: store, classes: classes, of: top.0)
+        let name = taskName(top.0, engine: engine)
         let weekday = TesseraDay.weekdayName(of: top.1, calendar: calendar)
         let mid = day.isSameDay(top.1, now) ? "Today at \(HouseTime.clock(top.1, calendar: calendar))"
             : "Since \(weekday)"
-        return OneThing(id: "task-\(top.0.id)", kind: .task, big: name.text, mid: mid, midKeyword: nil,
-                        small: "", accent: .ink, done: .task(top.0.id), isPrivate: name.1,
-                        target: .object(top.0.id), urgency: max(0, Int(top.1.timeIntervalSince(now) / 60)))
+        var thing = OneThing(id: "task-\(top.0.id)", kind: .task, big: name.text, mid: mid, midKeyword: nil,
+                             small: "", accent: .ink, done: .task(top.0.id), isPrivate: name.1,
+                             target: .object(top.0.id),
+                             urgency: max(0, Int(top.1.timeIntervalSince(now) / 60)))
+        thing.startsAt = store.value("startsAt", of: top.0)?.dateValue
+        return thing
     }
 
     private static func list(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
@@ -327,9 +347,12 @@ public enum OneThings {
             classes: engine.classes
         )
         let gap = Int(max(0, next.timeIntervalSince(now)) / 60)
-        return OneThing(id: "routine", kind: .routine, big: HouseTime.clock(next, calendar: calendar),
-                        mid: name.text, midKeyword: name.1 ? nil : name.text, small: "", accent: .app(.routines),
-                        done: nil, isPrivate: name.1, target: .room(.routines), urgency: gap)
+        var thing = OneThing(id: "routine", kind: .routine, big: HouseTime.clock(next, calendar: calendar),
+                             mid: name.text, midKeyword: name.1 ? nil : name.text, small: "",
+                             accent: .app(.routines), done: nil, isPrivate: name.1, target: .room(.routines),
+                             urgency: gap)
+        thing.startsAt = next
+        return thing
     }
 
     private static func birthday(_ birthday: OneThingBirthday, index: Int, engine: ActionEngine, now: Date,

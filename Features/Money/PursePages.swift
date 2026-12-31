@@ -20,11 +20,11 @@ enum PursePages {
 
     nonisolated static func caption(_ door: String) -> String {
         switch door {
-        case "this month": "Across for a category, up and down for an index"
-        case "kinds": "Each index line is one kind"
-        case "saving": "Savings rise as their own index"
-        case "investing": "The index line is the portfolio"
-        case "debts": "Debts fall as their own index"
+        case "this month": PurseLineFacts.hint
+        case "kinds": "Open a kind to see its days"
+        case "saving": "What you have put by"
+        case "investing": "What your money is in"
+        case "debts": "What you owe, and when it's due"
         default: "Make one with Tess"
         }
     }
@@ -96,8 +96,11 @@ enum PursePages {
         let spent = total(month, currency: currency)
         if let closing = plan.closing() {
             let last = calendar.range(of: .day, in: .month, for: now)?.count ?? 30
-            rows.append(money(id: "yours", "Still yours", closing.stillYours, sub: "Until the \(ordinal(last))"))
-            rows.append(money(id: "closes", "Closes at", closing.closesAt, sub: "If it keeps this pace"))
+            // With a line drawn, the piece says both figures itself: one number, one place (ruling A3).
+            if plan.line() == nil {
+                rows.append(money(id: "yours", "Still yours", closing.stillYours, sub: "Until the \(ordinal(last))"))
+                rows.append(money(id: "closes", "Closes at", closing.closesAt, sub: "If it keeps this pace"))
+            }
             line = "About \(whole(closing.stillYours)) still yours"
         } else {
             line = "About \(whole(spent)) spent so far"

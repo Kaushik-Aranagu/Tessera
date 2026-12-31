@@ -17,6 +17,8 @@ protocol ShellRoomDriver: AnyObject {
     var backdrop: AnyView? { get }
     /// The line the room's centerpiece says while he touches it (sheet 407); nil keeps the caption's own words.
     var keystoneLine: String? { get }
+    /// The room's word wall when it leans into the thumb (the Log); nil keeps the plain wall.
+    var leaningWall: LeaningWall? { get }
     /// Answers a touch on one of its places; false leaves it to the shell (back pops).
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool
     /// The room's sheets and alerts, laid behind the shell.
@@ -44,6 +46,10 @@ protocol ShellRoomDriver: AnyObject {
 
 extension ShellRoomDriver {
     var keystoneLine: String? {
+        nil
+    }
+
+    var leaningWall: LeaningWall? {
         nil
     }
 
@@ -209,6 +215,7 @@ struct RootShellHost: View {
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.keystoneLine) { driver?.keystoneLine }
+            .environment(\.leaningWall, driver?.leaningWall)
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
             .environment(\.openShellDoor) { door in openDoor(door) }
             .environment(\.openMadeRoom) { id in openMade(id) }

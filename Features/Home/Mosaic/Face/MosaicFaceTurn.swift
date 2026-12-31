@@ -79,10 +79,13 @@ enum MosaicTurnPolicy {
         return .auto(seconds: normal, animated: true, quiet: false)
     }
 
+    /// The evening leads the stack, so it stands longer before the next face turns in.
+    static let eveningStands: ClosedRange<Double> = 15 ... 20
+
     /// Whether quiet hours let a face turn in by itself.
     static func allowed(_ face: MosaicFace, in mode: MosaicTurnMode) -> Bool {
         if case let .auto(_, _, quiet) = mode, quiet {
-            return face.kind == .gallery || face.kind == .weather
+            return [.evening, .gallery, .weather].contains(face.kind)
         }
         return true
     }

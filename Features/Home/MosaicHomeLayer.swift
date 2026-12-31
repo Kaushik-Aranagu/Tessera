@@ -211,6 +211,10 @@ final class MosaicScreenController {
         let colourAt: (Int, Int) -> MosaicTriple = { column, row in
             let place = engine.local(column: column, row: row)
             let jitterIndex = abs(column &* 7919 &+ row)
+            if rig.continues, moment == nil, let evening = rig.colour(column: place.column, row: place.row) {
+                // The evening keeps its own light: no wash of a thing's accent or of dusk lies over it.
+                return evening
+            }
             if let plan, let base = plan.base, moment?.moment.ownField == true {
                 let clampedColumn = min(max(place.column, 0), window.columns - 1)
                 let clampedRow = min(max(place.row, 0), window.rows - 1)
@@ -253,8 +257,11 @@ final class MosaicScreenController {
             return colour
         }
         let left = engine.targetCore.left, top = engine.targetCore.top
+        engine.continues = rig.continues && moment == nil
+        let continues = engine.continues
         func mapped(_ column: Int, _ row: Int) -> (Int, Int) {
-            (min(max(column - left, 0), window.columns - 1), min(max(row - top, 0), window.rows - 1))
+            continues ? (column - left, row - top)
+                : (min(max(column - left, 0), window.columns - 1), min(max(row - top, 0), window.rows - 1))
         }
         let moodLight = moodField.flatMap {
             MosaicMoodField.overlay($0, geometry: local, context: context, reduceMotion: inputs.reduceMotion)
@@ -641,14 +648,18 @@ struct MosaicHomeLayer: View {
                                            faceNeighbours: (faceModel?.previous, faceModel?.next),
                                            faceModel: faceModel))
         engine.step(to: time)
+        let evening = faceModel?.evening
+        evening?.step(to: time, calm: reduceMotion)
+        engine.rimWarmth = engine.continues ? evening?.art?.edge(ground: ground) : nil
         if engine.consumeLandings() > 0 {
             DispatchQueue.main.async { cue.play(.fleckReachesNow) }
         }
-        let rests = engine.isResting && active == nil && faceModel?.drag.isActive != true
+        let rests = engine.isResting && active == nil && faceModel?.drag.isActive != true && evening?.isMoving != true
         if rests != resting {
             DispatchQueue.main.async { resting = rests }
         }
-        let nowColumn = engine.nowColumn(facts.now)
+        // The evening's hours are not in its columns, so none of them is now.
+        let nowColumn = engine.continues ? nil : engine.nowColumn(facts.now)
         let region = engine.region
         context.withCGContext { cg in
             drawField(cg, engine: engine, nowColumn: nowColumn, region: region, dark: dark, environment: environment)

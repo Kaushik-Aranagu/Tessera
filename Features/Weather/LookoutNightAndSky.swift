@@ -70,10 +70,11 @@ extension WeatherSnapshot {
         let current = report.hourly.last { $0.time <= now && $0.time >= hourStart }
         let old = now.timeIntervalSince(report.fetchedAt) >= 3600 ? current : nil
         let temperature = degrees(old?.temperatureC ?? report.now.temperatureC)
-        let hours = ahead.prefix(12).map {
+        let later = ahead.prefix(19).map {
             WeatherHour(date: $0.time, temperature: degrees($0.temperatureC), kind: kind($0.condition),
                         isNight: !$0.isDay, rainChance: $0.precipitationChance, wind: speed($0.windKph))
         }
+        let hours = Array(later.prefix(12))
         let todays = hours.filter { calendar.isDate($0.date, inSameDayAs: now) }.map(\.temperature) + [temperature]
         let facts = report.lookoutFacts(at: now, calendar: calendar)
         self.init(
@@ -96,7 +97,8 @@ extension WeatherSnapshot {
                     fahrenheit ? String(format: "%.1f", WeatherUnits.inchesOfMercury($0)) : "\(Int($0.rounded()))"
                 },
                 pressureWords: facts.pressureWords, aqi: facts.aqi
-            )
+            ),
+            ahead: Array(later)
         )
     }
 

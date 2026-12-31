@@ -61,7 +61,7 @@ struct WatchRoomContentTests {
         #expect(landing[.doorTitle] == nil)
         #expect(landing[.page] == nil)
         #expect(landing[.tess] == nil)
-        #expect(landing[.keystone]?.payload == .scene("watch.woods", label: "Your woodland"))
+        #expect(landing[.keystone]?.payload == .scene("watch.woods", label: "Your meadow"))
     }
 
     @Test func theTodayDoorIsADoorTitleAndAPage() {

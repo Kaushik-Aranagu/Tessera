@@ -5,6 +5,12 @@ import Foundation
 /// list of `ReviewChoices`.
 enum MosaicFaceChoices {
     nonisolated static let all: [ReviewChoices.Choice] = [
+        ReviewChoices.Choice(id: "homeFace.evening", name: "Evening face", values: ["On", "Off"], defaultValue: "On",
+                             says: [
+                                 "On": "The rest of the day by the sun, with a lit window for each thing still ahead",
+                                 "Off": "The mosaic never shows the hours ahead",
+                             ],
+                             readiness: .live),
         ReviewChoices.Choice(id: "homeFace.now", name: "Now face", values: ["On", "Off"], defaultValue: "On",
                              says: ["On": "The mosaic plays the board's latest line as a drawing",
                                     "Off": "The mosaic never plays the board's line"],
