@@ -884,3 +884,20 @@ What I saw in the films of December 29: seven rows, each with a 13 pt gray secon
 - Reduce Motion: rows are simply in their new places. Large text: names grow 10%, the second line to 21 pt; at the largest sizes four rows and "more"
 - VoiceOver: one element per row, name, value and the second line read together, whether it's open or not
 - Code: `RankedLayout` (weights, sizes, `showsSub`) and `LevelRowView` in `Kit/RankedPage.swift`. `LevelRow` needs nothing new, but each room checks that `sub` never repeats `title` or `value`, and says which row starts open
+
+## Sheet 420: Training from its own data, a draft (December 30, evening)
+
+A draft he hasn't seen. Page: https://claude.ai/artifact/TKK9N9UBvhN1joUPGkRKBX, also number 8 on the board. Input: `/mnt/project-files/data-layers/classes/shown-training.md`, three shown things at Sunday 7 pm and Monday 5:20 pm. The approved landing is unchanged: every place, size and color. Only where the words come from is new. In the board's code it is `SHOWN`, `deal()` and `turn()`.
+
+- **Who fills what.** Push A: the widget and the action word. Bench press: the barbell and the two lines at the top. Tonight on Sunday has no name, so the next workout takes the widget. On Monday the two share an id and it shows once
+- **Each amount once.** The page picks the longest wording that doesn't repeat an amount already on it. 60 kg is on the bar, so the widget says "Bench press first" and the top line says "Still going up"
+- **Motion.** Only places whose words changed move. Time passed: the words change where they stand, 650 ms out, 900 ms in. He did it: they come up from the action word, 560 ms, 35 ms apart. Reduce Motion: in place
+- **Not from the three things:** the door summaries, This week, This month and the run in the widget. They are read from the same week's records and plan. Overhead press "2 sets" is last Monday's count
+
+What drawing it showed about the fields:
+
+1. **"Sure" and "about" do say the same thing twice.** Nothing on the page needed `sure`, because the doubt sits in the time, not in Push A. One mark on each value (its amount, its time) is enough, and none on the whole thing
+2. **`because` isn't enough on its own.** Bench is "he did it", but last Monday. Opened a week later it would jump up from his thumb. Motion needs what changed since he last looked, and `because` belongs to that change
+3. **A line in three lengths can't fill two places.** Sunday needs "Tomorrow" on one line and "About 6 pm" on the next. The time should come as its own words beside the line
+4. **Once he starts, the workout loses its name.** The same id becomes "Bench press", so nothing says Push A. The workout should keep its name and the set should be its own thing
+5. **`can` needs an order.** The first is the action word. On a resting evening "Open" comes before "Start"
