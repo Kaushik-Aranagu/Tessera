@@ -58,6 +58,19 @@ struct ShellNavigatorTests {
         #expect(navigator.change == nil)
     }
 
+    /// The word for back answers while a room or a door still opens, and not while a change already goes back.
+    @Test func onlyAChangeThatGoesBackKeepsTheWordForBackWaiting() throws {
+        let navigator = ShellNavigator(root: .landing(BridgeRoomContent.room))
+        navigator.push(landing)
+        #expect(try #require(navigator.change).isBack == false)
+        navigator.push(all)
+        #expect(try #require(navigator.change).isBack == false)
+        navigator.pop()
+        #expect(try #require(navigator.change).isBack)
+        navigator.pop()
+        #expect(try #require(navigator.change).isBack && navigator.route.room == BridgeRoomContent.room)
+    }
+
     @Test func aNewRouteMidChangeRetargetsAndDoesNotQueue() throws {
         let navigator = ShellNavigator(root: landing)
         navigator.push(all)

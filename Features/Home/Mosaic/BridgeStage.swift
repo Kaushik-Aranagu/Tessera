@@ -103,6 +103,9 @@ final class BridgeStage {
 
     /// Goes up with each finger that comes down on Home.
     @ObservationIgnored private(set) var touches = 0
+    /// The row he left in the middle of the wheel. Home isn't drawn while a room is open, so the wheel asks for it when
+    /// it comes back.
+    @ObservationIgnored var wheelRow: String?
     /// What a tap on the wheel's middle row opens; nil when that is one of his things and not a room.
     @ObservationIgnored var front: HomeV2Door? {
         didSet {

@@ -8,6 +8,12 @@ struct ShellChange: Equatable {
     let from: ShellRoute
     let to: ShellRoute
     let retargeted: Bool
+
+    /// Up a level, or home to Bridge. While one plays, the word for back waits: a second tap in the same place would
+    /// go back twice. While anything else plays it answers at once, and the change turns around.
+    var isBack: Bool {
+        to.level < from.level || to.room == BridgeRoomContent.room
+    }
 }
 
 /// The navigator (sheet 283 v5, layer 3): owns the route stack and each route's `RoomState`. Pushing a door keeps

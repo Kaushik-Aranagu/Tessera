@@ -55,6 +55,15 @@ struct BridgeWidgetTests {
         #expect(rows.first { $0.name == "Galley" }?.door == .app(.kitchen))
     }
 
+    /// Home's wheel comes back from a room on the row he left it on, also when a row came in above it.
+    @Test func theWheelFindsTheRowHeLeft() {
+        let rows = AppsListRows.make([])
+        let purse = rows.firstIndex { $0.name == "Purse" }
+        #expect(purse != nil && AppsListRows.place(of: purse.map { rows[$0].id }, in: rows) == purse)
+        #expect(AppsListRows.place(of: purse.map { rows[$0].id }, in: Array(rows.dropFirst())) == purse.map { $0 - 1 })
+        #expect(AppsListRows.place(of: nil, in: rows) == nil && AppsListRows.place(of: "gone", in: rows) == nil)
+    }
+
     @Test func theMiddleLineEndsBeforeTheSmallOneAtEverySize() {
         for size in DynamicTypeSize.allCases {
             #expect(HomeOneThing.midFont(HomeOneThing.midSize(size)).lineHeight <= HomeOneThing.midSlot, "\(size)")

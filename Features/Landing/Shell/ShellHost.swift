@@ -644,28 +644,6 @@ struct RootShellHost: View {
         landingBefore = nil
     }
 
-    /// Starts the field's half of the flip: away in the room's order when a room opens, back in when Bridge returns.
-    /// Reduce Motion: a 150 ms cross-fade.
-    private func moveField(toBridge: Bool) {
-        field.flip = flipOrder
-        field.token += 1
-        let mine = field.token
-        field.mounted = true
-        field.entering = toBridge
-        field.plain = reduceMotion
-        field.time = 0
-        let duration = reduceMotion ? ShellTiming.reducedFade : TileFlipTransition.whole
-        Task { @MainActor in
-            await Task.yield()
-            withAnimation(MotionPolicy.resolve(.linear(duration: duration), reduceMotion: false)) { field.time = 1 }
-            guard !toBridge else { return }
-            try? await Task.sleep(for: .seconds(duration))
-            if field.token == mine {
-                field.mounted = false
-            }
-        }
-    }
-
     private func toBridge() {
         while navigator.canPop {
             navigator.pop()
@@ -713,6 +691,57 @@ struct RootShellHost: View {
     }
 }
 
+// MARK: - The field's half of the flip
+
+private extension RootShellHost {
+    /// Starts the field's half of the flip: away in the room's order when a room opens, back in when Bridge returns.
+    /// Reduce Motion: a 150 ms cross-fade.
+    func moveField(toBridge: Bool) {
+        if toBridge, field.isLeaving, let began = field.began {
+            turnFieldBack(after: began)
+            return
+        }
+        field.flip = flipOrder
+        field.token += 1
+        let mine = field.token
+        field.mounted = true
+        field.entering = toBridge
+        field.plain = reduceMotion
+        field.time = 0
+        field.began = toBridge ? nil : ContinuousClock.now
+        let duration = reduceMotion ? ShellTiming.reducedFade : TileFlipTransition.whole
+        Task { @MainActor in
+            await Task.yield()
+            guard field.token == mine else { return }
+            withAnimation(MotionPolicy.resolve(.linear(duration: duration), reduceMotion: false)) { field.time = 1 }
+            guard !toBridge else { return }
+            try? await Task.sleep(for: .seconds(duration))
+            if field.token == mine {
+                field.mounted = false
+                field.began = nil
+            }
+        }
+    }
+
+    /// Back before the tiles were all away: they turn back from where they are, in the time they took to get there.
+    func turnFieldBack(after began: ContinuousClock.Instant) {
+        field.token += 1
+        field.began = nil
+        let mine = field.token
+        let whole = field.plain ? ShellTiming.reducedFade : TileFlipTransition.whole
+        let gone = (ContinuousClock.now - began) / .seconds(1)
+        let duration = min(max(gone, 0.05), whole)
+        withAnimation(MotionPolicy.resolve(.linear(duration: duration), reduceMotion: false)) { field.time = 0 }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(duration))
+            guard field.token == mine else { return }
+            // The same picture, said the way Home at rest says it.
+            field.entering = true
+            field.time = 1
+        }
+    }
+}
+
 /// The mosaic's pixels leaving Bridge (and coming back): outside the keystone they fade; inside it the tiles turn
 /// away in the room's order (sheet 283 v4, the flip), or turn back in on the way back.
 struct FieldState {
@@ -722,6 +751,8 @@ struct FieldState {
     var plain = false
     var flip = KeystoneFlip.rows
     var token = 0
+    /// When the tiles began to leave, while they still do.
+    var began: ContinuousClock.Instant?
 
     /// The tiles are turning away under a room that opens.
     var isLeaving: Bool {

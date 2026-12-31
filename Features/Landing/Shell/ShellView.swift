@@ -74,7 +74,7 @@ struct ShellView<Room: RoomContent>: View {
                         .modifier(TessLineRoom(place: place, rect: rect.offsetBy(dx: dx, dy: 0)))
                         .modifier(BackPull(place: place, amount: pullAmount, reduceMotion: reduceMotion))
                         // The picture lies over the widget: a swipe or a tap that starts on it is the widget's.
-                        .allowsHitTesting(shown[place] != nil && !busy.contains(place) && place != .glyph)
+                        .allowsHitTesting(shown[place] != nil && isFree(place) && place != .glyph)
                         // Live only when seen: a place with no content (the dial or glyph merged away) draws nothing.
                         .liveScope(shown[place] != nil)
                         .zIndex(place == .glyph ? 1 : 0)
@@ -100,6 +100,12 @@ struct ShellView<Room: RoomContent>: View {
             apply(screen)
         }
         .onDisappear { driver?.cancel() }
+    }
+
+    /// A place takes touches once it has arrived. The word for back takes them as soon as it is there: he may have
+    /// opened the wrong room, and has nothing to wait for.
+    private func isFree(_ place: Place) -> Bool {
+        !busy.contains(place) || (place == .navWord && navigator.change?.isBack == false)
     }
 
     /// How far the pull has gone, 0 to 1 (full at 120 pt).

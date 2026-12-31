@@ -136,6 +136,10 @@ enum AppsListRows {
         return offset
     }
 
+    static func place(of id: String?, in rows: [Row]) -> Int? {
+        id.flatMap { id in rows.firstIndex { $0.id == id } }
+    }
+
     /// The app that sits `offset` rows from `index` in a ring: the list wraps round.
     static func wrapped(_ index: Int, _ offset: Int, count: Int) -> Int {
         guard count > 0 else { return 0 }
@@ -176,6 +180,9 @@ struct AppsListSlot: View {
     var onHold: (Bool) -> Void = { _ in }
     /// The door a tap on the middle row opens, each time that changes.
     var onFront: (HomeV2Door?) -> Void = { _ in }
+    /// The row in the middle each time he turns the wheel, and the one it starts on: where he left it.
+    var onRow: (String) -> Void = { _ in }
+    var startsAt: String?
     @State private var holdBeats = 0
     /// A snap is running; flicks that arrive meanwhile wait here (at most three).
     @State private var snapping = false
@@ -276,6 +283,7 @@ struct AppsListSlot: View {
         .onChange(of: front, initial: true) { _, front in onFront(front) }
         .task(id: middle) {
             guard moved, rows.indices.contains(middle) else { return }
+            onRow(rows[middle].id)
             try? await Task.sleep(for: .milliseconds(240))
             guard !Task.isCancelled else { return }
             if rows[middle].extra == nil {
@@ -296,6 +304,8 @@ struct AppsListSlot: View {
             AppsListRows.nameOnce(&made, part: part, name: RoutinesOnce.trainingName(
                 engine: model.engine, plan: model.plan, now: now
             ))
+            // The same row stays in the middle when one comes or goes above it.
+            middle = AppsListRows.place(of: rows.isEmpty ? startsAt : rows[middle].id, in: made) ?? 0
             rows = made
         }
         .accessibilityElement(children: .contain)
