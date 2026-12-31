@@ -142,8 +142,6 @@ private struct PlaceRenderer: View {
         }
     }
 
-    /// Needs: two 15/24 lines, the first 600 ink (hidden at accessibility sizes, as on the scaffold). The caption: one
-    /// 15 pt ink 2 line on how to touch the keystone.
     /// The widget's place in its list, never past the end: a list can get shorter under it.
     private func widgetIndex(of count: Int) -> Binding<Int> {
         let stored = navigator.binding(\.widgetIndex)
@@ -151,6 +149,8 @@ private struct PlaceRenderer: View {
                        set: { stored.wrappedValue = $0 })
     }
 
+    /// Needs: two 15/24 lines, the first 600 ink (hidden at accessibility sizes, as on the scaffold). The caption: one
+    /// 15 pt ink 2 line on how to touch the keystone.
     @ViewBuilder
     private func linesView(_ lines: [String]) -> some View {
         if place == .needs {

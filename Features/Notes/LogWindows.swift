@@ -20,15 +20,14 @@ struct LogWindow: Equatable {
 
 @MainActor
 extension LogWindow {
-    /// The notes whose thing is on today: the thing is large and the note's own words are whole under it.
+    /// The notes whose thing is on today: the thing is large and the note's own words are the line under it.
     static func forToday(_ back: [NotesBack.Back], now: Date) -> LogWindow? {
         guard !back.isEmpty else { return nil }
         let items = back.prefix(limit).map { note in
-            let said = twoLines(note.words, then: note.more)
-            return WidgetItem(id: "note:\(note.id.uuidString)",
-                              header: "For today, from \(NotesCopy.when(note.written, now: now))",
-                              big: note.thingName, middle: said.middle, small: said.small,
-                              bigColor: NotesRoomContent.violet, strikeable: false)
+            WidgetItem(id: "note:\(note.id.uuidString)",
+                       header: "For today, from \(NotesCopy.when(note.written, now: now))",
+                       big: note.thingName, middle: NotesRoomContent.unstopped(note.words),
+                       bigColor: NotesRoomContent.violet, strikeable: false)
         }
         // The widget names the thing, so the line beside it does not say it again.
         return LogWindow(name: today, line: back.count == 1 ? "A note for today" : "\(back.count) notes for today",
@@ -44,9 +43,10 @@ extension LogWindow {
         }
         guard let first = lists.first else { return nil }
         let items = lists.prefix(limit).map { row, lines in
+            let left = "\(lines.count { !$0.done }) left"
             let next = lines.first { !$0.done }?.text ?? ""
-            return WidgetItem(id: row.id, header: toDo, big: NotesLandingPage.phrase(row.title),
-                              middle: "\(lines.count { !$0.done }) left", small: "Next, \(next)", strikeable: false)
+            return WidgetItem(id: row.id, header: toDo, big: row.title, middle: "\(left), next \(next)",
+                              strikeable: false, middleShort: left)
         }
         return LogWindow(name: toDo,
                          // The one he touched last, never a count of them: that reads as a backlog.
@@ -55,14 +55,12 @@ extension LogWindow {
     }
 
     /// A door's own rows as a window.
-    static func rows(_ name: String, _ rows: [LevelRow], many: (Int) -> String, small: String) -> LogWindow? {
+    static func rows(_ name: String, _ rows: [LevelRow], many: (Int) -> String) -> LogWindow? {
         let rows = rows.filter { !$0.isPrivate && $0.title != RecipeStock.privateItem }
         guard let first = rows.first else { return nil }
         return LogWindow(name: name, line: rows.count == 1 ? first.title : many(rows.count),
                          items: rows.prefix(limit).map { row in
-                             WidgetItem(id: row.id, header: name,
-                                        big: NotesLandingPage.phrase(row.title),
-                                        middle: row.sub, small: small, strikeable: false)
+                             WidgetItem(id: row.id, header: name, big: row.title, middle: row.sub, strikeable: false)
                          })
     }
 
@@ -73,19 +71,6 @@ extension LogWindow {
             WidgetItem(id: sayItem, header: "Try saying", big: "The bar felt heavy", middle: "Tess writes it down",
                        strikeable: false),
         ])
-    }
-
-    /// A note's line kept whole over the widget's two lines; when it fits in one, its next line follows.
-    static func twoLines(_ words: String, then more: String, max: Int = 26) -> (middle: String, small: String) {
-        let words = NotesRoomContent.unstopped(words), more = NotesRoomContent.unstopped(more)
-        guard words.count > max else { return (words, more) }
-        var first: [Substring] = []
-        var rest = words.split(separator: " ")
-        while let next = rest.first, (first + [next]).joined(separator: " ").count <= max || first.isEmpty {
-            first.append(next)
-            rest.removeFirst()
-        }
-        return (first.joined(separator: " "), rest.joined(separator: " "))
     }
 
     /// What a list says on the wall while his thumb is on it: "8 left, socks and t-shirts".

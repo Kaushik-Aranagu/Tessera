@@ -287,10 +287,9 @@ extension NotesRoomContent.Facts {
         facts.listDates = ListContents(store: model.store, classes: model.classes).lists()
             .filter { !$0.isDeleted && $0.id != Groceries.listID }.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
-            WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title),
+            WidgetItem(id: note.id.uuidString, header: "Newest", big: note.title,
                        // Short enough to stay whole at large text.
                        middle: GalleyPages.capitalized(NotesCopy.when(note.updatedAt, now: now, spoken: true)),
-                       small: "Tap to open it",
                        bigColor: WordWallView.color(WordWallLayout.colorIndex(index), scheme: scheme),
                        strikeable: false)
         }
@@ -340,8 +339,8 @@ extension NotesRoomContent.Facts {
             facts.widget.isEmpty ? LogWindow.trySaying(line: facts.sentence)
                 : LogWindow(name: LogWindow.newest, line: facts.sentence, items: facts.widget),
             left,
-            LogWindow.rows(LogWindow.pinned, door("pinned"), many: { "\($0) pinned" }, small: "Tap to open it"),
-            LogWindow.rows(LogWindow.tess, door("tess"), many: { "\($0) to sort" }, small: "Tap to sort it"),
+            LogWindow.rows(LogWindow.pinned, door("pinned"), many: { "\($0) pinned" }),
+            LogWindow.rows(LogWindow.tess, door("tess"), many: { "\($0) to sort" }),
         ].compactMap(\.self)
     }
 }
