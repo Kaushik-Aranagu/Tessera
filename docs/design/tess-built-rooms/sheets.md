@@ -991,9 +991,9 @@ What drawing it showed:
 - 419, shown text: one line for a long name, the shorter true name, never a second line. Only the largest text sizes may wrap
 - 417: the widget's third line is filled in every room, about the small thing itself
 
-## Sheets 426 to 431: six new ideas, not agreed (December 30, night)
+## Sheets 426 to 431: six new ideas, AGREED December 30, 11:32 PM
 
-Numbers 12 to 17 on the board. Each is one change on the approved landing, beside how it looks without it. Each plays once by itself with real touches, then it is his to try. Nothing is built before his yes.
+Numbers 12 to 17 on the board. Each is one change on the approved landing, beside how it looks without it. Each plays once by itself with real touches, then it is his to try. "They're all good": they go into the build after the one being tested then. Build notes: `docs/design/shared/six-ideas-build.md`.
 
 - **426, swipe a unit to turn it.** His rule of October 20. Swipe the kg: every weight on the page turns, the digits roll, the plates and the plan stay the same. Swipe the pm: the clock turns into how long until then. It is a way of looking, and saves nothing except which unit he prefers. Other way: a tap on the unit, or saying it
 - **427, every line leads somewhere.** His rule of October 23. A tap on a small line sends its own words up to become the page's name, and Back sends them home. Needs what each line came from (`from` and `opens` on a shown thing), so it depends on the data layers
@@ -1007,3 +1007,17 @@ What drawing them showed:
 1. **426 and the bar's own drag meet at the unit.** Only a touch that starts on the unit turns it
 2. **429 takes up and down on Home's box,** which today does the same as sideways. Holding to finish still works
 3. **430 needs an end.** Stars leave at 4 am with the day
+
+## Sheets 432 to 437: the next round, not agreed (December 30, midnight)
+
+From his 11:32 PM message: keep inventing, Tess and the icon may be redesigned, and layout, type, sizes and colors are open. Numbers 18 to 23 on the board, and alone on https://claude.ai/artifact/AsWW1CKFjy2TMC8gyX9Xzg. Everything stands beside today's. Nothing is built before his yes.
+
+- **432, Tess as a tile.** First try, three ways: a loose tile, only her eyes, a living drop. His answer, 11:44 PM: "I like the concept of using a tile ... I don't like the shape ... for the animations ... I think it's pretty fine", and "something between". The thick, glossy square is out. Second try: six shapes that are real tiles (halfway between cloud and tile, petal, star, clover, fan, pebble), with today's soft edge and moving colors and no thick side. Seven moods, each with its own movement. Our pick is the petal: she opens as a flower to listen, her petals turn while she thinks and close to a circle when done. At her real size she stays in the room's color
+- **433, the town as the icon.** His pick, 11:45 PM: "I like the over the town, the tile pattern", and he'd like control over what it shows, "like this video". What iOS allows: no moving icon for other people's apps; light and dark change by themselves; an app can switch between icons it ships with, and iOS shows an alert each time (`setAlternateIconName`). A widget can follow the hour: entries at least about 5 minutes apart, about 40 to 70 reloads a day. So: one icon (sun half in the lake, moon at night), extra pictures for day, snow and New Year, and a wide widget with Home's own town. **The widget never gets health, calendar, body, calories, location or money.** Its next thing comes from plans, meals and routines, and the weather carries no place name
+- **434, a better layout.** Three parts he can switch off one by one. *Places:* the switching word stands beside the room's name, its two lines become one row, the picture moves up 54. *Words:* 17, 24 and 88 (name 32, action 30, summary 19), no capitals. *Color:* the room's color falls in from the top like light and is gone by y 470; stronger in black; the Lookout keeps its sky. The wheel, the summary, the action word and Tess stay where they are. Home isn't changed
+- **435, one line through every room.** Every picture stands on a line: horizon, bar, ticket rail, money line, night's temperatures, ground. The picture folds down into its line in 0.34 s, the line bends into the next room's line, and the next picture stands up out of it. 1.15 s in all. A swipe on the room's name goes to the next room. Reduce Motion swaps at once
+- **436, put Tess anywhere.** Pick her up. She tips the bar, sits on the rail, hides behind the words, floats on the lake, and in the night sky she makes it day. She walks home after about 7 s. Never in the Purse: no play on money. It saves nothing
+- **437, things that hardly ever happen.** Fireworks at midnight on New Year's Eve, a fish when he taps the lake, now and then something larger, snow on the roofs when it really snows. Nothing announces them, and nothing counts them
+- 438 to 441 are kept for Notes' four ideas for a bigger Log
+
+What the first round of modes taught us (his words, 11:47 and 11:53 PM): he turned down how the workout mode looks (text, colors, format, layout), and in cooking he likes what is on the page but not the font, the sizes, the placement and the timers. See `docs/design/shared/modes.md`.

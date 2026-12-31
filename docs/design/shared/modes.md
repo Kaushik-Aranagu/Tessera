@@ -8,8 +8,22 @@ A mode is a small app that believes he is doing the thing right now. This page i
 
 **New here, not agreed yet:** parts 2, 4, 5, 6 and 8. Draw them, show him, then build.
 
+## 0. What he said about the first drawings (December 30, 11:47 and 11:53 PM). READ FIRST
+- **Workout mode, turned down:** "I don't like the text. I don't like the colors. I don't like the format. I don't like the layout." The chalkboard and Barlow Condensed are out
+- **Cooking mode:** "I like what is on the page, but I don't like how it's presented": the font, the text sizes, where things are placed, and the timers. More fun, more elegance, some innovation
+- So the ways a mode works below still stand, but **the look is open** until he picks one. Each room draws two or three clearly different looks, two moments each, and lets him point
+
+- **His pick for the workout, about 11:55 PM: "The tide"** (https://claude.ai/artifact/DpYUDKLuEoaG3UT6m4bmpq): one color fills the page, one huge number, and the color drains while he rests. So the page itself is the timer. Kitchen and Money start from this idea in their own color, they don't copy the picture
+
+What we use now, in every mode:
+1. Figtree for words, Outfit in a light weight for numbers, a unit half the number's size. No condensed type, no capitals, no dotted lines
+2. Three sizes on a page: 17, 24 to 28, and one thing at 90 or more. Only one thing is that large
+3. One picture in the top half, words in the bottom half. Four things on the page besides the name, not nine
+4. The room's color comes in from the top like light and fades by the middle, or fills the whole page with one ink on it. Three colors at most
+5. A timer is a place or a change in the picture, not a ticket with a number, a ring or a bar
+
 ## 1. Going in
-- A mode keeps its own material in light and in black: the board is always dark, the ticket is always cream. Only the shared places below are the same
+- The material follows light and black like the rest of the app ("always dark" is dropped, December 30, 11:48 PM)
 - Hold the room's action word, or say it. The centerpiece grows to the whole screen in 560 ms. Reduce Motion: a plain cut
 - If something isn't ready (no avocado, a lift with no weight), the mode still starts and says it in one line. Never a form first
 
@@ -22,18 +36,18 @@ A mode is a small app that believes he is doing the thing right now. This page i
 
 All of it and How slide in from the right, over Now, and go back with the same pull. The clock and the verb stay on the screen, so he never leaves the mode to look something up.
 
-This is the rule from idea 13: every line leads to what it is about. No tabs and no menu. After 20 seconds without a touch, or when the timer ends, it goes back to Now by itself.
+This is the rule from idea 13: every line leads to what it is about. No tabs and no menu. After 20 seconds without a touch, or when the timer ends, it goes back to Now by itself. In money it never does: an order he is reading isn't taken away.
 
 ## 3. What Now always shows, top to bottom
 1. The mode's name at top left (goes back to the room, the mode keeps running) and the one time that matters at top right (minutes in, or when he eats). Under it, small, "hold to finish". Leaving and ending are two different things in two fixed places
-2. The one big thing: 84 to 178 pt, in the room's face
+2. The one big thing: 90 pt or more
 3. What serves it: two or three facts, no more
-4. **Then:** one line with what comes next. Everything else that is running is a small line here too, and comes forward when it needs him. The steps stand down the right edge, above Tess
-5. The verb at bottom left, 44 pt. Swipe up anywhere does the same
+4. **Then:** one line with what comes next. Everything else that is running is a small line here too, and comes forward when it needs him.
+5. The verb at bottom left, 30 to 44 pt. Swipe up anywhere does the same, except in money, where the verb starts an order
 6. Tess at bottom right. She listens without a touch only if he turned that on
 
 ## 4. It pushes, but never nags
-- When a timer ends, the mode moves on by itself: one sound, one touch in the hand, and the next thing is on the screen
+- When a timer ends, the mode moves on by itself: one sound, one touch in the hand, and the next thing is on the screen. If he is in the middle of something that can't wait, it comes next instead and says it is ready (Kitchen's rule)
 - 10 seconds before the end, one light tap, so he can get ready
 - Nothing for 10 minutes: one quiet question, "Still going?". Nothing for 30 more: it closes by itself, everything kept, and says so in the room
 - Never a score, never what he missed, never a red clock
