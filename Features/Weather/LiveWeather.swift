@@ -2,12 +2,13 @@ import CoreLocation
 import Observation
 import SwiftUI
 import TesseraCore
+import UIKit
 import UserNotifications
 
-/// The live forecast (Open-Meteo, free, no key). The Lookout asks for it when it opens; the phone gives a rough
+/// The live forecast (Open-Meteo, free, no key). The Lookout gets it when it opens; the phone gives a rough
 /// position once, the source rounds it to a tenth of a degree, and only that leaves the phone. The position is a local
-/// value here: never kept, logged or stored. The report stays in memory. Without one (no permission, no network,
-/// sample data on, the simulator) the Lookout shows its sample and says why.
+/// value here: never kept, logged or stored. The report stays in memory. Without one (no permission, no network)
+/// the Lookout shows the hour's sky and says what it needs. The sample is only the simulator's.
 @MainActor
 @Observable
 final class LiveWeather {
@@ -16,7 +17,7 @@ final class LiveWeather {
     static let shared = LiveWeather()
 
     enum State: Equatable {
-        /// Not asked for: sample data, the simulator, or not opened yet.
+        /// Not asked for: the simulator, or not opened yet.
         case idle
         case loading, live, noLocation, failed
     }
@@ -24,8 +25,8 @@ final class LiveWeather {
     private(set) var state = State.idle
     private(set) var report: WeatherReport?
 
-    /// A held report is worth showing for this long when a new one can't be had.
-    static let longest: TimeInterval = 6 * 3600
+    /// A held report is worth showing for this long when a new one can't be had; the caption says how old it is.
+    static let longest: TimeInterval = 24 * 3600
 
     @ObservationIgnored private let source: any WeatherSource
     @ObservationIgnored private let locate: Locate
@@ -43,22 +44,24 @@ final class LiveWeather {
         self.allowed = allowed
     }
 
-    /// His own data on his own phone; on the simulator only with `-liveWeather`.
+    /// Real on his phone, sample data or not: the sky is no data of his, nothing of it is kept, and a made-up forecast
+    /// is no use to anyone. On the simulator only with `-liveWeather`, so a recording stays the same.
     static var isAllowed: Bool {
-        !SampleData.isOn && (!LaunchFlags.allowed || LaunchFlags.has("-liveWeather"))
+        !LaunchFlags.allowed || LaunchFlags.has("-liveWeather")
     }
 
-    /// Fetches when the held report is over 30 minutes old. `mayAsk` lets iOS ask him for his location (only the
-    /// Lookout does, when he opens it).
+    /// Fetches when the held report is over 30 minutes old. `mayAsk` lets iOS ask him for his location: only his
+    /// tap on "Allow" does.
     func refresh(mayAsk: Bool, now: Date = .now) async {
         guard allowed(), !busy, !WeatherFetchRules.isFresh(fetchedAt: report?.fetchedAt, now: now) else { return }
         busy = true
         defer { busy = false }
-        if report == nil {
-            state = .loading
-        }
+        // Still asking for a place: that stays on the page until he answers.
+        var saying = state == .noLocation ? nil : sayLoading()
+        defer { saying?.cancel() }
         do {
             let place = try await locate(mayAsk)
+            saying = saying ?? sayLoading()
             report = try await source.forecast(latitude: place.latitude, longitude: place.longitude, now: now)
             state = .live
             // Only a new forecast plans again: a failed fetch leaves the notice that is already planned.
@@ -70,13 +73,34 @@ final class LiveWeather {
         }
     }
 
+    /// Says it is loading once it takes longer than half a second, and only when there is nothing else to show.
+    private func sayLoading() -> Task<Void, Never>? {
+        guard report == nil else { return nil }
+        return Task {
+            try? await Task.sleep(for: .seconds(0.5))
+            guard !Task.isCancelled, report == nil else { return }
+            state = .loading
+        }
+    }
+
     /// The report while it is worth showing.
     func current(now: Date) -> WeatherReport? {
         guard allowed(), let report, now.timeIntervalSince(report.fetchedAt) < Self.longest else { return nil }
         return report
     }
 
-    /// What the Lookout draws: the live forecast, else the sample with its reason.
+    /// His tap on "Allow" or "Try again". iOS asks only once, so after a no it opens the phone's Settings.
+    func allow() async {
+        guard !RoughLocation.isRefused else {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                await UIApplication.shared.open(url)
+            }
+            return
+        }
+        await refresh(mayAsk: true)
+    }
+
+    /// What the Lookout draws: the live forecast, else the empty sky and why. The sample only where nothing is live.
     func snapshot(now: Date, fahrenheit: Bool = Locale.current.measurementSystem == .us) -> WeatherSnapshot {
         if let report = current(now: now) {
             if let cached, cached.key == now, cached.report == report.fetchedAt, cached.fahrenheit == fahrenheit {
@@ -87,21 +111,23 @@ final class LiveWeather {
                 return made
             }
         }
-        var sample = WeatherSample.snapshot(now: now, fahrenheit: fahrenheit)
-        sample.sampleReason = switch allowed() ? state : .idle {
-        case .loading: ", getting the forecast"
-        case .noLocation: ", location is off for Tessera"
-        case .failed, .live: ", the forecast didn’t load"
-        case .idle: nil
+        guard allowed() else { return WeatherSample.snapshot(now: now, fahrenheit: fahrenheit) }
+        let missing: WeatherSnapshot.Missing = switch state {
+        case .idle: .waiting
+        case .loading: .loading
+        case .noLocation: .place
+        case .failed, .live: .forecast
         }
-        return sample
+        return .empty(missing, now: now, fahrenheit: fahrenheit)
     }
 
-    /// Home's weather face, from the same forecast, so Home and the Lookout never disagree.
+    /// Home's weather face, from the same forecast, so Home and the Lookout never disagree. Nil without
+    /// one: a made-up temperature would read as a fact.
     func mosaic(now: Date) -> MosaicWeatherReading? {
-        guard let report = current(now: now) else { return SampleWeatherSource().reading(now: now) }
+        guard allowed() else { return SampleWeatherSource().reading(now: now) }
+        guard let report = current(now: now) else { return nil }
         let snapshot = snapshot(now: now)
-        guard !snapshot.isSample else { return SampleWeatherSource().reading(now: now) }
+        guard snapshot.missing == nil else { return nil }
         let wet = WeatherWords.isWet(snapshot.kind)
         let turn = snapshot.hours.first { WeatherWords.isWet($0.kind) != wet }
         return MosaicWeatherReading(
@@ -115,14 +141,21 @@ final class LiveWeather {
     }
 }
 
-/// Keeps the forecast fresh while the Lookout shows: now, then each half hour.
+/// Keeps the forecast fresh while the Lookout shows: now, then each half hour, and when he comes back from Settings.
+/// It never asks for his location by itself.
 struct LiveWeatherLife: ViewModifier {
+    @Environment(\.scenePhase) private var phase
+
     func body(content: Content) -> some View {
         content.task {
             while !Task.isCancelled {
-                await LiveWeather.shared.refresh(mayAsk: true)
+                await LiveWeather.shared.refresh(mayAsk: false)
                 try? await Task.sleep(for: .seconds(WeatherFetchRules.cacheLife))
             }
+        }
+        .onChange(of: phase) { _, now in
+            guard now == .active else { return }
+            Task { await LiveWeather.shared.refresh(mayAsk: false) }
         }
     }
 }
@@ -135,6 +168,11 @@ final class RoughLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
 
     private let manager = CLLocationManager()
     private var waiting: CheckedContinuation<CLLocationCoordinate2D, any Error>?
+
+    /// He has said no, so iOS won't ask again.
+    static var isRefused: Bool {
+        [.denied, .restricted].contains(CLLocationManager().authorizationStatus)
+    }
 
     func once(mayAsk: Bool) async throws -> CLLocationCoordinate2D {
         if manager.authorizationStatus == .notDetermined, !mayAsk {
@@ -188,6 +226,16 @@ final class RainAlert {
     /// The notice a report calls for: the first hour something starts to fall, with half an hour still to go.
     nonisolated static func notice(for report: WeatherReport, now: Date, calendar: Calendar = .current) -> Notice? {
         var wasWet = report.now.condition.isPrecipitation
+        // Within three hours the quarter hours know better than the hour.
+        if !wasWet, case let .starts(date) = report.rainSoon(at: now), date.addingTimeInterval(-lead) > now {
+            let kind = report.hourly.first { $0.time > now && $0.condition.isPrecipitation }
+                .flatMap { WeatherKind(rawValue: $0.condition.rawValue) } ?? .rain
+            return Notice(
+                at: date.addingTimeInterval(-lead),
+                title: "\(WeatherWords.name(kind, night: false)) around \(WeatherWords.about(date, calendar: calendar))",
+                body: "It starts in about 30 minutes"
+            )
+        }
         for hour in report.hourly where hour.time > now {
             let wet = hour.condition.isPrecipitation
             defer { wasWet = wet }
