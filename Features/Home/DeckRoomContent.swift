@@ -53,7 +53,10 @@ struct DeckRoomContent: RoomContent {
             guard let lift = bar.lifts.first(where: { lift in
                 lift.last.map { (lift.planned ?? 0) > $0 + 0.001 } ?? false
             }), let planned = lift.planned, let last = lift.last else { return nil }
-            return "\(lift.name) goes up \(PlateLoad.number(planned - last)) \(lift.unit.symbol) today"
+            let unit = lift.read(in: bar.shown)
+            let more = DeckBarWords.value(planned, unit: lift.unit, shown: unit)
+                - DeckBarWords.value(last, unit: lift.unit, shown: unit)
+            return "\(lift.name) goes up \(PlateLoad.number(more)) \(unit.symbol) today"
         }
     }
 
@@ -396,9 +399,24 @@ struct DeckActions {
         }
         // The lifts are the same, so the day keeps its name.
         model.touch(naming: false)
-        TessVoice.shared.say(DeckBarWords.changed(lift.name, to: weight, unit: lift.unit), undo: result.record,
+        let unit = lift.read(in: Format.unit)
+        let shown = DeckBarWords.value(weight, unit: lift.unit, shown: unit)
+        TessVoice.shared.say(DeckBarWords.changed(lift.name, to: shown, unit: unit), undo: result.record,
                              holds: .seconds(10))
         return true
+    }
+
+    /// He turned the unit on the bar (sheet 426): "Weights are in" follows, and the page's own weights roll over.
+    /// Nothing about a lift is written.
+    func showWeights(in unit: MassUnit) {
+        UnitTurnPage.begin()
+        AppModel.showWeights(in: unit)
+        let before = model.revision
+        model.chooseUnit(unit.symbol, for: .weight)
+        if model.revision == before {
+            // A throwaway store keeps no settings, but the page still has to turn.
+            model.touch(naming: false)
+        }
     }
 
     /// The same start the Training page does: running picks up, tonight's workout starts, else the routine.
@@ -597,7 +615,7 @@ enum DeckRouting {
     /// Tonight's bar as the shell's keystone, at every level. A tap opens the lift on it; on a lift's own page the bar
     /// turns to that lift.
     static func bar(_ facts: DeckRoomContent.Facts, bar: DeckBar, navigator: @escaping @MainActor () -> ShellNavigator?,
-                    actions: DeckActions) -> DeckBarKeystone
+                    actions: DeckActions, turned: (@MainActor () -> Void)? = nil) -> DeckBarKeystone
     {
         bar.open = { lift in
             let id = TrainingWallTarget.exercise(lift.exercise).id
@@ -606,6 +624,10 @@ enum DeckRouting {
             }
         }
         bar.save = { lift, weight in actions.pick(lift, weight: weight) }
+        bar.turned = { unit in
+            actions.showWeights(in: unit)
+            turned?()
+        }
         return DeckBarKeystone(bar: bar, facts: facts.bar, focus: focus(navigator()?.route))
     }
 

@@ -19,8 +19,9 @@ extension DeckBarFacts {
             let source = DeckPages.todaySource(model: model, now: now)
             let isStarted = model.session != nil
                 || source.flatMap { model.store.value("startedAt", of: $0)?.dateValue } != nil
-            let lifts = wall.tonight.map { DeckBarLift($0, unit: Format.unit, canChange: !isStarted) }
-            return DeckBarFacts(lifts: lifts)
+            // In kilograms whatever unit he reads: turning the unit never changes what is on the bar (sheet 426).
+            let lifts = wall.tonight.map { DeckBarLift($0, unit: .kilograms, canChange: !isStarted) }
+            return DeckBarFacts(lifts: lifts, shown: Format.unit)
         }
     }
 }

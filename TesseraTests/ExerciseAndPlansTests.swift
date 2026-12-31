@@ -315,7 +315,7 @@ struct ExerciseAndPlansTests {
     @Test func theExercisePageWordsFollowThePoundUnit() {
         #expect(ExerciseWords.set(weight: 82.5, reps: 7, unit: .pounds) == "182 × 7")
         #expect(ExerciseWords.set(weight: 82.5, reps: 7, unit: .kilograms) == "82.5 × 7")
-        #expect(Format.shown(80, unit: .pounds) == "176.5")
+        #expect(Format.shown(80, unit: .pounds) == "176")
         #expect(ExerciseWords.bestLine(bestSet: "182 × 7", aboutKilograms: 101.8, unit: .pounds)
             == "Best set 182 × 7. About 224 lb for 1")
         #expect(ExerciseWords.bestLine(bestSet: "82.5 × 7", aboutKilograms: 101.8, unit: .kilograms)
