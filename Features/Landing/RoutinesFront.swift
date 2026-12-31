@@ -35,6 +35,8 @@ struct RoutinesFront {
         var runDays: Set<Date> = []
         /// Cadence "day": every day is due. Otherwise its fixed weekdays, or weekly on a rolling plan.
         var daily = false
+        /// When it really happens and what it comes right after; nothing for a private routine.
+        var pattern = RoutinePattern.none
 
         var place: RoutinePlace {
             RoutinePlace.of(startMinuteOfDay: usual?.startMinuteOfDay)
@@ -94,7 +96,7 @@ struct RoutinesFront {
         let histories = RoutineHistories(store: store, classes: model.classes).all(now: now, calendar: calendar)
         let cutoff = now.addingTimeInterval(-30 * 86400)
         // Every routine shows: one with no exercises can't start as a workout, and is tended instead.
-        items = model.objects(of: .routine).map { routine in
+        let read = model.objects(of: .routine).map { routine in
             let label = LandingNames.shown(routine, in: store, classes: model.classes)
             let isPrivate = label != routine.title
             let history = histories[routine.id] ?? .none
@@ -115,6 +117,13 @@ struct RoutinesFront {
                 runDays: history.days,
                 daily: store.value("cadence", of: routine)?.stringValue == "day"
             )
+        }
+        let patterns = RoutinePattern.all(histories.mapValues(\.runs),
+                                          walled: Set(read.filter(\.isPrivate).map(\.id)), now: now, calendar: calendar)
+        items = read.map { item in
+            var item = item
+            item.pattern = patterns[item.id] ?? .none
+            return item
         }
 
         if let session = model.session, session.finishedAt == nil {

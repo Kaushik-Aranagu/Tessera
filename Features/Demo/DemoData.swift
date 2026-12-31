@@ -128,6 +128,7 @@ enum DemoData {
                 NoteList(store: model.store, classes: model.classes).recent(limit: 20)
                     .first { $0.title == String(title) }
             }
+            note?.createdAt = AppClock.now.addingTimeInterval(-hours * 3600)
             note?.updatedAt = AppClock.now.addingTimeInterval(-hours * 3600)
         }
         seedKitchen(model)

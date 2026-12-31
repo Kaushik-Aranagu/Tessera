@@ -46,6 +46,20 @@ struct TicketRailTests {
         #expect(RailFacts.lines(["1", "2", "3", "4", "5", "6"]) == ["1", "2", "3", "4", "2 more"])
     }
 
+    @Test func foodPastItsDayIsNeverSaidToBeEaten() {
+        func ticket(_ days: Int?) -> String {
+            let ticket = RailFacts.leftover(id: UUID(), what: "Soup", days: days, note: "Went out Monday")
+            return "\(ticket.big) \(ticket.unit)"
+        }
+        #expect([-2, 0, 1, 3].map { ticket($0) } == ["past its day", "now eat it", "1 day left", "3 days left"])
+        #expect(RailFacts.leftover(id: UUID(), what: "Soup", days: -2, note: "Went out Monday").caption
+            == "Soup, went out Monday")
+        // Soonest first, as the kitchen lists them.
+        #expect(RailFacts.nearest([-3, -1, 0, 2]) { $0 < 0 } == 0)
+        #expect(RailFacts.nearest([-3, -1]) { $0 < 0 } == -1)
+        #expect(RailFacts.nearest([Int]()) { $0 < 0 } == nil)
+    }
+
     @Test func aTapWidensANarrowTicketAndOpensAWideOne() {
         let rail = rail()
         var opened: [String] = []

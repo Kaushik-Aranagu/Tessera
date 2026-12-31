@@ -46,17 +46,20 @@ struct RoutineScreen: Equatable {
     var closingCue = "Evening tended. Sleep well"
     var closingCount = ""
 
-    init(_ run: RoutineModeRun, name: String, totalMinutes: Int, now: Date, bookPage: Int? = nil, streak: Int? = nil) {
+    init(_ run: RoutineModeRun, name: String, totalMinutes: Int, now: Date, bookPage: Int? = nil, streak: Int? = nil,
+         evening: Bool = true)
+    {
         title = name
         dusk = run.dusk
         finished = run.finished
         paused = run.isPaused
         pauseWord = run.isPaused ? "Resume" : "Pause"
         let tended = run.tended.count
-        topRight = tended == 0 ? "about \(totalMinutes) min to bed" : "\(tended) of \(run.steps.count) tended"
+        topRight = tended == 0 ? "about \(totalMinutes) min" + (evening ? " to bed" : "")
+            : "\(tended) of \(run.steps.count) tended"
         summary = "Tended, \(tended) of \(run.steps.count) steps"
         closingCount = RoutineFinish.count(tended, of: run.steps.count)
-        closingCue = RoutineFinish.cue(streak: streak)
+        closingCue = RoutineFinish.cue(streak: streak, evening: evening, name: name)
         rail = run.steps.map { step in
             // Done steps are dimmed ink, not green; a step left for tomorrow is dimmer still.
             let state: Color? = run.tended.contains(step.id) ? RoutineScreen.tended

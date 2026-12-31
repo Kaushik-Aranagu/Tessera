@@ -18,8 +18,12 @@ enum LookoutTess {
                 }
                 return TessShown(id: id, kind: kind)
             },
-            keystone: [TessShown(id: skyID, name: "\(WeatherWords.degrees(snapshot.temperature)), \(word)",
-                                 kind: "weather")]
+            // Without a forecast there is no weather to read, only the hour's sky.
+            keystone: snapshot.missing != nil ? [] : [TessShown(
+                id: skyID,
+                name: "\(WeatherWords.degrees(snapshot.temperature)), \(word)",
+                kind: "weather"
+            )]
         )
     }
 }

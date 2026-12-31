@@ -24,8 +24,8 @@ struct WeatherWordEffects: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var size = CGSize.zero
 
-    private var plan: WeatherPlan {
-        WeatherPlan.of(kind, night: night)
+    private var plan: WeatherWordPlan {
+        WeatherWordPlan.of(kind, night: night)
     }
 
     func body(content: Content) -> some View {
@@ -263,7 +263,7 @@ enum WeatherFallDrawing {
             + phase * (WeatherCloudPlacement.fallEnd - WeatherCloudPlacement.fallStart))
     }
 
-    static func strokes(_ context: inout GraphicsContext, plan: WeatherPlan, rect: CGRect, time: TimeInterval,
+    static func strokes(_ context: inout GraphicsContext, plan: WeatherWordPlan, rect: CGRect, time: TimeInterval,
                         colour: Color)
     {
         let heavy = plan.strokes > 30
@@ -295,7 +295,7 @@ enum WeatherFallDrawing {
         }
     }
 
-    static func flakes(_ context: inout GraphicsContext, plan: WeatherPlan, rect: CGRect, time: TimeInterval) {
+    static func flakes(_ context: inout GraphicsContext, plan: WeatherWordPlan, rect: CGRect, time: TimeInterval) {
         let ice = Theme.Colors.Weather.ice
         for index in 0 ..< plan.flakes {
             let phase = WeatherMotion.fall(index: index, time: time, speed: 0.22)
@@ -365,7 +365,7 @@ enum WeatherFallDrawing {
 
     /// A bolt from the cloud to the foot of the word, in the bolt colour, fading over its quarter second.
     static func bolt(_ context: inout GraphicsContext, rect: CGRect, phase: Double, time: TimeInterval) {
-        let seed = Int(time / WeatherPlan.boltPeriod)
+        let seed = Int(time / WeatherWordPlan.boltPeriod)
         var x = rect.minX + (0.25 + unit(seed, 51) * 0.5) * rect.width
         var y = rect.minY - 2
         var path = Path()

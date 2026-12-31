@@ -30,6 +30,19 @@ extension BridgeStage {
         )
     }
 
+    /// The next rain or snow and its hour, from the same forecast as the weather face; nil while it already falls, and
+    /// a sample's rain is never said over his own days.
+    static func rainAhead(now: Date) -> (word: String, from: Date)? {
+        let isMadeUp = LiveWeather.shared.current(now: now) == nil && !SampleData.isOn
+        let sky = LiveWeather.shared.snapshot(now: now)
+        func falls(_ kind: WeatherKind) -> Bool {
+            WeatherWords.isWet(kind) || [.snow, .heavySnow, .snowGrains].contains(kind)
+        }
+        guard !isMadeUp, !falls(sky.kind), let hour = sky.hours.first(where: { $0.date > now && falls($0.kind) })
+        else { return nil }
+        return (WeatherWords.short(hour.kind, night: false), hour.date)
+    }
+
     /// The thing at the hour he is looking at, while he looks (sheet 407).
     var hourThing: HomeThing? {
         guard faces.current?.kind == .evening, let id = faces.evening.thing else { return nil }

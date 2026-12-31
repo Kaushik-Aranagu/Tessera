@@ -59,6 +59,37 @@ public struct WeatherReport: Equatable, Sendable {
         public var uvIndex: Double
         public var humidity: Int?
         public var pressureHpa: Double?
+        public var dewPointC: Double?
+        /// What falls in the hour before `time`, as water; nil when the source gave none.
+        public var precipitationMm: Double?
+    }
+
+    /// A quarter hour of rain or snow, as water.
+    public struct Quarter: Equatable, Sendable {
+        public var start: Date
+        public var mm: Double
+
+        public var end: Date {
+            start.addingTimeInterval(900)
+        }
+
+        public init(start: Date, mm: Double) {
+            self.start = start
+            self.mm = mm
+        }
+    }
+
+    /// An hour as the forecast made a day before had it.
+    public struct HourBefore: Equatable, Sendable {
+        public var time: Date
+        public var temperatureC: Double
+        public var precipitationMm: Double
+
+        public init(time: Date, temperatureC: Double, precipitationMm: Double) {
+            self.time = time
+            self.temperatureC = temperatureC
+            self.precipitationMm = precipitationMm
+        }
     }
 
     public struct Day: Equatable, Sendable, Identifiable {
@@ -77,6 +108,8 @@ public struct WeatherReport: Equatable, Sendable {
         public var uvIndex: Double
         public var sunrise: Date?
         public var sunset: Date?
+        /// The day's rain and snow, as water; nil when the source gave none.
+        public var precipitationMm: Double?
         public var warnings: [WeatherWarning] {
             WeatherWarning.derive(apparentC: apparentHighC, windKph: nil, gustKph: gustKph)
         }
@@ -87,6 +120,13 @@ public struct WeatherReport: Equatable, Sendable {
         public var usAQI: Int
         public var pm25: Double?
         public var pm10: Double?
+        /// The index by the hour, from now; empty when the source gave none.
+        public var hours: [AirHour] = []
+
+        public struct AirHour: Equatable, Sendable {
+            public var time: Date
+            public var usAQI: Int
+        }
 
         public var category: String {
             switch usAQI {
@@ -105,6 +145,15 @@ public struct WeatherReport: Equatable, Sendable {
     public var hourly: [Hour]
     public var daily: [Day]
     public var air: AirQuality?
+    /// The next three hours of rain by the quarter hour.
+    public var quarters: [Quarter] = []
+    /// The day up to now, by the hour, and yesterday as a whole: only for comparing.
+    public var earlier: [Hour] = []
+    public var yesterday: Day?
+    /// The next hours as they were forecast a day earlier.
+    public var dayBefore: [HourBefore] = []
+    /// What the National Weather Service has out; nil when it couldn't be asked (outside the US, or no answer).
+    public var alerts: [OfficialAlert]?
 
     public init(fetchedAt: Date, now: Now, hourly: [Hour], daily: [Day], air: AirQuality? = nil) {
         self.fetchedAt = fetchedAt

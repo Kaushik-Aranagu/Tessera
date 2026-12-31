@@ -15,6 +15,8 @@ final class BridgeEvening {
     /// He is holding it, or it stands at another hour: the line under it speaks that hour.
     private(set) var isAway = false
     private(set) var cue = HapticCue()
+    /// Goes up each time his finger moved the hours and let go: how the hint learns that he knows.
+    private(set) var pulls = 0
 
     @ObservationIgnored private(set) var art: EveningArt?
     @ObservationIgnored private(set) var hour = KeystoneSpring(0, stiffness: 60, damping: 15)
@@ -56,6 +58,11 @@ final class BridgeEvening {
         facts.map { isAway ? $0.caption(index) : $0.hint }
     }
 
+    /// The words at rest (sheet 415); nil while it speaks an hour.
+    var hint: RoomHint? {
+        isAway ? nil : facts.map { RoomHint($0.hint, .bridgeHours, fact: $0.fact) }
+    }
+
     /// The one thing that hour is about; nil at rest.
     var thing: String? {
         isAway && index > 0 ? facts?.thing(at: facts?.offset(index) ?? 0) : nil
@@ -82,6 +89,9 @@ final class BridgeEvening {
         guard let facts, from != nil else { return }
         from = nil
         liftedAt = uptime
+        if index > 0 {
+            pulls += 1
+        }
         // It rests on a whole hour, the one its line names.
         hour.target = facts.offset(index)
         goBack(after: Self.stay)

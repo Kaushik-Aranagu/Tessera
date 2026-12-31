@@ -129,7 +129,8 @@ final class BridgeStage {
         let at = AppClock.now
         let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
-        (things, ahead) = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        let picked = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        (things, ahead) = (picked.ranked, picked.ahead)
         HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
@@ -164,7 +165,8 @@ final class BridgeStage {
         facts = read
         notices = RoutinesOnce.once(
             HomeNotices.ranked(engine: model.engine, facts: read, plan: model.plan,
-                               moneyDue: .next(engine: model.engine, now: now), routines: routinesPart),
+                               moneyDue: .next(engine: model.engine, now: now), routines: routinesPart,
+                               rain: Self.rainAhead(now: at), beside: picked.lead),
             name: RoutinesOnce.trainingName(engine: model.engine, plan: model.plan, now: now)
         )
         if next != pick {
