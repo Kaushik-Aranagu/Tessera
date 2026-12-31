@@ -328,6 +328,7 @@ extension GalleyRoomContent.Facts {
     }
 
     /// Two lines beside the switcher, changing with it (283): tonight, tomorrow, or the week.
+    @MainActor
     static func needs(_ front: KitchenFront, _ pass: GalleyPass, _ eatFirst: GalleyEatFirst = .init(),
                       window: Int) -> [String]
     {
@@ -362,6 +363,7 @@ extension GalleyRoomContent.Facts {
     /// The widget (283): what he would not have looked for, so never what the rail or the line under the title says
     /// (shared guide, rule of five places): the cook going on, what to use first, what runs out. Tonight's dish or the
     /// plain question stands in when there is none of those.
+    @MainActor
     static func widget(_ front: KitchenFront, _ pass: GalleyPass,
                        _ eatFirst: GalleyEatFirst = .init()) -> [WidgetItem]
     {
@@ -396,5 +398,38 @@ extension GalleyRoomContent.Facts {
                                     bigColor: LandingAccent.kitchen, strikeable: false))
         }
         return items
+    }
+}
+
+/// The Galley opened through the standing shell (`-shellRoom galley` on the simulator). It answers taps with the same
+/// driver the root shell uses; back at the landing closes it.
+struct GalleyShellHost: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @State private var navigator = ShellNavigator(root: .landing(GalleyRoomContent.room))
+    @State private var driver = GalleyRoomDriver()
+
+    var body: some View {
+        let _ = model.revision
+        let content = driver.galleyContent(model: model, scheme: scheme)
+        ShellView(room: content, navigator: navigator, accent: LandingAccent.kitchen) { intent in
+            if !driver.handle(intent, navigator: navigator), case .back = intent {
+                navigator.pop()
+            }
+        }
+        .environment(\.doorSummaryStyle, .ticket)
+        .environment(\.shellGlyphRoom, .galley)
+        .environment(\.shellScene) { driver.scene($0) ?? AnyView(EmptyView()) }
+        .overlay {
+            if navigator.route.level == 0 {
+                driver.overlay(navigator: navigator)
+            }
+        }
+        // A cover hides the room: its live drawing (the rail, the hand-over) waits.
+        .liveScope(!driver.isCovered)
+        .overlay { driver.presenter() }
+        #if DEBUG
+            .task { await navigator.walkForStills(room: GalleyRoomContent.room) }
+        #endif
     }
 }
