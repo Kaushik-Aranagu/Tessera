@@ -3527,7 +3527,7 @@ MAP.push({app:'Chart room (experimental)',state:'357 first board, Tess-built roo
    (docs/design/tess-built-rooms/sheets.md, sheets 395 to 397). The sentences are fixed for the board, the shapes are not:
    each thing is only its details (a number, a pick, a person, a day) and the room is drawn from those. */
 {const st=h('style');st.textContent=`
-.phone{--mk-brown:#61401A;--mk-indigo:#323A7B;--mk-pine:#2E593B;--mk-brick:#7D3120;--mk-magenta:#91195E;--mk-leaf:#204906}.phone[data-look="black"]{--mk-brown:#D6AE94;--mk-indigo:#8F90E9;--mk-pine:#74B17B;--mk-brick:#EE8F7F;--mk-magenta:#F281B7;--mk-leaf:#9CCD62}
+.phone{--mk-brown:#61401A;--mk-indigo:#323A7B;--mk-pine:#344D2F;--mk-brick:#7D3120;--mk-magenta:#851964;--mk-leaf:#204906}.phone[data-look="black"]{--mk-brown:#D6AE94;--mk-indigo:#778AE3;--mk-pine:#74B17B;--mk-brick:#EE8F7F;--mk-magenta:#EC75B7;--mk-leaf:#9CCD62}
 .mk .ch-pl i{font-size:13px;line-height:17px;opacity:1}
 .mk .ch-pl.set{transition-duration:.12s;transition-delay:0s}.mk .ch-pl.set i{transition:none}
 .mk .ch-ttl{color:var(--room)}
@@ -5207,7 +5207,7 @@ const schKey=(k,room)=>(k.sk=()=>schC(room),k);
 Object.assign(DRAFTKEYS,{ctraining:schKey(barbellOf([{n:'Bench',w:85,l:82.5},{n:'Overhead press',w:45,l:45},{n:'Cable row',w:50,l:50},{n:'Deadlift',w:140,l:135}]),'training'),cnotes:schKey(wallOf(WORDS0,[[0,1],[2,3,4,5],[6],[7],[8,9,10]]),'notes'),croutines:schKey(meadowOf(),'routines'),cmoney:schKey(moneyOf(),'money'),cweather:schKey(weatherOf(),'weather'),
  ckitchen:schKey(railOf([{n:'TACOS',i:0,big:'25',u:'min',s:'tonight, for 2',l:['Tortillas, 8','Chicken thighs, 1 lb','Onions, 2','Limes, 3','Char the tortillas first']},{n:'GET',i:1,big:'11',u:'things',s:'on the way home',l:['Limes','Cilantro','Feta','Milk','8 more']},{n:'RICE',i:2,big:'1',u:'day left',s:'cooked Thursday',l:['Fried rice, 12 min','or freeze it tonight']},{n:'DISHES',i:3,big:'7',u:'waiting',s:'since lunch',l:['The big pan first','then the rest']}].map(o=>Object.defineProperties(o,{c:{enumerable:true,get(){return schC.kt?schC.kt[o.i]:'7C5400'}}}))),'kitchen')});
 {const k=DRAFTKEYS.ckitchen,s=k.sk;k.sk=()=>{s();schC.kt=C.tix.t}}
-const schVars=(el,room)=>{if(room==='weather')return;const p=schP(room),V={'--g0':p.g[0],'--g1':p.g[1],'--g2':p.g[2],'--p-bg':p.g[1],'--ink':p.i,'--ink2':p.i2,'--ink3':hexOf(mixc(hx(p.i2),hx(p.g[1]),.42)),'--hair':p.i+'2e','--room':p.a,'--sa':p.a,'--sb':p.b,'--sl':room==='kitchen'?(phone.dataset.look==='black'?'#7D6812':'#FFF9D6'):p.b+(phone.dataset.look==='black'?'55':'4d'),'--kitchenText':p.a,'--purse':p.a};
+const schVars=(el,room)=>{if(room==='weather')return;const p=schP(room),V={'--g0':p.g[0],'--g1':p.g[1],'--g2':p.g[2],'--p-bg':p.g[1],'--ink':p.i,'--ink2':p.i2,'--ink3':hexOf(mixc(hx(p.i2),hx(p.g[1]),.42)),'--hair':p.i+'2e','--room':p.a,'--sa':p.a,'--sb':p.b,'--sl':room==='kitchen'?(phone.dataset.look==='black'?'#7D68124d':'#FFF9D6bf'):p.b+(phone.dataset.look==='black'?'1f':'1a'),'--kitchenText':p.a,'--purse':p.a};
  ['training','kitchen','routines','notes','money','lists','plum','lav','green','tessblue','slate'].forEach(k=>V['--'+k]=p.a);['wine','gold','clay','teal','steel','weather','sun','rain'].forEach(k=>V['--'+k]=p.b);for(const k in V)el.style.setProperty(k,V[k])};
 function schOn(el,room,R){el.classList.add('sch');el.dataset.sch=SCHI.i;if(phone.dataset.look!=='black'&&(room==='weather'||SCH[SCHI.i].dark&&SCH[SCHI.i].dark[room]))el.dataset.dark=1;schVars(el,room);R={...R,keystone:k=>piece(k,el,'c'+room)};
  if(room==='weather'){window.__tc=null;return R}const p=schP(room),two=(c,i)=>c?p.b:i%2?p.b:p.a;if(el.dataset.mini!=='1')window.__tc=p.a;
@@ -5472,7 +5472,7 @@ const st3=h('style');st3.textContent=`
 .sch:not([data-id=weather]){background:linear-gradient(180deg,var(--g0),var(--g1) 36%,var(--g2) 82%);color:var(--ink)}
 .sch:not([data-id=weather]) .act .av{color:var(--sb)}
 /* the hour's second color comes up slowly at one side, like light before the sun */
-.sch[data-sch="0"]:not([data-id=weather])::before{content:'';position:absolute;left:-120px;top:-150px;width:640px;height:460px;pointer-events:none;background:radial-gradient(closest-side,var(--sl),transparent);opacity:.75;animation:schl 26s ease-in-out infinite alternate}@keyframes schl{from{transform:translate(-120px,-40px)}to{transform:translate(170px,20px)}}
+.sch[data-sch="0"]:not([data-id=weather])::before{content:'';position:absolute;left:-119px;top:-190px;width:640px;height:460px;pointer-events:none;background:radial-gradient(closest-side,var(--sl),color-mix(in srgb,var(--sl) 55%,transparent) 45%,transparent);animation:schl 26s ease-in-out infinite alternate}@keyframes schl{from{transform:translateX(-70px)}to{transform:translateX(70px)}}
 @media (prefers-reduced-motion:reduce){.sch::before{animation:none!important}}
 /* a glaze is lighter at the top and pools at the bottom of the letter */
 .sch[data-sch="2"]:not([data-id=weather]) .ltop .ttl{background:linear-gradient(180deg,color-mix(in srgb,var(--sa) 72%,#fff) 12%,var(--sa) 48%,color-mix(in srgb,var(--sa) 74%,#000) 88%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}

@@ -36,15 +36,18 @@ Each room is one hour over Home's lake: Watch dawn, Deck morning, Lookout the re
 | Log | #3D2694 #1B1140 #05030B | #F3EDFF | #B7A9DB | #C6ABFF | #FF9BD6 | #A47CFF #FF7AC6 #CDB8FF #6E5BE8 |
 
 - **The room's name and door take the first color, the big word and the action word the second.** So two big things never share one
-- **The page is a gradient of the three stops** at 0, 36% and 82%. In black the first stop is the room's color, very dark, and the last is nearly black. Over it, from the top, lies a wide soft light in the second color (30%, in the Galley pale yellow) that drifts from one side to the other in 26 s. Move it with Core Animation, not a drawing clock, and stop it with Reduce Motion or Low Power Mode
+- **The page is a gradient of the three stops** at 0, 36% and 82%. In black the first stop is the room's color, very dark, and the last is nearly black. Over it, from the top, lies a wide soft light in the second color (10%, in black 12%; in the Galley pale yellow, 75% and 30%) that drifts from one side to the other in 26 s. Move it with Core Animation, not a drawing clock, and stop it with Reduce Motion or Low Power Mode
 - **The Lookout keeps its live sky**, only with fuller colors (`SKY` in the board, by hour). Words on it are white
 - **Home** keeps the town and its sky. Its words take the ink of the hour
-- **Tess stays Ember.** Nothing else comes near it
+- **Tess wears the room's first color** in a room, as today, and Ember on Home. Nothing else comes near Ember. Her new shape may change this once he picks one
 - **Money** amounts stay in the ink, never one of the two colors
 - *Painted rooms* and *Two glazes* are two more looks he can switch to. Lake light is what he gets without choosing
 - **Where:** a new `Look` can't hold this, because every room has its own page color. Add a small table beside `Looks.swift`, one row per room, and let `ThemedBackground` read the room in front. `LookAccents` then come from the same row. `RoomColor.otherRooms` needs the new first colors, so rooms he makes keep their distance. The closest two rooms were measured for all three looks (Lab distance), see the end of this page
 - **Turning from room to room:** the page colors mix as far as the picture has moved. Reduce Motion: at once
-- Checked in the drawing: every word on its page is at least 4.5 to 1, big words at least 3 to 1. Check again on the phone, also with Increase Contrast
+- **Reading it:** every word is at least 4.5 to 1 on the plain page. Under the soft light at the very top it drops to between 4.1 and 6.2 for the small ink, and as low as 3.8 for the two colors. So the smallest text up there takes the main ink, and the second color is for big words lower down. Check again on the phone, also with Increase Contrast
+- **Settings has no room.** It wears the page and inks of the room he came from, so changing the look there shows what it does. From Home, the plain page
+- **Rooms he makes:** indigo in black is `#778AE3`, pine in light `#344D2F`, magenta `#851964` and `#EC75B7`, so each stays 20 or more from every room
+- **Built** on `claude/lake-light`, `fc1c028d`, by the centerpieces thread. Not compiled yet
 
 ## 2. The icon: the town in tiles, changed for a day that matters
 

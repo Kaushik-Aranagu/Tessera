@@ -522,15 +522,15 @@ Fields to places. This is all the room is drawn from:
 - **No one-tap logging yet.** An entry he says is him logging through Tess, as in any room, so it needs no Allow. A button in the room that writes would widen what the room can do, so "let me add a cup with a tap" waits for Allow (370)
 - **A second shape, to prove it's general:** "Keep track of books I lend, who has them and since when" gives Lent books in indigo, 5 days, Maya, Dune. Same rules, no drawing of its own
 
-Room colors for things he makes. Each is ΔE76 20 or more from every room, slate and olive, and from each other, and 7 to 1 or better on the page. Tess picks the nearest in meaning that is free, then the first that is free:
+Room colors for things he makes. Each is ΔE76 20 or more from every room, slate and olive, and from each other, and 7 to 1 or better on the page (indigo on black 6.5). Indigo, pine and magenta moved a little on December 31, to stay clear of the Lake light colors. Tess picks the nearest in meaning that is free, then the first that is free:
 
 | Name | Light | Dark |
 | --- | --- | --- |
 | Brown | 61401A | D6AE94 |
-| Indigo | 323A7B | 8F90E9 |
-| Pine | 2E593B | 74B17B |
+| Indigo | 323A7B | 778AE3 |
+| Pine | 344D2F | 74B17B |
 | Brick | 7D3120 | EE8F7F |
-| Magenta | 91195E | F281B7 |
+| Magenta | 851964 | EC75B7 |
 | Leaf | 204906 | 9CCD62 |
 
 When it can't go as asked, Tess says so in the voice slot, nothing changes, and his sentence stays there to fix:
