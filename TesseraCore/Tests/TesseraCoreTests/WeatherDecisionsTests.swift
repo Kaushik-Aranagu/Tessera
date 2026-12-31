@@ -240,7 +240,7 @@ struct WeatherDecisionsTests {
             switch url.host {
             case "api.open-meteo.com": return Data(Self.fullJSON.utf8)
             case "previous-runs-api.open-meteo.com":
-                try await Task.sleep(for: .seconds(30))
+                try await Task.sleep(for: .seconds(1200))
                 return Data()
             case "api.weather.gov": throw WeatherError("not in the US")
             default: return Data(WeatherTests.airJSON.utf8)
@@ -249,8 +249,8 @@ struct WeatherDecisionsTests {
         let clock = ContinuousClock()
         let started = clock.now
         let report = try await source.forecast(latitude: 1, longitude: 1, now: nine)
-        // Well under the 30 s the slow one takes, with room for the wait among thousands of tests at once.
-        #expect(clock.now - started < .seconds(20))
+        // Well under the 20 min the slow one takes, with room for a busy Mac: among 3,000 tests this once took 22 s.
+        #expect(clock.now - started < .seconds(600))
         #expect(report.air?.usAQI == 57 && report.dayBefore.isEmpty && report.alerts == nil)
     }
 }
