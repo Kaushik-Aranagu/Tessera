@@ -270,8 +270,8 @@ extension NotesRoomContent.Facts {
         ] {
             let rows = pages.doors[id]?.rows ?? []
             doors.append(DialDoor(id: id, name: name, count: rows.isEmpty ? nil : "\(rows.count)", color: color,
-                                  lines: rows.isEmpty ? ["Nothing yet"]
-                                      : rows.prefix(3).map { NotesLandingPage.phrase($0.title) }))
+                                  // An empty door says nothing beside the dial.
+                                  lines: rows.prefix(3).map { NotesLandingPage.phrase($0.title) }))
         }
         if hidden > 0 || lists.hasPrivate {
             doors.append(DialDoor(id: "private", name: "Private", count: hidden > 0 ? "\(hidden)" : nil, color: slate,
@@ -287,7 +287,7 @@ extension NotesRoomContent.Facts {
         facts.listDates = ListContents(store: model.store, classes: model.classes).lists()
             .filter { !$0.isDeleted && $0.id != Groceries.listID }.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
-            WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title).uppercased(),
+            WidgetItem(id: note.id.uuidString, header: "Newest", big: NotesLandingPage.phrase(note.title),
                        // Short enough to stay whole at large text.
                        middle: GalleyPages.capitalized(NotesCopy.when(note.updatedAt, now: now, spoken: true)),
                        small: "Tap to open it",
@@ -337,7 +337,8 @@ extension NotesRoomContent.Facts {
         }
         return [
             today,
-            LogWindow(name: LogWindow.newest, line: facts.sentence, items: facts.widget),
+            facts.widget.isEmpty ? LogWindow.trySaying(line: facts.sentence)
+                : LogWindow(name: LogWindow.newest, line: facts.sentence, items: facts.widget),
             left,
             LogWindow.rows(LogWindow.pinned, door("pinned"), many: { "\($0) pinned" }, small: "Tap to open it"),
             LogWindow.rows(LogWindow.tess, door("tess"), many: { "\($0) to sort" }, small: "Tap to sort it"),
@@ -422,6 +423,9 @@ final class NotesRoomDriver: ShellRoomDriver {
             privatePage = true
         } else if id.hasPrefix("more:") {
             allPage = true
+        } else if id == LogWindow.sayItem {
+            draft = ""
+            writing = true
         } else if route.level == 0 {
             if let uuid = UUID(uuidString: id) ?? LogPages.uuid(id, kind: "note") {
                 opened = OpenNote(id: uuid)

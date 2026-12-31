@@ -31,7 +31,7 @@ struct LogWindowTests {
         ))
         #expect(window.line == "A note for today", "the widget already names the thing")
         let item = try #require(window.items.first)
-        #expect(item.big == "BENCH PRESS" && item.header.hasPrefix("On today, written "))
+        #expect(item.big == "Bench Press" && item.header.hasPrefix("For today, from "))
         #expect("\(item.middle) \(item.small)" == "Felt heavy on the third set, maybe the grip")
         #expect(LogWindow.forToday([], now: now) == nil)
         #expect(LogWindow.forToday([back("A thing", "x"), back("B thing", "y")], now: now)?.line == "2 notes for today")
@@ -59,6 +59,16 @@ struct LogWindowTests {
         #expect(window.items.map(\.id) == ["list:trip"] && window.line == "Trip, 2 left")
         #expect(window.items.first?.small == "Next, Thing 0")
         #expect(LogWindow.left(in: pages([("list:done", "Done", 0, 3)])) == nil)
+    }
+
+    @Test func withSeveralListsTheLastOneTouchedIsNamed() {
+        let all = pages([("list:trip", "Trip", 2, 1), ("list:garden", "Garden", 4, 0)])
+        #expect(LogWindow.left(in: all)?.line == "Trip, 2 left")
+    }
+
+    @Test func aDayWithNothingWrittenOffersALineToSay() {
+        let window = LogWindow.trySaying()
+        #expect(window.items.map(\.id) == [LogWindow.sayItem] && window.items.first?.strikeable == false)
     }
 
     @Test func aPrivateListIsLeftOut() {

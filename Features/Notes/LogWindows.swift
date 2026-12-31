@@ -26,8 +26,8 @@ extension LogWindow {
         let items = back.prefix(limit).map { note in
             let said = twoLines(note.words, then: note.more)
             return WidgetItem(id: "note:\(note.id.uuidString)",
-                              header: "On today, written \(NotesCopy.when(note.written, now: now))",
-                              big: note.thingName.uppercased(), middle: said.middle, small: said.small,
+                              header: "For today, from \(NotesCopy.when(note.written, now: now))",
+                              big: note.thingName, middle: said.middle, small: said.small,
                               bigColor: NotesRoomContent.violet, strikeable: false)
         }
         // The widget names the thing, so the line beside it does not say it again.
@@ -45,12 +45,12 @@ extension LogWindow {
         guard let first = lists.first else { return nil }
         let items = lists.prefix(limit).map { row, lines in
             let next = lines.first { !$0.done }?.text ?? ""
-            return WidgetItem(id: row.id, header: toDo, big: NotesLandingPage.phrase(row.title).uppercased(),
+            return WidgetItem(id: row.id, header: toDo, big: NotesLandingPage.phrase(row.title),
                               middle: "\(lines.count { !$0.done }) left", small: "Next, \(next)", strikeable: false)
         }
         return LogWindow(name: toDo,
-                         line: lists.count == 1 ? "\(first.row.title), \(first.lines.count { !$0.done }) left"
-                             : "\(lists.count) lists to finish",
+                         // The one he touched last, never a count of them: that reads as a backlog.
+                         line: "\(first.row.title), \(first.lines.count { !$0.done }) left",
                          items: Array(items))
     }
 
@@ -61,9 +61,18 @@ extension LogWindow {
         return LogWindow(name: name, line: rows.count == 1 ? first.title : many(rows.count),
                          items: rows.prefix(limit).map { row in
                              WidgetItem(id: row.id, header: name,
-                                        big: NotesLandingPage.phrase(row.title).uppercased(),
+                                        big: NotesLandingPage.phrase(row.title),
                                         middle: row.sub, small: small, strikeable: false)
                          })
+    }
+
+    /// The widget on a day with nothing written: a line he can say aloud. A tap opens Write.
+    static let sayItem = "log.say"
+    static func trySaying(line: String = "Write the first thing down") -> LogWindow {
+        LogWindow(name: newest, line: line, items: [
+            WidgetItem(id: sayItem, header: "Try saying", big: "The bar felt heavy", middle: "Tess writes it down",
+                       strikeable: false),
+        ])
     }
 
     /// A note's line kept whole over the widget's two lines; when it fits in one, its next line follows.
