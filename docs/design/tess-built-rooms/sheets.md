@@ -800,6 +800,7 @@ The full-screen workout had no Tess, so he had to leave it to say "80 for 8". No
 
 > **Corrected December 30, 5:20 PM PT.** Kaushik looked at the first drawings and asked where the scroll wheels were. They were a simplified page that left out the door wheel, its blur and the switching word. **Those all stay**: nothing on the approved landing changes unless he says so, and none of 414 to 419 is agreed. They are now drawn on the approved landing itself, one change at a time, beside how it looks today, on the board's first page ("Your layout, and six suggestions"). Probe: `docs/design/boards/r66/prv.js`. Don't build or ship any of these before he answers.
 >
+> - **414, December 30, 8:50 PM PT: I recommend dropping it.** It breaks his own rules of October 23 and 25: text fits its place on one line, three sizes, and a small picture that changes with the widget. Cut names get a shorter true name instead. It waits for his answer
 > - 414 is only the widget's look here. The door summary, the lines at the top right and the action word stay as approved
 > - 416 shows in the second small line at the top right, 17 to 24 pt, 400 to 800. The switching word stays large
 > - 417 uses the two small lines ("Welcome back", "One thing is enough"), the widget and the action word. The switching word, the wheel and its summary stay

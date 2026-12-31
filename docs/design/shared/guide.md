@@ -1,6 +1,6 @@
 # One guide for every app
 
-For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 2.
+For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 3.
 
 Try it: the board's first page, "Your layout, and six suggestions", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
 
@@ -24,10 +24,14 @@ Kaushik approved this layout and it doesn't change: title, **the large switching
 
 If two answers share a fact, one of them is wrong. Send me the five answers for a normal day, an empty first day, and the day he comes back after a week away.
 
+## His own rules come first
+
+His words with dates, and what today's screens follow or break: https://claude.ai/artifact/8AS9wnmMMQtCNa5sgcVnS9. How an element should get its data (a draft, not agreed): `/mnt/project-files/data-layers/classes/screen-rules.md`. **The plain widget (414) breaks three of them:** a name on two lines, no small picture, no third line. I recommend dropping it, so don't build on it.
+
 ## Rules that hold everywhere
 
 1. **One thing at a time.** One thing is big. Three or four colors. If a second thing wants to be big, it belongs behind a door.
-2. **Names stay whole.** Two lines before a cut, a shorter true name before a wrong one.
+2. **Text fits its place on one line, and names are never cut.** Too long: use a shorter true name. Never a second line, never a layout that moves (his rule, October 23, 4:09 PM).
 3. **Near times are how long, far times are a clock.** Use the shared words, never your own.
 4. **Every touch answers at once**, with motion under the finger and one tick per step. Nothing waits for a save or for Claude before it moves.
 5. **Nothing can go wrong.** Undo for 10 s beside Tess instead of "Are you sure". A question only when money, health sharing or deleting for good is involved.
