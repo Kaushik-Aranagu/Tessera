@@ -451,12 +451,12 @@ struct ChartRoomTests {
         #expect(stored.reach == ["write Plant.lastWatered"])
     }
 
-    @Test func allTwelveSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
+    @Test func allTheSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let room = model()
         room.attach(app.engine, seedsPlants: true)
-        for index in 0 ..< 12 {
+        for index in ChartRoomModel.canned.indices {
             room.saySomething()
             #expect(room.pending != nil, "sentence \(index + 1) refused: \(room.note?.line ?? "nothing")")
             if room.pending?.needsAllow == true {
