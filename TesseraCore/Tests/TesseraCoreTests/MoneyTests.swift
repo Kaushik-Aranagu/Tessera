@@ -115,16 +115,17 @@ struct MoneyTests {
                                by: .user)
         }
         let line = SpendLedger(store: store, classes: engine.classes).monthLine(for: at(20, 12), calendar: calendar)
-        #expect(line == "About 404 and €60 spent so far in October. "
-            + "That includes about 312 on groceries and about 86 on lunch")
+        let answer = "About 404 and €60 spent so far in October. That includes about 312 on groceries and about 86 on lunch"
+        #expect(line == answer)
     }
 
     /// Unmarked and dollars are one sum, and a private kind is counted without its name.
     @Test func theMonthNeverNamesAPrivateKind() throws {
         let engine = try engine()
-        for (amount, currency, note) in [(1450.0, nil, "rent"), (120, "USD", "lexapro"), (20, "USD", "lunch")]
-            as [(Double, String?, String)]
-        {
+        let spends: [(Double, String?, String)] = [
+            (1450, nil, "rent"), (120, "USD", "lexapro"), (20, "USD", "lunch"),
+        ]
+        for (amount, currency, note) in spends {
             try engine.perform(LogSpend(amount: amount, typed: "\(Int(amount))", currency: currency, note: note,
                                         spentAt: at(3, 10)), by: .user)
         }

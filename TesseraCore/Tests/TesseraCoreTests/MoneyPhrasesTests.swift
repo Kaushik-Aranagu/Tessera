@@ -123,12 +123,13 @@ struct MoneyPhrasesTests {
             .contains("in October"))
     }
 
-    /// The month and the kind he asked about, never another sum. Today is October 15.
-    @Test(arguments: [
-        ("what did I spend last month", "About 1,610 spent in September. "
-            + "That includes about 1,450 on rent and about 60 on taxi"),
-        ("How much did I spend in September?", "About 1,610 spent in September. "
-            + "That includes about 1,450 on rent and about 60 on taxi"),
+    // Typed and out of the attribute: the compiler gives up on a long list of joined strings there.
+    nonisolated static let inSeptember: String =
+        "About 1,610 spent in September. That includes about 1,450 on rent and about 60 on taxi"
+    nonisolated static let unclear: String = TessGrammar.unclearSpending
+    nonisolated static let asked: [(String, String)] = [
+        ("what did I spend last month", inSeptember),
+        ("How much did I spend in September?", inSeptember),
         ("how much did I spend in December", "About 9 spent on coffee in December 2025"),
         ("how much did I spend in September 2025", "Nothing logged in September 2025"),
         ("how much did I spend on coffee this month", "About 12 spent on coffee so far in October"),
@@ -139,19 +140,21 @@ struct MoneyPhrasesTests {
         ("how much did I spend on taxis this month", "Nothing logged on taxis yet in October"),
         ("how much did I pay for bills last month", "About 1,495 spent on bills in September"),
         ("how much did I spend on eating out this month", "I don't see anything logged as eating out"),
-        ("how much money went out last month", "About 1,610 spent in September. "
-            + "That includes about 1,450 on rent and about 60 on taxi"),
+        ("how much money went out last month", inSeptember),
         ("what did I spend the most on this month", "About 12 spent on coffee so far in October"),
-        ("how much more did I spend this month than last month", TessGrammar.unclearSpending),
-        ("how much did I spend two months ago", TessGrammar.unclearSpending),
-        ("how much do I spend a month", TessGrammar.unclearSpending),
+        ("how much more did I spend this month than last month", unclear),
+        ("how much did I spend two months ago", unclear),
+        ("how much do I spend a month", unclear),
         ("how much did I spend on the phone bill last month", "About 45 spent on phone bill in September"),
         ("how much did I pay Sam last month", "About 25 spent on Sam in September"),
         ("how much did i spend on sam last month", "About 25 spent on Sam in September"),
         ("how much have we paid for coffee this month", "About 12 spent on coffee so far in October"),
         ("what's my spending on coffee this month", "About 12 spent on coffee so far in October"),
         ("how much did I spend on lexapro last month", "I don't see that in what you logged"),
-    ])
+    ]
+
+    /// The month and the kind he asked about, never another sum. Today is October 15.
+    @Test(arguments: asked)
     func theMonthAndTheKindHeAsksAbout(_ phrase: String, _ answer: String) throws {
         let calendar = context.calendar
         for (typed, note, year, month) in [("12.40", "coffee", 2026, 10), ("30", "coffee with Sam", 2026, 9),
@@ -253,7 +256,7 @@ struct MoneyPhrasesTests {
         try engine.perform(LogSpend(amount: 20, typed: "20", note: "lunch", spentAt: context.now), by: .user)
         try engine.perform(LogSpend(amount: 5, typed: "5", note: "coffee", spentAt: context.now), by: .user)
         let line = await tess.capture("how much this month", context: context).line
-        #expect(line == "About 2,205 spent so far in October. "
-            + "That includes about 2,100 on rent and about 80 on groceries")
+        let answer = "About 2,205 spent so far in October. That includes about 2,100 on rent and about 80 on groceries"
+        #expect(line == answer)
     }
 }
