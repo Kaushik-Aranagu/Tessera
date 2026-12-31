@@ -372,8 +372,8 @@ extension GalleyRoomContent.Facts {
         }
         // What goes first, each with its fact; a tap opens Recipes, where the dishes that use it lead.
         for food in eatFirst.fresh.prefix(3) {
-            items.append(WidgetItem(id: "usefirst:\(food.id.uuidString)", header: "Use first", big: GalleyPages.capitalized(food.name),
-                                    middle: food.line, strikeable: false))
+            items.append(WidgetItem(id: "usefirst:\(food.id.uuidString)", header: "Use first",
+                                    big: GalleyPages.capitalized(food.name), middle: food.line, strikeable: false))
         }
         if let low = pass.low.first {
             items.append(WidgetItem(id: "runsout", header: "Runs out", big: GalleyPages.capitalized(low),
@@ -382,8 +382,8 @@ extension GalleyRoomContent.Facts {
         }
         // Due again by his own shops. The id opens Groceries, where he adds it.
         if let due = eatFirst.usual.first {
-            items.append(WidgetItem(id: "toget", header: "About due", big: GalleyPages.capitalized(due.name), middle: due.line,
-                                    strikeable: false))
+            items.append(WidgetItem(id: "toget", header: "About due", big: GalleyPages.capitalized(due.name),
+                                    middle: due.line, strikeable: false))
         }
         guard items.isEmpty else { return items }
         if front.isEmpty {

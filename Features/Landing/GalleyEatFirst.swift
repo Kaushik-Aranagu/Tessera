@@ -52,7 +52,9 @@ struct GalleyEatFirst: Equatable {
 
     /// Meat past its days, as the Pantry door's one plain row.
     var checkRow: LevelRow? {
-        toCheck.first.map { LevelRow(id: "check:\($0.id.uuidString)", title: GalleyPages.capitalized($0.name), sub: $0.line) }
+        toCheck.first.map {
+            LevelRow(id: "check:\($0.id.uuidString)", title: GalleyPages.capitalized($0.name), sub: $0.line)
+        }
     }
 
     /// The Tonight door with nothing planned: a few dishes, each with its reason and time.
