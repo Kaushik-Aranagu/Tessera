@@ -120,13 +120,13 @@ extension OneThings {
         let planned = store.objects(of: taskClass).compactMap { task -> (ObjectRecord, ObjectRecord, Date?)? in
             guard !task.isDeleted, store.value("isDone", of: task) != .bool(true) else { return nil }
             let start = store.value("startsAt", of: task)?.dateValue
-            let isToday = if let start {
+            let isOn = if let start {
                 // Three hours on, he has eaten.
                 day.isSameDay(start, now) && now.timeIntervalSince(start) < 3 * 3600
             } else {
                 store.value("due", of: task)?.dateValue.map { isToday($0, now, calendar) } ?? false
             }
-            guard isToday, let recipe = store.linkedObjects("about", of: task)
+            guard isOn, let recipe = store.linkedObjects("about", of: task)
                 .first(where: { $0.classDef?.id == recipeClass.id }) else { return nil }
             return (task, recipe, start)
         }
@@ -141,17 +141,18 @@ extension OneThings {
             ? RecipeBook(store: store, classes: classes).totalMinutes(recipe).map { Int($0.rounded()) } : nil
         let gap = ahead.map { gapLine(from: now, to: $0, minutes: minutes) } ?? ""
         let six = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now) ?? now
+        let mid = start.map { "\(ahead == nil ? "From" : "Start at") \(HouseTime.clock($0, calendar: calendar))" }
+            ?? "Planned for today"
+        let small = isPrivate ? gap : [gap, missing].filter { !$0.isEmpty }.joined(separator: ", ")
+        let untimed = start == nil ? max(Matters.usualPassed, Int(six.timeIntervalSince(now) / 60))
+            : Matters.usualPassed
         var thing = OneThing(
             // The task's id, so the evening's hours show it once.
             id: "task-\(task.id)", kind: .meal, big: isPrivate ? "Private" : recipe.title,
-            mid: start.map { "\(ahead == nil ? "From" : "Start at") \(HouseTime.clock($0, calendar: calendar))" }
-                ?? "Planned for today",
-            midKeyword: nil,
-            small: isPrivate ? gap : [gap, missing].filter { !$0.isEmpty }.joined(separator: ", "),
+            mid: mid, midKeyword: nil, small: small,
             accent: .app(.kitchen), done: .task(task.id), isPrivate: isPrivate,
             target: isPrivate ? .room(.kitchen) : .object(recipe.id),
-            urgency: ahead.map { Int($0.timeIntervalSince(now) / 60) }
-                ?? (start == nil ? max(Matters.usualPassed, Int(six.timeIntervalSince(now) / 60)) : Matters.usualPassed)
+            urgency: ahead.map { Int($0.timeIntervalSince(now) / 60) } ?? untimed
         )
         thing.startsAt = ahead
         return thing
