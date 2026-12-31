@@ -82,7 +82,7 @@ struct KeepToSortTests {
         let (_, engine) = try tess()
         let note = try #require(engine.classes[.note])
         #expect(ClassResolver.field("toSort", of: note)?.kind == .bool)
-        #expect(SystemCatalog.package.version == 9)
+        #expect(SystemCatalog.package.version == 10)
     }
 
     @Test func siriCommitsAtOnce() async throws {

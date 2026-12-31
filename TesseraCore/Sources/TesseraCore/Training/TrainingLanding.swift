@@ -35,11 +35,14 @@ public extension TrainingStats {
         return first.flatMap { start in last.map { Int($0.timeIntervalSince(start) / 60) } }
     }
 
-    /// The median length of the last 3 finished workouts of a routine, to the nearest 5 minutes; nil with none.
+    /// The median length of the last 3 finished workouts of a routine, to the nearest 5 minutes; nil with none. One that
+    /// held half of its lifts or fewer ("Just the bench") says nothing about how long the whole takes.
     func usualMinutes(of routine: ObjectRecord) -> Int? {
         guard let workoutClass = classes[.workout] else { return nil }
+        let lifts = routine.orderedChildren.count { !$0.isDeleted }
         let recent = store.objects(of: workoutClass).filter { workout in
             !workout.isDeleted && store.value("endedAt", of: workout) != nil
+                && workout.orderedChildren.count * 2 > lifts
                 && store.linkedObjects("routine", of: workout).first?.id == routine.id
         }
         .sorted { ($0.updatedAt) > ($1.updatedAt) }

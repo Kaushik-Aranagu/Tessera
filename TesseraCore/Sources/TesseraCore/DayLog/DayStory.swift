@@ -101,7 +101,7 @@ public enum DayStory {
     }
 
     /// Workout actions that fold into the workout's one line.
-    static let workoutActions: Set = ["startWorkout", "startRoutine", "logSet", "logNextSet", "logExercise",
+    static let workoutActions: Set = ["startWorkout", "startRoutine", "startShortWorkout", "logSet", "logNextSet", "logExercise",
                                       "addExercise", "swapExercise", "finishWorkout", "finishWorkoutEarly"]
     static let ownLines: [String: String] = [
         "createRecipe": "Saved",
@@ -121,7 +121,7 @@ public enum DayStory {
         "goToCookStep",
         "startKitchenTimer", "stopKitchenTimer", "startProcess", "saveContext", "suspendProcess", "resumeProcess",
         "endProcess", "writeSettings", "createClass", "setRoutineKind", "addRoutineStep", "editRoutineStep",
-        "setWarmUp", "pickTonightWeight",
+        "setWarmUp", "pickTonightWeight", "sayHowSetFelt",
         "applyDayName", "syncCalendar", "syncHealth",
         "closeDay", "createPlace", "renamePlace", "setPlaceSections", "movePlace", "removePlace", "setItemPlace",
         "setMeProfile",
@@ -576,7 +576,7 @@ public struct StoreDayLookup: DayLookup {
         var started: [UUID: TimeZone?] = [:], made: [UUID: TimeZone?] = [:]
         for record in records {
             let zone = record.zone.flatMap(TimeZone.init(identifier:))
-            if ["startWorkout", "startRoutine", "logExercise"].contains(record.action) {
+            if OpZones.starts.contains(record.action) {
                 for id in record.objectIDs where started[id] == nil {
                     started[id] = .some(zone)
                 }

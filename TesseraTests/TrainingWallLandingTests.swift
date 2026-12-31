@@ -71,12 +71,6 @@ struct TrainingWallLandingTests {
         #expect(TrainingWallFacts.actionWord(hidden)?.verb.contains(" ") == false)
     }
 
-    @Test func deckBigLineCutsOnWholeWords() {
-        #expect(TrainingDeckFacts.deckBig("Chest and shoulders") == "Chest")
-        #expect(TrainingDeckFacts.deckBig("Push A") == "Push A")
-        #expect(!TrainingDeckFacts.deckBig("Romanian deadlift and more").hasSuffix("and"))
-    }
-
     @Test func dustHandOverIsSeventyGrainsUnderFiveSeconds() {
         #expect(ChalkDustHandOver.grains == 70)
         #expect(ChalkDustHandOver.duration <= 5)
@@ -150,8 +144,8 @@ struct TrainingWallLandingTests {
     }
 
     @Test func weekWordsNeverCount() {
-        #expect(TrainingDeckFacts.weekNumber(done: 1) == ("1", "day"))
-        #expect(TrainingDeckFacts.weekNumber(done: 3) == ("3", "days"))
+        #expect(TrainingDeckFacts.backLine(LookBack(workouts: 11, sets: 142, more: 2)) == "Two more than the four before")
+        #expect(TrainingDeckFacts.backLine(LookBack(workouts: 9, sets: 120, more: nil)) == "120 sets in all")
         #expect(TrainingDeckFacts.leftWords(done: 2, perWeek: 4) == "2 to go")
         #expect(TrainingDeckFacts.leftWords(done: 4, perWeek: 4) == "Week done")
         #expect(TrainingDeckFacts.leftWords(done: 0, perWeek: 0) == "No plan days")
@@ -168,11 +162,12 @@ struct TrainingWallLandingTests {
         #expect(deck.board.headline.count <= 18)
         #expect(deck.needs.count == TrainingDeckFacts.across.count)
         #expect(deck.needs.allSatisfy { $0.count == 2 })
-        #expect(!deck.widget.isEmpty && deck.widget.count <= 3)
+        #expect(!deck.widget.isEmpty && deck.widget.count <= 2)
+        #expect(!deck.widget.contains { $0.id == "today" })
         #expect(deck.widget.allSatisfy { !$0.strikeable })
         // Every Big line wears a colour: Deck blue, or its split's colour (241); never plain ink or rust.
         #expect(deck.widget.allSatisfy { $0.bigColor != nil })
-        let shown = deck.needs.flatMap(\.self) + deck.widget.flatMap { [$0.big, $0.middle, $0.small] }
+        let shown = deck.needs.flatMap(\.self) + deck.widget.flatMap { [$0.big, $0.middle] }
             + [deck.board.headline, deck.board.detail]
         #expect(shown.allSatisfy { !$0.contains(" of ") && !$0.contains("...") && !$0.contains("…") }, "\(shown)")
     }

@@ -146,7 +146,8 @@ struct DeckRoomContent: RoomContent {
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("deck.item.\(id).\(itemID).page"), kind: .rows,
                                payload: .item(ItemPageData(facts: shownFacts, body: body, accent: accent))),
-            .actionWord: itemFoot(name: name, start: start, isPrivate: row?.isPrivate ?? false),
+            .actionWord: itemFoot(name: name, start: start, isPrivate: row?.isPrivate ?? false,
+                                  opens: !itemID.hasPrefix("muscle#")),
             .tess: nil,
         ])
     }
@@ -155,6 +156,7 @@ struct DeckRoomContent: RoomContent {
     static let doorCaptions = [
         "today": "Slide across the bar for the next lift",
         "week": "Up and down on the bar changes tonight's weight",
+        "muscles": "A helping muscle counts half a set",
         "library": "Tap the bar to open its lift",
         "bests": "Each best is the most you have lifted",
         "plan": "A weight picked on the bar is for next time only",
@@ -170,7 +172,7 @@ struct DeckRoomContent: RoomContent {
     /// Today also takes back a workout he only tried, and says where he trains (a tap turns it to the other place).
     private func doorFoot(_ id: String, name: String) -> SlotContent {
         // A best is made by logging a set, so Bests logs a workout until it has a page to add to (sheet 405).
-        let first = id == "bests" ? ShellStep(id: "log", verb: "Log", object: "a workout")
+        let first = id == "bests" || id == "muscles" ? ShellStep(id: "log", verb: "Log", object: "a workout")
             : ShellStep(id: "add", verb: "Add", object: "to \(name)")
         var steps = [first,
                      ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
@@ -189,14 +191,14 @@ struct DeckRoomContent: RoomContent {
 
     /// The foot at level 2: a lift starts its first set (hold) or swaps; any other row opens or asks. A private item
     /// only asks. Two lifts share one id, so only the object eases; lift to row changes the verbs.
-    private func itemFoot(name: String, start: String?, isPrivate: Bool) -> SlotContent {
+    private func itemFoot(name: String, start: String?, isPrivate: Bool, opens: Bool) -> SlotContent {
         if let start {
             return SlotContent(id: "deck.action.lift", kind: .action, payload: .action([
                 ShellStep(id: "start", verb: "Start", object: start, hold: true),
                 ShellStep(id: "swap", verb: "Swap", object: "for dumbbells"),
             ], accent: accent))
         }
-        var steps = isPrivate ? [] : [ShellStep(id: "open", verb: "Open", object: name)]
+        var steps = isPrivate || !opens ? [] : [ShellStep(id: "open", verb: "Open", object: name)]
         steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(isPrivate ? "this" : name)"))
         return SlotContent(id: "deck.action.row", kind: .action, payload: .action(steps, accent: accent))
     }
@@ -205,7 +207,8 @@ struct DeckRoomContent: RoomContent {
     static func plainFacts(_ row: LevelRow, index: Int, count: Int, door: String, doorID: String) -> [ItemFact] {
         var facts: [ItemFact] = []
         if !row.value.isEmpty {
-            let label = ["today": "Opens at", "library": "Best", "bests": "Best", "plan": "Takes"][doorID] ?? "Value"
+            let label = ["today": "Opens at", "library": "Best", "bests": "Best", "plan": "Takes",
+                         "muscles": "Done"][doorID] ?? "Value"
             facts.append(ItemFact(number: row.value, unit: row.unit, label: label, about: doorID == "plan"))
         }
         facts.append(ItemFact(number: "\(index + 1)", unit: "of \(count)", label: door))
