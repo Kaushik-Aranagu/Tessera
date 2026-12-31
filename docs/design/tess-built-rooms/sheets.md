@@ -1044,13 +1044,16 @@ From his 11:32 PM message: keep inventing, Tess and the icon may be redesigned, 
 
 - **448, every room its own way to play** (board 29). His words, December 31, 1:18 AM: "we are overusing the font ... we should do that better", and sliding to show things is fine "for one app ... but for everything, maybe it's a little too much". So the base stays shared (the line, the places, Figtree to read, Outfit for numbers, Lake light), and three things differ in each room: what it is made of, what the hand does with it, how loud its letters are
   - *Log*: letters. Sliding over big heavy words stays here, and only here
-  - *Deck*: iron. Lift a plate from the floor onto the bar, or pull one off. A heavier plate lags more behind the finger and lands harder on the line. One number, bolder the closer it is to his best, and no big words. If he picks stones, the lifter or the flock instead of the barbell, it stays a thing he lifts
+  - *Deck*: stone. Tonight's lifts are a pile, the first one at the bottom, each as large as it is heavy. Lift one and put it somewhere else: a heavy one follows slowly and lands hard, and the order of the evening changes. One number, bolder the closer it is to his best, and no big words. It uses the Stones piece he was shown at 12:22 AM; if he picks the lifter or the flock it stays a thing he lifts. The first drawing had a barbell and plates, taken out the same hour, because he asked on December 30, 11:58 PM for something calmer than the barbell
   - *Galley*: a heavy knob, one click for each person who eats. Tacos line up on the line, the amounts follow, and it says what's at home and what to get. The dish's name is quiet
+  - An idea from Kitchen: the knob is one object in both places. When he starts cooking it moves down to the front of the stove and becomes the timer knob, right for more minutes
   - *Purse*: paper. The page itself opens in folds, each fold is one payment, and the number above follows. It rests open at rent. Pulled open: what's left when October ends. Pushed shut: what's in it now. Thin numbers in one even column. Nothing hangs (his no, 1:14 AM)
   - *Bridge*: tiles. Move the sun and the evening passes: the tile clock, the windows of each room, the line under it and where the action word goes. The only place with tile letters
   - *Lookout*: frosted glass he wipes, drawn by the Weather thread. *Watch*: open, its new picture is being drawn by the Routines thread (no garden, his word 1:21 AM)
-  - Each hand movement also needs a spoken way: the knob, the paper and the sun are adjustable with VoiceOver, the plates have "add" and "take off"
+  - Each hand movement also needs a spoken way: the knob, the paper and the sun are adjustable with VoiceOver, a stone has "earlier" and "later"
   - The Deck in 446 now has light words too, so the two drawings agree
+
+**His answer on the layouts (446), December 31, 1:33 AM: none of the three.** Walk, Wheel and Page kept the same frame: the room's name at the top left, Bridge at the top right, a hint, one big thing, two lines, the action at the bottom left and Tess at the bottom right. 434 had it too. The next round drops that frame.
 
 **His pick for Tess, December 31, 1:29 AM:** one sheet (447). "The direction of a sheet ... is something I'm liking ... more animations ... more directions, more type of expressions ... not just facial expressions, but also ways we can express through a sheet ... fold it in various ways. 3-dimensional, we can fly it around, we can make an aeroplane, we can wrap around things ... that's the direction we should go with."
 
