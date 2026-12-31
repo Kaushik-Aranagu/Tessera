@@ -120,6 +120,8 @@ final class FootPlaces {
     }
 
     private var words: [Words] = []
+    /// The line he can read now, and whose it is.
+    @ObservationIgnored private var standing: (owner: UUID, text: String)?
     private var verbs: [(owner: UUID, frame: CGRect, color: Color)] = []
 
     /// Tess's words, nil when there are none: the room under them makes way (`TessLineRoom`).
@@ -144,6 +146,19 @@ final class FootPlaces {
     /// The room's color, as its action word wears it: "Undo" wears it too.
     var color: Color? {
         verbs.last?.color
+    }
+
+    /// Her line that has come in whole; nil while it still waits for its place.
+    var read: String? {
+        standing?.text
+    }
+
+    func stands(_ text: String?, by owner: UUID) {
+        if let text {
+            standing = (owner, text)
+        } else if standing?.owner == owner {
+            standing = nil
+        }
     }
 
     func say(_ frame: CGRect?, movesActionWord: Bool, by owner: UUID) {
@@ -205,8 +220,33 @@ enum FootTurn {
     }
 }
 
-/// Tess's line at the foot with its Undo. It measures itself, so it holds at any text size.
+/// Tess's line at the foot with its Undo. Each line is a view of its own that measures itself from the start: one that
+/// took another's place in the frame that brought it in was never measured, and stayed unseen until it went.
 struct FootWords: View {
+    let text: String
+    /// Her touch box on the screen: the words stand from it.
+    let soul: CGRect
+    /// Takes back what the line says; nil when there is nothing to take back.
+    let undo: (() -> Void)?
+    /// Her answer to something he said to her, rather than a line about what was done.
+    let isHers: Bool
+    /// He touched a longer answer with nothing to take back: it goes, and the action word is back.
+    let dismiss: () -> Void
+    /// He is rolling a long answer under his finger, or has stopped.
+    let rolls: (Bool) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            FootLine(text: text, soul: soul, undo: undo, isHers: isHers, dismiss: dismiss, rolls: rolls)
+                .id(text)
+                .transition(FootTurn.words(reduceMotion: reduceMotion))
+        }
+    }
+}
+
+/// One line, from the moment it is said until it goes. It measures itself, so it holds at any text size.
+private struct FootLine: View {
     let text: String
     /// Her touch box on the screen: the words stand from it.
     let soul: CGRect
@@ -325,13 +365,14 @@ struct FootWords: View {
             foot.say($0, movesActionWord: spot == .long, by: owner)
         }
         .onChange(of: spot) { _, now in foot.say(frame, movesActionWord: now == .long, by: owner) }
-        .onChange(of: text) { rolled = 0 }
         .onChange(of: isShown, initial: true) { _, now in
+            foot.stands(now ? text : nil, by: owner)
             ShellProbe.say("her words \(now ? "stand" : "wait"): measured \(isMeasured), cleared \(cleared.rawValue) of "
                 + "\(needs.rawValue), Undo \(undo != nil)")
         }
         .onDisappear {
             foot.say(nil, movesActionWord: false, by: owner)
+            foot.stands(nil, by: owner)
             if isRolling {
                 rolls(false)
             }

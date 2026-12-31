@@ -635,7 +635,18 @@ extension BottomChrome {
         // The set he may have said. An empty answer says nothing about it, so it stays up.
         let heard = isQuestion ? nil : model.pendingHeardSet
         // He has said more since: only this answer's line is shown, and the surface stays as he has it.
-        if !waits, asks == 0, !isSpeaking(besides: text) {
+        let isLast = !waits && asks == 0 && !isSpeaking(besides: text)
+        // Her surface closes last, once the answer has its place: closed first, a line with an Undo that waited under
+        // it came up for one frame and the answer had to take its place in the middle of that.
+        defer {
+            // A room answering away from its own page stays up until he closes it.
+            if isLast, !model.roomTalk.isInLayer {
+                withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
+                    model.isCommandExpanded = false
+                }
+            }
+        }
+        if isLast {
             ghost = nil
             drying = 0
             // When the engine says to keep them (Claude unreachable, a walled phrase offline, Core's `keepsWords`), his
@@ -643,10 +654,6 @@ extension BottomChrome {
             let keeps = AskCopy.keepsDraft(isQuestion ? false : model.lastKeepsWords)
             model.commandDraft = keeps ? model.commandDraft : ""
             withTesseraAnimation(.spring(response: 0.42, dampingFraction: 0.9), reduceMotion: reduceMotion) {
-                // A room answering away from its own page stays up until he closes it.
-                if !model.roomTalk.isInLayer {
-                    model.isCommandExpanded = false
-                }
                 // At rest the soul is small: `.done` would multiply its dabs into mud, so it brightens instead.
                 model.soul.handle(.committed)
             }
