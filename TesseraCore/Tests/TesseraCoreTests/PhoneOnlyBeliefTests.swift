@@ -56,15 +56,16 @@ struct PhoneOnlyBeliefTests {
     }
 
     @Test func aRunThatReadsItLogsNoneOfIt() async throws {
-        let haiku = ScriptedBrain(.haiku, rounds: [
+        // An open question ("should ...") starts with Sonnet.
+        let sonnet = ScriptedBrain(.sonnet, rounds: [
             [helper.use("r1", TessRecallTools.recall, #"{"query":"quokkasquats","kinds":"beliefs","limit":5}"#)],
             [.text("Noted.")],
         ])
-        let r = try helper.rig([.haiku: haiku])
+        let r = try helper.rig([.sonnet: sonnet])
         _ = try keep(r.engine)
         _ = await helper.collect(r.run.ask("what should I avoid when I squat?"))
         await r.run.settle()
-        #expect(helper.sentResults(haiku)["r1"]?.text.contains(words) == true)
+        #expect(helper.sentResults(sonnet)["r1"]?.text.contains(words) == true)
         let spans = try await JSONEncoder().encode(r.rig.trace.all())
         #expect(!String(decoding: spans, as: UTF8.self).contains("quokka"))
         let digests = TessRunStore(url: r.url).all().compactMap { try? JSONEncoder().encode($0) }
