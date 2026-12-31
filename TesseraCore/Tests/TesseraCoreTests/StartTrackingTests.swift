@@ -97,7 +97,8 @@ struct StartTrackingTests {
         #expect(read.details.map(\.value) == ["2", "Flat white", time(now)])
         let line = try #require(document.part("line"))
         #expect(bind.fill(line.text("text") ?? "", for: line, in: document) == read.line)
-        #expect(document.part("glyph")?.text("symbol") == "cup.and.saucer")
+        let symbol = store.classDef(named: "Coffee")?.symbolName
+        #expect(document.part("glyph") == nil && symbol == "cup.and.saucer", "the symbol is the kind's own")
         #expect(RoomHistory.entries(of: "Coffee", engine: engine).map(\.note)
             == ["Track my coffee, how many cups and what kind"])
     }
