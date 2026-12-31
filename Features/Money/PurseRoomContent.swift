@@ -15,6 +15,8 @@ struct PurseRoomContent: RoomContent {
         var categories: [PurseCategory] = []
         var switcher: [String] = []
         var firstMonth = ""
+        /// The earlier bill the title asks about; the foot's first word settles it.
+        var asked: ShellStep?
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = []
         var caption = "Nothing yet"
@@ -172,7 +174,7 @@ struct PurseRoomContent: RoomContent {
     }
 
     private var action: SlotContent {
-        SlotContent(id: "purse.action", kind: .action, payload: .action([
+        SlotContent(id: "purse.action", kind: .action, payload: .action((facts.asked.map { [$0] } ?? []) + [
             ShellStep(id: "log", verb: "Log", object: facts.line.hasLine ? "A spend" : "Your pay"),
             ShellStep(id: "bill", verb: "Add", object: "A bill"),
             ShellStep(id: "look", verb: "Look", object: "The month"),
@@ -195,6 +197,9 @@ extension PurseRoomContent.Facts {
         let plan = MoneyPlan(store: model.store, classes: model.classes, now: now, calendar: .current)
         let ahead = PurseAhead(plan: plan)
         facts.needs = (0 ..< facts.switcher.count).map { ahead.needs(window: $0, wall: facts.wall) }
+        if case let .late(due)? = ahead.next() {
+            facts.asked = ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name)
+        }
         facts.line = PurseLineFacts(line: plan.line(), now: now)
         facts.caption = facts.line.hasLine ? PurseLineFacts.hint : PurseLineFacts.none
         facts.widget = ahead.widget()
@@ -242,7 +247,7 @@ extension PurseRoomContent.Facts {
 
     /// With no bill and no regular pay ahead: how many spends, and the last one. Never a figure.
     static func needs(_ wall: MoneyWall) -> [String] {
-        guard wall.monthCount > 0 else { return ["Nothing yet", "Log your pay to start"] }
+        guard wall.monthCount > 0 else { return ["Log your pay to start"] }
         let last = wall.lastCategory.map { "Last on \($0)" } ?? (wall.lastIsPrivate ? "Last spend private" : "")
         return [wall.monthCount == 1 ? "1 spend so far" : "\(wall.monthCount) spends so far", last]
     }

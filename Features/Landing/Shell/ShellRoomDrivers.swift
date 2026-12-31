@@ -427,6 +427,8 @@ final class PurseRoomDriver: ShellRoomDriver {
                 if id != "paid" {
                     navigator.pop()
                 }
+            case _ where id.hasPrefix("paid:"):
+                settle("paid", String(id.dropFirst(5)))
             default:
                 ask(for: PurseSay.Asking(rawValue: id) ?? .spend)
             }

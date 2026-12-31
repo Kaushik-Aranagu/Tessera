@@ -47,7 +47,7 @@ struct PurseAheadTests {
 
     @Test func anEmptyPurseSaysHowToStart() throws {
         let ahead = ahead(at(10, 5))
-        #expect(ahead.needs(window: 0, wall: MoneyWall()) == ["Nothing yet", "Log your pay to start"])
+        #expect(ahead.needs(window: 0, wall: MoneyWall()) == ["Log your pay to start"])
         #expect(ahead.needs(window: 1, wall: MoneyWall()) == ["Nothing out yet", "Log a spend to start"])
         #expect(ahead.widget().map(\.big) == ["Got paid 2150"])
         for door in PurseBook.names.dropFirst() {
@@ -77,7 +77,7 @@ struct PurseAheadTests {
         try bill("Rent", "1450", day: 9)
         #expect(ahead(at(10, 5)).needs(window: 0, wall: MoneyWall()) == ["Rent goes out", "On Friday"])
         #expect(ahead(at(10, 8)).needs(window: 0, wall: MoneyWall()) == ["Rent goes out", "Tomorrow"])
-        #expect(ahead(at(10, 11)).needs(window: 0, wall: MoneyWall()) == ["Rent", "Not paid yet"])
+        #expect(ahead(at(10, 11)).needs(window: 0, wall: MoneyWall()) == ["Did Rent go out?", "It was for Friday"])
     }
 
     @Test func theYearSaysWhatWentOutAndWhatAMonthIs() throws {
@@ -98,7 +98,7 @@ struct PurseAheadTests {
         #expect(covered.big == "Covered" && !covered.bigIsNumber)
         try bill("Car", "900", day: 22)
         let short = try #require(ahead(at(10, 15)).widget().first { $0.id == "untilpay" })
-        #expect(short.big == "350" && short.bigIsNumber && short.middle.hasPrefix("About"))
+        #expect(short.big == "Short by about 350" && !short.bigIsNumber)
     }
 
     @Test func eachBillIsOneRowWithItsPage() throws {
@@ -106,9 +106,11 @@ struct PurseAheadTests {
         try bill("Phone", "60", day: 20)
         let plan = ahead(at(10, 11)).plan
         let door = PursePages.bills(plan)
-        #expect(door.line == "1 not paid yet")
+        #expect(door.line == "Did 1 of these go out?")
         #expect(door.rows.map(\.title) == ["Rent", "Phone"])
-        #expect(door.rows.map(\.sub) == ["Not paid yet, from Oct 9", "On Oct 20"])
+        #expect(door.rows.map(\.sub) == ["Did it go out? It was for Friday", "On Oct 20"])
+        // Rent is already asked about under the title.
+        #expect(ahead(at(10, 11)).summary("bills", kinds: []).lines == ["Phone"])
         let page = try #require(PursePages.owedPages(plan: plan, accent: .green)[rent.uuidString])
         #expect(page.steps.map(\.id) == ["paid", "stop", "ask"])
     }

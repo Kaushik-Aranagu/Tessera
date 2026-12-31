@@ -183,16 +183,16 @@ enum PursePages {
         }
         let late = plan.late().count
         let line = rows.isEmpty ? "Say rent 1450 on the 1st to add one"
-            : late > 0 ? (late == 1 ? "1 not paid yet" : "\(late) not paid yet")
+            : late > 0 ? (late == 1 ? "Did 1 of these go out?" : "Did \(late) of these go out?")
             : all.isEmpty ? "Nothing to pay yet" : "All paid up to today"
         return Door(line: line, rows: rows)
     }
 
-    /// A due day as a row: "On Thursday", or "Not paid yet, from Dec 3".
+    /// A due day as a row: "On Thursday", or "Did it go out? It was for Dec 3".
     static func due(_ due: MoneyPlan.Due, plan: MoneyPlan) -> LevelRow {
         let calendar = plan.calendar
         let isLate = due.due < TesseraDay(calendar: calendar).start(of: plan.now)
-        let sub = isLate ? "Not paid yet, from \(shortDate(due.due, calendar: calendar))"
+        let sub = isLate ? "Did it go out? It was for \(PurseAhead(plan: plan).was(due.due))"
             : PurseAhead(plan: plan).when(due.due)
         var row = money(id: due.id.uuidString, due.name, due.amount, sub: sub, state: isLate ? .none : .planned)
         if due.isPrivate {
@@ -350,7 +350,7 @@ enum PursePages {
         calendar.monthSymbols[calendar.component(.month, from: date) - 1]
     }
 
-    private static func shortDate(_ date: Date, calendar: Calendar) -> String {
+    static func shortDate(_ date: Date, calendar: Calendar) -> String {
         "\(monthName(date, calendar: calendar).prefix(3)) \(calendar.component(.day, from: date))"
     }
 

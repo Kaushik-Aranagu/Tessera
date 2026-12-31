@@ -11,7 +11,7 @@ struct PurseAhead {
         plan.calendar
     }
 
-    /// What comes first: a bill not paid yet, else the nearer of the next bill and the next pay.
+    /// What comes first: a bill past its day and not marked paid, else the nearer of the next bill and the next pay.
     enum Next: Equatable {
         case late(MoneyPlan.Due)
         case bill(MoneyPlan.Due)
@@ -44,7 +44,9 @@ struct PurseAhead {
             return since(plan.months(60))
         default:
             switch next() {
-            case let .late(due): return [due.name, "Not paid yet"]
+            case let .late(due): 
+                return [due.isPrivate ? "Did a private bill go out?" : "Did \(due.name) go out?",
+                        "It was for \(was(due.due))"]
             case let .bill(due): return ["\(due.name) goes out", when(due.due)]
             case let .pay(pay): return ["Pay comes in", when(pay.day)]
             case nil: return PurseRoomContent.Facts.needs(wall)
@@ -77,13 +79,13 @@ struct PurseAhead {
         if let until = plan.untilPay() {
             // A figure only when it falls short: an exact "left to spend" invites spending it.
             if until.left < 0 {
-                items.append(WidgetItem(id: "untilpay", header: "Short before pay", big: PursePages.whole(until.left),
-                                        bigIsNumber: true, middle: "About, by \(Self.day(when(until.pay.day)))",
-                                        bigColor: LandingAccent.money, strikeable: false))
+                items.append(WidgetItem(id: "untilpay", header: "Before your next pay",
+                                        big: "Short by about \(PursePages.whole(until.left))",
+                                        middle: "It comes \(Self.on(when(until.pay.day)))",
+                                        bigColor: Color(light: 0x34506F, dark: 0xA7BCD6), strikeable: false))
             } else if !until.bills.isEmpty {
-                let count = until.bills.count == 1 ? "1 bill" : "\(until.bills.count) bills"
                 items.append(WidgetItem(id: "untilpay", header: "Before your next pay", big: "Covered",
-                                        middle: "\(count) before it comes", strikeable: false))
+                                        middle: "Every bill until \(Self.day(when(until.pay.day)))", strikeable: false))
             }
         }
         if let change = plan.priceChanges().first(where: { !$0.isPrivate }) {
@@ -126,9 +128,12 @@ struct PurseAhead {
             guard let pay = plan.nextPay() else { return ("This month", ["What goes out", "How it compares"]) }
             return ("Next pay", [when(pay.day)])
         case "bills":
-            let bills = plan.bills()
-            guard !bills.isEmpty else { return ("Try saying", ["Rent 1450 on the 1st"]) }
-            return (bills.count == 1 ? "1 to pay" : "\(bills.count) to pay", bills.prefix(3).map(\.name))
+            let all = plan.bills()
+            guard !all.isEmpty else { return ("Try saying", ["Rent 1450 on the 1st"]) }
+            // The one under the title is said there; this starts after it.
+            let bills = all.filter { $0.id != titled }
+            guard !bills.isEmpty else { return (nil, ["Nothing else to pay"]) }
+            return (titled != nil ? "\(bills.count) more to pay" : bills.count == 1 ? "1 to pay" : "\(bills.count) to pay", bills.prefix(3).map(\.name))
         case "kinds":
             return kinds.isEmpty ? ("Try saying", ["12.40 lunch"]) : ("Most often", Array(kinds.prefix(3)))
         case "saving":
@@ -151,6 +156,27 @@ struct PurseAhead {
                                            to: calendar.startOfDay(for: date)).day ?? 0
         return days < 0 ? "Any day now" : days == 0 ? "Today" : days == 1 ? "Tomorrow"
             : "On \(PursePages.dueWords(date, now: plan.now, calendar: calendar))"
+    }
+
+    /// The bill the line under the title names.
+    private var titled: UUID? {
+        switch next() {
+        case let .late(due), let .bill(due): due.id
+        case .pay, nil: nil
+        }
+    }
+
+    /// A day gone by: "Friday" within the week, else "Dec 3".
+    func was(_ date: Date) -> String {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                           to: calendar.startOfDay(for: plan.now)).day ?? 0
+        return days == 1 ? "yesterday"
+            : days < 7 ? calendar.weekdaySymbols[calendar.component(.weekday, from: date) - 1]
+            : PursePages.shortDate(date, calendar: calendar)
+    }
+
+    private static func on(_ words: String) -> String {
+        words.prefix(1).lowercased() + words.dropFirst()
     }
 
     /// "Thursday" or "tomorrow", for the middle of a line.
