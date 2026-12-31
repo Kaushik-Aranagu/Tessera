@@ -50,7 +50,7 @@ public enum QueryEngine {
                 let path = during.field ?? defaultDateField(of: object, classes: classes)
                 return try values(path, of: object, &context).contains { value in
                     if case let .date(date) = value {
-                        window.contains(date)
+                        window.contains(placed(date, calendar))
                     } else {
                         false
                     }
@@ -514,9 +514,16 @@ public enum QueryEngine {
     private static func date(of object: ObjectRecord, _ query: Query, _ context: inout Context) throws -> Date? {
         let path = query.during?.field ?? defaultDateField(of: object, classes: context.classes)
         for case let .date(date) in try values(path, of: object, &context) {
-            return date
+            return placed(date, context.calendar)
         }
         return nil
+    }
+
+    /// Where a date sits among his days, which run 04:00 to 04:00. A night, a day's steps and other whole-day things
+    /// are kept at midnight, which is that day and not the late end of the one before, so they count from noon.
+    static func placed(_ date: Date, _ calendar: Calendar) -> Date {
+        guard calendar.startOfDay(for: date) == date else { return date }
+        return calendar.date(byAdding: .hour, value: 12, to: date) ?? date
     }
 
     /// The currency a spend was in, "USD" when none is kept; nil for anything else.
