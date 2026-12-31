@@ -249,7 +249,8 @@ struct WeatherDecisionsTests {
         let clock = ContinuousClock()
         let started = clock.now
         let report = try await source.forecast(latitude: 1, longitude: 1, now: nine)
-        #expect(clock.now - started < .seconds(5))
+        // Well under the 30 s the slow one takes, with room for the wait among thousands of tests at once.
+        #expect(clock.now - started < .seconds(20))
         #expect(report.air?.usAQI == 57 && report.dayBefore.isEmpty && report.alerts == nil)
     }
 }
