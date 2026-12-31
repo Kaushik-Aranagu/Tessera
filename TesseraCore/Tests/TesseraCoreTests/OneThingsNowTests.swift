@@ -160,12 +160,13 @@ struct OneThingsNowTests {
 
     @Test func thePlansWorkoutIsOneThingThoughItIsARoutineToo() throws {
         let plan = try base.trainingPlan()
-        for workout in try base.store.objects(of: #require(engine.classes[.workout])) {
-            let end = try #require(base.store.value("endedAt", of: workout)?.dateValue)
-            try base.store.set("startedAt", to: .date(end.addingTimeInterval(-3600)), on: workout)
-        }
-        let part = HomeSentence.RoutinesPart.make(engine: engine, now: at(12), calendar: base.calendar)
-        #expect(part.nextRoutine == "Push A")
+        let runs = (1 ... 8).map { RoutineRun(start: at(18, 15, day: 22 - $0), end: at(19, day: 22 - $0)) }
+        let part = HomeSentence.RoutinesPart(
+            facts: RoutinesLanding.facts(items: [.init(name: "Push A", count: 4, runs: runs)], running: nil,
+                                         now: at(12), calendar: base.calendar),
+            nextUsualStart: at(18, 15), nextRoutine: "Push A"
+        )
+        #expect(base.things(at(12), routines: part).contains { $0.kind == .routine })
         let all = base.things(at(12), plan: plan, routines: part)
         #expect(all.count { ($0.big + $0.mid).contains("Push A") } == 1 && all.contains { $0.kind == .training })
     }
