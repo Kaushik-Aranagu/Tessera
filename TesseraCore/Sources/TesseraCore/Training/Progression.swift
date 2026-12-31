@@ -72,14 +72,20 @@ public extension TrainingLedger {
         let working = last.sets.filter { $0.weight >= top.weight - 0.001 }
         let reps = working.map { Int($0.reps.rounded()) }
         guard case let .doubleProgression(increment, _, _)? = rule else {
+            // No weight to add: reps are the only thing that can go up.
+            if top.weight <= 0, let fewest = reps.min(), store.equipmentKind(of: exercise) == .bodyweight {
+                return SetTarget(weight: top.weight, reps: fewest + 1, reason: "One more rep than last time")
+            }
             return SetTarget(weight: top.weight, reps: reps.min() ?? low, reason: "Same as last time")
         }
-        if reps.allSatisfy({ $0 >= high }) {
+        let isEarned = reps.allSatisfy { $0 >= high }
+        if isEarned || wasEasy(last, low: low) {
             let profile = store.loadProfile(for: exercise)
             let raised = profile.nearest(to: top.weight + increment)
             let next = raised > top.weight + 0.001 ? raised : profile.next(above: top.weight) ?? top.weight + increment
             return SetTarget(weight: next, reps: low,
-                             reason: "Up \(unit.text(kilogramsDelta: next - top.weight)) \(unit.symbol) from last time")
+                             reason: "Up \(unit.text(kilogramsDelta: next - top.weight)) \(unit.symbol) from last time"
+                                 + (isEarned ? "" : ", it felt easy"))
         }
         let target = min((reps.min() ?? low) + 1, high)
         return SetTarget(weight: top.weight, reps: max(target, low),

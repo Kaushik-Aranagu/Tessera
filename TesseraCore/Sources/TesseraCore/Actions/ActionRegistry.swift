@@ -26,7 +26,7 @@ public enum ActionRegistry {
         RollForwardTasks.descriptor, StartTask.descriptor,
         WaitOnTask.descriptor, KeepPlannedTask.descriptor, CreateClass.descriptor, SetRoutineKind.descriptor,
         AddRoutineStep.descriptor, EditRoutineStep.descriptor, SetWarmUp.descriptor,
-        PickTonightWeight.descriptor,
+        PickTonightWeight.descriptor, SayHowSetFelt.descriptor,
         ApplyDayName.descriptor,
         SyncCalendar.descriptor, SyncHealth.descriptor, CloseDay.descriptor, CreatePlace.descriptor,
         RenamePlace.descriptor, SetPlaceSections.descriptor,
@@ -142,6 +142,8 @@ public enum ActionRegistry {
         AddRoutineStep.descriptor.name: { try decode(AddRoutineStep.self, AddRoutineStep.descriptor.name, $0) },
         EditRoutineStep.descriptor.name: { try decode(EditRoutineStep.self, EditRoutineStep.descriptor.name, $0) },
         SetWarmUp.descriptor.name: { try decode(SetWarmUp.self, SetWarmUp.descriptor.name, $0) },
+        SayHowSetFelt.descriptor
+            .name: { try decode(SayHowSetFelt.self, SayHowSetFelt.descriptor.name, $0) },
         PickTonightWeight.descriptor
             .name: { try decode(PickTonightWeight.self, PickTonightWeight.descriptor.name, $0) },
         ApplyDayName.descriptor.name: { try decode(ApplyDayName.self, ApplyDayName.descriptor.name, $0) },

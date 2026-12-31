@@ -165,6 +165,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "weight", name: "Weight", kind: .mass, unit: "kg"),
                       FieldSpec(key: "reps", name: "Reps", kind: .number),
                       FieldSpec(key: "rpe", name: "RPE", kind: .number),
+                      // His answer in the live workout. A word, never an RPE: it moves no estimate and makes no best.
+                      FieldSpec(key: "felt", name: "Felt", kind: .choice, options: SetFelt.allCases.map(\.rawValue)),
                       FieldSpec(key: "isWarmup", name: "Warm-up", kind: .bool, defaultValue: .bool(false)),
                       FieldSpec(
                           key: "kind",
@@ -841,7 +843,7 @@ public enum SystemCatalog {
 
     /// Built-in classes ship as a versioned package. Bump `version` whenever a spec changes; seeding then
     /// refreshes shipped names, symbols, units, options, defaults and formulas, except what the person edited.
-    public nonisolated static let package = CatalogPackage(id: "system", version: 9, name: "Tessera built-ins",
+    public nonisolated static let package = CatalogPackage(id: "system", version: 10, name: "Tessera built-ins",
                                                            source: "Tessera", license: "Tessera")
 
     static let honestE1RM = "weight * (1 + (reps + 10 - coalesce(rpe, 10)) / 30)"

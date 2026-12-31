@@ -64,7 +64,48 @@ public enum TrainingSentences {
         return ranked.compactMap { strength($0, range: range, unit: unit) }.first
     }
 
+    // MARK: One lift
+
+    /// How a lift is going, in a few words: "Still going up", "Same best for 5 workouts". Never "down" or "lost".
+    public static func progress(_ progress: LiftProgress) -> String {
+        switch progress.direction {
+        case .new: progress.sessions == 1 ? "Done once" : "Done twice"
+        case .climbing: "Still going up"
+        case .steady: "Holding near its best"
+        case .stuck: "Same best for \(progress.sinceBest) workouts"
+        case let .away(days): "Not for \(days / 7) weeks"
+        }
+    }
+
+    /// The one thing to try, said after how it is going: "Same best for 5 workouts, try 72.5 kg for 8".
+    public static func idea(_ idea: LiftProgress.Idea, unit: MassUnit) -> String {
+        switch idea {
+        case let .lighter(weight, reps):
+            "try \(StatsMass.text(kg: weight, unit: unit)) for \(reps)"
+        case let .anotherSet(sets): "try \(sets) sets"
+        }
+    }
+
     // MARK: Volume and habit (S6 to S9)
+
+    /// A muscle's sets as shown: "8", "4.5".
+    public static func sets(_ count: Double) -> String {
+        setsText(count)
+    }
+
+    /// What the week still brings a muscle: "6 to come from Thursday", "6 short of 10". Empty when the week is
+    /// done with it. Never what he missed.
+    public static func ahead(_ row: MuscleWeek.Row, now: Date, calendar: Calendar = .current) -> String {
+        let coming = "\(setsText(row.coming)) to come"
+        if row.isShort {
+            return (row.coming > 0 ? "\(coming), " : "") + "\(setsText(row.low - row.total)) short of \(setsText(row.low))"
+        }
+        guard row.coming > 0 else { return "" }
+        guard let next = row.next else { return coming }
+        let isToday = TesseraDay(calendar: calendar).today(now) == next
+        return "\(coming) from "
+            + (isToday ? "today" : calendar.weekdaySymbols[calendar.component(.weekday, from: next) - 1])
+    }
 
     /// S6: "Chest 4 sets this week, toward a usual 10." / "..., in its usual 10 to 20." / "Chest 24 sets this week."
     public static func volume(_ row: TrainingStats.MuscleRow) -> String {
