@@ -132,8 +132,8 @@ struct DocumentRoom: RoomContent {
         }
     }
 
-    /// The widget's items (a `list` part with `cards`), pipe-joined: why it is here, the whole name, one line about it
-    /// and a color role (sheet 414).
+    /// The widget's items (a `list` part with `cards`), pipe-joined: why it is here, its name, a line about it, a
+    /// smaller line and a color role. A room made while the widget had one line has the role earlier.
     private var widgetCards: [WidgetItem] {
         (nodes[.widget] ?? []).flatMap { node -> [WidgetItem] in
             guard case let .lines(id, texts) = node, texts.contains(where: { $0.contains("|") }) else { return [] }
@@ -146,7 +146,7 @@ struct DocumentRoom: RoomContent {
                 func at(_ i: Int) -> String {
                     f.indices.contains(i) ? f[i] : ""
                 }
-                return WidgetItem(id: "\(id).\(index)", header: at(0), big: at(1), middle: at(2),
+                return WidgetItem(id: "\(id).\(index)", header: at(0), big: at(1), middle: at(2), small: at(3),
                                   bigColor: wine ? Theme.Colors.Accent.wine : nil, strikeable: false)
             }
         }
