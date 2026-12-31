@@ -32,7 +32,9 @@ struct LogWindowTests {
         #expect(window.line == "A note for today", "the widget already names the thing")
         let item = try #require(window.items.first)
         #expect(item.big == "Bench Press" && item.header.hasPrefix("For today, from "))
-        #expect("\(item.middle) \(item.small)" == "Felt heavy on the third set, maybe the grip")
+        #expect(item.middle == "Felt heavy on the third set, maybe the grip" && item.small == "Narrower next time")
+        let alone = LogWindow.forToday([back("Bench Press", "Felt heavy.")], now: now)?.items.first
+        #expect(alone?.middle == "Felt heavy" && alone?.small == "Tap to open it")
         #expect(LogWindow.forToday([], now: now) == nil)
         #expect(LogWindow.forToday([back("A thing", "x"), back("B thing", "y")], now: now)?.line == "2 notes for today")
     }
@@ -44,12 +46,6 @@ struct LogWindowTests {
         #expect(LogPages.when(earlier, now: now, calendar: calendar) == HouseTime.clock(earlier, calendar: calendar))
         #expect(NotesCopy.when(now.addingTimeInterval(-90), now: now, spoken: true) == "1 minute ago")
         #expect(NotesCopy.when(now.addingTimeInterval(-150), now: now, spoken: true) == "2 minutes ago")
-    }
-
-    @Test func aShortNoteIsFollowedByItsNextLine() {
-        #expect(LogWindow.twoLines("Said Tuesday.", then: "Bring cash.") == ("Said Tuesday", "Bring cash"))
-        let long = LogWindow.twoLines("Supercalifragilisticexpialidocious words", then: "")
-        #expect(long == ("Supercalifragilisticexpialidocious", "words"))
     }
 
     @Test func aPinnedRowSaysWhenItLastChanged() throws {
