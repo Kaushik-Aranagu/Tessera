@@ -43,7 +43,7 @@ struct RecipePage: View {
                 .scrollIndicators(.hidden)
                 // Room to scroll the last line out from under Tess.
                 .contentMargins(.bottom, 96, for: .scrollContent)
-                .background { ThemedBackground() }
+                .roomPage(.kitchen)
                 .task(id: recipeID) { markOpened() }
         } else {
             page.task(id: recipeID) { markOpened() }
@@ -178,8 +178,8 @@ struct RecipePage: View {
                                                                 object: cooking ?? "at this size",
                                                                 hint: cooking == nil ? "Starts cooking at this size"
                                                                     : "It's cooking now")
-                        {
-                            cook(recipe.id, size)
+                    {
+                        cook(recipe.id, size)
                         }, accent: LandingAccent.kitchen)
                 }
                 .padding(.top, Theme.Spacing.s)
@@ -189,7 +189,7 @@ struct RecipePage: View {
             .padding(.horizontal, Theme.Spacing.gutter)
             .padding(.top, Theme.Spacing.s)
             .padding(.bottom, Theme.Spacing.s)
-            .background { ThemedBackground() }
+            .roomPage(.kitchen)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 RecipeDepth(route: route)
@@ -222,7 +222,7 @@ struct RecipePage: View {
             }
             .padding(.horizontal, Theme.Spacing.gutter)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .background { ThemedBackground() }
+            .roomPage(.kitchen)
             .background { EdgeSwipeBack() }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -546,7 +546,7 @@ private struct RecipeOriginal: View {
             .padding(.vertical, Theme.Spacing.l)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
     }
 }
 

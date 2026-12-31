@@ -18,12 +18,12 @@ public enum RoomColor {
     /// The color roles a room may take, as the app paints them (light, dark). Roles with no entry (ink, inkSoft, ember,
     /// wine, slate) are Tess's or neutral and are never a room's own color.
     public nonisolated static let roles: [String: Pair] = [
-        "ochre": Pair(0xA8701F, 0xD49A52), "sage": Pair(0x3F7A62, 0x8DBFA7),
-        "violet": Pair(0x5B3FB8, 0xB9A9E0), "olive": Pair(0x5E6B1F, 0xB5BE7A), "dusk": Pair(0x8E4A78, 0xD79AA6),
+        "ochre": Pair(0x7C5400, 0xFFDA5E), "sage": Pair(0x006A57, 0x7DE6C5),
+        "violet": Pair(0x561CC0, 0xC6ABFF), "olive": Pair(0x5E6B1F, 0xB5BE7A), "dusk": Pair(0xA81A58, 0xFF9CBC),
         "rain": Pair(0x557A93, 0x9DBACE),
-        // For things he makes (sheet 397).
-        "brown": Pair(0x61401A, 0xD6AE94), "indigo": Pair(0x323A7B, 0x8F90E9), "pine": Pair(0x2E593B, 0x74B17B),
-        "brick": Pair(0x7D3120, 0xEE8F7F), "magenta": Pair(0x91195E, 0xF281B7), "leaf": Pair(0x204906, 0x9CCD62),
+        // For things he makes (sheet 397; indigo, pine and magenta moved a step away from the rooms of sheet 443).
+        "brown": Pair(0x61401A, 0xD6AE94), "indigo": Pair(0x323A7B, 0x778AE3), "pine": Pair(0x344D2F, 0x74B17B),
+        "brick": Pair(0x7D3120, 0xEE8F7F), "magenta": Pair(0x851964, 0xEC75B7), "leaf": Pair(0x204906, 0x9CCD62),
     ]
 
     /// Roles Design has passed as a room's own color without a table entry: slate is the Chart room's, and the board
@@ -42,15 +42,15 @@ public enum RoomColor {
     /// The other rooms' colors, by room name. The app sets the whole dial's table at launch; these are the ones the
     /// design sheets name. The Chart room's own color never counts against itself.
     @MainActor public static var otherRooms: [String: Pair] = [
-        "Purse": Pair(0x2A7878), "Watch": Pair(0x8E4A78, 0xD59AC4), "Log": Pair(0x8A4570, 0xE3A3CB),
-        "Training": Pair(0x0B62AE, 0x8FB0EE), "Kitchen": roles["ochre"]!, "Notes": roles["violet"]!,
+        "Purse": roles["sage"]!, "Watch": roles["dusk"]!, "Log": roles["violet"]!,
+        "Training": Pair(0x0846BE, 0x86C4FF), "Kitchen": roles["ochre"]!, "Notes": roles["violet"]!,
         "Money": roles["sage"]!, "Routines": roles["dusk"]!, "Lookout": roles["rain"]!,
     ]
 
     /// Colors he may name in words, as the board sees them: what a word means before it is a role.
     public nonisolated static let words: [String: Pair] = [
-        "teal": Pair(0x2A7878, 0x6FB8B8), "blue": Pair(0x0B62AE, 0x8FB0EE), "green": Pair(0x3F7A62, 0x8DBFA7),
-        "purple": Pair(0x5B3FB8, 0xB9A9E0), "orange": Pair(0xA8701F, 0xD49A52), "pink": Pair(0x8E4A78, 0xD79AA6),
+        "teal": Pair(0x2A7878, 0x6FB8B8), "blue": Pair(0x0846BE, 0x86C4FF), "green": Pair(0x006A57, 0x7DE6C5),
+        "purple": Pair(0x561CC0, 0xC6ABFF), "orange": Pair(0xA8701F, 0xD49A52), "pink": Pair(0xA81A58, 0xFF9CBC),
         "olive": Pair(0x5E6B1F, 0xB5BE7A), "red": Pair(0xB0302A, 0xE08A80),
     ]
 

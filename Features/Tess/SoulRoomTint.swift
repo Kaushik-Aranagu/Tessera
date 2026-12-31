@@ -6,13 +6,7 @@ import TesseraCore
 enum SoulRoomTint {
     /// Each room's landing accent, light and dark (landing contract §9).
     static func hex(_ room: AppID, dark: Bool) -> UInt32 {
-        switch room {
-        case .training: dark ? 0x8FB0EE : 0x0B62AE
-        case .kitchen: dark ? 0xC49A5E : 0x93611A
-        case .money: dark ? 0x8DBFA7 : 0x3F7A62
-        case .notes, .lists: dark ? 0xBB70E1 : 0x5B2277
-        case .routines: dark ? 0xD59AC4 : 0x8E4A78
-        }
+        RoomLight.of(room).half(dark: dark).first
     }
 
     /// Her three paints in a room: the room's color itself, and two close neighbors (a little lighter and a little

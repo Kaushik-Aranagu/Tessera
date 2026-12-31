@@ -332,7 +332,7 @@ enum ElementConformance {
         switch ink {
         case .ink: (look.ink, 1)
         case .ink2: look.ink2.map { ($0, 1) } ?? (look.ink, look.isDark ? 0.72 : 0.66)
-        case .room: (look.accents?.notes ?? look.context, 1)
+        case .room: (RoomLight.notes.half(dark: look.isDark).first, 1)
         case .done: look.isDark ? (0x8FC9A0, 1) : (0x25803D, 1)
         case .late: look.isDark ? (0xEE8E9C, 1) : (0x9A2541, 1)
         case .best: look.isDark ? (0xD9C27A, 1) : (0x7E6A1E, 1)

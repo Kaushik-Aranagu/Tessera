@@ -28,11 +28,11 @@ struct DeckBarArt {
     }
 
     private var gold: Color {
-        Color(hex: look.dark ? 0xD9C27A : 0x7E6A1E)
+        look.picture(1, else: Color(hex: look.dark ? 0xD9C27A : 0x7E6A1E))
     }
 
     private var green: Color {
-        Color(hex: look.dark ? 0x8FC9A0 : 0x25803D)
+        look.picture(2, else: Color(hex: look.dark ? 0x8FC9A0 : 0x25803D))
     }
 
     struct Shape: Equatable {
@@ -52,7 +52,7 @@ struct DeckBarArt {
     private func color(_ size: Double, pounds: Bool) -> Color {
         let order = pounds ? [45.0, 35, 25, 10, 5] : [25.0, 20, 15, 10, 5]
         switch order.firstIndex(where: { size >= $0 }) {
-        case 0: return look.accent
+        case 0: return look.picture(0, else: look.accent)
         case 1: return gold
         case 2: return green
         case 3: return Color(hex: look.dark ? 0xA8A297 : 0x6B6761)
@@ -200,8 +200,10 @@ struct DeckBarArt {
         let inner = Shape(height: 52 + 86 * heft, width: 16 + 18 * heft)
         for side in [-1.0, 1.0] {
             let near: CGFloat = 104, far = near + inner.width + 1.2
-            plate(in: context, shape: inner, x: side > 0 ? near : -near - inner.width, color: look.accent)
-            plate(in: context, shape: outer, x: side > 0 ? far : -far - outer.width, color: look.accent)
+            plate(in: context, shape: inner, x: side > 0 ? near : -near - inner.width,
+                  color: look.picture(0, else: look.accent))
+            plate(in: context, shape: outer, x: side > 0 ? far : -far - outer.width,
+                  color: look.picture(0, else: look.accent))
         }
     }
 
@@ -220,7 +222,10 @@ struct DeckBarArt {
                 let hangs = slab < taken
                 let y = top + CGFloat(slab) * pitch + (hangs ? -lifted + 9 : 9)
                 let rect = CGRect(x: x, y: y, width: width, height: pitch - 2)
-                page.fill(Path(roundedRect: rect, cornerRadius: 1.6), with: .color(hangs ? look.accent : steel.body))
+                page.fill(
+                    Path(roundedRect: rect, cornerRadius: 1.6),
+                    with: .color(hangs ? look.picture(0, else: look.accent) : steel.body)
+                )
                 page.fill(Path(CGRect(x: x + 2, y: y + 1.2, width: width - 4, height: 1.2)),
                           with: .color(.white.opacity(0.28)))
                 if slab == taken - 1 {

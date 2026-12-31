@@ -95,7 +95,7 @@ private struct PantryPage: View {
             .tesseraAnimation(value: (front.out + front.low).map(\.id))
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .background { EdgeSwipeBack() }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { speak(front) }

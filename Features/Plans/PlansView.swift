@@ -66,7 +66,7 @@ struct PlansView: View {
                 }
             }
         }
-        .background { ThemedBackground() }
+        .roomPage(.training)
         .toolbarTitleDisplayMode(.inline)
     }
 

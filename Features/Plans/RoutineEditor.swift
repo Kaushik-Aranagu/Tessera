@@ -90,7 +90,7 @@ struct RoutineEditor: View {
             // Tess's band (her line and UNDO beside the soul) is never a place a row comes to rest.
             .contentMargins(.bottom, 84, for: .scrollContent)
         }
-        .background { ThemedBackground() }
+        .roomPage(.training)
         .toolbarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbarVisibility(.hidden, for: .navigationBar)

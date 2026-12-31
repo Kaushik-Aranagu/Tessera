@@ -130,7 +130,7 @@ struct PasteRecipe: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .safeAreaInset(edge: .bottom) {
             if reading {
                 SaveBar(

@@ -49,7 +49,7 @@ struct RoutineStepsPage: View {
             .padding(.vertical, Theme.Spacing.l)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.training)
         .toolbar(.hidden, for: .navigationBar)
         .tesseraFeedback(cue)
     }

@@ -37,7 +37,7 @@ final class DeckRoomDriver: ShellRoomDriver {
         bar.willTurn = { [weak self] in self?.readyOtherUnit(scheme) }
         // Read so that `turns` moving loads the room again.
         _ = turns
-        let ready = self.ready
+        let ready = ready
         self.ready = nil
         let facts = if let ready, ready.unit == Format.unit, ready.revision == model.revision, ready.scheme == scheme {
             ready.facts
@@ -168,7 +168,7 @@ private struct DeckPresenter: View {
                     case .page:
                         ScrollView { TrainingPage().padding(.horizontal, Theme.Spacing.gutter) }
                             .scrollIndicators(.hidden)
-                            .background { ThemedBackground() }
+                            .roomPage(.training)
                     case let .route(route):
                         ObjectPage(route: route)
                     }

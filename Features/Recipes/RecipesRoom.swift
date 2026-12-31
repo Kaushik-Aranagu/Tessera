@@ -64,7 +64,7 @@ struct RecipesRoomPage: View {
             ReceiptLine(receipts: receipts).padding(.horizontal, Theme.Spacing.gutter)
             foot(focused)
         }
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .background {
             if !full {
                 EdgeSwipeBack()

@@ -149,7 +149,7 @@ private struct NotesIndex: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background { ThemedBackground() }
+        .roomPage(.notes)
         .toolbarTitleDisplayMode(.inline)
     }
 

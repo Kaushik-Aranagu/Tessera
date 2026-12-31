@@ -22,8 +22,21 @@ struct KeystoneLook {
     var words: CGFloat = 1
     /// How far past the slot, on each side, the drawing is seen.
     var reach: CGFloat = 24
+    /// The room's light (sheet 443); nil where the look keeps its own colors.
+    var room: RoomLight.Half?
     /// False where the screen around it writes the numbers and names itself.
     var hasWords = true
+
+    /// One of the room's four stronger colors, for a shape, never for small words; `own` where there is no room's
+    /// light.
+    func picture(_ index: Int, else own: Color) -> Color {
+        room.map { Color(hex: $0.picture[index]) } ?? own
+    }
+
+    /// The room's second color, for a word that asks for him; `own` where there is no room's light.
+    func second(else own: Color) -> Color {
+        room.map { Color(hex: $0.second) } ?? own
+    }
 }
 
 /// The contract every room's centerpiece keeps (docs/design/centerpieces/README.md, sheet 407). A piece is a class

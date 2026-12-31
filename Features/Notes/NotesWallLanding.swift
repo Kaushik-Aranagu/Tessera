@@ -169,9 +169,10 @@ struct NotesLandingPage: View {
         return words[...best].joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;:."))
     }
 
-    /// The Log's own colour, violet, his pick Oct 27 (5B2277 / BB70E1).
+    /// The Log's own colour, the violet of dusk (sheet 443).
     static func plum(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0xBB70E1) : Color(hex: 0x5B2277)
+        let light = RoomLight.notes.half(dark: scheme == .dark)
+        return Color(hex: light.first)
     }
 
     static func short(_ title: String) -> String {

@@ -1,9 +1,11 @@
 import SwiftUI
+import TesseraCore
 
 /// The concept's background layer, shared behind every page (pages themselves are transparent).
 struct ThemedBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tracksAppearance) private var tracksAppearance
+    @Environment(\.roomLight) private var room
 
     var body: some View {
         Group {
@@ -11,7 +13,7 @@ struct ThemedBackground: View {
             case .groundWithSky: GroundWithSky()
             case .flat: Theme.Colors.paper.ignoresSafeArea()
             case .plein: PleinGround()
-            case .looks: LookField(look: look)
+            case .looks: lookPage
             }
         }
         // The workout is always dark, so it learns the appearance here, at the root.
@@ -19,6 +21,20 @@ struct ThemedBackground: View {
             guard tracksAppearance else { return }
             ThemeStore.shared.systemIsDark = scheme == .dark
         }
+    }
+
+    /// The look's own ground, and over it the light of the room he is in. Going from room to room the lights mix.
+    private var lookPage: some View {
+        ZStack {
+            LookField(look: look)
+            if let room, look.wearsRoomLight {
+                RoomLightPage(half: RoomLight.of(room).half(dark: look.isDark), isDark: look.isDark,
+                              isKitchen: room == .kitchen)
+                    .id(RoomLight.of(room).paper.first)
+                    .transition(.opacity)
+            }
+        }
+        .tesseraAnimation(.easeInOut(duration: 0.45), value: room)
     }
 
     private var look: Look {

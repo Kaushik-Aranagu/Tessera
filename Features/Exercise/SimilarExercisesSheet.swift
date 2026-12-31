@@ -53,7 +53,7 @@ struct SimilarExercisesSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.training)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }

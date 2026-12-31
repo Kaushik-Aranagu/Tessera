@@ -7,10 +7,15 @@ struct MeadowBloom {
     /// 0 fresh, 1 thirsty.
     let pale: Double
     let dark: Bool
+    /// The room's four stronger colors (sheet 443); nil keeps the flowers' own.
+    var picture: [UInt32]?
     let faded: Color
     let leaf: Color
 
     private var base: Color {
+        if let picture {
+            return Color(hex: picture[kind % 5 % picture.count])
+        }
         let colors: [UInt32] = dark ? [0xEE9ABB, 0xEBC56E, 0xB9A7EE, 0x92BFEA, 0xF2A88C]
             : [0xC2577F, 0xC08A1E, 0x6E58B0, 0x2F6FA8, 0xC4583A]
         return Color(hex: colors[kind % 5])

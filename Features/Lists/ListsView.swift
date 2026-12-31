@@ -98,7 +98,7 @@ struct ListsShelfPage: View {
             .padding(.vertical, Theme.Spacing.l)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.notes)
         .onAppear {
             // Once per visit, the running list's fact (13.3); never an item's words.
             guard !spoke, let line = shelf.tess else { return }
@@ -321,7 +321,7 @@ private struct ListPage: View {
             .blur(radius: picking == nil || reduceMotion ? 0 : 2)
             .allowsHitTesting(picking == nil)
             .accessibilityHidden(picking != nil)
-            .background { ThemedBackground() }
+            .roomPage(.notes)
             .background { EdgeSwipeBack() }
             // The pick moment over the page: the rest dims to 14% with a 2 pt blur (12.2).
             .overlay {
@@ -350,7 +350,7 @@ private struct ListPage: View {
                 .font(Theme.voice)
                 .foregroundStyle(Theme.Colors.context)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { ThemedBackground() }
+                .roomPage(.notes)
         }
     }
 
@@ -775,7 +775,7 @@ extension ListPage {
         }
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.bottom, Theme.Spacing.m)
-        .background { ThemedBackground() }
+        .roomPage(.notes)
     }
 
     private func clear(_ count: Int) {
@@ -845,7 +845,7 @@ struct PutAwayShelf: Hashable {
                 .padding(.vertical, Theme.Spacing.l)
             }
             .scrollIndicators(.hidden)
-            .background { ThemedBackground() }
+            .roomPage(.notes)
             .toolbar(.hidden, for: .navigationBar)
         }
     }

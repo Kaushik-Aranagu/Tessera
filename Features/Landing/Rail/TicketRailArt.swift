@@ -16,11 +16,11 @@ struct TicketRailArt {
     private static let height = 172.0
 
     private var paper: Color {
-        Color(hex: look.dark ? 0xE6DECD : 0xFFFDF6)
+        Color(hex: look.room == nil ? (look.dark ? 0xE6DECD : 0xFFFDF6) : (look.dark ? 0xF1EEE4 : 0xFFFFFF))
     }
 
     private var edge: Color {
-        Color(hex: look.dark ? 0xCFC5B0 : 0xE9E2D2)
+        Color(hex: look.room == nil ? (look.dark ? 0xCFC5B0 : 0xE9E2D2) : (look.dark ? 0xD8D3C4 : 0xFFE891))
     }
 
     private var graphite: Color {
@@ -28,11 +28,13 @@ struct TicketRailArt {
     }
 
     private func ink(_ ticket: RailFacts.Ticket) -> Color {
-        switch ticket.kind {
-        case .meal: Color(hex: 0xB5452B)
-        case .toGet: Color(hex: 0x4F6A1C)
-        case .leftover: Color(hex: 0x9A2541)
-        case .dishes: Color(hex: 0x1E6E77)
+        // Printed on white paper in both looks, so in the room's light they are its two colors by day.
+        let light = look.room == nil ? nil : RoomLight.kitchen.paper
+        return switch ticket.kind {
+        case .meal: Color(hex: light?.first ?? 0xB5452B)
+        case .toGet: Color(hex: light?.second ?? 0x4F6A1C)
+        case .leftover: Color(hex: light?.second ?? 0x9A2541)
+        case .dishes: Color(hex: light?.first ?? 0x1E6E77)
         }
     }
 

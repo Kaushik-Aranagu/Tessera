@@ -65,7 +65,7 @@ struct LibraryPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
-            .background { ThemedBackground() }
+            .roomPage(.training)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .onAppear { model.purgeStaleTried() }
             .navigationDestination(for: Route.self) { route in

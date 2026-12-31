@@ -39,7 +39,7 @@ struct PantryRailPage: View {
         { row in
             PantryRow(row: row, onTick: tick, onAdd: add)
         }
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .background { EdgeSwipeBack() }
         .toolbar(.hidden, for: .navigationBar)
         .tesseraFeedback(.notNow, trigger: landed)

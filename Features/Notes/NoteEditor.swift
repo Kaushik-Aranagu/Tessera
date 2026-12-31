@@ -135,7 +135,7 @@ struct NoteEditor: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background { ThemedBackground() }
+        .roomPage(.notes)
         .toolbarTitleDisplayMode(.inline)
         .onAppear {
             guard !loaded, let note else { return }

@@ -205,7 +205,7 @@ struct NotesDoorPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.notes)
         .toolbar(.hidden, for: .navigationBar)
     }
 }

@@ -281,6 +281,8 @@ struct RootShellHost: View {
                     driver.presenter()
                 }
             }
+            // The page, its words, Tess's corner and the room's sheets stand in the room's light (sheet 443).
+            .environment(\.roomLight, onBridge ? nil : driver?.tessRoom)
     }
 
     private var following: some View {

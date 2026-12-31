@@ -26,12 +26,12 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
     var hex: (light: UInt32, dark: UInt32)? {
         switch self {
         case .bridge: nil
-        case .log: (0x5B2277, 0xBB70E1)
+        case .log: (0x561CC0, 0xC6ABFF)
         case .lookout: (0xC9772E, 0xE8A06A)
-        case .deck: (0x0B62AE, 0x8FB0EE)
-        case .galley: (0x93611A, 0xC49A5E)
-        case .watch: (0x8E4A78, 0xD59AC4)
-        case .purse: (0x2A7878, 0x7BC0C4)
+        case .deck: (0x0846BE, 0x86C4FF)
+        case .galley: (0x7C5400, 0xFFDA5E)
+        case .watch: (0xA81A58, 0xFF9CBC)
+        case .purse: (0x006A57, 0x7DE6C5)
         }
     }
 
@@ -99,7 +99,8 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .galley: [
                 "Switcher": "Tonight, Tomorrow, This week", "Keystone": "The pass: printed tickets on a rail",
-                "Caption": "Slide along the rail, pull a ticket down when it is done", "Widget": "Tacos, rice, the shop, dishes",
+                "Caption": "Slide along the rail, pull a ticket down when it is done",
+                "Widget": "Tacos, rice, the shop, dishes",
                 "Dial": "Tonight, Pantry, Recipes, Groceries, Leftovers", "Action word": "Cook, Get, Wash",
             ]
         case .watch: [

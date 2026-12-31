@@ -18,7 +18,7 @@ struct RoutinesLandingPage: View {
         TimelineView(.periodic(from: .now, by: 30)) { _ in
             page(RoutinesFront(model: model, now: AppClock.now))
         }
-        .background { ThemedBackground() }
+        .roomPage(.routines)
         .toolbarVisibility(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         // Hiding the system back button drops the edge swipe; keep it (QA K1).
@@ -453,6 +453,6 @@ struct RoutineDetailSheet: View {
         .padding(.horizontal, Theme.Spacing.gutter)
         .padding(.top, Theme.Spacing.xl)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background { ThemedBackground() }
+        .roomPage(.routines)
     }
 }

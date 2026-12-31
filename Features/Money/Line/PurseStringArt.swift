@@ -55,8 +55,8 @@ struct PurseStringArt {
         let ahead = (limit >= today ? [today] : []) + points.filter { $0 > today }
         mass(lived, strength: look.dark ? 0.7 : 0.62, in: context)
         mass(ahead, strength: look.dark ? 0.26 : 0.22, in: context)
-        stroke(lived, width: 2.6, color: look.accent, in: context)
-        stroke(ahead, width: 2, color: look.accent.opacity(0.75), in: context)
+        stroke(lived, width: 2.6, color: color, in: context)
+        stroke(ahead, width: 2, color: color.opacity(0.75), in: context)
         if abs(string.pull.value) > 12 {
             var old = Path()
             old
@@ -78,6 +78,10 @@ struct PurseStringArt {
         }
     }
 
+    private var color: Color {
+        look.picture(0, else: look.accent)
+    }
+
     private func mass(_ days: [Double], strength: Double, in context: GraphicsContext) {
         guard days.count > 1, let start = days.first, let end = days.last else { return }
         var shape = Path()
@@ -87,7 +91,7 @@ struct PurseStringArt {
         }
         shape.addLine(to: CGPoint(x: x(end), y: Self.ground))
         shape.closeSubpath()
-        let fade = Gradient(colors: [look.accent.opacity(strength), look.accent.opacity(strength * 0.12)])
+        let fade = Gradient(colors: [color.opacity(strength), color.opacity(strength * 0.12)])
         context.fill(shape, with: .linearGradient(fade, startPoint: CGPoint(x: 0, y: 10),
                                                   endPoint: CGPoint(x: 0, y: Self.ground + 2)))
     }
@@ -146,7 +150,7 @@ struct PurseStringArt {
     private func figure(in context: GraphicsContext) {
         let said = string.said
         let short = said.value.rounded() < 0
-        let color = short ? Color(hex: look.dark ? 0xA7BCD6 : 0x34506F) : look.ink
+        let color = short ? look.second(else: Color(hex: look.dark ? 0xA7BCD6 : 0x34506F)) : look.ink
         let big = context.resolve(Text(PurseString.figure(said.value))
             .font(.custom("Outfit", fixedSize: 58)).fontWeight(.thin).foregroundStyle(color))
         let wide = big.measure(in: CGSize(width: 400, height: 90)).width

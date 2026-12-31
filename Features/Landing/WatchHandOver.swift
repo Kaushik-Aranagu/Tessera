@@ -76,7 +76,7 @@ struct WatchHandOver: View {
 
     private func drawBird(_ context: inout GraphicsContext, p: Double, from: CGPoint, to: CGPoint) {
         let at = Self.birdPoint(p, from: from, to: to)
-        let bird = Color(hex: scheme == .dark ? 0xD59AC4 : 0x8E4A78)
+        let bird = Color(hex: RoomLight.routines.half(dark: scheme == .dark).first)
         let flap = sin(p * .pi * 10) * (1 - p) * 6
         var wing = Path()
         wing.move(to: CGPoint(x: at.x - 9, y: at.y - flap))

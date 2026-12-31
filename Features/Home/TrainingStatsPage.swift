@@ -85,7 +85,7 @@ struct TrainingStatsPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.training)
     }
 
     // MARK: Header

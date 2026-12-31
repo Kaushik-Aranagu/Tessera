@@ -118,17 +118,17 @@ struct RoomStep2Tests {
     }
 
     @Test func aColorTooNearAnotherRoomOffersTheNearestAllowedOne() throws {
-        // Teal is the Purse's (ΔE 0 here); olive is clear of every room in both themes.
+        // Teal is too near the Purse; pine is the nearest color clear of every room in both themes.
         let outcome = try RoomPatcher.apply(patch(.init(op: "look", trait: "color", value: "teal")),
                                             sentence: "Make it teal", engine: engine)
         guard case let .refused(refusal, _) = outcome else {
             Issue.record("teal is refused")
             return
         }
-        #expect(refusal.line == "Teal is the Purse's. Olive, like the leaves?")
-        #expect(refusal.offerLabel == "Olive" && refusal.offer?.ops.first?.value == "olive")
+        #expect(refusal.line == "Teal is the Purse's. Pine instead?")
+        #expect(refusal.offerLabel == "Pine" && refusal.offer?.ops.first?.value == "pine")
         for other in RoomColor.otherRooms.values {
-            #expect(try RoomColor.distance(#require(RoomColor.roles["olive"]), other) >= RoomColor.minimumDistance)
+            #expect(try RoomColor.distance(#require(RoomColor.roles["pine"]), other) >= RoomColor.minimumDistance)
         }
         #expect(RoomColor.deltaE(0x2A7878, 0x2A7878) == 0 && RoomColor.deltaE(0xFFFFFF, 0x000000) > 99)
     }

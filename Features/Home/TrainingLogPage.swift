@@ -56,7 +56,7 @@ struct TrainingLogPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.training)
         // A swipe left turns to the older month, right to the newer one.
         .pageSwipe { next in turn(next ? 1 : -1, count: months.count) }
     }

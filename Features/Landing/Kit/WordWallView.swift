@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 import UIKit
 
 /// The keystone word wall (246): the room's own words, packed into bricks in capitals, tappable, alive in small
@@ -22,6 +23,8 @@ struct WordWallView: View {
         0xF09A7E, 0x84C3C9, 0xE2C26A, 0xB4A3E6, 0x8DBAD6, 0xE3A3CB,
         0xA9D48A, 0xF08E9C, 0x5FD0C0, 0xF0B07A, 0x9DB8F0, 0xF1EEE9,
     ]
+
+    private static let lake = [0, 1, 2, 3, 0, 1, 2, 3, 1, 0, 2, 1]
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -82,7 +85,12 @@ struct WordWallView: View {
 
     /// The color of a brick's slot, for a room that names one of its words elsewhere.
     static func color(_ index: Int, scheme: ColorScheme) -> Color {
-        Color(hex: (scheme == .dark ? dark : light)[index % WordWallLayout.colorCount])
+        // In the Log's light the wall is its two colors and the two strongest of its picture (sheet 443).
+        if let half = Theme.Colors.half(of: .notes, isDark: scheme == .dark) {
+            let four = [half.first, half.second, half.picture[0], half.picture[3]]
+            return Color(hex: four[lake[index % lake.count]])
+        }
+        return Color(hex: (scheme == .dark ? dark : light)[index % WordWallLayout.colorCount])
     }
 
     /// One flip every 5 s (0.8 s long); a swap and re-pack every 40 s. Nothing runs under Reduce Motion.

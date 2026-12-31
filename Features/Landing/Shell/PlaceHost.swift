@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// One persistent place of the shell. It is created once and never torn down; it renders whatever content it is
 /// handed with `.id(content.id)` and its own transition, so SwiftUI's insertion and removal drive the swap. Nil
@@ -39,6 +40,8 @@ private struct PlaceRenderer: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shellGlyphRoom) private var glyphRoom
+    @Environment(\.roomLight) private var light
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         switch content.payload {
@@ -103,7 +106,8 @@ private struct PlaceRenderer: View {
                     navigator.state.widgetIndex = shown ?? 0
                 }
         case let .glyph(item, color):
-            LandingGlyph(item: item, color: color, formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)
+            LandingGlyph(item: item, color: half.map { Color(hex: $0.first) } ?? color,
+                         formDelay: style.context == .merge ? 0.05 : 0.33, room: glyphRoom)
         case let .dial(doors):
             ShellDial(doors: doors, navigator: navigator, act: act)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
@@ -132,7 +136,8 @@ private struct PlaceRenderer: View {
             }
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .action(steps, accent):
-            LandingActionWord(action: footAction(steps), accent: accent,
+            // The action word is as big as the room's name, so it wears the room's other color.
+            LandingActionWord(action: footAction(steps), accent: half.map { Color(hex: $0.second) } ?? accent,
                               arrival: ShellTiming.footArrival(style))
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                 .background {
@@ -142,6 +147,11 @@ private struct PlaceRenderer: View {
                     }
                 }
         }
+    }
+
+    /// The room's light for the scheme on screen; nil on Home and wherever the look keeps its own colors.
+    private var half: RoomLight.Half? {
+        Theme.Colors.half(of: light, isDark: scheme == .dark)
     }
 
     /// The widget's place in its list, never past the end: a list can get shorter under it.

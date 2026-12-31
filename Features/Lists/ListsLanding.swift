@@ -248,7 +248,7 @@ struct ListsLandingPage: View {
                     action: LandingAction(word: "New list", hint: "Tess makes a list from a few words") {
                         TessVoice.shared.say("Say \"list: films\" and I'll make it")
                     })
-                    .background { ThemedBackground() }
+                    .roomPage(.notes)
                     .toolbar(.hidden, for: .navigationBar)
                     .tesseraFeedback(.selection, trigger: ticked)
                     .tesseraFeedback(.done, trigger: finished)
@@ -562,7 +562,7 @@ struct ListsKindPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.notes)
         .toolbar(.hidden, for: .navigationBar)
     }
 

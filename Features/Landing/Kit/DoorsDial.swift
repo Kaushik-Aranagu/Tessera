@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// One door on a landing's dial (landing contract §4).
 struct DialDoor: Identifiable, Equatable {
@@ -50,6 +51,8 @@ struct DoorsDial: View {
         style == .landing ? 1.6 : 1.8
     }
 
+    @Environment(\.roomLight) private var room
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -150,6 +153,11 @@ struct DoorsDial: View {
         return ((index % count) + count) % count
     }
 
+    /// Every door of a room wears the room's own color in its light.
+    private func doorColor(_ door: DialDoor) -> Color {
+        Theme.Colors.half(of: room, isDark: scheme == .dark).map { Color(hex: $0.first) } ?? door.color
+    }
+
     private func row(for index: Int, place: Int) -> some View {
         let door = doors[index]
         let offset = CGFloat(place) * slotHeight + drag.clamped(to: -slotHeight ... slotHeight)
@@ -170,7 +178,7 @@ struct DoorsDial: View {
                         size: focusSize - (focusSize - neighbourSize) * distance,
                         relativeTo: .title3
                     ).weight(.bold))
-                    .foregroundStyle(isFocus ? door.color : Theme.Colors.inkSecondary)
+                    .foregroundStyle(isFocus ? doorColor(door) : Theme.Colors.inkSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                 if isFocus, let count = door.count {

@@ -17,9 +17,9 @@ enum LandingAccent {
         Theme.Colors.Accent.lists
     }
 
-    /// Kitchen's text shade on landings (contract §9, 231): 93611A light, C49A5E dark.
+    /// Kitchen's own color on its landings.
     static var kitchen: Color {
-        Color(light: 0x93611A, dark: 0xC49A5E)
+        Theme.Colors.Accent.kitchen
     }
 }
 

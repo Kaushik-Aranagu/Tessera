@@ -123,7 +123,7 @@ struct PantryRoomPage: View {
             ReceiptLine(receipts: receipts).padding(.horizontal, Theme.Spacing.gutter)
             foot(place: place)
         }
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .background { EdgeSwipeBack() }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {

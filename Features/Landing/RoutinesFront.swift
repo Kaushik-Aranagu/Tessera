@@ -6,8 +6,8 @@ import TesseraCore
 /// with no exercises shows too and is tended, not started. Names are masked at the source: a private
 /// routine reads "Private routine" and its counts are left off.
 struct RoutinesFront {
-    /// The rose: dusk rose #D79AA6 in the dark, #A4505F in the light (131 table E). Cobalt and violet are Tess's.
-    static let accent = Color(light: 0xA4505F, dark: 0xD79AA6)
+    /// The pink of dawn (sheet 443).
+    static let accent = RoomLight.first(.routines)
 
     struct Usual: Equatable {
         let days: Int

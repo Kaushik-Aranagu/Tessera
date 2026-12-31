@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// The dial's index and sentence forms (sheet 292). Every door's word is one view keyed by its door id, placed from
 /// `DoorForms`, so a switch between the two lets shared names travel (520 ms) while the joiners ("and", "and 4
@@ -19,6 +20,13 @@ struct DoorsFormView: View {
 
     private var origin: CGPoint {
         DoorForms.frame.origin
+    }
+
+    @Environment(\.roomLight) private var room
+    @Environment(\.colorScheme) private var scheme
+
+    private func doorColor(_ door: DialDoor) -> Color {
+        Theme.Colors.half(of: room, isDark: scheme == .dark).map { Color(hex: $0.first) } ?? door.color
     }
 
     var body: some View {
@@ -67,7 +75,7 @@ struct DoorsFormView: View {
         } label: {
             Text(door.name)
                 .font(.custom("Figtree", fixedSize: size).weight(placement?.bold == true ? .semibold : .regular))
-                .foregroundStyle(placement?.ink == .room ? door.color : Theme.Colors.ink)
+                .foregroundStyle(placement?.ink == .room ? doorColor(door) : Theme.Colors.ink)
                 .lineLimit(1)
                 .fixedSize()
                 .frame(width: rect.width + 4, height: height, alignment: .center)

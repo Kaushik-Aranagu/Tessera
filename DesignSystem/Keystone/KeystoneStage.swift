@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// Puts a centerpiece in the keystone slot: one canvas, one gesture, one clock. The room adds only its accessibility
 /// elements over it.
@@ -28,6 +29,7 @@ private struct KeystoneStageBody: View {
     @Environment(\.isLive) private var live
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.roomLight) private var room
     @State private var clock = KeystoneClock()
     @State private var isDown = false
     @State private var began = Date.distantPast
@@ -44,7 +46,9 @@ private struct KeystoneStageBody: View {
         KeystoneCanvas(piece: piece, clock: clock, bleed: bleed,
                        look: KeystoneLook(dark: scheme == .dark, accent: accent,
                                           words: min(max(words, 0.9), Self.largestWords),
-                                          reach: bleed.leading, hasWords: standsAlone))
+                                          reach: bleed.leading,
+                                          room: Theme.Colors.half(of: room, isDark: scheme == .dark),
+                                          hasWords: standsAlone))
             // The slot never grows, so its large number doesn't either; the small words use `look.words`.
             .dynamicTypeSize(.large)
             .accessibilityHidden(true)

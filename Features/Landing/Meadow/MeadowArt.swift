@@ -86,6 +86,7 @@ struct MeadowArt {
         bloom.translateBy(x: head.x, y: head.y)
         bloom.rotate(by: .radians(angle * 1.1 + droop * 1.5))
         MeadowBloom(kind: flower.kind, open: plant.open.value, pale: droop, dark: look.dark,
+                    picture: look.room?.picture,
                     faded: look.inkSecondary, leaf: greens[1]).draw(in: &bloom)
     }
 
@@ -98,10 +99,13 @@ struct MeadowArt {
     }
 
     private func ground(in context: GraphicsContext) {
-        let fade = Gradient(colors: [look.paper.opacity(0), look.paper])
+        // The grass is let through at its foot, so it melts into whatever page it stands on.
+        var context = context
+        context.blendMode = .destinationOut
+        let fade = Gradient(colors: [.black.opacity(0), .black])
         context.fill(Path(CGRect(x: -24, y: 144, width: 402, height: 24)),
                      with: .linearGradient(fade, startPoint: CGPoint(x: 0, y: 144), endPoint: CGPoint(x: 0, y: 167)))
-        context.fill(Path(CGRect(x: -24, y: 166, width: 402, height: 24)), with: .color(look.paper))
+        context.fill(Path(CGRect(x: -24, y: 166, width: 402, height: 24)), with: .color(.black))
     }
 
     private func names(in context: GraphicsContext) {
@@ -109,7 +113,8 @@ struct MeadowArt {
         let room = 362 / Double(max(count, 1)) - 4
         for (index, flower) in meadow.facts.flowers.enumerated() {
             let touched = flower.id == meadow.selected
-            let color = flower.bloom == .thirsty ? WatchRoomContent.wine : touched ? look.accent : look.inkSecondary
+            let color = flower.bloom == .thirsty ? look.second(else: WatchRoomContent.wine) : touched ? look
+                .accent : look.inkSecondary
             var page = context
             page.opacity = min(max((meadow.age - 0.3 - Double(index) * 0.06) / 0.4, 0), 1)
             let resolved = fitted(flower.name, room: room, weight: touched ? .bold : .medium, color: color, in: page)

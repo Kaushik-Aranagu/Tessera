@@ -7,9 +7,11 @@ import TesseraCore
 /// when a door opens. Private routines read "Private routine" everywhere. Pure: no views, no store reads.
 struct WatchRoomContent: RoomContent {
     static let room = "watch"
-    static let accent = Color(light: 0x8E4A78, dark: 0xD59AC4)
-    /// Wine, for a thirsty tree (241 "needs care"): 9A2541 / EE8E9C.
-    static let wine = Color(light: 0x9A2541, dark: 0xEE8E9C)
+    static let accent = RoomLight.first(.routines)
+    /// Wine, for a thirsty tree (241 "needs care"); in the room, its second color.
+    static var wine: Color {
+        Color.inRoom(.second, light: 0x9A2541, dark: 0xEE8E9C)
+    }
 
     /// Everything the Watch says, read once from the store; the scaffold landing and the shell both use it.
     struct Begin: Equatable {
@@ -208,7 +210,7 @@ struct WatchRoomContent: RoomContent {
             facts.selected = selected
             facts.begin = Tier1b
                 .routineModeIsOn ? beginTarget(model: model, items: items.filter { !$0.isLater },
-                                              first: [selected, lead?.id]) : nil
+                                               first: [selected, lead?.id]) : nil
             facts.small = WatchPages.small(items, now: now).map {
                 Begin(id: $0.id, name: $0.name, minutes: $0.length)
             }

@@ -134,7 +134,7 @@ private struct GroceriesPage: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .coordinateSpace(.named("groceries"))
         // While the basket is open, the dimmed page folds it on a tap (under the basket, so its words still work).
         .overlay {

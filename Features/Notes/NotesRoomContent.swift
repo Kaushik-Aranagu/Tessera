@@ -33,7 +33,7 @@ struct NotesRoomContent: RoomContent {
     var accent: Color = NotesRoomContent.violet
 
     /// The Log's violet, his pick Oct 27.
-    static let violet = Color(light: 0x5B2277, dark: 0xBB70E1)
+    static let violet = RoomLight.first(.notes)
 
     /// A shown line never ends on a full stop (Kaushik, Oct 26).
     static func unstopped(_ line: String) -> String {
@@ -256,10 +256,10 @@ struct NotesRoomContent: RoomContent {
     }
 }
 
+@MainActor
 extension NotesRoomContent.Facts {
     /// The Log's facts from the store, the same reads as `NotesLandingPage.load()`. Private notes are counted, never
     /// worded: a private row reads "Private note" and its time.
-    @MainActor
     static func load(model: AppModel, scheme: ColorScheme) -> Self {
         let store = model.store
         let classes = model.classes
@@ -333,7 +333,6 @@ extension NotesRoomContent.Facts {
 
     /// Every note and every list with something left, pinned first and then newest first. A private one supplies no
     /// word.
-    @MainActor
     private static func wall(_ notes: [ObjectRecord], pages: LogPages, model: AppModel) -> [WallWord] {
         let byID = Dictionary(notes.map { ("note:\($0.id.uuidString)", $0) }, uniquingKeysWith: { first, _ in first })
         let pinned = (pages.doors["pinned"]?.rows ?? []).map(\.id)
@@ -363,7 +362,6 @@ extension NotesRoomContent.Facts {
     }
 
     /// What is on today comes first, then the newest, then what is left to do. A word with nothing in it is left out.
-    @MainActor
     private static func windows(_ facts: Self, model: AppModel) -> [LogWindow] {
         let training = model.session?.workout ?? model.tonightWorkout(around: facts.now)
             ?? model.triedRoutine(now: facts.now)
@@ -437,6 +435,7 @@ final class NotesRoomDriver: ShellRoomDriver {
     var keystonePiece: (any KeystonePiece)? {
         wall
     }
+
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
     @ObservationIgnored private var facts = NotesRoomContent.Facts()

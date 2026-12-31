@@ -75,7 +75,7 @@ struct ExerciseSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.training)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .accessibilityAction(.escape) { dismiss() }

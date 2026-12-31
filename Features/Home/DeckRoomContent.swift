@@ -562,7 +562,7 @@ struct DeckShellHost: View {
                     case .page:
                         ScrollView { TrainingPage().padding(.horizontal, Theme.Spacing.gutter) }
                             .scrollIndicators(.hidden)
-                            .background { ThemedBackground() }
+                            .roomPage(.training)
                     case let .route(route):
                         ObjectPage(route: route)
                     }

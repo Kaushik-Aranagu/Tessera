@@ -12,19 +12,19 @@ extension Theme.Colors {
     /// planned and automatic slate. Light then dark.
     enum RankInk {
         static var done: Color {
-            Color(light: 0x25803D, dark: 0x8FC9A0)
+            Color.inRoom(.first, light: 0x25803D, dark: 0x8FC9A0)
         }
 
         static var late: Color {
-            Color(light: 0x9A2541, dark: 0xEE8E9C)
+            Color.inRoom(.second, light: 0x9A2541, dark: 0xEE8E9C)
         }
 
         static var best: Color {
-            Color(light: 0x7E6A1E, dark: 0xD9C27A)
+            Color.inRoom(.second, light: 0x7E6A1E, dark: 0xD9C27A)
         }
 
         static var planned: Color {
-            Color(light: 0x34506F, dark: 0xA7BCD6)
+            Color.inRoom(.second, light: 0x34506F, dark: 0xA7BCD6)
         }
     }
 }

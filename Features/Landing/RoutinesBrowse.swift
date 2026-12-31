@@ -12,7 +12,7 @@ struct RoutinesBrowsePage: View {
     var body: some View {
         let _ = model.revision
         RoutinesRail(front: RoutinesFront(model: model, now: AppClock.now))
-            .background { ThemedBackground() }
+            .roomPage(.routines)
             .toolbarVisibility(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
             .background { EdgeSwipeBack() }

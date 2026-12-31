@@ -80,7 +80,7 @@ struct RoutinesPage: View {
         }
         .scrollIndicators(.hidden)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .background { ThemedBackground() }
+        .roomPage(.training)
         .toolbarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(true)
         .toolbarVisibility(.hidden, for: .navigationBar)

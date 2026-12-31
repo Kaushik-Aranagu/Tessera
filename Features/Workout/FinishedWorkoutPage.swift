@@ -106,7 +106,7 @@ struct FinishedWorkoutPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.training)
     }
 
     /// "Private workout" when Core says the workout is private (flagged, or made from a private routine).

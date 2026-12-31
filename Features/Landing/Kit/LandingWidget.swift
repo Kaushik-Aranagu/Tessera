@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// One card of the landing widget: Bridge's one-thing box (sheet 283), x 24-378, y 400-612. Header, Big line, Middle
 /// line, Small line and an 80 pt glyph on the right. Rooms fill the text and supply the glyph.
@@ -86,6 +87,8 @@ struct LandingWidget<Glyph: View>: View {
         LandingPlace.widget.frame.minY
     }
 
+    @Environment(\.roomLight) private var room
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag = CGSize.zero
     @State private var struck: Set<String> = []
@@ -150,7 +153,7 @@ struct LandingWidget<Glyph: View>: View {
 
     @ViewBuilder
     private func bigLine(_ item: WidgetItem, done: Bool) -> some View {
-        let color = item.bigColor ?? Theme.Colors.ink
+        let color = bigColor(item)
         Group {
             if item.bigIsNumber {
                 number(item)
@@ -181,6 +184,20 @@ struct LandingWidget<Glyph: View>: View {
         .carried(done ? nil : carriedWord(item)) { finish(item) }
     }
 
+    /// In a room's light the big word wears the room's second color, so it never shares one with the room's name. An
+    /// amount of money stays in the ink, and a word of the Log's wall keeps the color it has up there.
+    private func bigColor(_ item: WidgetItem) -> Color {
+        let own = item.bigColor ?? Theme.Colors.ink
+        guard let room else { return own }
+        if room == .money, item.bigIsNumber {
+            return Theme.Colors.ink
+        }
+        if room == .notes, let color = item.bigColor, color != RoomLight.first(.notes) {
+            return color
+        }
+        return Theme.Colors.big(room, isDark: scheme == .dark, else: own)
+    }
+
     private func finish(_ item: WidgetItem) {
         guard item.strikeable, !struck.contains(item.id) else { return }
         withTesseraAnimation(Theme.Motion.firm, reduceMotion: reduceMotion) { _ = struck.insert(item.id) }
@@ -191,7 +208,7 @@ struct LandingWidget<Glyph: View>: View {
     /// The name as he holds it. A number is no thing to ask about.
     private func carriedWord(_ item: WidgetItem) -> WordCarry.Word? {
         guard !item.bigIsNumber, let name = item.bigForms.first else { return nil }
-        return WordCarry.Word(id: item.id, text: name, size: 30, color: item.bigColor ?? Theme.Colors.ink, item: item)
+        return WordCarry.Word(id: item.id, text: name, size: 30, color: bigColor(item), item: item)
     }
 
     private func number(_ item: WidgetItem) -> some View {

@@ -127,7 +127,7 @@ private struct RecipesShelfPage: View {
             .padding(.vertical, Theme.Spacing.l)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .roomPage(.kitchen)
         .onAppear {
             guard !spoke else { return }
             spoke = true
@@ -199,7 +199,7 @@ struct ShelfPaste: Hashable {
                     BackWord(title: "Recipes") { dismiss() }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, Theme.Spacing.gutter)
-                        .background { ThemedBackground() }
+                        .roomPage(.kitchen)
                 }
                 .toolbar(.hidden, for: .navigationBar)
                 .onAppear(perform: onTop)
