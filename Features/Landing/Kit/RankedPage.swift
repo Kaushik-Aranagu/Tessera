@@ -60,6 +60,8 @@ struct LevelRow: Identifiable, Equatable, Sendable {
     var about = false
     /// A shorter true name, for a title that doesn't fit its one line.
     var short: String?
+    /// What a swipe right does to this row, where that isn't the page's own (`RankedPageData.swipeName`).
+    var swipeName: String?
 
     /// What the open row says under its name: the sub line, unless it only says the title or the value again.
     var more: String {
@@ -287,7 +289,7 @@ struct RankedPage: View {
                                                 scale: RankedLayout.typeScale(typeSize))
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        SwipedRow(sides: row.id == data.moreID ? [] : data.sides, name: data.swipeName,
+                        SwipedRow(sides: row.id == data.moreID ? [] : data.sides, name: row.swipeName ?? data.swipeName,
                                   open: { tap(row.id) }, done: { open("swiped:\(row.id)") },
                                   notNow: { notNow(row.id) })
                         { tap in
