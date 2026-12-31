@@ -66,7 +66,7 @@ struct RoomFactsTests {
     // MARK: An empty phone
 
     @Test func anEmptyPhoneSaysWhatIsNotKnown() {
-        #expect(text(.today) == "nothing on today's list")
+        #expect(text(.today).contains("nothing on today's list\nnothing with a time tomorrow"))
         #expect(text(.notes) == "no list is part done\nno notes yet")
         #expect(text(.watch).contains("routines") && !text(.watch).contains("next:"), "\(text(.watch))")
         #expect(text(.lookout).contains("isn't known"))
@@ -82,8 +82,21 @@ struct RoomFactsTests {
         try make(.task, "Dentist", ["startsAt": .date(at(16))])
         try make(.task, "Water plants", ["startsAt": .date(at(9, day: 28))])
         try make(.task, "Mail", ["startsAt": .date(at(10)), "isDone": .bool(true), "doneAt": .date(at(11))])
-        #expect(text(.today) ==
-            "2 still open today: Dentist at 4 pm, Water plants\n1 done today, 1 left from earlier days")
+        try make(.task, "Haircut", ["startsAt": .date(at(10, day: 31))])
+        let said = text(.today)
+        #expect(
+            said.contains("2 still open today: Dentist at 4 pm, Water plants\n1 done today, 1 left from earlier days"),
+            "\(said)"
+        )
+        #expect(said.hasSuffix("tomorrow starts with Haircut at 10 am"), "\(said)")
+        // Home's own first thing leads, so Tess and Home give one answer to "what should I do now?".
+        let home = OneThings.ranked(
+            engine: engine,
+            facts: MosaicFacts.make(engine: engine, now: now, calendar: calendar),
+            plan: store.activePlan(classes: classes),
+            calendar: calendar
+        )
+        #expect(try said.hasPrefix("first on Home: \(#require(home.first).big)"), "\(said)")
     }
 
     @Test func theForecastIsSaidWithItsNextRain() {

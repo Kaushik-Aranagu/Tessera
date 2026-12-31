@@ -43,6 +43,8 @@ public final class TessRun {
     public var dayDigest: @MainActor () -> String? = { nil }
     /// The forecast the phone holds, for the Lookout's facts; nil when it has none.
     public var forecast: @MainActor () -> WeatherReport? = { nil }
+    /// Days since he was last here, as Home counts them, for the Bridge's facts.
+    public var daysAway: @MainActor () -> Int = { 0 }
     /// Whether the rooms' facts go with an ask (RoomFacts).
     public var sendsRoomFacts = true
     /// The flag `tessAsks`.
@@ -587,7 +589,7 @@ public final class TessRun {
 
     /// What is true in the rooms as of now.
     func roomFacts() -> RoomFacts {
-        RoomFacts(engine: engine, now: now(), calendar: calendar, forecast: forecast())
+        RoomFacts(engine: engine, now: now(), calendar: calendar, forecast: forecast(), daysAway: daysAway())
     }
 
     private func history() -> [BrainMessage] {

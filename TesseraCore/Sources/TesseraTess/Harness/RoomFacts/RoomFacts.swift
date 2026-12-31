@@ -36,15 +36,19 @@ public struct RoomFacts {
     /// The forecast the phone holds; nil when there is none to go by.
     public let forecast: WeatherReport?
     public let fahrenheit: Bool
+    /// Days since he was last here, as Home counts them.
+    public let daysAway: Int
 
     public init(engine: ActionEngine, now: Date = .now, calendar: Calendar = .current, forecast: WeatherReport? = nil,
-                fahrenheit: Bool = Locale.current.measurementSystem == .us)
+                fahrenheit: Bool = Locale.current.measurementSystem == .us,
+                daysAway: Int = 0)
     {
         self.engine = engine
         self.now = now
         self.calendar = calendar
         self.forecast = forecast
         self.fahrenheit = fahrenheit
+        self.daysAway = daysAway
     }
 
     var store: ObjectStore {

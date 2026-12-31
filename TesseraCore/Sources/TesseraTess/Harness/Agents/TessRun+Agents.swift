@@ -119,6 +119,7 @@ extension TessRun {
         child.inherited = read
         child.changes = changes
         child.forecast = forecast
+        child.daysAway = daysAway
         child.sendsRoomFacts = sendsRoomFacts
         child.pyramidSource = pyramidSource
         child.pyramidRouter = pyramidRouter

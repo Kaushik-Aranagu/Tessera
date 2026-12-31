@@ -8,8 +8,8 @@ extension RoomFacts {
     func today() -> [Line] {
         let items = TaskList(store: store, classes: classes).today(now, calendar: calendar)
         let open = items.filter { !$0.isDone }
-        guard !items.isEmpty else { return [Line("nothing on today's list")] }
-        var lines: [Line] = []
+        var lines = homeSays()
+        guard !items.isEmpty else { return lines + [Line("nothing on today's list")] + tomorrow() }
         if open.isEmpty {
             lines.append(Line("everything on today's list is done (\(items.count))"))
         } else {
@@ -25,7 +25,42 @@ extension RoomFacts {
             let done = items.count - open.count, carried = open.count(where: \.isCarriedOver)
             lines.append(Line("\(done) done today" + (carried > 0 ? ", \(carried) left from earlier days" : "")))
         }
+        return lines + tomorrow()
+    }
+
+    /// What Home puts first, in Home's own order and words, so "what should I do now?" has one answer everywhere.
+    /// `OneThings` has already masked what is private.
+    private func homeSays() -> [Line] {
+        let things = OneThings.ranked(
+            engine: engine, facts: MosaicFacts.make(engine: engine, now: now, calendar: calendar),
+            plan: store.activePlan(classes: classes),
+            routines: HomeSentence.RoutinesPart.make(engine: engine, now: now, calendar: calendar),
+            daysAway: daysAway, calendar: calendar
+        )
+        guard let first = things.first else { return [] }
+        let words = [first.big, first.mid, first.small].filter { !$0.isEmpty }.joined(separator: ", ")
+        var lines = [Line("first on Home: \(words)")]
+        let after = things.dropFirst().prefix(3).map { [$0.big, $0.mid].filter { !$0.isEmpty }.joined(separator: ", ") }
+        if !after.isEmpty {
+            lines[0].text += "; then \(after.joined(separator: "; then "))"
+        }
+        // Three days, as Home counts being away.
+        if daysAway >= 3 {
+            lines.append(Line("he is back after \(daysAway) days; never say what he missed"))
+        }
         return lines
+    }
+
+    private func tomorrow() -> [Line] {
+        guard let next = calendar.date(byAdding: .day, value: 1, to: now) else { return [] }
+        let timed = TaskList(store: store, classes: classes).today(next, calendar: calendar).compactMap { item in
+            item.when.flatMap { !item.isDone && !item.isCarriedOver && hasTime($0) && $0 > now
+                ? (task: item.task, at: $0) : nil
+            }
+        }
+        guard let first = timed.min(by: { $0.at < $1.at }) else { return [Line("nothing with a time tomorrow")] }
+        let name = name(first.task)
+        return [Line("tomorrow starts with \(name.text) at \(clock(first.at))", name.taint)]
     }
 
     /// A date with no time of day is midnight.

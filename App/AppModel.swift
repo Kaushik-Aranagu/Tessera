@@ -243,6 +243,9 @@ final class AppModel {
                 Task { await LiveWeather.shared.refresh(mayAsk: false) }
                 return LiveWeather.shared.current(now: .now)
             }
+            tessLive?.run.daysAway = { [weak self] in
+                self.map { DaysAway.shared.days(engine: $0.engine, at: AppClock.now) } ?? 0
+            }
             Task { await LiveWeather.shared.refresh(mayAsk: false) }
         }
         // Core's calm note (store couldn't open, legacy migration pending) wins; else this launch's outcome.
