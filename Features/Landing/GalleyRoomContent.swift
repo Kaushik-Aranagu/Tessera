@@ -409,40 +409,46 @@ extension GalleyRoomContent.Facts {
     {
         var items: [WidgetItem] = []
         if let cook = front.cooking {
-            items.append(WidgetItem(id: "cooking", header: "Cooking", big: "Go on", middle: cook.line,
-                                    bigColor: LandingAccent.kitchen, strikeable: false))
+            items.append(item(id: "cooking", "Cooking", "Go on", cook.line, "Tap for the clock",
+                              color: LandingAccent.kitchen))
         }
         // What goes first, each with its fact; a tap opens Recipes, where the dishes that use it lead.
         for food in eatFirst.fresh.prefix(3) {
-            items.append(WidgetItem(id: "usefirst:\(food.id.uuidString)", header: "Use first",
-                                    big: GalleyPages.capitalized(food.name), middle: food.line, strikeable: false))
+            items.append(item(id: "usefirst:\(food.id.uuidString)", "Use first", GalleyPages.capitalized(food.name),
+                              food.line, eatFirst.goesIn(food.name)))
         }
         if let low = pass.low.first {
-            items.append(WidgetItem(id: "runsout", header: "Runs out", big: GalleyPages.capitalized(low),
-                                    middle: pass.low.count > 1 ? "Get it and \(pass.low.count - 1) more" : "Get more",
-                                    strikeable: false))
+            items.append(item(id: "runsout", "Runs out", GalleyPages.capitalized(low),
+                              pass.low.count > 1 ? "Get it and \(pass.low.count - 1) more" : "Get more",
+                              "Tap for Pantry"))
         }
         // Due again by his own shops; a tap opens the Groceries door, where he adds it.
         if let due = eatFirst.usual.first {
-            items.append(WidgetItem(id: "due", header: "About due", big: GalleyPages.capitalized(due.name),
-                                    middle: due.line, strikeable: false))
+            items.append(item(id: "due", "About due", GalleyPages.capitalized(due.name), due.line,
+                              GalleyEatFirst.lastBought(due.daysSince)))
         }
         guard items.isEmpty else { return items }
         if front.isEmpty {
-            return [WidgetItem(id: "trysaying", header: "Try saying", big: "Buy spinach and eggs",
-                               middle: "Tess puts them on Groceries", strikeable: false)]
+            return [item(id: "trysaying", "Try saying", "Buy spinach and eggs", "Tess puts them on Groceries",
+                         "Tap for Recipes", short: "Buy eggs")]
         }
         if let meal = front.tonight {
-            items.append(WidgetItem(id: "dinner", header: "Dinner", big: meal.title,
-                                    middle: "Cook at \(HouseTime.clock(meal.start))",
-                                    bigColor: LandingAccent.kitchen, strikeable: false))
+            items.append(item(id: "dinner", "Dinner", meal.title, "Cook at \(HouseTime.clock(meal.start))",
+                              "Tap for the recipe", color: LandingAccent.kitchen))
         } else {
-            items.append(WidgetItem(id: "plan", header: "Dinner", big: "Tonight?",
-                                    middle: pass.cookable.isEmpty ? "Nothing planned yet"
-                                        : "You could make \(pass.cookable.count)",
-                                    bigColor: LandingAccent.kitchen, strikeable: false))
+            items.append(item(id: "plan", "Dinner", "Tonight?", "Nothing planned yet",
+                              pass.cookable.isEmpty ? "Tap for Recipes" : "You could make \(pass.cookable.count)",
+                              color: LandingAccent.kitchen))
         }
         return items
+    }
+
+    /// One item in the kitchen hand: a big line, a smaller one and an even smaller one, each on one line.
+    private static func item(id: String, _ header: String, _ big: String, _ middle: String, _ small: String,
+                             short: String? = nil, color: Color? = nil) -> WidgetItem
+    {
+        WidgetItem(id: id, header: header, big: big, middle: middle, small: small, bigColor: color, strikeable: false,
+                   face: .galley, bigShort: short ?? GalleyEatFirst.shortName(big))
     }
 }
 

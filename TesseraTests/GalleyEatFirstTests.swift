@@ -74,6 +74,26 @@ struct GalleyEatFirstTests {
         #expect(GalleyEatFirst(ideas: [ideas[0]]).quickDish == nil)
     }
 
+    @Test func aShortNameStaysTrue() {
+        let names = ["Black bean tacos": "Bean tacos", "Boneless chicken thighs": "Chicken thighs",
+                     "Tacos with lime and cilantro": "Tacos", "Red lentil soup with rice": "Lentil soup",
+                     "Eggs in tomato sauce": "Eggs"]
+        for (name, short) in names {
+            #expect(GalleyEatFirst.shortName(name) == short)
+        }
+        for name in ["Tacos", "Oat milk", "Mac and cheese", "Pasta al limone", "Leg of lamb"] {
+            #expect(GalleyEatFirst.shortName(name) == nil)
+        }
+    }
+
+    @Test func theSmallestLineAddsSomething() {
+        let omelette = DinnerIdeas.Row(id: UUID(), title: "Spinach omelette", minutes: 10, uses: ["Spinach"],
+                                       missing: [], reason: "")
+        #expect(GalleyEatFirst(ideas: [omelette]).goesIn("Spinach") == "Goes in spinach omelette")
+        #expect(GalleyEatFirst(ideas: [omelette]).goesIn("Mushrooms") == "Tap for Recipes")
+        #expect(GalleyEatFirst.lastBought(9) == "Last bought 9 days ago")
+    }
+
     @Test func groceriesNamesWhatIsDueAgain() {
         func words(_ name: String) -> GalleyEatFirst {
             .init(usual: [.init(id: UUID(), name: name, every: 9, daysSince: 9, line: "")])
