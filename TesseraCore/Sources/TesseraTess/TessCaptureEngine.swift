@@ -68,17 +68,43 @@ public final class TessCaptureEngine: TessCapturing {
             return result
         default: break
         }
-        // Never log a pasted Claude key, even as a miss (the router refuses it, and the miss log is a file).
-        // Nor a line with a secret word (Research 134): the miss log is a file.
-        // Nor money or a body fact (Product P14, 12:30 PM PT).
-        if !result.understood || result.keptToSort, !result.isRefusal, !looksLikeClaudeKey(phrase),
-           !SecretWords.mentions(phrase),
-           !PrivateFacts.isWalled(phrase, lastWeightKg: TessRequest.lastWeightKg(context, engine: engine))
-        {
-            missLog?.record(phrase, at: context.now, route: result.keptToSort ? "none" : result.source.rawValue,
-                            source: source)
+        // The live Tess hears it next: a miss only if she can't answer either (`unanswered`).
+        let isTess = router.tessIsNext && !context.commitImmediately && result.source == .none && result.records.isEmpty
+            && !result.isRefusal
+        if !result.understood || result.keptToSort, !result.isRefusal, !isTess {
+            logMiss(
+                phrase,
+                route: result.keptToSort ? "none" : result.source.rawValue,
+                context: context,
+                source: source
+            )
         }
         return result
+    }
+
+    /// The live Tess had `phrase` and couldn't answer it: nothing he said is lost. It is kept to sort like any miss, or
+    /// stays in the box with `line`.
+    public func unanswered(_ phrase: String, line: String, context: TessContext,
+                           source: String = "ghost row") -> TessCapture
+    {
+        var context = context
+        if context.process == nil {
+            context.process = ProcessTable(engine: engine).running()?.subject?.id
+        }
+        let router = router
+        if router.tessIsNext {
+            logMiss(phrase, route: "none", context: context, source: source)
+        }
+        return router.keepUnanswered(TessRequest(text: phrase, context: context, use: .capture), line: line)
+    }
+
+    /// Never a pasted Claude key, even as a miss (the router refuses it, and the miss log is a file). Nor a line with a
+    /// secret word (Research 134), nor money or a body fact (Product P14, 12:30 PM PT).
+    private func logMiss(_ phrase: String, route: String, context: TessContext, source: String) {
+        guard !looksLikeClaudeKey(phrase), !SecretWords.mentions(phrase),
+              !PrivateFacts.isWalled(phrase, lastWeightKg: TessRequest.lastWeightKg(context, engine: engine))
+        else { return }
+        missLog?.record(phrase, at: context.now, route: route, source: source)
     }
 
     /// The SQ8 ask waiting for an answer ("2 × 10: 2 sets, or 2 kg?"); its two answers are ghost rows.
@@ -173,7 +199,12 @@ public final class TessCaptureEngine: TessCapturing {
         if let claude, claudeInline {
             models.append(claude)
         }
-        return TessRouter(engine: engine, models: models)
+        var router = TessRouter(engine: engine, models: models)
+        // With no key, asking switched off, a pause or the month's cap reached, a phrase is still kept to sort.
+        router.tessIsNext = !claudeInline && claude.map {
+            $0.isAvailable(for: .capture) && $0.ledger.canSpend(0, now: $0.now())
+        } == true
+        return router
     }
 
     /// Several sets from one phrase, all or nothing: if one can't log, the ones already logged are taken back. A

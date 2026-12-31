@@ -571,6 +571,10 @@ final class BridgeStage {
                     return
                 }
             }
+            if model.lastKeepsWords, tessModel.draft.isEmpty {
+                // Nobody could read it and it isn't kept as a note: his words are back in the box to say again.
+                tessModel.draft = text
+            }
             tessModel.answer(answer.line.isEmpty ? "Got it" : answer.line, to: text, at: asked, saved: answer.saved,
                              by: TessLayerModel.AnswerSource(answer.source, keyPresent: model.claudeKeyPresent,
                                                              failure: answer.failure))
