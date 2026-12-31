@@ -455,3 +455,35 @@ struct RootShellTests {
         #expect(!BridgeLife.isLive(covered: false, showing: false, inShell: false), "Home alone, hidden")
     }
 }
+
+/// The shell on a real screen: a route that was pushed before the first page was up.
+@MainActor
+struct ShellOpeningTests {
+    private struct OnePage: RoomContent {
+        var room: String {
+            "log"
+        }
+
+        func screen(for route: ShellRoute, state _: RoomState) -> Screen {
+            Screen(layout: route.level == 0 ? .landing : .door,
+                   slots: [.navWord: SlotContent(id: "nav", kind: .text, payload: .navWord("Bridge"))])
+        }
+    }
+
+    @Test func aRoutePushedBeforeTheFirstPageStillEndsItsChange() async throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let navigator = ShellNavigator(root: .landing("log"))
+        navigator.push(.door("log", "all"))
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: ShellView(room: OnePage(), navigator: navigator, accent: .black) { _ in }
+        )
+        window.isHidden = false
+        defer { window.isHidden = true }
+        for _ in 0 ..< 60 where navigator.change != nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(navigator.change == nil, "nothing plays on the first page, so nothing is left in flight")
+        #expect(navigator.route == .door("log", "all"))
+    }
+}

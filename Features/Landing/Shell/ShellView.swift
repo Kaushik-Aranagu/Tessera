@@ -146,11 +146,20 @@ struct ShellView<Room: RoomContent>: View {
         }
         if appliedRoute == nil {
             open(screen)
+            endUnplayed()
         } else if navigator.route != appliedRoute {
             change(to: screen)
         } else {
             refresh(screen)
+            endUnplayed()
         }
+    }
+
+    /// A route pushed before the first page was up (a slow launch) has no change to play. It ends here, or the shell
+    /// would say it is changing for good.
+    private func endUnplayed() {
+        guard !changing, let id = navigator.change?.id else { return }
+        navigator.finish(id)
     }
 
     /// The opening: places in order, 30 ms apart, each rising 10 pt from 95% (sheet 283).
