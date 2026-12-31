@@ -42,11 +42,15 @@ struct RoutinesWoodlandFacts: Equatable {
          defaults: UserDefaults = .standard)
     {
         let today = TesseraDay(calendar: calendar).today(front.now)
+        let back = WoodlandLog.back(days: front.items.reduce(into: []) { $0.formUnion($1.runDays) },
+                                    hasDaily: front.items.contains(where: \.daily), today: today, calendar: calendar)
         let all: [WoodlandTree] = front.items.map { item in
             WoodlandTree(
                 id: item.id, name: item.name, isPrivate: item.isPrivate, days: item.runDays.count,
                 marks: WoodlandLog.marks(runDays: item.runDays, daily: item.daily, weekdays: item.weekdays,
-                                         today: today, calendar: calendar),
+                                         today: today,
+                                         since: WoodlandLog.since(runDays: item.runDays, back: back, today: today),
+                                         calendar: calendar),
                 doneToday: item.doneAt != nil,
                 dueToday: front.todayIDs.contains(item.id)
                     || WoodlandLog.isDue(today: today, daily: item.daily, weekdays: item.weekdays, calendar: calendar),
