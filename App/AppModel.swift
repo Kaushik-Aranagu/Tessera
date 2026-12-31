@@ -651,6 +651,7 @@ final class AppModel {
         let memory = TessMemoryStore(engine: engine, forgetLogURL: forgetLogURL)
         memory.reapplyForgetsIfRestored(now: now) // the first launch after a restore forgets again (QA F2b, F6)
         memory.turnover(now: now)
+        letGoOfDeletedWorkout()
         pickUpRunningWorkout(table)
         // A workout left untouched for 6 hours is wrapped up by Core; let the live session go with it.
         if let session, store.value("endedAt", of: session.workout) != nil {
@@ -753,8 +754,17 @@ final class AppModel {
         classes[key]
     }
 
+    /// An Undo that took the workout's start back takes the live session with it. Kept, the Deck says "Just started"
+    /// for a workout that is gone, and the next set has nowhere to go. Every Undo ends in `touch`, so none can miss it.
+    private func letGoOfDeletedWorkout() {
+        guard let session, store.object(id: session.workout.id)?.isDeleted ?? true else { return }
+        self.session = nil
+        isWorkoutPresented = false
+    }
+
     /// Saves and redraws. `naming: false` is for the naming pass's own writes, which must not restart the pass.
     func touch(naming: Bool = true) {
+        letGoOfDeletedWorkout()
         try? context.save()
         revision += 1
         reconcileTimerAlerts()

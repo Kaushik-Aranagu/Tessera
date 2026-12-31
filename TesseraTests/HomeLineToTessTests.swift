@@ -91,10 +91,12 @@ struct HomeLineToTessTests {
 
     @Test func aQuestionIsNotMadeIntoATaskByThePhonesModel() async throws {
         let brain = TessLayerSavesOnceTests.OneLineBrain("Yes, Push A")
-        let (_, stage) = try home(brain, phone: TaskMaker())
+        // The stage holds the model weakly.
+        let (model, stage) = try home(brain, phone: TaskMaker())
         stage.tessHeard("should I train today")
         #expect(await isShown("Yes, Push A", on: stage))
         #expect(brain.requests.count == 1)
+        withExtendedLifetime(model) {}
     }
 
     @Test func whenItTakesTooManyStepsSheSaysSoAndHisWordsStayInTheBox() async throws {

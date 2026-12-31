@@ -155,7 +155,9 @@ struct BridgeTess: View {
             ZStack {
                 if stage.roomOpen {
                     TessRoom(entries: stage.roomEntries, watching: "Watching today", undo: { entry in
-                        switch TessRoomLog.undo(entry, engine: model.engine) {
+                        let outcome = TessRoomLog.undo(entry, engine: model.engine)
+                        model.touch(naming: false)
+                        return switch outcome {
                         case let .putBack(line): line
                         default: nil
                         }
