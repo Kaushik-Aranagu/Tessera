@@ -51,8 +51,12 @@ public struct PurseLine: Equatable, Sendable {
 public extension MoneyPlan {
     /// Nil until money in is logged this month, as `closing()`.
     func line(currency picked: String? = nil) -> PurseLine? {
-        guard let closing = closing(currency: picked) else { return nil }
-        let currency = closing.currency
+        let currency = picked ?? mainCurrency()
+        return kept(\.line, for: currency) { workOutLine(currency) }
+    }
+
+    private func workOutLine(_ currency: String) -> PurseLine? {
+        guard let closing = closing(currency: currency) else { return nil }
         let month = tessera.month(containing: now)
         let dayOf = { (date: Date) in calendar.component(.day, from: tessera.day(of: date)) }
         let today = dayOf(now)
