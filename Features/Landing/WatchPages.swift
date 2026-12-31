@@ -40,8 +40,6 @@ enum WatchPages {
         var pausedUntil: Date?
         /// The days it was done, all time, as the 4 am start of each.
         var days: Set<Date> = []
-        /// The tree's stage in words ("tree", "shrub").
-        var stage = ""
         /// When it really happens (empty when walled).
         var pattern = RoutinePattern.none
         /// What it usually comes right after.
@@ -163,9 +161,7 @@ enum WatchPages {
             facts.append(WeekBody.Fact(label: "Usually", words: usually))
         }
         if !item.days.isEmpty {
-            let days = item.days.count
-            facts.append(WeekBody.Fact(label: "In all", words: "\(days) \(days == 1 ? "day" : "days")"
-                    + (item.stage.isEmpty ? "" : ", a \(item.stage)")))
+            facts.append(WeekBody.Fact(label: "So far", words: inAll(item)))
         }
         let numbers = [
             // Once it is tended, today says so; before that, how long it usually takes.
@@ -214,20 +210,16 @@ enum WatchPages {
         }
         if let named {
             // His own choice may not have happened yet: then its name is enough, and nothing counts against it.
-            let last = pattern.moments.suffix(14)
-            let times = last.count { followed.contains($0.day) }
             let name = named.name.prefix(1).uppercased() + named.name.dropFirst()
-            let count = times > 0 ? ", \(times) of its last \(last.count) times" : ""
-            facts.append(.init(label: "After", words: name + count, isBefore: true))
+            let often = often(pattern, after: named.id).map { ", \($0.lowercased())" } ?? ""
+            facts.append(.init(label: "After", words: name + often, isBefore: true))
         }
         if let shift = pattern.shift {
             let way = shift > 0 ? "later" : "earlier"
             facts.append(.init(label: "Lately", words: "About \(HouseTime.minutes(abs(shift))) \(way)"))
         }
-        if facts.count < 3 {
-            let days = item.days.count
-            facts.append(.init(label: "In all", words: "\(days) \(days == 1 ? "day" : "days")"
-                    + (item.stage.isEmpty ? "" : ", a \(item.stage)")))
+        if facts.count < 3, !item.days.isEmpty {
+            facts.append(.init(label: "So far", words: inAll(item)))
         }
         return GrownBody(blades: blades, before: before, facts: facts, dayStart: TesseraDay.startHour * 60)
     }
@@ -243,7 +235,6 @@ enum WatchPages {
         // One "pm" is enough when both are.
         return (low >= 720) == (high >= 720) ? "\(first.prefix { $0 != " " }) to \(last)" : "\(first) to \(last)"
     }
-
 
     /// When it comes: "Journal is done, now this", "After Journal, around 9:40 pm", "Around 9:40 pm".
     static func when(_ item: Item, now: Date) -> String? {
@@ -328,39 +319,88 @@ enum WatchPages {
         return row
     }
 
-    /// The landing's needs, widget and Today count, all from the Today door's own list so they never disagree.
-    static func landing(_ items: [Item], accent: Color, wine: Color, now: Date)
-        -> (entries: [WatchWords.Entry], widget: [WidgetItem], lines: [String], count: Int)
-    {
-        let today = ordered(members(of: "today", in: items), now: now)
-        let entries = today.map {
-            WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done, isCued: isCued($0, now: now))
+    /// The one to start with now.
+    static func lead(_ items: [Item], now: Date) -> Item? {
+        ordered(members(of: "today", in: items), now: now).first { !$0.done && $0.pausedUntil == nil }
+    }
+
+    /// Ten minutes or less, for the one thing after days away.
+    static let shortMinutes = 10
+
+    /// The one small thing after days away: the shortest one still open that isn't usually at another part of the day.
+    static func small(_ items: [Item], now: Date, calendar: Calendar = .current) -> Item? {
+        let part = WatchTime.current(now, calendar: calendar)
+        return members(of: "today", in: items).filter { item in
+            !item.done && !item.isPrivate && item.pausedUntil == nil && (item.length ?? .max) <= shortMinutes
+                && (item.minute.map { WatchTime.of(minute: $0) == part } ?? true)
+        }.min { ($0.length ?? 0) < ($1.length ?? 0) }
+    }
+
+    /// What the landing says about today's routines, from the Today door's own list so they never disagree.
+    static func entries(_ items: [Item], now: Date) -> [WatchWords.Entry] {
+        ordered(members(of: "today", in: items), now: now).filter { $0.pausedUntil == nil }.map {
+            WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done, isCued: isCued($0, now: now),
+                             id: $0.id, after: $0.after?.name)
         }
-        let open = today.filter { !$0.done && $0.pausedUntil == nil }
-        let done = today.count(where: \.done)
-        var widget: [WidgetItem] = []
-        if let next = open.first(where: { isCued($0, now: now) })
-            ?? open.first(where: { !$0.thirsty && $0.minute != nil }) ?? open.first(where: { !$0.thirsty }) {
-            widget.append(WidgetItem(
-                id: next.id.uuidString, header: "Next", big: WatchWords.bigFit(next.name),
-                middle: next.after != nil ? when(next, now: now) ?? ""
-                    : next.minute.map { "Starts around \(RoutinesLandingWords.clock($0))" } ?? "Any time today",
-                small: "Tap to open it", bigColor: accent, strikeable: false
-            ))
+    }
+
+    /// The names beside the dial: what is still open, for a grove all of its own. Three at most, no counts.
+    static func doorLines(_ door: String, _ items: [Item], now: Date) -> [String] {
+        let members = ordered(members(of: door, in: items), now: now)
+        guard door == "today" else { return members.prefix(3).map(\.name) }
+        let open = members.filter { !$0.done && $0.pausedUntil == nil }
+        return open.isEmpty && !members.isEmpty ? ["All done today"] : open.prefix(3).map(\.name)
+    }
+
+    /// The landing's widget: something about a routine the title does not name, that only his own days could tell
+    /// him. A move first, then what it follows, then its hours, then how many days in all. Empty when there is nothing
+    /// to say.
+    static func widget(_ items: [Item], lead: Item?, accent: Color) -> [WidgetItem] {
+        let known = items.filter { !$0.isPrivate && $0.pausedUntil == nil }
+        // The one the title names comes last: another routine's news is worth more here.
+        let told = known.filter { $0.id != lead?.id } + known.filter { $0.id == lead?.id }
+        let found = told.compactMap { item in news(item).map { (item: item, news: $0) } }
+        return found.enumerated().sorted { lhs, rhs in
+            (lhs.element.news.rank, lhs.offset) < (rhs.element.news.rank, rhs.offset)
+        }.prefix(3).map { _, found in
+            WidgetItem(id: found.item.id.uuidString, header: found.news.header, big: found.item.name,
+                       middle: found.news.middle, bigColor: accent, strikeable: false)
         }
-        if let thirsty = open.first(where: { $0.thirsty && $0.id.uuidString != widget.first?.id }) {
-            widget.append(WidgetItem(id: thirsty.id.uuidString, header: "Thirsty", big: WatchWords.bigFit(thirsty.name),
-                                     middle: "Needs a little care", small: "Hold its tree to water it",
-                                     bigColor: wine, strikeable: false))
+    }
+
+    private struct News {
+        var rank: Int
+        var header: String
+        var middle: String
+    }
+
+    private static func news(_ item: Item) -> News? {
+        let pattern = item.pattern
+        if let shift = pattern.shift, let minute = item.minute {
+            return News(rank: 0, header: "Lately", middle: "Usually at \(RoutinesLandingWords.clock(minute)) now")
         }
-        if !today.isEmpty {
-            widget.append(WidgetItem(id: "tally", header: "Today", big: "\(done)", bigIsNumber: true,
-                                     middle: "tended today",
-                                     small: open.isEmpty ? "All kept" : "\(open.count) still to tend",
-                                     bigColor: accent, strikeable: false))
+        if let after = item.after, let often = often(pattern, after: after.id) {
+            return News(rank: 1, header: "Goes together", middle: "\(often) after \(after.name)")
         }
-        let lines = today.isEmpty ? [] : ["\(open.count) to tend", "\(done) tended"]
-        return (entries, widget, lines, today.count)
+        if let window = pattern.window {
+            return News(rank: 2, header: "Usually", middle: span(window))
+        }
+        guard !item.days.isEmpty else { return nil }
+        return News(rank: 3, header: "So far", middle: inAll(item))
+    }
+
+    /// "Nearly always", "Most times", "Sometimes" right after that one, over its last fourteen; nil for never yet.
+    static func often(_ pattern: RoutinePattern, after id: UUID?) -> String? {
+        let last = pattern.moments.suffix(14)
+        let times = id.map { id in last.count { $0.after == id } } ?? 0
+        guard times > 0 else { return nil }
+        let share = Double(times) / Double(last.count)
+        return share >= 0.8 ? "Nearly always" : share >= 0.5 ? "Most times" : "Sometimes"
+    }
+
+    /// "24 days in all".
+    static func inAll(_ item: Item) -> String {
+        "\(item.days.count) \(item.days.count == 1 ? "day" : "days") in all"
     }
 
     /// "Every day", "Thursdays", "Every week".

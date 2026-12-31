@@ -1,10 +1,9 @@
 import SwiftUI
 import TesseraCore
-import UIKit
 
 /// The Watch landing (Routines; sheet 283 on the shared scaffold): the woodland of 268 in the keystone, spanning the
-/// phone's width; the switcher across Evening, Night, Morning with the needs beside it; the widget (next, thirsty, the
-/// day's tally) with a bird-and-flower glyph; the groves on the dial; "Plant" at the foot. Private routines read
+/// phone's width; the switcher across Evening, Night, Morning with the needs beside it; the widget (news from his own
+/// days) with a bird-and-flower glyph; the groves on the dial; what is next at the foot. Private routines read
 /// "Private routine" here and never leave the phone: nothing on this page reaches Claude, a widget or a backup.
 struct RoutinesWoodlandLandingPage: View {
     @Environment(AppModel.self) private var model
@@ -47,7 +46,7 @@ struct RoutinesWoodlandLandingPage: View {
                         glyph: { item in LandingGlyph(item: item, color: item.bigColor ?? Self.accent, room: .watch) },
                         doors: facts.doors, focus: $focus,
                         openDoor: { _ in model.open(.routinesBrowse) },
-                        action: footAction(facts), summaryStyle: .grow)
+                        action: footAction(facts, time), summaryStyle: .grow)
             .overlay { WatchHandOver(moment: handOver) }
             .onAppear { handOver = .init(kind: .bird, at: Date()) }
             .onChange(of: widgetIndex) { _, index in
@@ -86,22 +85,27 @@ struct RoutinesWoodlandLandingPage: View {
 
     // MARK: Foot
 
-    /// Verb over object (283 v3), from the shared steps: Plant a routine; across, Water and Pause.
-    private func footAction(_ facts: WatchRoomContent.Facts) -> LandingFootAction {
-        let target = facts.waterTarget
-        let alternates: [LandingFootAction.Step] = facts.steps.dropFirst().map { step in
-            .init(verb: step.verb, object: step.object) {
-                if step.id == "water", let target {
-                    waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
-                    WatchActions.water(target.id, name: target.name, model: model)
-                } else if step.id == "pause" {
-                    WatchActions.togglePause(model: model)
-                }
-            }
+    /// Verb over object (283 v3), from the shared steps, the first at the foot and the rest across. Begin opens a
+    /// whole-screen mode only the shell has, so it is left out here.
+    private func footAction(_ facts: WatchRoomContent.Facts, _ time: WatchTime) -> LandingFootAction {
+        let steps = facts.steps(time).filter { $0.id != "begin" }
+        let first = steps.first ?? ShellStep(id: "plant", verb: "Plant", object: "a routine")
+        let alternates = steps.dropFirst().map { step in
+            LandingFootAction.Step(verb: step.verb, object: step.object) { act(step.id, facts) }
         }
-        return LandingFootAction(word: "Plant", object: "a routine", hint: "Plants a new routine",
-                                 alternates: alternates)
-        {
+        return LandingFootAction(word: first.verb, object: first.object, hint: "\(first.verb) \(first.object)",
+                                 alternates: Array(alternates)) { act(first.id, facts) }
+    }
+
+    private func act(_ step: String, _ facts: WatchRoomContent.Facts) {
+        switch step {
+        case "water":
+            guard let target = facts.waterTarget else { return }
+            waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
+            WatchActions.water(target.id, name: target.name, model: model)
+        case "pause":
+            WatchActions.togglePause(model: model)
+        default:
             draft = ""
             planting = true
         }
@@ -155,44 +159,57 @@ enum WatchWords {
         var due = true
         /// What it comes right after was just done, so it is next.
         var isCued = false
+        var id: UUID?
+        /// What it comes right after; nil when private.
+        var after: String?
     }
 
-    /// The two needs lines beside the switcher (283): the next one in that part of the day, then how it stands.
-    /// Never "N of M".
-    static func needs(_ time: WatchTime, _ entries: [Entry]) -> [String] {
-        let mine = entries.filter { ($0.due || $0.done) && WatchTime.of(minute: $0.minute ?? 1080) == time }
+    /// The most characters the needs' first line holds (150 pt of Figtree 600 15).
+    static let needsMost = 21
+
+    /// The routine the needs name for one part of the day: one whose cue was just done, else the first by time.
+    static func next(_ time: WatchTime, _ entries: [Entry]) -> Entry? {
+        open(time, entries).first
+    }
+
+    private static func open(_ time: WatchTime, _ entries: [Entry]) -> [Entry] {
         // One with a time comes first: that is what is next.
-        let open = mine.filter { !$0.done }.sorted {
+        entries.filter { $0.due && !$0.done && part($0) == time }.sorted {
             ($0.isCued ? 0 : 1, $0.minute ?? .max) < ($1.isCued ? 0 : 1, $1.minute ?? .max)
         }
-        let done = mine.count - open.count
-        let first: String = if let next = open.first {
-            next.minute.map { "\(next.name), \(RoutinesLandingWords.clock($0))" } ?? next.name
-        } else if done > 0 {
-            "All kept \(time.phrase)"
-        } else {
-            "Nothing \(time.phrase)"
-        }
-        var parts: [String] = []
-        if !open.isEmpty {
-            parts.append("\(open.count) \(time.phrase)")
-        }
-        if done > 0 {
-            parts.append("\(done) done")
-        }
-        let second = parts.isEmpty ? "A quiet \(time.word.lowercased())" : parts.joined(separator: ", ")
-        return [first, second]
     }
 
-    /// The widget's Big line holds 262 pt of Figtree 700 38: the longest whole-word cut of the name that fits, never
-    /// "..." (the kit draws the Big line on one line).
-    static func bigFit(_ name: String, width: CGFloat = 262) -> String {
-        let descriptor = UIFontDescriptor(fontAttributes: [
-            .family: "Figtree", .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.bold],
-        ])
-        let font = UIFont(descriptor: descriptor, size: 38)
-        let forms = FitLine.cuts(name)
-        return forms.first { ($0 as NSString).size(withAttributes: [.font: font]).width <= width } ?? forms.last ?? name
+    private static func part(_ entry: Entry) -> WatchTime {
+        WatchTime.of(minute: entry.minute ?? 1080)
+    }
+
+    /// The two needs lines beside the switcher (283): the next one in that part of the day and what brings it, then
+    /// the one after it. No counts, and never "N of M".
+    static func needs(_ time: WatchTime, _ entries: [Entry]) -> [String] {
+        let open = open(time, entries)
+        guard let next = open.first else {
+            let isDone = entries.contains { $0.done && part($0) == time }
+            return [isDone ? "All done \(time.phrase)" : "Nothing \(time.phrase)", "A quiet \(time.word.lowercased())"]
+        }
+        let clock = next.minute.map(RoutinesLandingWords.clock)
+        if let after = next.after {
+            if next.isCued {
+                return ["\(next.name) is next", "\(after) is done"]
+            }
+            let whole = "\(next.name), after \(after)"
+            guard whole.count <= needsMost else { return [next.name, "After \(after)"] }
+            return [whole, then(open) ?? clock.map { "Around \($0)" } ?? "Any time today"]
+        }
+        let first = clock.map { "\(next.name), \($0)" } ?? next.name
+        guard first.count <= needsMost else { return [next.name, "Around \(clock ?? "")"] }
+        return [first, then(open) ?? (clock == nil ? "Any time today" : "Then a quiet \(time.word.lowercased())")]
+    }
+
+    /// "Then Tidy, 10 pm"; the name alone when both are too long for the line.
+    private static func then(_ open: [Entry]) -> String? {
+        guard let second = open.dropFirst().first else { return nil }
+        let whole = "Then \(second.name)" + (second.minute.map { ", \(RoutinesLandingWords.clock($0))" } ?? "")
+        return whole.count <= needsMost ? whole : "Then \(second.name)"
     }
 
     /// What the foot's Water waters: the tree named in the caption, else the thirstiest, else the first due today.
@@ -209,38 +226,6 @@ enum WatchWords {
     static func restCaption(hasTrees: Bool) -> [String] {
         hasTrees ? [MeadowFacts.hint, "Hold a flower when done"]
             : [MeadowFacts.empty, "Nothing planted yet"]
-    }
-
-    /// The widget items (283): what is next, the thirstiest tree in wine, and the day's tally in words. Routines here
-    /// are kept by running them, so nothing is struck from the widget (a strike would log a run that never happened).
-    static func widget(_ facts: RoutinesWoodlandFacts, wine: Color) -> [WidgetItem] {
-        var items: [WidgetItem] = []
-        if let next = facts.updates.first(where: { $0.kind == .next }) {
-            let when = next.rest.components(separatedBy: ", ").dropFirst().first
-            items.append(WidgetItem(id: next.id.uuidString, header: "Next", big: bigFit(next.name),
-                                    middle: when.map { "Starts \($0)" } ?? "Any time today",
-                                    small: "Tap to open it", strikeable: false))
-        }
-        let thirsty = facts.trees.filter { $0.health.isWithering || $0.health.isBare }
-            .max { $0.health.consecutive < $1.health.consecutive }
-        if let thirsty {
-            items.append(WidgetItem(id: thirsty.id.uuidString, header: "Thirsty", big: bigFit(thirsty.name),
-                                    middle: thirsty.health.isBare ? "Could begin again" : "Needs a little care",
-                                    small: "Hold its tree to water it", bigColor: wine, strikeable: false))
-        }
-        let due = facts.trees.filter { $0.dueToday || $0.doneToday }
-        if !due.isEmpty {
-            let done = due.filter(\.doneToday).count
-            let left = due.count - done
-            items.append(WidgetItem(id: "tally", header: "Today", big: "\(done)", bigIsNumber: true,
-                                    middle: "tended today",
-                                    small: left > 0 ? "\(left) still to tend" : "All kept", strikeable: false))
-        }
-        if items.isEmpty {
-            items.append(WidgetItem(id: "quiet", header: "Grove", big: "Quiet day", middle: "Nothing growing yet",
-                                    small: "Plant is at the foot", strikeable: false))
-        }
-        return items
     }
 }
 
