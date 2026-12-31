@@ -115,6 +115,8 @@ public enum TesseraIntentsCatalog {
         "releaseHeldNotices": "system: quiet interrupts",
         "addSlot": "in-app only",
         "startRoutine": "StartRoutineIntent",
+        "startShortWorkout": "in-app only: coming back after days away",
+        "sayHowSetFelt": "in-app only: live mode",
         "createPlan": "in-app only",
         "logNextSet": "LogNextSetIntent (the Lock Screen's Done)",
         "moveSlot": "in-app only: routine editor",
