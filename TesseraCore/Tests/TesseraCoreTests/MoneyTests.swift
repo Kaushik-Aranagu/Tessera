@@ -161,7 +161,7 @@ struct MoneyTests {
         #expect(amounts() == [3, Decimal(string: "14.5")])
         engine.undo(tea.record)
         #expect(amounts() == [Decimal(string: "14.5")])
-        lunch.output.isDeleted = true
+        lunch.output.deletedAt = at(17, 9)
         #expect(amounts().isEmpty)
     }
 
