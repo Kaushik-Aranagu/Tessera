@@ -437,7 +437,22 @@ public struct PlantRoutine: EngineAction {
         }
         let isPrivate = ObjectPrivacy.isPrivateTitle(trimmed, lastWeightKg: BodyWeight.lastKg(in: transaction.store))
         // The real name stays on the device; `ObjectPrivacy.shownLabel` says "Private routine" wherever it is shown.
-        let routine = try transaction.create(transaction.classDef(.routine), title: trimmed)
+        // "Read after Journal" is Read, right after Journal. A private name is never taken apart: its two halves could
+        // each read as nothing private.
+        let cue = isPrivate ? nil : RoutineCue.split(trimmed)
+        let title = cue?.name ?? trimmed
+        let kind = try transaction.classDef(.routine)
+        let others = cue == nil ? [] : transaction.store.objects(of: kind).filter { !$0.isDeleted }
+        let routine = try transaction.create(kind, title: title)
+        if let cue {
+            if let id = RoutineCue.match(cue.after, in: others.map { ($0.id, $0.title) }),
+               let other = others.first(where: { $0.id == id })
+            {
+                try transaction.setLinks("after", on: routine, to: [other])
+            } else {
+                try transaction.set("cue", to: .text(cue.after), on: routine)
+            }
+        }
         let days = (weekdays ?? "").split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
             .filter { (1 ... 7).contains($0) }
         let rhythm = ["day", "week", "month"].contains(cadence ?? "") ? cadence! : "day"
@@ -446,7 +461,7 @@ public struct PlantRoutine: EngineAction {
             try transaction.set("fixedWeekdays", to: .text(Set(days).sorted().map(String.init).joined(separator: ",")),
                                 on: routine)
         }
-        try transaction.set("grove", to: .choice(grove ?? (isPrivate ? "body" : Self.grove(for: trimmed))), on: routine)
+        try transaction.set("grove", to: .choice(grove ?? (isPrivate ? "body" : Self.grove(for: title))), on: routine)
         return routine
     }
 

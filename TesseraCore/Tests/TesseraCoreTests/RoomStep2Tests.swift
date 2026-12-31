@@ -343,12 +343,29 @@ struct RoomStep2Tests {
         }
     }
 
+    /// Sheet 414: nothing is drawn beside the name, so Tess never says a drawing is set.
+    @Test func aSmallDrawingIsRefusedAndClaudeIsNotToldOfOne() {
+        let asked: [RoomPatch.Step] = [
+            add("leaf", "glyph", "glyph", ["symbol": .string("leaf")]),
+            add("leaf", "Icon", "widget"),
+            .init(op: "look", trait: "glyph", value: "can"),
+        ]
+        for step in asked {
+            let refusal = RoomRefusals.refusal(for: patch(step), against: RoomDocument(name: "Chart room"), store: store,
+                                               classes: classes)
+            #expect(refusal?.receipt == "Drawings, not here" && refusal?.queue == nil)
+        }
+        let off = patch(.init(op: "remove", id: "leaf"))
+        #expect(RoomRefusals.refusal(for: off, against: RoomFixture.chart, store: store, classes: classes) == nil)
+        #expect(!RoomKit.description.lowercased().contains("glyph"))
+    }
+
     @Test func staticWordsWindowsCardsAndLongerDoorRecordsAreInTheKit() {
         let steps: [RoomPatch.Step] = [
             add("line", "line", "switcher", ["words": .array(["Thirsty", "This week", "Light"].map { .string($0) })]),
             add("need", "lines", "needs", ["windows": .array([.string("Orchid, 6 days|Monstera, 4 days")])]),
             add("next", "list", "widget", ["cards": .array([
-                .string("Thirstiest|Orchid|Last watered Wednesday|Ice cubes, not a pour|wine"),
+                .string("Thirstiest|Orchid|Ice cubes, not a pour|wine"),
             ])]),
             add("doors", "doors", "dial", ["doors": .array([
                 .string(

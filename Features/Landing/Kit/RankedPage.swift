@@ -68,6 +68,8 @@ struct RankedPageData: Equatable {
     var moreID: String?
     /// A swipe right on a row opens `"swiped:<id>"` (the Galley's Groceries: it is in the bag).
     var swipes = false
+    /// What that swipe does, as VoiceOver names it.
+    var swipeName = "Done"
 }
 
 /// One row placed: its rect in the Page's space and the sizes of its words.
@@ -218,7 +220,7 @@ struct RankedPage: View {
                         LevelRowView(row: row, index: index, layout: layouts[index], accent: data.accent) {
                             open(row.id)
                         }
-                        .modifier(SwipeRight(isOn: data.swipes && row.id != data.moreID) {
+                        .modifier(SwipeRight(isOn: data.swipes && row.id != data.moreID, name: data.swipeName) {
                             open("swiped:\(row.id)")
                         })
                         .frame(height: layouts[index].rect.height)
@@ -246,6 +248,7 @@ struct RankedPage: View {
 /// A swipe right on a row. Taps still reach the row; a mostly upright drag is left alone.
 private struct SwipeRight: ViewModifier {
     let isOn: Bool
+    let name: String
     let act: () -> Void
 
     func body(content: Content) -> some View {
@@ -256,7 +259,7 @@ private struct SwipeRight: ViewModifier {
                         act()
                     }
                 })
-                .accessibilityAction(named: "In the bag", act)
+                .accessibilityAction(named: Text(name), act)
         } else {
             content
         }

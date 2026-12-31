@@ -111,6 +111,7 @@ public enum RoomJob {
         for (name, values) in RoomKit.roomTraits {
             all[name, default: []].formUnion(values)
         }
+        all[RoomKit.undrawn] = nil
         return all.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value.sorted().joined(separator: ", "))" }
             .joined(separator: "; ")
     }

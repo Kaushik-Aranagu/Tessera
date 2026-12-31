@@ -51,6 +51,8 @@ protocol KeystonePiece: AnyObject {
     func move(_ point: CGPoint, at time: TimeInterval)
     /// The finger left. `tapped` when it never went anywhere.
     func up(tapped: Bool)
+    /// Which of the gestures its hint teaches a finished touch was (sheet 415); nil for none. Asked after `up`.
+    func taught(_ travel: CGSize, seconds: Double) -> HintGesture?
     /// A thing below was touched or opened, by its id; nil when none is.
     func point(_ id: String?)
     /// The foot's own action ran.
@@ -60,6 +62,10 @@ protocol KeystonePiece: AnyObject {
 }
 
 extension KeystonePiece {
+    func taught(_: CGSize, seconds _: Double) -> HintGesture? {
+        nil
+    }
+
     func point(_: String?) {}
     func act() {}
     func flush() {}
