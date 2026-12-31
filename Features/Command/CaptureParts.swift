@@ -146,13 +146,15 @@ struct InkLabelWordStyle: ButtonStyle {
 /// A running process (a live workout) shown as a lit seam along the top edge; tap to return to it.
 struct RunningSeam: View {
     let session: WorkoutSession
+    /// From the top of the screen. The status bar keeps every touch on it, so the strip reaches just below that.
+    var height: CGFloat = 72
     var onTap: () -> Void
 
     var body: some View {
         Button(action: onTap) {
             ProcessSeam()
                 .frame(maxHeight: .infinity, alignment: .top)
-                .frame(height: 44)
+                .frame(height: height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
