@@ -79,27 +79,16 @@ struct LookoutPlate: Hashable {
         }
     }
 
-    /// The tone a photograph is multiplied by, before it is made deep enough: the sky's own colors at the title, the
-    /// glass and the rows (sheet 443). Full in clear weather, half as strong under clouds and rain, so a gray day stays
-    /// gray. A clear night is already dark and keeps its own black.
-    static func tones(_ set: String) -> [[Double]] {
-        let day: [UInt32] = [0x2F74D0, 0x5E8FDC, 0x7F86CE]
-        let dusk: [UInt32] = [0x5A3F98, 0x7A62B8, 0xA84F88]
-        return switch set {
-        case "clear-day", "broken-day": day.map { full($0, 0.85) }
-        case "clear-dusk", "broken-dusk": dusk.map { full($0, 0.85) }
-        case "overcast-dusk": dusk.map { full($0, 0.5) }
-        case "cloudy-night": [0x18246C, 0x2C357F, 0x494A8E].map { full($0, 0.85) }
-        case "clear-night": [[1, 1, 1], [1, 1, 1], [1, 1, 1]]
-        default: day.map { full($0, 0.45) }
+    /// The tone a photograph is multiplied by, before it is made deep enough: a blue afternoon, a warm dusk, a cold
+    /// night. A clear night is already dark and keeps its own black.
+    private static func tone(_ set: String) -> [Double] {
+        switch set {
+        case "clear-day", "broken-day": [0.50, 0.68, 1]
+        case "clear-dusk", "broken-dusk", "overcast-dusk": [1, 0.76, 0.84]
+        case "cloudy-night": [0.50, 0.62, 0.95]
+        case "clear-night": [1, 1, 1]
+        default: [0.74, 0.84, 1]
         }
-    }
-
-    /// A color of the sky as a tone: as bright as it goes, and `strength` of the way from white to it.
-    private static func full(_ hex: UInt32, _ strength: Double) -> [Double] {
-        let channels = [16, 8, 0].map { Double((hex >> $0) & 0xFF) }
-        let top = max(channels.max() ?? 1, 1)
-        return channels.map { 1 - strength * (1 - $0 / top) }
     }
 
     /// How much light the weather and the hour leave.
@@ -125,10 +114,9 @@ struct LookoutPlate: Hashable {
         let day = Int((noon.timeIntervalSinceReferenceDate / 86400).rounded(.down))
         let file = files[abs(day) % files.count]
         let light = light(for: kind, set: set) * (dark ? 0.85 : 1)
-        let tones = tones(set)
+        let tone = tone(set)
         let measured = brightest[file] ?? [0xFFFFFF, 0xFFFFFF, 0xFFFFFF]
-        return LookoutPlate(file: file, grade: zip(zip(measured, targets), tones).map { place, tone in
-            let (white, target) = place
+        return LookoutPlate(file: file, grade: zip(measured, targets).map { white, target in
             var depth = 1.0
             while depth > 0.05, contrast(ink, multiply(white, hex(tone, depth))) < target {
                 depth -= 0.01
