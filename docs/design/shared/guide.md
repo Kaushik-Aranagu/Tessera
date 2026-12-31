@@ -2,7 +2,7 @@
 
 For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 3.
 
-Try it: the board's first page, "Your layout, five suggestions and two drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
+Try it: the board's first page, "Your layout, five suggestions and three drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
 
 ## The approved landing comes first
 
@@ -28,6 +28,10 @@ If two answers share a fact, one of them is wrong. Send me the five answers for 
 ## His own rules come first
 
 His words with dates, and what today's screens follow or break: https://claude.ai/artifact/8AS9wnmMMQtCNa5sgcVnS9. How an element should get its data (a draft, not agreed): `/mnt/project-files/data-layers/classes/screen-rules.md`.
+
+## Asking what a thing is
+
+His pick of December 30, 9:34 PM: a tap opens the thing's page. One more tap on the name or a number there shows the workings: what it is, what it was made from, its links, its class. Never on a landing, and never by holding, because holding does things. Drawn in sheet 423, not built.
 
 ## Rules that hold everywhere
 

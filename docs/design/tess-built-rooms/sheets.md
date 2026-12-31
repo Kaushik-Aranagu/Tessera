@@ -904,6 +904,8 @@ What drawing it showed about the fields:
 
 ## Sheet 421: one tap shows what a thing is (December 30, evening)
 
+> **Changed by his pick at 9:34 PM PT: see sheet 423.** The first tap opens the thing's page. The workings are one more tap, on the name or a number there.
+
 A draft for his pick of 8:40 PM PT: inner workings show only when he asks. Training: https://claude.ai/artifact/TKK9N9UBvhN1joUPGkRKBX, "Tap the 60 kg". Kitchen: sheet 422, "Tap the spinach".
 
 - **What he touches:** the thing itself. The 60 kg, the widget's big word, or a ticket that is already in front (the first tap brings a ticket forward, as today)
@@ -931,3 +933,31 @@ What drawing it showed:
 3. **Once both are home, dinner has nothing to say** at 6:35. I wrote "Everything is here", which isn't in the file
 4. **A time and its unit:** the ticket needs 7:05 and "pm" apart, so a time is a value with a unit, like an amount
 5. The approved switching words include Tomorrow. This week has nothing for it, so it is left out
+
+## Sheet 423: the page first, then its name (December 30, 9:34 PM)
+
+His pick: "On its page, one tap on its name". Still a draft, nothing is built. Drawn for bench press and spinach, and for every other thing in the three drafts that has a page.
+
+- **First tap:** the thing's page opens, as in the app today. It is the approved item page (sheet 284): the title, the centerpiece staying, facts, body, action word. On the bar, a tap on the weight opens the lift's page. A ticket opens when it is already in front
+- **Second tap, on the name:** the title and the centerpiece stay. The lower half says what the thing is, and the wheel holds Made from, Linked to and Class
+- **A number on the page** has its own workings: the 60 kg says "Next weight" and leads to Monday's sets and the plan. The name says "A lift"
+- **Back:** the name again, the action word, the word at the top right, or a swipe from the left edge. One step each time: workings, page, landing
+- The caption teaches it: "Tap the name for what it's made from". If hints that leave (415) is agreed, it leaves too
+- **What a cook changed isn't a thing with a page.** Its line opens the list directly
+
+## Sheet 424: Notes from their own data, a draft (December 30, evening)
+
+Page: https://claude.ai/artifact/Mbog3nQknEgwNCgE5GThjp, number 10 on the board. Input: `/mnt/project-files/data-layers/classes/shown-notes.md`. The approved Log at 5:20, 5:40 and 8:10 pm on one Monday.
+
+- **The empty middle line:** the verb goes big and the rest takes the middle. "Call", "The landlord", "Tap to open it". No filler, no gap. It also solves the width: "Call the landlord" doesn't fit the big line
+- **When a line is really empty,** the small line moves up under the big one. A gap is never left
+- **The guess** is one quiet line on the note's own page, "About the bench? Yes No", with Undo
+- **Ticked on Home:** the item leaves in place, by fading, with no message. If it wasn't the one showing, nothing is seen
+
+What drawing it showed:
+
+1. **His words may repeat: yes, but not three times.** The wall, the widget and the All notes summary all say "Bench felt heavy". The summary should say something else when the wall already shows every note
+2. **Two notes make a very large wall.** Whole phrases have to break into rows, and both rows of one note must light up together
+3. **"Leaves" with a place works.** The item leaves the Log, and the to do's page still says "Done at 5:40 pm"
+4. **A private half locks the whole note:** nothing to see, so nothing failed
+5. **One switching word isn't a switch.** This week only has Newest. Due, Pinned and From Tess would be empty
