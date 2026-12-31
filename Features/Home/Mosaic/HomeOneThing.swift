@@ -477,6 +477,12 @@ struct HomeOneThing: View {
     /// A list of things keeps how many it leaves out ("To get: banana, lime and 2 more"); any other line is cut on
     /// whole words.
     static func midForms(_ mid: String) -> [String] {
+        // What fits his time (sheet 429): "Push A, then Stretch" is "Push A and one more", never "Push A, then".
+        let turns = mid.components(separatedBy: ", then ")
+        if turns.count > 1 {
+            let more = turns.count == 2 ? "one more" : "two more"
+            return [mid, turns[0].hasPrefix("Then ") ? "Then two more" : "\(turns[0]) and \(more)"]
+        }
         let parts = mid.components(separatedBy: ": ")
         guard parts.count == 2 else { return FitLine.cuts(mid) }
         let names = parts[1].components(separatedBy: ", ")
