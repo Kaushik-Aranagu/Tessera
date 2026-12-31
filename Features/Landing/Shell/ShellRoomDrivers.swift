@@ -153,6 +153,8 @@ final class WatchRoomDriver: ShellRoomDriver {
     var selected: UUID?
     var waterRequest: WoodlandWaterRequest?
     var opened: Opened?
+    /// The routine Begin started, in its own whole screen.
+    var begun: Opened?
     /// The meadow (sheet 407). It lives here, so loading the room again never restarts it.
     @ObservationIgnored let meadow = Meadow()
     @ObservationIgnored private weak var navigator: ShellNavigator?
@@ -252,6 +254,10 @@ final class WatchRoomDriver: ShellRoomDriver {
                 waterRequest = WoodlandWaterRequest(id: target.id, at: Date())
                 water(target.id)
             }
+        case .action("begin"):
+            if let begin = facts?.begin {
+                begun = Opened(id: begin.id)
+            }
         case .action("pause"):
             if let model {
                 WatchActions.togglePause(model: model)
@@ -339,6 +345,7 @@ private struct WatchPresenter: View {
             .sheet(item: $driver.opened) { item in
                 NavigationStack { ObjectPage(route: .object(item.id)) }
             }
+            .fullScreenCover(item: $driver.begun) { RoutineModePage(routineID: $0.id) }
             .alert("Plant a routine", isPresented: $driver.planting) {
                 TextField("Read after Journal", text: $driver.draft)
                 Button("Plant") { driver.plant() }
