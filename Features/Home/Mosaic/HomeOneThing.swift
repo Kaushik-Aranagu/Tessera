@@ -36,10 +36,20 @@ struct HomeThing: Identifiable, Equatable {
     var startsAt: Date?
     /// Kept from last time while the fresh pick is read: shown, never tapped or struck.
     var stale = false
+    /// The line above the big one, when it isn't the thing's room ("In 30 min").
+    var header: String?
+    /// The big number's own unit ("min"), about half its size.
+    var unit: String?
+    /// The time he is choosing with his finger down (sheet 429): it changes in small quick steps, not in a roll.
+    var slide: Slide?
+
+    enum Slide: Equatable {
+        case more, less
+    }
 
     /// What he reads. The copy kept from last time and the fresh pick of the same words are one card: no roll.
     var look: String {
-        "\(kind.rawValue)|\(big)|\(mid)"
+        "\(kind.rawValue)|\(header ?? "")|\(big)|\(mid)"
     }
 
     var accentColor: Color {
@@ -68,7 +78,27 @@ struct HomeThing: Identifiable, Equatable {
     }
 
     var spoken: String {
-        [big, mid, small].filter { !$0.isEmpty }.joined(separator: ", ")
+        [header, [big, unit].compactMap(\.self).joined(separator: " "), mid, small].compactMap(\.self)
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    /// What fits the time he has (sheet 429). With his finger down the time is the big word; once it has lifted, the
+    /// thing is.
+    init(_ free: FreeTime, sliding: Slide?) {
+        let first = free.first.map(HomeThing.init)
+        id = first?.id ?? "rest"
+        kind = first?.kind ?? .tomorrow
+        accent = first?.accent ?? .ink
+        target = first?.target ?? .today
+        big = sliding == nil ? free.big : "\(free.minutes)"
+        bigIsNumber = sliding != nil
+        mid = sliding == nil ? free.mid : free.names
+        small = free.small
+        header = sliding == nil ? free.header : "If you have"
+        unit = sliding == nil ? nil : "min"
+        slide = sliding
+        taskID = sliding == nil ? first?.taskID : nil
+        undoLine = first?.undoLine
     }
 
     init(_ thing: OneThing) {
@@ -102,7 +132,8 @@ enum HomeThings {
     /// Core's ranked things for the space. The weather stays out until it is real (Apple weather is not entitled yet,
     /// and
     /// a sample would read as a fact); birthdays have no source on the phone yet.
-    /// `ahead` is every thing with a time from now to the next morning (sheet 407); `lead` is the first as Core made it,
+    /// `ahead` is every thing with a time from now to the next morning (sheet 407); `lead` is the first as Core made
+    /// it,
     /// so the board above doesn't say it again.
     static func make(model: AppModel, facts: MosaicFacts, routines: HomeSentence.RoutinesPart, daysAway: Int = 0)
         -> (ranked: [HomeThing], ahead: [HomeThing], lead: OneThing?)
@@ -127,6 +158,17 @@ enum OneThingSwipe {
     }
 }
 
+/// The time slide as a pure step: up is more time, 26 pt for each of `FreeTime.steps` (sheet 429).
+enum TimeSlide {
+    static let points: CGFloat = 26
+    /// Where the first slide starts from: ten minutes.
+    static let start = 1
+
+    static func index(from start: Int, travel: CGFloat) -> Int {
+        min(max(start + Int((-travel / points).rounded()), 0), FreeTime.steps.count - 1)
+    }
+}
+
 /// The 196 pt space under the mosaic. A sideways swipe past 50 pt (here or on the mosaic) only triggers the change:
 /// nothing
 /// follows the finger. The old tiers fold away in place with a top-down clip over 0.26 s and the new ones reveal in the
@@ -143,6 +185,12 @@ struct HomeOneThing: View {
     /// The hold finished this task: whether it was marked done.
     let done: (HomeThing) -> Bool
     let open: (HomeThing) -> Void
+    /// Up and down says how long he has (sheet 429): the travel so far, and that the finger lifted. Nil turns the
+    /// things, as sideways does.
+    var slide: ((CGFloat) -> Void)?
+    var slideEnded: () -> Void = {}
+    /// One step more (1) or less (-1) without a finger, for VoiceOver.
+    var slideStep: (Int) -> Void = { _ in }
     /// The sign slot's global frame, for the mosaic to build the sign in (sheet 213).
     var onSlot: (CGRect) -> Void = { _ in }
 
@@ -159,6 +207,10 @@ struct HomeOneThing: View {
     @State private var moved = false
     @State private var turns = 0
     @State private var finishes = 0
+    /// The way this drag went, decided once and kept until the finger lifts.
+    @State private var axis: GestureTuning.Axis?
+    /// Falls back by itself when the system takes the touch away, which `onEnded` never hears.
+    @GestureState private var isDragging = false
 
     /// Sheet 283 v4: the widget place is 200 tall (412 to 612).
     static let height: CGFloat = 200
@@ -192,10 +244,21 @@ struct HomeOneThing: View {
         .allowsHitTesting(!(things.indices.contains(index) && things[index].stale))
         // High priority: a swipe that starts on the space turns the page, and the page scrolls from anywhere else.
         .highPriorityGesture(swipe)
+        .onChange(of: isDragging) { _, dragging in
+            guard !dragging else { return }
+            (axis, moved) = (nil, false)
+            slideEnded()
+        }
         .tesseraFeedback(.pageTurn, trigger: turns)
         .tesseraFeedback(.setLogged, trigger: finishes)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("One thing at a time")
+        .accessibilityActions {
+            if slide != nil {
+                Button("I have more time") { slideStep(1) }
+                Button("I have less time") { slideStep(-1) }
+            }
+        }
         .accessibilityAdjustableAction { direction in
             if turn(direction == .increment ? -(Self.swipeDistance + 1) : Self.swipeDistance + 1) {
                 turns += 1
@@ -211,8 +274,8 @@ struct HomeOneThing: View {
         // 64 pt slot at 444, the Middle line (20 pt) at 522, the Small line (15 pt 500 ink 2) at 554. Fixed slots: text
         // cuts on whole words and never wraps; the type stops growing at AX1 so nothing overlaps.
         ZStack(alignment: .topLeading) {
-            tier(thing, delay: 0.12, height: 20, inset: 17) {
-                Text(Self.header(thing.kind).uppercased())
+            tier(thing, delay: 0.12, height: 20, inset: 17, isHeader: true) {
+                Text((thing.header ?? Self.header(thing.kind)).uppercased())
                     .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.semibold))
                     .tracking(13 * 0.12)
                     .foregroundStyle(Theme.Colors.inkSecondary)
@@ -255,14 +318,15 @@ struct HomeOneThing: View {
     /// One tier in its own fixed cell, so the old and the new overlap without moving anything. Sheet 294: the old tier
     /// rolls out over the top edge and the new one comes in over the bottom edge, the same roll in reverse, each after
     /// its stagger. Under Reduce Motion the roll is off and each is the short crossfade.
-    private func tier(_ thing: HomeThing, delay: Double, height: CGFloat, inset: CGFloat,
+    private func tier(_ thing: HomeThing, delay: Double, height: CGFloat, inset: CGFloat, isHeader: Bool = false,
                       @ViewBuilder content: () -> some View) -> some View
     {
         ZStack(alignment: .topLeading) {
             content()
-                .id(thing.look)
+                // The header stays put while the time under it changes.
+                .id(isHeader && thing.slide != nil ? "slide" : thing.look)
                 // Through the motion policy: under Reduce Motion each becomes the short crossfade.
-                .transition(.asymmetric(
+                .transition(thing.slide.map { step($0, delay: delay) } ?? .asymmetric(
                     insertion: AnyTransition.modifier(
                         active: roll(1, side: .trailing, inset: inset, arriving: true),
                         identity: roll(0, side: .trailing, inset: inset, arriving: true)
@@ -278,6 +342,17 @@ struct HomeOneThing: View {
         }
         // The tier sizes to its content (a two-line big line, large Dynamic Type); `height` is only its least.
         .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+    }
+
+    /// One step of the time under his finger: the new words come 18 pt from where he is pushing, in 0.22 s, and the old
+    /// are gone at once, so fast steps never pile up.
+    private func step(_ slide: HomeThing.Slide, delay: Double) -> AnyTransition {
+        .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: slide == .more ? 18 : -18))
+                .animation(MotionPolicy.resolve(.easeOut(duration: 0.22).delay((delay - 0.12) * 0.2),
+                                                reduceMotion: reduceMotion)),
+            removal: .opacity.animation(MotionPolicy.resolve(.linear(duration: 0.06), reduceMotion: reduceMotion))
+        )
     }
 
     private func roll(_ overflow: CGFloat, side: EdgeRoll.Side, inset: CGFloat,
@@ -297,15 +372,23 @@ struct HomeOneThing: View {
             .foregroundStyle(colour)
             .lineLimit(1)
             .textRenderer(StrikeRenderer(progress: strike, color: Theme.Colors.ink, lift: lift))
+        let unit = thing.unit.map {
+            Text($0).font(.custom("Outfit", fixedSize: 26).weight(.light)).foregroundStyle(colour)
+        }
         // One view for both kinds: a branch here replaced the title when last time's copy (no task id) became the
         // fresh pick, so it blinked out and back after launch.
         Button {
             if thing.taskID == nil {
                 open(thing)
             }
-        } label: { text }
-            .buttonStyle(.plain)
-            .simultaneousGesture(hold(thing), isEnabled: thing.taskID != nil)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                text
+                unit
+            }
+        }
+        .buttonStyle(.plain)
+        .simultaneousGesture(hold(thing), isEnabled: thing.taskID != nil)
     }
 
     private func mid(_ thing: HomeThing) -> some View {
@@ -409,13 +492,23 @@ struct HomeOneThing: View {
 
     // MARK: Gestures
 
-    /// A swipe in any of the four directions (sheet 220): left or up goes to the next thing, right or down to the
-    /// previous. The dominant axis wins; it commits past 50 pt or on a flick faster than 300 pt/s.
+    /// Left goes to the next thing and right to the previous, past 50 pt or on a flick. Up and down says how long he
+    /// has (sheet 429); where there is no time to say, they turn the things too (sheet 220).
     private var swipe: some Gesture {
         DragGesture(minimumDistance: CGFloat(GestureTuning.dragStart))
+            .updating($isDragging) { _, dragging, _ in dragging = true }
             .onChanged { value in
                 // A drag in any direction is a swipe, not a hold: the strike retracts.
                 cancelHold()
+                if axis == nil {
+                    axis = Self.axis(of: value.translation)
+                }
+                if let slide {
+                    if axis == .vertical {
+                        slide(value.translation.height)
+                    }
+                    guard axis == .horizontal else { return }
+                }
                 // Sheet 294: the roll follows the finger, from the first point of travel, up to a third of the roll
                 // before it commits (the commit's own roll then carries it the rest of the way).
                 let travel = max(abs(value.translation.width), abs(value.translation.height))
@@ -423,6 +516,14 @@ struct HomeOneThing: View {
             }
             .onEnded { value in
                 withTesseraAnimation(.easeOut(duration: 0.28), reduceMotion: reduceMotion) { follow = 0 }
+                let way = axis ?? Self.axis(of: value.translation)
+                axis = nil
+                if slide != nil, way != .horizontal {
+                    if way == .vertical {
+                        slideEnded()
+                    }
+                    return
+                }
                 let sideways = abs(value.translation.width) >= abs(value.translation.height)
                 // A diagonal has no clear direction: the dominant axis must lead by 1.3x or the swipe is ignored.
                 let lead = sideways
@@ -443,6 +544,10 @@ struct HomeOneThing: View {
                     }
                 }
             }
+    }
+
+    private static func axis(of travel: CGSize) -> GestureTuning.Axis? {
+        GestureTuning.axis(dx: Double(travel.width), dy: Double(travel.height), bias: 1)
     }
 
     /// 180 ms of holding, then the strike draws in 0.6 s; letting go once it is full finishes the task. Any movement
