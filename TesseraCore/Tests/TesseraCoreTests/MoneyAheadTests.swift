@@ -17,7 +17,6 @@ struct MoneyAheadTests {
     init() throws {
         engine = try ActionEngine(store: store, classes: store.prepareCatalog())
         engine.zone = { TimeZone(identifier: "America/Los_Angeles")! }
-        engine.now = { [now = at(10, 25)] in now }
         checking = try engine.perform(CreatePool(name: "Checking"), by: .user).output
     }
 
@@ -150,7 +149,7 @@ struct MoneyAheadTests {
         _ = try bill("Gym", "30", day: 5, from: at(10, 1))
         let found = plan(at(10, 10)).repeating()
         #expect(found.map(\.name) == ["Netflix"])
-        #expect(found.first?.amount == 17.99 && found.first?.months == 4 && found.first?.day == 13)
+        #expect(found.first?.amount == Decimal(string: "17.99") && found.first?.months == 4 && found.first?.day == 13)
         // Stopped: gone by itself.
         #expect(plan(at(11, 10)).repeating().isEmpty)
     }

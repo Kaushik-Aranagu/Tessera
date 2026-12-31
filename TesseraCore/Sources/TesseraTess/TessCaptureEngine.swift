@@ -261,7 +261,7 @@ public final class TessCaptureEngine: TessCapturing {
     func grammarCapture(_ phrase: String, context: TessContext) -> TessCapture? {
         if let parse = grammar.parse(phrase, context: context) {
             switch parse {
-            case let .ask(line):
+            case let .ask(line), let .purse(.ask(line)):
                 return TessCapture(records: [], line: line, source: .grammar, asking: .line)
             case let .askSetCount(ask):
                 return TessCapture(records: [], line: ask.line, source: .grammar, asking: .setCount(ask))
@@ -416,6 +416,11 @@ public final class TessCaptureEngine: TessCapturing {
                 by: .tess, pending: pending
             )
             return (made.record, made.record.receipt ?? "Money in, logged")
+        case let .purse(said):
+            guard let record = try said.perform(by: .tess, pending: pending, engine: engine) else {
+                throw ActionError.invalidArguments(action: said.actionName, reason: "something is missing")
+            }
+            return (record, said.quietLine(for: record))
         case let .poolMove(from, destination, sent, arrived, fee):
             let made = try engine.perform(
                 LogMove(from: from, to: destination, sent: "\(sent.amount)", arrived: "\(arrived.amount)",

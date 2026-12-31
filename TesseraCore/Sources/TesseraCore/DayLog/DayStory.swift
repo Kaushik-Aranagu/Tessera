@@ -132,7 +132,7 @@ public enum DayStory {
         "finishCookSession",
         // Money pools: amounts and pool names never reach the Day log.
         "createPool", "logInflow", "reassignSpend", "logMove", "recordRate", "archivePool",
-        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "addDebt",
+        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "startSaving", "addDebt",
         "editDebt", "payDebt", "makeIndex", "editIndex",
         "makeKind", "keepNoteAsObject", "keepAllNotes",
         // Occasions: links and dates only; the page reads them, the Day log does not.

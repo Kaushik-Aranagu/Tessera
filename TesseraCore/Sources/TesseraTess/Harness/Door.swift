@@ -114,7 +114,7 @@ public final class Door {
     static let moneyActions: Set<String> = [
         "logSpend", "editSpend", "logShopTotal", "skipShopTotal", "createPool", "logInflow", "reassignSpend", "logMove",
         "recordRate", "archivePool",
-        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "addDebt",
+        "addBill", "editBill", "stopBill", "payBill", "setSavingGoal", "startSaving", "addDebt",
         "editDebt", "payDebt", "makeIndex", "editIndex",
     ]
 

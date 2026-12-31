@@ -255,6 +255,10 @@ private extension MoneyPlan {
         return found
     }
 
+}
+
+extension MoneyPlan {
+    /// Words as compared: lowercase, letters and digits only.
     static func key(_ words: String) -> String {
         words.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
     }

@@ -467,6 +467,10 @@ public struct MoneyPlan {
         live(.bill)
     }
 
+    func allDebts() -> [ObjectRecord] {
+        live(.debt)
+    }
+
     private func live(_ key: SystemCatalog.Key) -> [ObjectRecord] {
         classes[key].map { store.objects(of: $0).filter { !$0.isDeleted } } ?? []
     }
