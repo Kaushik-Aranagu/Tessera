@@ -64,6 +64,16 @@ struct ElementsTests {
         #expect(ToolPicker.pick(ask, frame: frame("bridge", items: [task])).bound == nil)
     }
 
+    /// How he is runs nothing either, wherever he says it.
+    @Test(arguments: ["I'm tired today", "I'm away until Sunday"])
+    func howHeIsRunsNoCommand(said: String) {
+        for room in ["bridge", "deck", "galley", "watch", "log"] {
+            let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
+            let pick = ToolPicker.pick(said, frame: frame(room, items: [task]))
+            #expect(pick.bound == nil && pick.matched.isEmpty, "\(room): \(pick.matched)")
+        }
+    }
+
     @Test(arguments: ["did it", "this is done", "okay that's done", "can you tick it", "open this"])
     func aCommandStillRunsAtOnce(said: String) {
         let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
