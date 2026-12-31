@@ -43,7 +43,7 @@ public enum PrivateKinds {
         return !names.isEmpty && store.allClasses().contains { names.contains($0.name.lowercased()) && holds($0) }
     }
 
-    static func isPrivate(roomNamed name: String, in store: ObjectStore) -> Bool {
+    public static func isPrivate(roomNamed name: String, in store: ObjectStore) -> Bool {
         let rooms = store.allClasses().filter { $0.systemKey == SystemCatalog.Key.room.systemKey }
         let classes = Dictionary(uniqueKeysWithValues: rooms.map { (SystemCatalog.Key.room, $0) })
         let book = RoomBook(store: store, classes: classes)

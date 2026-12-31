@@ -23,7 +23,8 @@ struct PartsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(tree.nodes) { node in
-                PartView(node: node, accent: tree.accent)
+                PartView(node: node.bare, accent: tree.accent)
+                    .environment(\.partLook, node.look)
                     .endsAboveTess()
             }
         }
@@ -37,6 +38,9 @@ struct PartView: View {
 
     var body: some View {
         switch node {
+        case let .looked(node, look):
+            PartView(node: node, accent: accent)
+                .environment(\.partLook, look)
         case let .title(_, text):
             FitLine(forms: FitLine.cuts(text), size: 40, color: accent, weight: .bold)
                 .accessibilityAddTraits(.isHeader)
@@ -115,18 +119,20 @@ private struct NumberPart: View {
     let value: String
     let unit: String
     let label: String
+    @Environment(\.partLook) private var look
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PartLayout.nameGap) {
+        VStack(alignment: .leading, spacing: look.nameGap) {
             HStack(alignment: .lastTextBaseline, spacing: 6) {
                 Text(value)
-                    .font(.custom("Outfit", size: PartLayout.numeral, relativeTo: .largeTitle).weight(.light))
+                    .font(.custom("Outfit", size: look.numeral, relativeTo: .largeTitle).weight(.light))
                     .monospacedDigit()
                     .foregroundStyle(Theme.Colors.ink)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 if !unit.isEmpty {
                     Text(unit)
-                        .font(.custom("Outfit", size: max(10, PartLayout.numeral / 2), relativeTo: .title2))
+                        .font(.custom("Outfit", size: max(10, look.numeral / 2), relativeTo: .title2))
                         .foregroundStyle(Theme.Colors.inkSecondary)
                         .lineLimit(1)
                 }
@@ -141,12 +147,15 @@ private struct NumberPart: View {
             }
         }
         .accessibilityElement(children: .combine)
+        // He asks for more room or bigger numbers: they grow in place.
+        .tesseraAnimation(value: look)
     }
 }
 
 /// A ranked row: numerals over names in equal columns, bottom-aligned above the foot; the top one in wine.
 private struct RankedRow: View {
     let items: [RankedItem]
+    @Environment(\.partLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -165,6 +174,7 @@ private struct RankedRow: View {
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottomLeading)
             // Reduce Motion: the room changes in place, at once.
             .animation(reduceMotion ? nil : Theme.Motion.house, value: shown.map(\.id))
+            .tesseraAnimation(value: look)
         }
     }
 
@@ -172,11 +182,13 @@ private struct RankedRow: View {
     private func cell(_ item: RankedItem) -> some View {
         let plain = Theme.Colors.ink
         let wine = Theme.Colors.Accent.wine
-        let word = VStack(alignment: .leading, spacing: PartLayout.nameGap) {
+        let word = VStack(alignment: .leading, spacing: look.nameGap) {
             Text(item.big)
-                .font(.custom("Outfit", size: PartLayout.numeral, relativeTo: .largeTitle).weight(.light))
+                .font(.custom("Outfit", size: look.numeral, relativeTo: .largeTitle).weight(.light))
                 .monospacedDigit()
                 .lineLimit(1)
+                // A bigger look never cuts two digits short in a cell of four.
+                .minimumScaleFactor(0.6)
                 // The number rolls (sheet 364): down when it is watered, up when that is undone.
                 .contentTransition(.numericText(countsDown: item.drinks != false))
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: item.big)
@@ -242,6 +254,7 @@ private struct DrinkingText<Content: View>: View {
 /// A ranked list: the name left at 20 pt, the big value right at 26 pt; the top row in wine.
 private struct RankedList: View {
     let items: [RankedItem]
+    @Environment(\.partLook) private var look
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -257,35 +270,44 @@ private struct RankedList: View {
                 }
                 .foregroundStyle(item.isTop ? Theme.Colors.Accent.wine : Theme.Colors.ink)
                 .breathes(item.isTop)
-                .frame(height: PartLayout.listRowHeight, alignment: .center)
+                .frame(height: look.listRow, alignment: .center)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(item.small), \(item.big)")
             }
         }
+        .tesseraAnimation(value: look)
     }
 }
 
-/// The top item breathes slowly: opacity down to 60% and back over 3.6 s. Reduce Motion: it stays still.
+/// The top item breathes slowly: opacity down to 60% and back over 3.6 s, 7 s in a calmer room, not at
+/// all in a still one. Reduce Motion: it stays still.
 private struct Breathing: ViewModifier {
     let active: Bool
+    @Environment(\.partLook) private var look
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dim = false
 
     func body(content: Content) -> some View {
         content
             .opacity(active && dim ? 0.6 : 1)
-            .onAppear { start() }
-            .onChange(of: active) { start() }
+            .task(id: Pace(breath: active && !reduceMotion ? look.breath : nil)) { await breathe() }
     }
 
-    private func start() {
-        guard active, !reduceMotion else {
-            dim = false
-            return
-        }
-        withTesseraAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true), reduceMotion: reduceMotion) {
-            dim = true
-        }
+    /// How it breathes now; a change ends the breath under way and starts the next at its own pace.
+    private struct Pace: Equatable {
+        let breath: Double?
+    }
+
+    private func breathe() async {
+        var ended = Transaction()
+        ended.disablesAnimations = true
+        withTransaction(ended) { dim = false }
+        guard active, !reduceMotion, let breath = look.breath else { return }
+        // The end has to be drawn first, or the old breath would only go on.
+        try? await Task.sleep(for: .milliseconds(40))
+        guard !Task.isCancelled else { return }
+        let half = Animation.easeInOut(duration: breath / 2).repeatForever(autoreverses: true)
+        withTesseraAnimation(half, reduceMotion: reduceMotion) { dim = true }
     }
 }
 

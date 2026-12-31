@@ -1,8 +1,8 @@
 import Foundation
 @testable import TesseraCore
 
-/// R1's 20-sentence eval (spec section 7): Design's twelve board sentences (sheet 359) plus eight more covering colors,
-/// order, density, doors and an action word. Each has the room it starts from, the shape a right answer has, and a
+/// R1's eval (spec section 7), 21 sentences: Design's twelve board sentences (sheet 359) plus nine more covering colors,
+/// order, density, doors, cards and an action word. Each has the room it starts from, the shape a right answer has, and a
 /// golden patch (what a correct model says) that the offline test checks against the validator and the shape.
 @MainActor
 enum RoomEvalCorpus {
@@ -19,7 +19,25 @@ enum RoomEvalCorpus {
         var without: [String] = []
         var blank = false
         var expect: [Shape]
+        /// Another answer that is as right, shape by shape.
+        var orElse: [Shape] = []
+        /// The sentence adds; nothing already in the room may be changed or taken out.
+        var onlyAdds = false
+        /// What he said just before, for a sentence that goes on from it.
+        var before: String?
         var golden: [RoomPatch.Step]
+        /// Makes the starting room one where the sentence has something to change.
+        var arrange: (inout RoomDocument) -> Void = { _ in }
+    }
+
+    /// Everything the widget holds in the starting room.
+    static let widget = ["row", "next", "both", "top", "list"]
+    static let threeCards = ["Thirstiest|Orchid|Water it first|Ice cubes, not a pour",
+                             "Next|Monstera|When the top inch is dry|Turn it once a week",
+                             "Repot|Basil|It has outgrown its pot|Pinch the flowers off"]
+
+    static func cards(_ count: Int) -> [String: RawJSON] {
+        ["cards": .array(threeCards.prefix(count).map { .string($0) })]
     }
 
     static func add(_ id: String, _ kind: String, _ place: String, _ props: [String: RawJSON] = [:],
@@ -38,9 +56,14 @@ enum RoomEvalCorpus {
         }
         var document = RoomFixture.chart
         document.parts.removeAll { item.without.contains($0.id) }
+        // Where he sees it: a room never draws what sits on its page.
+        for index in document.parts.indices where document.parts[index].id == "list" {
+            document.parts[index].place = "widget"
+        }
         if item.without.contains("water") {
             document.reach = []
         }
+        item.arrange(&document)
         return document
     }
 
@@ -63,15 +86,24 @@ enum RoomEvalCorpus {
                           bind: "Plant")]),
         Case(sentence: "Under the title, show what's thirsty, what's due this week, and light", without: ["need"],
              expect: [Shape(op: "add", kind: "lines", place: "needs")],
-             golden: [add("need", "lines", "needs",
-                          ["lines": .array([.string("Thirsty first"), .string("Due this week")])])]),
-        Case(sentence: "Put the thirstiest plant in the widget with how to water it", without: ["next", "both"],
+             golden: [RoomPatch.Step(op: "set", id: "line",
+                                     props: ["words": .array([.string("Thirsty"), .string("This week")])]),
+                      add("need", "lines", "needs",
+                          ["windows": .array([.string("{top} first|Last watered {lastWatered}"),
+                                              .string("{count} plants to look at")])], bind: "Plant")]),
+        Case(sentence: "Put the thirstiest plant in the widget with how to water it", without: widget,
              expect: [Shape(op: "add", kind: "list", place: "widget")],
              golden: [add("next", "list", "widget", ["big": .string("waterEvery"), "small": .string("title"),
                                                      "sort": .string("-daysSince(lastWatered)"), "max": .number(1)],
                           bind: "Plant")]),
-        Case(sentence: "Then the monstera, then the basil, which needs repotting", expect: [Shape(op: "set")],
-             golden: [RoomPatch.Step(op: "set", id: "list", props: ["max": .number(3)])]),
+        Case(sentence: "Then the monstera, then the basil, which needs repotting", without: widget,
+             expect: [Shape(op: "set")], orElse: [Shape(op: "add", kind: "list", place: "widget")],
+             before: "Put the thirstiest plant in the widget with how to water it",
+             golden: [RoomPatch.Step(op: "set", id: "next", props: cards(3))],
+             arrange: { $0.parts.append(RoomPart(id: "next", kind: "list", place: "widget", props: cards(1))) }),
+        Case(sentence: "Fill the widget with three plant cards, each with why it's there, its name and a line about it",
+             without: widget, expect: [Shape(op: "add", kind: "list", place: "widget")],
+             golden: [add("cards", "list", "widget", cards(3))]),
         Case(sentence: "Use the watering can for the first two", expect: [Shape(op: "look", trait: "glyph")],
              golden: [look("glyph", "can")]),
         Case(sentence: "A door for each plant, with when I last watered it", without: ["doors"],
@@ -81,21 +113,37 @@ enum RoomEvalCorpus {
              golden: [RoomPatch.Step(op: "set", id: "doors", props: ["summary": .string("waterEvery")])]),
         Case(sentence: "Keep a Say word to change things", expect: [Shape(op: "look", trait: "say")],
              golden: [look("say", "kept")]),
-        Case(sentence: "Make it teal", expect: [Shape(op: "look", trait: "color")], golden: [look("color", "olive")]),
+        // Teal isn't one of the room's colors: the nearest one, set or offered, is right.
+        Case(sentence: "Make it teal", expect: [Shape(op: "look", trait: "color")], golden: [look("color", "olive")],
+             arrange: { $0.color = "slate" }),
         Case(sentence: "Make this calmer", expect: [Shape(op: "look", trait: "motion")],
-             golden: [look("motion", "calm")]),
+             golden: [look("motion", "calm")], arrange: { $0.look["motion"] = nil }),
         Case(sentence: "Give it more room", expect: [Shape(op: "look", trait: "density")],
-             golden: [look("density", "airy")]),
-        Case(sentence: "Sort the list by how long since I watered", expect: [Shape(op: "set")],
-             golden: [RoomPatch.Step(op: "set", id: "list", props: ["sort": .string("-daysSince(lastWatered)")])]),
-        Case(sentence: "Move the list to the widget", expect: [Shape(op: "move")],
-             golden: [RoomPatch.Step(op: "move", id: "list", place: "widget", index: 0)]),
+             golden: [look("density", "airy")], arrange: { $0.look["density"] = nil }),
+        Case(sentence: "Sort the list by how long since I watered", without: ["row", "next", "both", "top"],
+             expect: [Shape(op: "set")],
+             golden: [RoomPatch.Step(op: "set", id: "list", props: ["sort": .string("-daysSince(lastWatered)")])],
+             arrange: { room in
+                 for index in room.parts.indices where room.parts[index].id == "list" {
+                     room.parts[index].props["sort"] = .string("title")
+                 }
+             }),
+        Case(sentence: "Move the days apart to the widget", without: ["days", "pair"] + widget,
+             expect: [Shape(op: "move", place: "widget")], orElse: [Shape(op: "set", place: "widget")],
+             golden: [RoomPatch.Step(op: "move", id: "soon", place: "widget", index: 0)]),
         Case(sentence: "Take the glyph off", expect: [Shape(op: "remove")],
+             orElse: [Shape(op: "look", trait: "glyph")],
              golden: [RoomPatch.Step(op: "remove", id: "leaf")]),
         Case(sentence: "Show how many plants I have", without: ["days", "pair"],
-             expect: [Shape(op: "add", kind: "number", place: "keystone")],
+             expect: [Shape(op: "add", kind: "number", place: "keystone")], onlyAdds: true,
              golden: [add("days", "number", "keystone", ["label": .string("plants"), "agg": .string("count")],
-                          bind: "Plant")]),
+                          bind: "Plant")],
+             arrange: { room in
+                 // The sentence under the title says how many already.
+                 for index in room.parts.indices where room.parts[index].id == "line" {
+                     room.parts[index].props["text"] = .string("The {top} is thirsty")
+                 }
+             }),
         Case(sentence: "A leaf at the top left", without: ["leaf"],
              expect: [Shape(op: "add", kind: "glyph", place: "glyph")],
              golden: [add("leaf", "glyph", "glyph", ["symbol": .string("leaf"), "color": .string("sage")])]),
@@ -104,7 +152,14 @@ enum RoomEvalCorpus {
 
     /// Whether a patch has every shape the case expects (an unset field is a don't-care).
     static func matches(_ patch: RoomPatch, _ item: Case) -> Bool {
-        item.expect.allSatisfy { shape in
+        if item.onlyAdds, patch.ops.contains(where: { ["set", "remove", "move"].contains($0.op) }) {
+            return false
+        }
+        return has(item.expect, in: patch) || !item.orElse.isEmpty && has(item.orElse, in: patch)
+    }
+
+    private static func has(_ shapes: [Shape], in patch: RoomPatch) -> Bool {
+        shapes.allSatisfy { shape in
             patch.ops.contains { step in
                 guard step.op == shape.op else { return false }
                 if let kind = shape.kind, step.kind.flatMap({ RoomKit.kind($0)?.name }) != kind {

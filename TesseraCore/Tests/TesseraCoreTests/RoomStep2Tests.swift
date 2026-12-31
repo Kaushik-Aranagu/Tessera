@@ -170,6 +170,9 @@ struct RoomStep2Tests {
             RoomPatch.Step(op: "add", id: $0.id, kind: $0.kind, place: $0.place, props: $0.props, bind: $0.bind)
         }
         try engine.perform(PatchRoom(patch: RoomPatch(room: "Chart room", say: "Keystone", ops: steps)), by: .tess)
+        let top = add("top", "top", "widget", ["on": .string("row")])
+        let row = try #require(fixture.part("row"))
+        try engine.perform(PatchRoom(patch: patch(add("row", "row", "widget", row.props, bind: "Plant"), top)), by: .tess)
         let calmer = patch(.init(op: "look", trait: "motion", value: "calm"))
         guard case .applied = try RoomPatcher.apply(calmer, sentence: "Make this calmer", picked: "keystone",
                                                     engine: engine)

@@ -74,6 +74,9 @@ public struct RoomPatchValidator {
             }
             document.parts.append(RoomPart(id: id, kind: kind, place: place, props: step.props ?? [:],
                                            bind: step.bind?.isEmpty == false ? step.bind : nil))
+            if place == "glyph" {
+                document.look["glyph"] = nil
+            }
             return nil
         case "set":
             guard let id = step.id, let index = document.parts.firstIndex(where: { $0.id == id }) else {
@@ -135,6 +138,16 @@ public struct RoomPatchValidator {
         }
     }
 
+    /// Every value a stored room's look may hold for a trait, drawn or not (`RoomKit.looks` are the drawn ones).
+    private static func values(of trait: String) -> Set<String>? {
+        let studio = traitValues[trait]
+        return studio.map { $0.union(RoomKit.roomTraits[trait] ?? []) } ?? RoomKit.roomTraits[trait]
+    }
+
+    static func takes(_ trait: String, _ value: String) -> Bool {
+        values(of: trait)?.contains(value) == true
+    }
+
     private func applyLook(_ step: RoomPatch.Step, to document: inout RoomDocument) -> String? {
         guard let trait = step.trait, let value = step.value else { return "A look change needs a trait and a value" }
         if trait == "color" {
@@ -144,13 +157,15 @@ public struct RoomPatchValidator {
             document.color = value
             return nil
         }
-        let studio = Self.traitValues[trait]
-        let values = studio.map { $0.union(RoomKit.roomTraits[trait] ?? []) } ?? RoomKit.roomTraits[trait]
-        guard let values else { return "\(trait) isn't something a room's look can change" }
+        guard let values = Self.values(of: trait) else { return "\(trait) isn't something a room's look can change" }
         guard values.contains(value) else {
             return "\(trait) takes \(values.sorted().joined(separator: ", ")), not \(value)"
         }
         document.look[trait] = value
+        // The room shows one small drawing: the one he named last.
+        if trait == "glyph", value != "on" {
+            document.parts.removeAll { $0.place == "glyph" }
+        }
         return nil
     }
 
@@ -318,12 +333,12 @@ public struct RoomPatchValidator {
                 if text.count > RoomKit.maxRecord || parts.contains(where: { $0.count > RoomKit.maxText }) {
                     return "A record holds \(RoomKit.maxRecord) characters, and each part \(RoomKit.maxText)"
                 }
-                return nil
+                return key == "windows" ? checkTokens(in: text, of: part) : nil
             }
             if let reason = lineLength(text) {
                 return reason
             }
-            if key == "text" || key == "label" || key == "verb" || key == "object" {
+            if key == "text" || key == "label" || key == "verb" || key == "object" || key == "lines" {
                 return checkTokens(in: text, of: part)
             }
         case let .array(items):
@@ -349,6 +364,10 @@ public struct RoomPatchValidator {
 
     private func checkTokens(in text: String, of part: RoomPart) -> String? {
         let bound = part.bind.flatMap { resolveClass(RoomDocument.className(of: $0)) }
+        // Two short lines with no class have nothing to fill in from.
+        if part.kind == "lines", part.bind == nil, !page, text.contains("{") {
+            return "The \(part.id) part needs a class to bind before it can fill in {top} or {count}"
+        }
         var rest = Substring(text)
         while let open = rest.firstIndex(of: "{"), let close = rest[open...].firstIndex(of: "}") {
             let token = String(rest[rest.index(after: open) ..< close])

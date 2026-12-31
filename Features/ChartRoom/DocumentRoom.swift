@@ -37,6 +37,8 @@ struct DocumentRoom: RoomContent {
     var pages: MadeRoomPages?
     /// Where back goes from the landing: Bridge, or the Chart room he opened it from.
     var back = "Bridge"
+    /// How the room looks beyond its color (`RoomKit.looks`): spacing, number size, movement, its small drawing.
+    var look: [String: String] = [:]
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         func slot(_ place: Place, _ kind: SlotKind, _ payload: SlotPayload?, id: String? = nil) -> SlotContent? {
@@ -54,8 +56,12 @@ struct DocumentRoom: RoomContent {
         let focus = doors.isEmpty ? nil : doors[((state.dialFocus % doors.count) + doors.count) % doors.count]
         func tree(_ place: Place) -> SlotPayload? {
             guard let list = nodes[place], !list.isEmpty else { return nil }
+            let fitted = PartLook(look).fitted(list, height: ShellLayout.ownFrame(place).height)
+            let shown: [PartNode] = fitted.look == .designed ? fitted.nodes
+                : fitted.nodes.map { .looked($0, fitted.look) }
             // The Line runs the whole 354 pt unless the Needs beside it has words.
-            return .parts(PartTree(nodes: list, accent: accent, width: place == .switcher && needs.isEmpty ? 354 : nil))
+            let width: CGFloat? = place == .switcher && needs.isEmpty ? 354 : nil
+            return .parts(PartTree(nodes: shown, accent: accent, width: width))
         }
         let title = nodes[.title]?.compactMap { node -> String? in
             if case let .title(_, text) = node {
@@ -82,8 +88,7 @@ struct DocumentRoom: RoomContent {
             .caption: captionSlot,
             .widget: cards.isEmpty ? slot(.widget, .parts, tree(.widget))
                 : slot(.widget, .widget, .widget(cards), id: "chart.widget.cards"),
-            .glyph: card.map { slot(.glyph, .glyph, .glyph($0, color: accent), id: "chart.glyph.\($0.id)") }
-                ?? slot(.glyph, .parts, tree(.glyph)),
+            .glyph: glyph(card: card, own: slot(.glyph, .parts, tree(.glyph))),
             .dial: doors.isEmpty ? nil : slot(.dial, .dial, .dial(doors), id: "chart.dial"),
             .doorSummary: focus.flatMap { door in
                 door.label == nil && door.lines.isEmpty ? nil
@@ -92,6 +97,24 @@ struct DocumentRoom: RoomContent {
             .actionWord: foot,
             .tess: nil,
         ])
+    }
+
+    /// The small drawing beside the widget: the one he put there, else the one he named for the room, else the one that
+    /// follows the card's words.
+    private func glyph(card: WidgetItem?, own: SlotContent?) -> SlotContent? {
+        guard look["glyph"] != "off" else { return nil }
+        if let own {
+            return own
+        }
+        if let named = look["glyph"], let payload = LookGlyph.payload(named, accent: accent) {
+            let kind: SlotKind = if case .parts = payload { .parts } else { .glyph }
+            return SlotContent(id: ContentID("chart.glyph.look.\(named)"), kind: kind, payload: payload,
+                               ghost: ghost.contains(.glyph))
+        }
+        return card.map {
+            SlotContent(id: ContentID("chart.glyph.\($0.id)"), kind: .glyph, payload: .glyph($0, color: accent),
+                        ghost: ghost.contains(.glyph))
+        }
     }
 
     // MARK: Words
@@ -140,7 +163,11 @@ struct DocumentRoom: RoomContent {
     private var needsWindows: [[String]] {
         (nodes[.needs] ?? []).flatMap { node -> [[String]] in
             guard case let .lines(_, texts) = node, texts.contains(where: { $0.contains("|") }) else { return [] }
-            return texts.map { $0.split(separator: "|").map(String.init) }
+            return texts.map { text in
+                var lines = text.split(separator: "|").map(String.init)
+                _ = RecordColor.take(from: &lines)
+                return lines
+            }
         }
     }
 
@@ -151,15 +178,12 @@ struct DocumentRoom: RoomContent {
             guard case let .lines(id, texts) = node, texts.contains(where: { $0.contains("|") }) else { return [] }
             return texts.enumerated().map { index, text in
                 var f = text.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-                let wine = f.last == "wine"
-                if wine {
-                    f.removeLast()
-                }
+                let color = RecordColor.take(from: &f)
                 func at(_ i: Int) -> String {
                     f.indices.contains(i) ? f[i] : ""
                 }
                 return WidgetItem(id: "\(id).\(index)", header: at(0), big: at(1), middle: at(2), small: at(3),
-                                  bigColor: wine ? Theme.Colors.Accent.wine : nil, strikeable: false)
+                                  bigColor: color, strikeable: false)
             }
         }
     }
@@ -180,15 +204,12 @@ struct DocumentRoom: RoomContent {
             guard case let .doors(_, names) = node else { return [] }
             return names.enumerated().map { index, record in
                 var f = record.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-                let wine = f.last == "wine"
-                if wine {
-                    f.removeLast()
-                }
+                let color = RecordColor.take(from: &f)
                 if f.last == "" {
                     f.removeLast()
                 }
                 return DialDoor(id: "chart.door.\(index)", name: f.first ?? "",
-                                color: wine ? Theme.Colors.Accent.wine : accent,
+                                color: color ?? accent,
                                 label: f.count > 1 && !f[1].isEmpty ? f[1] : nil, lines: Array(f.dropFirst(2)))
             }
         }
