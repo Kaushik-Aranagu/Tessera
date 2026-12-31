@@ -82,6 +82,21 @@ struct WordCarryTests {
         #expect(carry.stage == .rest)
     }
 
+    @Test func theLineUnderOpenIsNeverCut() {
+        let name = "Bench Press felt heavy on the third set"
+        #expect(HandedPage.small(name) == name)
+        let long = "Bench Press felt heavy on the third set and the grip was a touch too wide again"
+        #expect(HandedPage.small(long).count < 40 && long.hasPrefix(HandedPage.small(long)))
+    }
+
+    @Test func aWordThatCannotBeFinishedStaysInHisHand() async {
+        let carry = WordCarry()
+        carry.holds = { _ in true }
+        carry.press(word, at: .zero)
+        try? await Task.sleep(for: .seconds(WordCarry.finishes))
+        #expect(carry.stage == .held && carry.ownsTouch)
+    }
+
     @Test func theLandingShowsWhatHeCanAsk() {
         let page = HandedPage(handed: spinach, word: word)
         let landing = Screen(layout: .landing, slots: [

@@ -205,8 +205,8 @@ struct LandingWidget<Glyph: View>: View {
                 Button("Done") { strike(item) }
             }
         }
-        // Hold still to finish it, or carry it to Tess (sheet 428).
-        .carried(done ? nil : carriedWord(item)) { finish(item) }
+        // Hold still to finish it, or carry it to Tess (sheet 428). One that can't be finished stays in his hand.
+        .carried(done ? nil : carriedWord(item), finish: item.strikeable ? { finish(item) } : nil)
     }
 
     /// In a room's light the big word wears the room's second color, so it never shares one with the room's name. An

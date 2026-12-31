@@ -178,6 +178,9 @@ struct HandedTests {
     // MARK: Other rooms
 
     @Test func aNoteARoutineAndALiftAnswerFromTheirOwnRooms() throws {
+        let linked = try engine.perform(CreateNote(body: "@Row felt heavy"), by: .user).output
+        let felt = try about(linked.id)
+        #expect(felt.title == "Row felt heavy" && !felt.sayings.contains { $0.words.contains("@") })
         let note = try engine.perform(CreateNote(body: "Lamp repair on Oak Street"), by: .user).output
         #expect(try about(note.id).questions.map(\.ask) == ["When was it"])
         let read = try make(.routine, "Read")

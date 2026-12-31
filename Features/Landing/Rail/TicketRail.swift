@@ -54,6 +54,9 @@ final class TicketRail: KeystonePiece {
     /// The finger's ticket has torn or refused; the rest of the drag does nothing.
     @ObservationIgnored private var spent = false
 
+    /// Each name's lines, worked out once and not on every frame.
+    @ObservationIgnored var folds: [String: [String]] = [:]
+
     static let width = 354.0
     static let gap = 8.0
     static let touched = 2.35
@@ -70,6 +73,13 @@ final class TicketRail: KeystonePiece {
             defer { x += width + Self.gap }
             return (x + width / 2, width)
         }
+    }
+
+    /// How wide a narrow and an opened ticket stand at rest, with this many on the rail.
+    static func resting(_ count: Int) -> (narrow: Double, wide: Double) {
+        let room = width - gap * Double(max(count - 1, 0))
+        let share = room / (Double(max(count, 1) - 1) + touched)
+        return (share, share * touched)
     }
 
     func index(at x: Double) -> Int {

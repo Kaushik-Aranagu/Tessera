@@ -149,6 +149,8 @@ public struct HandedThings {
     func handed(_ title: String, _ questions: [Handed.Question?], say: [Handed.Saying?],
                 moves: UUID? = nil) -> Handed
     {
+        // A note's name can hold the marks of a link; he never sees them.
+        let title = NotesBack.plain(title)
         // True of anything, so "Tell me" is never empty.
         let reminder = phrase("Remind me about \(Self.small(title)) tomorrow")
         return Handed(title: title, questions: Array(questions.compactMap(\.self).prefix(Handed.most)),

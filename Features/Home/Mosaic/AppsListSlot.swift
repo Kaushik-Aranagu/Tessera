@@ -166,6 +166,12 @@ struct AppsListSlot: View {
     /// A hold that scrolled (it moved past the tap slop or turned a row) has just ended: its lift is not a tap. A hold
     /// that stayed put is a slow tap and still opens the row.
     @State private var holdSuppress = false
+    /// The wheel turned under a held finger, so the same lift is no flick.
+    @State private var wheeled = false
+    /// A finger is moving on the wheel.
+    @GestureState private var isMoving = false
+    /// Each lift's number, so an older lift never lets a newer one through as a tap.
+    @State private var lifts = 0
     /// Whether the wheel is held, so the page can stop scrolling under the same finger.
     var onHold: (Bool) -> Void = { _ in }
     /// The door a tap on the middle row opens, each time that changes.
@@ -230,9 +236,18 @@ struct AppsListSlot: View {
             )
             // A flick with no hold moves exactly one row (up shows the next, down the previous), with the same snap and
             // one tick. At most three wait while a snap runs.
-            .gesture(
+            // Simultaneous too: a row's button keeps a short pull for itself (60 pt still lands as a tap), and then
+            // the pull opened the row in the middle instead of turning the wheel.
+            .simultaneousGesture(
                 DragGesture(minimumDistance: 8)
+                    .updating($isMoving) { _, moving, _ in moving = true }
+                    .onChanged { _ in
+                        if !holdSuppress {
+                            holdSuppress = true
+                        }
+                    }
                     .onEnded { value in
+                        guard !wheeled else { return }
                         let travel = abs(value.translation.height) > 20 || abs(value.velocity.height) > 300
                         guard travel, abs(value.translation.height) >= abs(value.translation.width) else { return }
                         flick(value.translation.height < 0 ? 1 : -1)
@@ -249,10 +264,12 @@ struct AppsListSlot: View {
                 holdBeats += 1
             } else {
                 finishWheel()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    holdSuppress = false
-                }
+                lifted()
+            }
+        }
+        .onChange(of: isMoving) { _, moving in
+            if !moving {
+                lifted()
             }
         }
         .animation(MotionPolicy.resolve(.easeOut(duration: 0.12), reduceMotion: reduceMotion), value: held)
@@ -386,6 +403,20 @@ struct AppsListSlot: View {
         }
     }
 
+    /// The lift of a finger that moved is not a tap: the rows answer again a moment after it.
+    private func lifted() {
+        lifts += 1
+        let lift = lifts
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            wheeled = false
+            try? await Task.sleep(for: .milliseconds(200))
+            if lift == lifts, !isMoving {
+                holdSuppress = false
+            }
+        }
+    }
+
     /// The held finger is `translation` points from where it began: whole rows turn the ring (a tick each) and the rest
     /// follows the finger 1:1.
     private func wheel(to translation: CGFloat) {
@@ -394,6 +425,7 @@ struct AppsListSlot: View {
         let total = Int((-translation / rowHeight).rounded(.towardZero))
         if abs(translation) > GestureTuning.tapSlop || total != consumed {
             holdSuppress = true
+            wheeled = true
         }
         if total != consumed {
             middle = AppsListRows.wrapped(middle, total - consumed, count: rows.count)

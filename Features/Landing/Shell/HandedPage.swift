@@ -30,7 +30,12 @@ struct HandedPage {
     func steps(tells: Bool) -> [ShellStep] {
         tells ? handed.sayings.enumerated().map { index, saying in
             ShellStep(id: "\(Self.sayPrefix)\(index)", verb: "Say", object: "“\(saying.words)”")
-        } : [ShellStep(id: Self.openID, verb: "Open", object: handed.title)]
+        } : [ShellStep(id: Self.openID, verb: "Open", object: Self.small(handed.title))]
+    }
+
+    /// The small line under "Open" holds two lines of words; a longer name gives its shorter true one, never a cut one.
+    static func small(_ title: String) -> String {
+        title.count > 56 ? LogWindow.shortName(title) ?? title : title
     }
 
     func saying(_ action: String) -> Handed.Saying? {

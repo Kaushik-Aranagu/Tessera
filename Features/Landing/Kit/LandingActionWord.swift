@@ -176,12 +176,8 @@ struct LandingActionWord: View {
             // The object stays through the first large sizes (the pair stacks up from the slot's foot). Past those the
             // verb stands alone (VoiceOver still reads both), so the foot never rises into the doors above it.
             if !step.object.isEmpty, hasSmallLine {
-                Text(step.object)
-                    .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
-                    .foregroundStyle(Theme.Colors.inkSecondary)
-                    .contentTransition(.identity)
-                    .lineLimit(1)
-                    .frame(height: objectHeight, alignment: .leading)
+                object
+                    .frame(minHeight: objectHeight, alignment: .leading)
                     // Only this small line leaves for a one-line Undo, and only when the two would come close. It keeps
                     // its place, so the verb never moves.
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { objectFrame = $0 }
@@ -191,6 +187,18 @@ struct LandingActionWord: View {
                     .opacity(askMove?.hidesSmallLine == true ? 0 : 1)
             }
         }
+    }
+
+    /// One line; a longer one takes a second before any of it is cut.
+    private var object: some View {
+        let words = Text(step.object)
+            .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.medium))
+            .foregroundStyle(Theme.Colors.inkSecondary)
+        return ViewThatFits(in: .horizontal) {
+            words.lineLimit(1).fixedSize()
+            words.lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+        }
+        .contentTransition(.identity)
     }
 
     private var hasSmallLine: Bool {

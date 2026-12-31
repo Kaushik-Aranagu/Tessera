@@ -103,6 +103,74 @@ struct TicketRailArt {
         page.draw(text, at: .zero, anchor: .leading)
     }
 
+    // MARK: Its name
+
+    private static let nameSize = 13.0
+    private static let nameStep = 14.0
+    /// No name is printed smaller than this.
+    private static let nameLeast = 10.0
+
+    /// A name on as many lines as it needs, whole words only; what goes past `most` stays on the last line.
+    static func fold(_ name: String, room: Double, most: Int, width: (String) -> Double) -> [String] {
+        var lines: [String] = []
+        for word in name.split(separator: " ").map(String.init) {
+            if let last = lines.last, lines.count == most || width("\(last) \(word)") <= room {
+                lines[lines.count - 1] = "\(last) \(word)"
+            } else {
+                lines.append(word)
+            }
+        }
+        return lines
+    }
+
+    private func lines(_ name: String, room: Double, most: Int, in context: GraphicsContext) -> [String] {
+        let key = "\(name)|\(Int(room))|\(look.words)"
+        if let known = rail.folds[key] {
+            return known
+        }
+        let made = Self.fold(name, room: room, most: most) { text in
+            words(text, font: condensed(Self.nameSize, bold: true), color: .black, in: context)
+                .measure(in: CGSize(width: 1000, height: 100)).width
+        }
+        rail.folds[key] = made
+        return made
+    }
+
+    /// One line of the name. One too wide for the paper is set narrower, and stands at least 10 pt high.
+    private func drawName(_ line: String, color: Color, at point: CGPoint, room: Double,
+                          in context: GraphicsContext)
+    {
+        let text = words(line, font: condensed(Self.nameSize, bold: true), color: color, in: context)
+        let scale = min(1, room / max(text.measure(in: CGSize(width: 1000, height: 100)).width, 1))
+        var page = context
+        page.translateBy(x: point.x, y: point.y)
+        page.scaleBy(x: scale, y: min(1, max(scale, Self.nameLeast / (Self.nameSize * look.words))))
+        page.draw(text, at: .zero, anchor: .leading)
+    }
+
+    /// The name on a narrow and on an opened ticket. Where the two are folded differently, one is gone before the other
+    /// comes. Returns how far everything under it moves down.
+    private func name(_ ticket: RailFacts.Ticket, left: Double, width: Double, wide: Double,
+                      in page: GraphicsContext) -> Double
+    {
+        let rest = TicketRail.resting(rail.hung.count), name = ticket.name.uppercased()
+        let narrow = lines(name, room: rest.narrow - 11, most: 4, in: page)
+        let open = lines(name, room: rest.wide - 18, most: 2, in: page)
+        let shown = Self.words(wide)
+        let step = Self.nameStep * look.words
+        for (lines, amount) in narrow == open ? [(open, 1.0)] : [(narrow, shown.under), (open, shown.beside)]
+            where amount > 0
+        {
+            var fading = page
+            fading.opacity *= amount
+            for (index, line) in lines.enumerated() {
+                drawName(line, color: ink(ticket), at: CGPoint(x: left, y: 25 + Double(index) * step),
+                         room: width - 11 - 7 * wide, in: fading)
+            }
+        }
+        return step * (Double(narrow.count - 1) * (1 - wide) + Double(open.count - 1) * wide)
+    }
+
     /// How much shows of the unit under the number, and of the unit beside it with the list below. The list takes the
     /// unit's place, so one is gone before the other comes.
     static func words(_ wide: Double) -> (under: Double, beside: Double) {
@@ -128,11 +196,10 @@ struct TicketRailArt {
         let wide = Self.opened(width)
         let left = -width / 2 + 8 + 4 * wide
         let room = width - 14 - 4 * wide
-        draw(words(ticket.name.uppercased(), font: condensed(14, bold: true), color: ink(ticket), in: page),
-             at: CGPoint(x: left, y: 25), room: room, in: page)
+        let lower = name(ticket, left: left, width: width, wide: wide, in: page)
         let big = words(ticket.big, font: .custom("Outfit", fixedSize: 32 + 12 * wide).weight(.light),
                         color: graphite, in: page)
-        draw(big, at: CGPoint(x: left - 1, y: 56 + 3 * wide), room: room, in: page)
+        draw(big, at: CGPoint(x: left - 1, y: 56 + 3 * wide + lower), room: room, in: page)
         let bigWidth = big.measure(in: CGSize(width: 400, height: 90)).width
         let soft = Color(hex: 0x625B50)
         let shown = Self.words(wide)
@@ -140,22 +207,24 @@ struct TicketRailArt {
             var fading = page
             fading.opacity *= shown.beside
             draw(words(ticket.unit, font: condensed(15), color: soft, in: fading),
-                 at: CGPoint(x: left + bigWidth + 5, y: 68), room: max(room - bigWidth - 5, 20), in: fading)
+                 at: CGPoint(x: left + bigWidth + 5, y: 68 + lower), room: max(room - bigWidth - 5, 20), in: fading)
         }
         if shown.under > 0 {
             var fading = page
             fading.opacity *= shown.under
             for (index, part) in ticket.unit.split(separator: " ").enumerated() {
                 draw(words(String(part), font: condensed(15), color: soft, in: fading),
-                     at: CGPoint(x: left, y: 82 + Double(index) * 17), room: room, in: fading)
+                     at: CGPoint(x: left, y: 82 + lower + Double(index) * 17), room: room, in: fading)
             }
         }
         if shown.beside > 0 {
             var fading = page
             fading.opacity *= shown.beside
+            // A name on two lines takes its room from between the lines, so the list stays on the paper.
+            let step = lower > 1 ? 14.0 : 16
             for (index, line) in ticket.lines.enumerated() {
                 draw(words(line, font: condensed(14), color: Color(hex: 0x38332B), in: fading),
-                     at: CGPoint(x: left, y: 90 + Double(index) * 16), room: room, in: fading)
+                     at: CGPoint(x: left, y: 90 + lower + Double(index) * step), room: room, in: fading)
             }
         }
         // The clip.

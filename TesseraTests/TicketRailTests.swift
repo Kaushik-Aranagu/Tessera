@@ -36,6 +36,18 @@ struct TicketRailTests {
         rail.up(tapped: false)
     }
 
+    @Test func aLongNameTakesMoreLinesInsteadOfTinyLetters() {
+        func fold(_ name: String, _ most: Int) -> [String] {
+            TicketRailArt.fold(name, room: 50, most: most) { Double($0.count) * 7 }
+        }
+        #expect(fold("BLACK BEAN TACOS", 4) == ["BLACK", "BEAN", "TACOS"])
+        #expect(fold("TO GET", 4) == ["TO GET"])
+        #expect(fold("A B C D E F G H", 2) == ["A B C D", "E F G H"])
+        #expect(fold("BLACK BEAN TACOS", 2) == ["BLACK", "BEAN TACOS"], "no word is lost")
+        let four = TicketRail.resting(4)
+        #expect(abs(four.narrow * 3 + four.wide + TicketRail.gap * 3 - TicketRail.width) < 0.01)
+    }
+
     @Test func aRowOfADoorPageWidensItsTicketAndSaysNothing() {
         let dish = UUID(), limes = UUID(), rice = UUID()
         var facts = RailFacts()

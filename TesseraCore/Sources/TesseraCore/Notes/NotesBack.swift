@@ -134,7 +134,7 @@ public struct NotesBack {
     }
 
     /// A line without the marks of a link: "@[Push Day A] was long" is "Push Day A was long".
-    private static func plain(_ line: some StringProtocol) -> String {
+    public static func plain(_ line: some StringProtocol) -> String {
         String(line).replacing(/@\[([^\]]+)\]/) { String($0.1) }
             .replacing(/(^|\s)@(?=\S)/) { String($0.1) }
             .trimmingCharacters(in: .whitespaces)
