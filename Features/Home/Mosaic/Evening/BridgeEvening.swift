@@ -133,7 +133,8 @@ final class BridgeEvening {
     /// Reduce Motion, so there the tap does what it does anywhere else.
     private func surprises(column: Double, row: Double) -> Bool {
         guard !isCalm else { return false }
-        if row >= Double(EveningArt.horizon + 2) {
+        // All the water he can see, from the shore down.
+        if row >= Double(EveningArt.horizon) {
             life.splash(at: column, isLarge: LakeDays.isLarge(AppClock.now, roll: .random(in: 0 ..< 1)))
         } else if life.isCelebrating {
             life.launch(at: column)

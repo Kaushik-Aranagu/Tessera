@@ -170,4 +170,15 @@ struct SpecialDaysTests {
         }
         #expect(!life.isMoving && life.tiles().isEmpty)
     }
+
+    @MainActor @Test func allTheWaterAnswersATap() {
+        let evening = BridgeEvening()
+        // The town itself still opens Today.
+        #expect(!evening.tapped(column: 60, row: Double(EveningArt.horizon) - 1) && evening.life.visits.isEmpty)
+        #expect(evening.tapped(column: 60, row: Double(EveningArt.horizon)) && evening.life.visits.count == 1)
+        #expect(evening.tapped(column: 20, row: 39.9) && evening.life.visits.count == 2)
+        // With Reduce Motion the whole picture opens Today.
+        evening.step(to: 100, calm: true)
+        #expect(!evening.tapped(column: 60, row: 32))
+    }
 }
