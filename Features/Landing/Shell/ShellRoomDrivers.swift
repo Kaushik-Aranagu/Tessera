@@ -454,6 +454,10 @@ final class PurseRoomDriver: ShellRoomDriver {
         return true
     }
 
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
     /// The field, asking for one thing and showing how to say it.
     private func ask(for asking: PurseSay.Asking) {
         self.asking = asking
@@ -477,6 +481,16 @@ final class PurseRoomDriver: ShellRoomDriver {
     /// object. On the landing the widget opens them inside their door.
     private func open(_ id: String, navigator: ShellNavigator) {
         let route = navigator.route
+        if id.hasPrefix("swiped:") {
+            let row = String(id.dropFirst("swiped:".count))
+            // A monthly spend that isn't a bill yet has nothing to pay: its page opens.
+            if UUID(uuidString: row) != nil {
+                settle("paid", row)
+            } else {
+                open(row, navigator: navigator)
+            }
+            return
+        }
         if route.level == 0 {
             switch id {
             case "try": ask(for: .spend)
