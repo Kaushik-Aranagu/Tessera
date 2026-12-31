@@ -9,6 +9,8 @@ final class EveningArt: @unchecked Sendable {
     let facts: EveningFacts
     /// Hours from now the picture stands at.
     var offset = 0.0
+    /// The fireworks at the turn of the year (sheet 437).
+    var life: LakeLife?
 
     /// The tiles it has, in the window's own places: the window is 0 ..< 88 by 0 ..< 28.
     static let columns = -16 ..< 104
@@ -19,7 +21,7 @@ final class EveningArt: @unchecked Sendable {
     typealias Tone = SIMD3<Double>
 
     private var tiles: [Tone]
-    private var painted: (offset: Double, time: Double)?
+    private var painted: (offset: Double, time: Double, life: Int)?
     private var still: [Tone] = []
 
     init(facts: EveningFacts) {
@@ -33,9 +35,14 @@ final class EveningArt: @unchecked Sendable {
     func colour(column: Int, row: Int, time: Double) -> MosaicTriple {
         // An hour of its life is as good as a year, and keeps the waves exact.
         let time = time.truncatingRemainder(dividingBy: 3600)
-        if painted?.offset != offset || painted?.time != time {
+        let lives = life?.version ?? 0
+        if painted?.offset != offset || painted?.time != time || painted?.life != lives {
             paint(at: offset, time: time, into: &tiles)
-            painted = (offset, time)
+            // It happens now, so an hour he pulls to doesn't have it.
+            if let life, life.isMoving, offset < 0.5 {
+                lay(life.tiles(), into: &tiles)
+            }
+            painted = (offset, time, lives)
         }
         return Self.triple(tiles[Self.place(column, row)])
     }
@@ -222,6 +229,13 @@ final class EveningArt: @unchecked Sendable {
             }
         }
         return tone
+    }
+
+    private func lay(_ lights: [LakeLife.Tile], into tiles: inout [Tone]) {
+        for tile in lights where Self.columns.contains(tile.column) && Self.rows.contains(tile.row) {
+            let at = Self.place(tile.column, tile.row)
+            tiles[at] = Self.mix(tiles[at], tile.tone, min(max(tile.share, 0), 1))
+        }
     }
 
     // MARK: The town
