@@ -17,7 +17,8 @@ extension AppModel {
     /// He said this while she holds the thing. Her line when it was about that thing, with the usual Undo; nil when the
     /// words are for Tess as usual.
     func said(_ phrase: String, about handed: Handed) -> String? {
-        handedThings.hears(phrase, about: handed).map { landHanded($0) }
+        handedThings.alreadyDone(phrase, about: handed)
+            ?? handedThings.hears(phrase, about: handed).map { landHanded($0) }
     }
 
     /// A tap on something he could say.

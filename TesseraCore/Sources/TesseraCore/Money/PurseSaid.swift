@@ -37,7 +37,11 @@ public struct PurseReader {
     /// Nil when the sentence is not one of these; another reader gets it.
     public func read(_ sentence: String) -> PurseSaid? {
         let text = Self.tidy(sentence)
-        guard !text.isEmpty, text.count <= 160, !sentence.contains("?"), !Self.isAhead(text) else { return nil }
+        guard !text.isEmpty, text.count <= 160, !sentence.contains("?") else { return nil }
+        if let early = paidEarly(text) {
+            return early
+        }
+        guard !Self.isAhead(text) else { return nil }
         return pay(text) ?? stops(text) ?? owed(text) ?? saving(text) ?? paid(text) ?? billLine(text) ?? follow(text)
     }
 
@@ -122,9 +126,64 @@ public struct PurseReader {
         }
         guard let name = name.flatMap(Self.name) else { return nil }
         if let bill = bill(named: name) {
+            if let again = alreadyPaid(bill.id) {
+                return again
+            }
             return .billPaid(bill.id, amount: amount, due: lateDay(of: bill))
         }
-        return debt(named: name).map { .debtPaid($0.id, amount: amount) }
+        guard let debt = debt(named: name) else { return nil }
+        // An amount he says may be extra, so it always goes through.
+        if amount == nil, let again = alreadyPaid(debt.id) {
+            return again
+        }
+        return .debtPaid(debt.id, amount: amount)
+    }
+
+    /// "Rent is paid", said again within a day of paying it, is that payment said twice: she says so and names the next
+    /// day owed, and nothing changes. The next month has its own words (`paidEarly`). No name: a private one is never
+    /// said back.
+    private func alreadyPaid(_ id: UUID) -> PurseSaid? {
+        guard let paid = plan.payments(toward: id).first?.at else { return nil }
+        let when = plan.tessera.isSameDay(paid, plan.now) ? "today" : "yesterday"
+        guard let due = plan.bills().first(where: { $0.id == id }) else {
+            // Its last payment is in and nothing is owed on any day.
+            guard paid > plan.now.addingTimeInterval(-86400) else { return nil }
+            return .ask("Already paid \(when), nothing is left to pay")
+        }
+        guard plan.wasJustPaid(due) else { return nil }
+        let day = monthDay(due.due)
+        return .ask("Already paid \(when), the next one is \(day). To pay that too, say pay \(day) early")
+    }
+
+    /// "Pay Jan 31 early", with or without the bill's name: only for one paid within the last day, whose next day that
+    /// is. Anything else that starts with "pay" stays something to do.
+    private func paidEarly(_ text: String) -> PurseSaid? {
+        let shape = /(?i)pay (?:(.+?) )?(?:for )?([a-z]{3,9}) (\d{1,2})(?:st|nd|rd|th)? early/
+        guard let match = text.wholeMatch(of: shape), let day = Int(match.3) else { return nil }
+        let month = match.2.lowercased()
+        let named = match.1.map(String.init).flatMap(Self.name)
+        guard match.1 == nil || named != nil else { return nil }
+        let found = plan.bills().filter { due in
+            let words = monthDay(due.due, "MMMM d").lowercased().split(separator: " ")
+            return plan.wasJustPaid(due) && Int(words[1]) == day && (words[0] == month || words[0].prefix(3) == month)
+                && (named.map { bill(named: $0)?.id == due.id || debt(named: $0)?.id == due.id } ?? true)
+        }
+        guard let due = found.first else { return nil }
+        guard found.count == 1 else { return .ask("More than one is due then. Say its name too") }
+        switch due.kind {
+        case .bill: return .billPaid(due.id, amount: nil, due: due.due)
+        case .debt: return .debtPaid(due.id, amount: nil)
+        }
+    }
+
+    /// "Jan 31".
+    private func monthDay(_ date: Date, _ pattern: String = "MMM d") -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = plan.calendar
+        formatter.timeZone = plan.calendar.timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
     }
 
     /// The late day a payment now is for: when it is nearer than the bill's next one. Nil pays the next.

@@ -132,4 +132,61 @@ struct PurseSaidTests {
         #expect(plan.late().filter { $0.kind == .bill }.isEmpty)
         #expect(plan.nextDrops().contains { $0.id == rent.id })
     }
+
+    private func say(_ text: String) throws {
+        try PurseReader(plan: plan, inPurse: true).read(text)?.perform(by: .user, engine: engine)
+    }
+
+    private func payments(_ owner: ObjectRecord) -> Int {
+        plan.payments(toward: owner.id).count
+    }
+
+    private static let again = "ask Already paid today, the next one is Nov 28. To pay that too, say pay Nov 28 early"
+
+    @Test(arguments: ["rent is paid", "paid rent", "paid rent 1450", "paid rent on the 24th", "paid rent yesterday"])
+    func aBillSaidTwiceIsPaidOnce(_ words: String) throws {
+        try say(words)
+        #expect(payments(rent) == 1)
+        #expect(read(words) == Self.again)
+        try say(words)
+        #expect(payments(rent) == 1)
+    }
+
+    @Test func aLoanAndACardSaidTwiceArePaidOnce() throws {
+        let card = try engine.perform(AddDebt(name: "Card", balance: "900", monthly: "100", day: 28), by: .user).output
+        for (words, debt) in [("the car is paid", car), ("paid the card", card)] {
+            try say(words)
+            try say(words)
+            #expect(payments(debt) == 1 && read(words) == Self.again, "\(words)")
+        }
+        // More toward it, with the amount said, is his to say.
+        try say("paid 50 toward the card")
+        #expect(payments(card) == 2)
+    }
+
+    @Test func onlyItsOwnWordsPayTheNextMonth() throws {
+        #expect(read("pay Oct 28 early") == "-" && read("pay rent Oct 28 early") == "-", "a task until it was paid")
+        try say("paid rent")
+        #expect(read("pay Oct 28 early") == "-" && read("pay Nov 28 early", inPurse: false) == "paid Rent - 2026-11-28")
+        try say("paid the car")
+        #expect(read("pay Nov 28 early") == "ask More than one is due then. Say its name too")
+        try say("Pay rent November 28th early")
+        try say("pay the car Nov 28 early")
+        #expect(payments(rent) == 2 && payments(car) == 2)
+        #expect(read("rent is paid").contains("the next one is Dec 28"))
+        // Two days on it is no slip.
+        let later = engine.now().addingTimeInterval(2 * 86400)
+        engine.now = { later }
+        #expect(read("paid rent") == "paid Rent - -")
+    }
+
+    @Test func aDebtPaidOffIsNotPaidAgain() throws {
+        let bike = try engine.perform(AddDebt(name: "Bike", balance: "100", monthly: "100", day: 28), by: .user).output
+        let later = engine.now().addingTimeInterval(3600)
+        engine.now = { later }
+        try say("paid the bike")
+        #expect(read("paid the bike") == "ask Already paid today, nothing is left to pay")
+        try say("paid the bike")
+        #expect(payments(bike) == 1)
+    }
 }

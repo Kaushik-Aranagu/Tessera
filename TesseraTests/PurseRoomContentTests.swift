@@ -111,6 +111,27 @@ struct PurseRoomContentTests {
             != PurseRoomContent.Moment(model: model, scheme: .light))
     }
 
+    @Test func hisOwnDataAndTheSampleDataNeverShareWhatWasLoaded() throws {
+        func model(_ bill: String, isSample: Bool) throws -> AppModel {
+            let model = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                                 launchDefaults: .testSuite(), isSample: isSample)
+            try model.engine.perform(AddBill(name: bill, amount: "60", day: 20), by: .user)
+            return model
+        }
+        // The same writes in both, so only whose data it is tells them apart.
+        let his = try model("Rent", isSample: false), sample = try model("Water", isSample: true)
+        #expect(PurseRoomContent.Moment(model: his, scheme: .light)
+            != PurseRoomContent.Moment(model: sample, scheme: .light))
+        let driver = PurseRoomDriver()
+        func bills(_ model: AppModel) -> [String]? {
+            (driver.content(model: model, scheme: .light) as? PurseRoomContent)?.facts.shelf.door("bills")?.rows
+                .map(\.title)
+        }
+        #expect(bills(his) == ["Rent"])
+        #expect(bills(sample) == ["Water"])
+        #expect(bills(his) == ["Rent"])
+    }
+
     @Test func aSecondTapNeverPaysTwice() async throws {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())

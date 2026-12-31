@@ -201,6 +201,39 @@ struct HandedTests {
             .payments(toward: rent.id).isEmpty)
     }
 
+    /// Said twice, or handed over again and tapped: one payment. The next month needs its own words.
+    @Test func paidSaidTwicePaysOnce() throws {
+        let from = kitchen.ago(3)
+        let owed = try [
+            engine.perform(AddBill(name: "Rent", amount: "1200", day: 30, from: from), by: .user).output,
+            engine.perform(AddDebt(name: "Car loan", balance: "900", monthly: "300", day: 30, from: from), by: .user)
+                .output,
+        ]
+        var plan: MoneyPlan {
+            MoneyPlan(store: store, classes: kitchen.classes, now: now, calendar: kitchen.calendar)
+        }
+        for thing in owed {
+            try say("It's paid", about(thing.id))
+            let again = try about(thing.id)
+            #expect(again.sayings.first?.words == "Pay Nov 30 early")
+            for words in ["It’s paid", "paid", "\(again.title) is paid"] {
+                #expect(things.hears(words, about: again) == nil, "\(words)")
+                #expect(things.alreadyDone(words, about: again) == "Already paid today, the next one is Nov 30")
+            }
+            #expect(things.alreadyDone("is it paid?", about: again) == nil)
+            #expect(plan.payments(toward: thing.id).count == 1)
+            for words in ["Pay Nov 30 early", "pay it early", "pay November 30th early"] {
+                #expect(things.hears(words, about: again) != nil, "\(words)")
+            }
+            try say("pay november 30 early", again)
+            #expect(plan.payments(toward: thing.id).count == 2)
+            #expect(try about(thing.id).sayings.first?.words == "Pay Dec 30 early")
+        }
+        // Two days later it is a new payment again, so the usual words are back.
+        let later = HandedThings(engine: engine, now: now.addingTimeInterval(2 * 86400), calendar: kitchen.calendar)
+        #expect(later.about(owed[0].id)?.sayings.first?.words == "It’s paid")
+    }
+
     @Test func aPrivateThingIsNeverSaidBack() throws {
         #expect(try things.about(make(.task, "Refill lexapro").id) == nil)
         #expect(try things.about(make(.note, "", ["body": .text("My password is swordfish")]).id) == nil)
