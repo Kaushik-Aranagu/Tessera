@@ -82,6 +82,11 @@ struct GalleyEatFirst: Equatable {
         return "Goes in \(name.lowercased())"
     }
 
+    /// The same line where a long one has no room: whole, or where a tap leads. Never "Goes in spinach".
+    static func goesInShort(_ line: String) -> String {
+        line.count <= 26 ? line : "Tap for Recipes"
+    }
+
     /// The widget's smaller line for a thing due again.
     static func lastBought(_ days: Int) -> String {
         days == 1 ? "Last bought yesterday" : "Last bought \(days) days ago"

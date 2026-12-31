@@ -487,14 +487,15 @@ private struct LevelRowView: View {
             // The value sits on the name's line, not between the name and its second line.
             HStack(alignment: .firstTextBaseline, spacing: RankedLayout.gap) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name)
-                        .modifier(RowWords(size: layout.titleSize,
+                    let set = name
+                    Text(set.text)
+                        .modifier(RowWords(size: set.size,
                                            font: { .custom("Figtree", fixedSize: $0).weight(.semibold) },
                                            tracking: -0.01))
                         .foregroundStyle(RankedLayout.color(for: row, isOpen: isOpen, accent: accent))
-                        .lineLimit(layout.titleLines)
+                        .lineLimit(set.lines)
                         // Down to 17 pt before a name is ever cut.
-                        .minimumScaleFactor(min(1, RankedLayout.nameFloor / layout.titleSize))
+                        .minimumScaleFactor(min(1, (set.wraps ? 0.8 : 1) * RankedLayout.nameFloor / set.size))
                     if layout.showsSub, !row.more.isEmpty {
                         WholeWordLine(text: row.more, size: layout.subSize)
                             .transition(.opacity)
@@ -516,16 +517,33 @@ private struct LevelRowView: View {
         .accessibilityIdentifier("shell.row.\(row.id)")
     }
 
-    /// The whole name, unless it can't stand on its one line and the room has a shorter true one.
-    private var name: String {
-        guard let short = row.short, layout.titleLines == 1 else { return row.title }
+    /// How the name is set.
+    private struct Name {
+        let text: String
+        var size: CGFloat
+        var lines = 1
+        /// Too long for one line and nothing shorter is true.
+        var wraps = false
+    }
+
+    /// The whole name, unless it can't stand on its one line and the room has a shorter true one. With no shorter one
+    /// it takes a second line, small enough for the row.
+    private var name: Name {
+        guard layout.titleLines == 1 else {
+            return Name(text: row.title, size: layout.titleSize, lines: layout.titleLines)
+        }
         var room = layout.rect.width
         if !row.value.isEmpty {
             let value = row.about ? "about \(row.value)" : row.value
             room -= RankedLayout.gap + DoorText.width(value, size: layout.valueSize, bold: false)
             room -= row.unit.isEmpty ? 0 : 3 + DoorText.width(row.unit, size: layout.unitSize, bold: false)
         }
-        return DoorText.width(row.title, size: RankedLayout.nameFloor, bold: true) <= room ? row.title : short
+        for text in [row.title, row.short].compactMap(\.self)
+            where DoorText.width(text, size: RankedLayout.nameFloor, bold: true) <= room
+        {
+            return Name(text: text, size: layout.titleSize)
+        }
+        return Name(text: row.title, size: RankedLayout.nameFloor, lines: 2, wraps: true)
     }
 
     private var value: some View {

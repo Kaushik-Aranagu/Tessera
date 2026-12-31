@@ -11,6 +11,8 @@ struct DialDoor: Identifiable, Equatable {
     let color: Color
     /// The small label above the facts ("Newest 2 pm"), 13 pt ink 2.
     var label: String?
+    /// The lines only say something true under their label ("Next pay", then "Tomorrow"), so it stays at every size.
+    var needsLabel = false
     /// Up to four short lines beside the focus, the first bold (16 pt): the door's own summary, in the room's way.
     var lines: [String] = []
     /// Sheet 320: ledger rows (name, right-aligned number, unit). When present `DoorSummary` draws the ledger
@@ -337,9 +339,9 @@ struct DoorSummary: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// At accessibility sizes the header line goes first, so the foot keeps its object.
+    /// At accessibility sizes the header line goes first, so the foot keeps its object; a label the lines need stays.
     private var shown: DialDoor? {
-        guard typeSize.isAccessibilitySize, var copy = door, !copy.lines.isEmpty else { return door }
+        guard typeSize.isAccessibilitySize, var copy = door, !copy.lines.isEmpty, !copy.needsLabel else { return door }
         copy.label = nil
         return copy
     }

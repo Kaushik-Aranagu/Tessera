@@ -7,17 +7,38 @@ extension BridgeStage {
     static let restsAfter = 3.0
 
     var isResting: Bool {
-        guard let model, active, onScreen, !isTouched, !wheelHeld else { return false }
-        let somethingOpen = link != nil || roomDoor != nil || tessOpen || moment != nil || model.doorway.isRunning
-            || !model.path.isEmpty || model.isCommandExpanded || model.pendingCapture != nil
-        let isLive = model.session != nil || model.isWorkoutPresented || model.cookLink != nil
-        let isPlaying = faces.evening.isAway || faces.evening.isMoving || faces.drag.isActive || freeStep != nil
-        return !somethingOpen && !isLive && !isPlaying
+        busy == nil
+    }
+
+    /// What keeps Home from resting, for the console; nil at rest.
+    var busy: String? {
+        guard let model, active, onScreen else { return "not on Home" }
+        if isTouched || wheelHeld {
+            return "his finger"
+        }
+        if moment != nil {
+            return "a moment on the mosaic"
+        }
+        if link != nil || roomDoor != nil || tessOpen || model.doorway.isRunning || !model.path.isEmpty
+            || model.isCommandExpanded || model.pendingCapture != nil
+        {
+            return "something open"
+        }
+        if model.session != nil || model.isWorkoutPresented || model.cookLink != nil {
+            return "a live mode"
+        }
+        if faces.evening.isAway || faces.evening.isMoving {
+            return "the lake"
+        }
+        return faces.drag.isActive || freeStep != nil ? "a slide" : nil
     }
 
     /// Called with the faces' clock, a few times a second. `now` is time that never jumps.
     func tickRest(now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        guard isResting else {
+        if let busy {
+            if restingSince != nil {
+                ShellProbe.say("Home stopped resting: \(busy)")
+            }
             restingSince = nil
             return
         }

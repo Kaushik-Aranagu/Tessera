@@ -452,6 +452,12 @@ private extension Int {
 
 // MARK: - The layer
 
+extension EnvironmentValues {
+    /// The mosaic keeps its last picture: a room is opening over it, and the opening needs the main thread. Its clock
+    /// goes on from the time it is then, so it comes back on the right hour.
+    @Entry var mosaicHolds = false
+}
+
 struct MosaicHomeLayer: View {
     let facts: MosaicFacts
     @Binding var scene: MosaicScene
@@ -480,6 +486,8 @@ struct MosaicHomeLayer: View {
 
     @State private var tracker = MosaicOpenTracker()
     @Environment(\.scenePhase) private var scenePhase
+    /// A room is sliding over Home.
+    @Environment(\.mosaicHolds) private var holds
     @State private var cue = HapticCue()
     @State private var didOpen = false
     @State private var opening = false
@@ -499,7 +507,7 @@ struct MosaicHomeLayer: View {
 
     var body: some View {
         LiveClock(LiveFeatures.mosaicHome, minimumInterval: Self.pace(resting: resting, lowPower: lowPower),
-                  paused: !visible)
+                  paused: !visible || holds)
         { timeline in
             Canvas(rendersAsynchronously: false) { context, size in
                 draw(&context, size: size, time: timeline.date.timeIntervalSinceReferenceDate)

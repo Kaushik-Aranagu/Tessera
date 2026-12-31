@@ -191,7 +191,7 @@ extension TrainingDeckFacts {
             id: "week", header: "Last four weeks", big: "\(back.workouts)", bigIsNumber: true,
             unit: back.workouts == 1 ? "workout" : "workouts", middle: backLine(back),
             small: back.more == nil ? "Tap for this week" : "\(sets) in all",
-            bigColor: blue, strikeable: false, face: .deck, smallShort: back.more == nil ? "This week" : sets
+            bigColor: blue, strikeable: false, face: .deck, smallShort: back.more == nil ? "Tap for this week" : "\(sets) in all"
         )]
         // The lift done most lately that has a new best in its last three workouts.
         let ids = lifts.compactMap { word -> UUID? in
