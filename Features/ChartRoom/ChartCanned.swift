@@ -46,21 +46,18 @@ extension ChartRoomModel {
         ("Put the thirstiest plant in the widget with how to water it", RoomPatch(
             room: "Chart room", say: "Widget, set", ops: [
                 .init(op: "add", id: "next", kind: "list", place: "widget", props: ["cards": .array([
-                    .string("Thirstiest|Orchid|Last watered Wednesday|Ice cubes, not a pour|wine"),
+                    .string("Thirstiest|Orchid|Ice cubes, not a pour|wine"),
                 ])]),
             ]
         )),
         ("Then the monstera, then the basil, which needs repotting", RoomPatch(
             room: "Chart room", say: "Widget, three", ops: [
                 .init(op: "set", id: "next", props: ["cards": .array([
-                    .string("Thirstiest|Orchid|Last watered Wednesday|Ice cubes, not a pour|wine"),
-                    .string("Next|Monstera|Last watered Friday|When the top inch is dry"),
-                    .string("Repot|Basil|Roots out of the bottom|The 6 inch pot is on the shelf"),
+                    .string("Thirstiest|Orchid|Ice cubes, not a pour|wine"),
+                    .string("Next|Monstera|Water when the top inch is dry"),
+                    .string("Repot|Basil|The 6 inch pot is on the shelf"),
                 ])]),
             ]
-        )),
-        ("Use the watering can for the first two", RoomPatch(
-            room: "Chart room", say: "Glyphs, set", ops: [.init(op: "look", trait: "glyph", value: "can")]
         )),
         ("A door for each plant, with when I last watered it", RoomPatch(
             room: "Chart room", say: "Doors, set", ops: [

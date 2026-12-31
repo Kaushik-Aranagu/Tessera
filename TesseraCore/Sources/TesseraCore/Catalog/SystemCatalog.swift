@@ -216,6 +216,10 @@ public enum SystemCatalog {
                       FieldSpec(key: "autoNameTriedKey", name: "Asked for", kind: .text),
                       // Which grove its tree stands in on the Watch; empty reads as body, as every routine is today.
                       FieldSpec(key: "grove", name: "Grove", kind: .choice, options: ["body", "mind", "home"]),
+                      // What he chose to do it right after: another routine ("Read after Journal"), or something that
+                      // is not one ("Walk after dinner" keeps "dinner"). At most one is set; neither is no choice.
+                      FieldSpec(key: "after", name: "After", kind: .ref, target: .routine),
+                      FieldSpec(key: "cue", name: "Cue", kind: .text),
                   ]),
         // One day a routine was tended without a workout (a Watch tree held, or its steps opened): the tree reads these
         // with the finished workouts. The training ledger never reads a run.

@@ -16,7 +16,7 @@ struct WeatherLandingView: View {
 }
 
 enum WeatherDoor: String, Hashable, Identifiable, CaseIterable {
-    case hours, tonight, week, air, sky
+    case hours, outside, tonight, week, air, sky
 
     var id: String {
         rawValue
@@ -25,6 +25,7 @@ enum WeatherDoor: String, Hashable, Identifiable, CaseIterable {
     var name: String {
         switch self {
         case .hours: "Hours"
+        case .outside: "Outside"
         case .tonight: "Tonight"
         case .week: "This week"
         case .air: "Air"
@@ -59,11 +60,12 @@ struct WeatherLandingPage: View {
                 alertOn: alertOn
             )
             let snapshot = facts.snapshot
-            let night = LookoutNight(snapshot)
+            let night = facts.night
             LandingScaffold(title: "Lookout", accent: WeatherAccent.room, navWord: "Bridge", onBack: { dismiss() },
-                            switcher: WeatherWords.switcher, switcherIndex: $switcherIndex,
+                            switcher: facts.isEmpty ? [] : WeatherWords.switcher, switcherIndex: $switcherIndex,
                             switcherVerticalIndex: $switcherVerticalIndex,
-                            needs: facts.needs(switcherIndex),
+                            needs: snapshot.missing.map { [WeatherWords.missingLine($0)].compactMap(\.self) } ?? facts
+                                .needs(switcherIndex),
                             keystone: { LookoutGlassKeystone(glass: glass, night: night) },
                             caption: glass.line.map { [$0] } ?? facts.caption,
                             widget: facts.widget, widgetIndex: $widgetIndex,
@@ -75,7 +77,7 @@ struct WeatherLandingPage: View {
                             openDoor: { door in openDoor(WeatherDoor(rawValue: door.id) ?? .hours) },
                             action: action(facts),
                             backdrop: AnyView(LookoutNightSky(
-                                glass: glass, plates: LookoutPlate.night(night, dark: scheme == .dark),
+                                glass: glass, plates: facts.plates(dark: scheme == .dark),
                                 fallback: AnyView(LookoutSkyView(kind: snapshot.kind, now: snapshot.now))
                             )),
                             summaryStyle: .fog)
@@ -86,15 +88,27 @@ struct WeatherLandingPage: View {
                         LookoutDropHandover()
                     }
                 }
-                .onAppear { glass.open = { openDoor(.hours) } }
+                .onAppear {
+                    glass.open = {
+                        guard !glass.night.points.isEmpty else { return }
+                        openDoor(.hours)
+                    }
+                }
         }
         .modifier(LiveWeatherLife())
         .toolbar(.hidden, for: .navigationBar)
     }
 
     /// Verb over object (283 v3), from the shared steps: Alert (rain), then Hours and Walk across.
-    private func action(_ facts: LookoutRoomContent.Facts) -> LandingFootAction {
+    private func action(_ facts: LookoutRoomContent.Facts) -> LandingFootAction? {
         let steps = facts.steps
+        guard !facts.isEmpty else {
+            return steps.first.map { step in
+                LandingFootAction(word: step.verb, object: step.object, hint: "Gets the forecast") {
+                    LookoutActions.allow()
+                }
+            }
+        }
         return LandingFootAction(word: steps[0].verb, object: steps[0].object,
                                  hint: alertOn ? "Turns the rain alert off" : "Tells you before rain",
                                  alternates: [

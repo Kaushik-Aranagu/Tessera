@@ -42,8 +42,25 @@ struct OneThingsAheadTests {
         try base.store.setLinks("about", on: cook, to: [recipe])
         _ = try task("Therapy at the clinic", at: base.at(20))
         let all = ahead(base.at(17))
-        #expect(all.count == 2 && all[0].big == "Cook tacos")
+        #expect(all.count == 2 && all[0].big == "Tacos" && all[0].kind == .meal,
+                "tonight's dinner, by its own name, once")
         #expect(all[1].isPrivate && all[1].big == "Private")
+    }
+
+    @Test func moneyAndBodyWordsAndPrivateLinksHideATask() throws {
+        _ = try task("Pay rent", at: base.at(18))
+        _ = try task("Pick up meds", at: base.at(18, 30))
+        let bill = try base.store.create(#require(base.engine.classes[.bill]), title: "Chase")
+        try base.store.setLinks("about", on: task("Call Chase", at: base.at(19)), to: [bill])
+        let dish = try base.store.create(#require(base.engine.classes[.recipe]), title: "Lexapro cake")
+        try base.store.setLinks("about", on: task("Bake the cake", at: base.at(20)), to: [dish])
+        _ = try task("Call the dentist", at: base.at(21))
+        let all = ahead(base.at(17))
+        #expect(all.map(\.big) == ["Private", "Private", "Private", "Private", "Call the dentist"])
+        #expect(all.prefix(4).allSatisfy { $0.isPrivate && $0.undoLine == "Private, done" })
+        // The one-thing space reads the same task the same way.
+        let now = base.things(base.at(17)).first { $0.kind == .task }
+        #expect(now?.big == "Private" && now?.isPrivate == true)
     }
 
     @Test func trainingAndARoutineCarryTheirOwnStart() throws {

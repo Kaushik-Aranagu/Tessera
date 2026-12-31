@@ -251,7 +251,8 @@ public extension MosaicMomentInputs {
                     .dateValue,
                     fresh(start) else { continue }
                 let shown = ObjectPrivacy.shownLabel(of: task, in: store, classes: classes)
-                    ?? (isWalled(task.title, store: store, weight: weight) ? ObjectPrivacy.taskLabel : nil)
+                    ?? (isWalled(task.title, store: store, weight: weight)
+                        || OneThings.taskName(task, engine: engine).isPrivate ? ObjectPrivacy.taskLabel : nil)
                 let text = "\(shown ?? task.title), now"
                 // A task belongs to no app, so its line is plain whether it is masked or not.
                 let clause = MosaicMomentSource.plain(text)

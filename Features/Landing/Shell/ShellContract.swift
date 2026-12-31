@@ -97,6 +97,8 @@ enum SlotPayload: Equatable {
     case navWord(String)
     /// Needs (the first line 600 ink) or the caption (one ink 2 line).
     case lines([String])
+    /// The caption at rest: how to touch the centerpiece until he knows, then a fact about the room (sheet 415).
+    case hint(RoomHint)
     case switcher(across: [String], vertical: [String])
     case wall([WallWord], label: String)
     case widget([WidgetItem])

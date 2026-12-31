@@ -174,7 +174,7 @@ struct WeatherCloudPlacement: Equatable, Sendable {
 }
 
 /// What a case draws. Pure data.
-struct WeatherPlan: Equatable, Sendable {
+struct WeatherWordPlan: Equatable, Sendable {
     var clouds: [WeatherCloud] = []
     /// Falling strokes: how many, how long (pt), the slant (pt across per stroke), splashes at the foot.
     var strokes = 0
@@ -201,8 +201,8 @@ struct WeatherPlan: Equatable, Sendable {
     /// The fog never takes the word below this opacity.
     static let fogFloor = 0.30
 
-    static func of(_ kind: WeatherKind, night: Bool) -> WeatherPlan {
-        var plan = WeatherPlan()
+    static func of(_ kind: WeatherKind, night: Bool) -> WeatherWordPlan {
+        var plan = WeatherWordPlan()
         switch kind {
         case .clear:
             plan.shine = !night
@@ -263,7 +263,7 @@ struct WeatherPlan: Equatable, Sendable {
 enum WeatherMotion {
     /// Whether a bolt is in the sky at `time`: it lasts a quarter of a second at the start of each period.
     static func boltPhase(at time: TimeInterval) -> Double? {
-        let into = time.truncatingRemainder(dividingBy: WeatherPlan.boltPeriod)
+        let into = time.truncatingRemainder(dividingBy: WeatherWordPlan.boltPeriod)
         return into < 0.25 ? into / 0.25 : nil
     }
 
@@ -277,7 +277,7 @@ enum WeatherMotion {
     /// floor.
     static func fogOpacity(row: Double, time: TimeInterval) -> Double {
         let wave = 0.5 + 0.5 * sin(row * 9 + time * 0.8)
-        return WeatherPlan.fogFloor + (1 - WeatherPlan.fogFloor) * (1 - 0.85 * wave)
+        return WeatherWordPlan.fogFloor + (1 - WeatherWordPlan.fogFloor) * (1 - 0.85 * wave)
     }
 
     /// The sway of the letters at `time`, in points, for an overlay's strength.

@@ -146,6 +146,34 @@ struct ElementActionsTests {
         #expect(throws: ActionError.self) { try engine.perform(PlantRoutine(name: "  "), by: .tess) }
     }
 
+    @Test func plantingAfterSomethingKeepsWhatItComesAfter() throws {
+        let journal = try engine.perform(PlantRoutine(name: "Journal"), by: .user).output
+        let read = try engine.perform(PlantRoutine(name: "Read after journal"), by: .user)
+        #expect(read.output.title == "Read" && read.record.receipt == "Read, planted")
+        #expect(store.linkedObjects("after", of: read.output).map(\.id) == [journal.id])
+        #expect(store.value("cue", of: read.output)?.stringValue == nil)
+        let walk = try engine.perform(PlantRoutine(name: "Walk after dinner"), by: .user).output
+        #expect(walk.title == "Walk" && store.value("cue", of: walk) == .text("dinner"))
+        #expect(store.linkedObjects("after", of: walk).isEmpty)
+        // A private name stays whole, and says nothing of what it follows.
+        let hidden = try engine.perform(PlantRoutine(name: "weigh in at 82 kg after Journal"), by: .user).output
+        #expect(hidden.title == "weigh in at 82 kg after Journal")
+        #expect(store.linkedObjects("after", of: hidden).isEmpty)
+    }
+
+    @Test func aRoutineIsAsPrivateAsWhatItComesAfter() throws {
+        for name in ["Walk after my pills", "Walk after therapy", "Walk after Dr Lin"] {
+            let made = try engine.perform(PlantRoutine(name: name), by: .user).output
+            #expect(made.title == name && store.value("cue", of: made) == nil, "a private name is never split")
+        }
+        let walk = try engine.perform(PlantRoutine(name: "Walk after dinner"), by: .user).output
+        #expect(ObjectPrivacy.shownLabel(of: walk, in: store, classes: engine.classes) == nil)
+        // However the words got there: it is left out of the iCloud copy with everything else that reads private.
+        try store.set("cue", to: .text("therapy"), on: walk)
+        #expect(ObjectPrivacy.shownLabel(of: walk, in: store, classes: engine.classes) != nil)
+        #expect(PrivateWords.labels(in: store.context)[walk.id] != nil)
+    }
+
     @Test func plantingFromAGroveLandsInIt() throws {
         let made = try engine.perform(PlantRoutine(name: "Stretch", grove: "mind"), by: .user).output
         #expect(store.value("grove", of: made) == .choice("mind"))

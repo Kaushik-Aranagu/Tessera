@@ -56,6 +56,17 @@ struct BridgeEveningTests {
         #expect(noon.hours[1] == Self.at(13) && noon.span == 18)
     }
 
+    @Test func withoutAForecastTheEveningKeepsItsHoursAndWindows() {
+        let now = Self.at(17, 10)
+        let empty = Self.facts(night: LookoutNight(
+            .empty(.forecast, now: now, fahrenheit: true),
+            calendar: Self.calendar
+        ))
+        let plain = Self.facts()
+        #expect(empty.hours == plain.hours && empty.things == plain.things && empty.ahead(at: 0) == plain.ahead(at: 0))
+        #expect(stride(from: 0, through: empty.span, by: 0.5).allSatisfy { empty.rain(at: $0) == 0 })
+    }
+
     @Test func aWindowGoesDarkWhenItsThingStarts() {
         let facts = Self.facts()
         func lit(_ hour: Int, _ minute: Int = 0) -> Int {
@@ -107,7 +118,10 @@ struct BridgeEveningTests {
         rest(evening)
         evening.release()
         #expect(evening.isPulling(), "the lift is not a tap")
-        #expect(abs(evening.hour.target - evening.facts!.offset(4)) < 0.001, "it rests on the hour it names")
+        #expect(
+            try abs(evening.hour.target - #require(evening.facts?.offset(4))) < 0.001,
+            "it rests on the hour it names"
+        )
         #expect(evening.takes(-20), "and can be pulled back from there")
         try await until { !evening.isAway }
         #expect(!evening.isAway && evening.index == 0 && evening.hour.target == 0)

@@ -173,6 +173,11 @@ final class LeaningWall: KeystonePiece {
         wake?()
     }
 
+    func taught(_ travel: CGSize, seconds: Double) -> HintGesture? {
+        hypot(travel.width, travel.height) < 8 && seconds < 0.4 ? HintGesture.wallOpen
+            : HintGesture.way(travel, across: .wallLean, along: .wallLean)
+    }
+
     func flush() {
         letting?.cancel()
         lean(toward: nil)
@@ -248,7 +253,7 @@ final class LeaningWall: KeystonePiece {
 struct LeaningWallKeystone: View {
     let wall: LeaningWall
     let words: [WallWord]
-    var open: (String) -> Void
+    var open: @MainActor (String) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 

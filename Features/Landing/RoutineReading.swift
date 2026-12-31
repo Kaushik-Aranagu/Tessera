@@ -36,8 +36,14 @@ enum RoutineFinish {
     }
 
     /// Nothing counts a streak (Core's rule); until Design sends a cue, the closing line is this.
-    static func cue(streak _: Int?) -> String {
-        "Evening tended. Sleep well"
+    static func cue(streak _: Int?, evening: Bool = true, name: String = "") -> String {
+        evening ? "Evening tended. Sleep well" : "\(name.isEmpty ? "All" : name), tended"
+    }
+
+    /// 5 pm to 4 am: only then does a routine end in bed.
+    static func isEvening(_ now: Date, calendar: Calendar = .current) -> Bool {
+        let hour = calendar.component(.hour, from: now)
+        return hour >= 17 || hour < 4
     }
 
     /// Days in a row ending today, from the days the routine was tended (one per Tessera day).

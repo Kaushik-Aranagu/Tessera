@@ -38,9 +38,11 @@ public enum HomeNotices {
     public static let limit = 6
 
     /// Soonest first, then what has no time in a fixed order of importance, then what is already behind him; at most
-    /// six.
+    /// six. `beside` is the one thing standing under the board: the board doesn't say it again. `rain` is the next
+    /// rain or snow in the forecast and its hour, from the app: nil while it already falls, or the forecast is made up.
     public static func ranked(engine: ActionEngine, facts: MosaicFacts, plan: ObjectRecord?,
                               moneyDue: HomeSentence.MoneyDue? = nil, routines: HomeSentence.RoutinesPart? = nil,
+                              rain: (word: String, from: Date)? = nil, beside: OneThing? = nil,
                               calendar: Calendar = .current, limit: Int = HomeNotices.limit) -> [HomeNotice]
     {
         let now = facts.now
@@ -69,6 +71,22 @@ public enum HomeNotices {
             notices.append((HomeNotice(clause: clause, time: next.start,
                                        target: next.app.map { .room($0) } ?? .today), 3))
         }
+        // Food whose day is today.
+        if let food = OneThings.goesOut(engine, now, calendar) {
+            let clause = HomeSentence.Clause(
+                app: .kitchen, sentence: LandingSentence(text: "\(food.big) goes out today", key: food.big),
+                opens: .app(.kitchen)
+            )
+            notices.append((HomeNotice(clause: clause, time: nil, target: .room(.kitchen)), -1))
+        }
+        // Rain that starts within the hours he is still planning.
+        if let rain, rain.from > now, rain.from.timeIntervalSince(now) <= rainAhead {
+            let text = "\(rain.word) from \(HouseTime.clock(rain.from, calendar: calendar))"
+            notices.append((HomeNotice(clause: HomeSentence.Clause(
+                app: nil, sentence: LandingSentence(text: text, key: nil), opens: .app(.notes), time: rain.from
+            ), time: rain.from, target: .weather), 2))
+        }
+        notices = worthSaying(notices, beside: beside)
         // The next turn of the sun.
         if let sun = nextSun(facts) {
             let text = "\(sun.name) at \(HouseTime.clock(sun.time, calendar: calendar))"
@@ -88,6 +106,47 @@ public enum HomeNotices {
             return !seenPrivate
         }
         return Array(ordered.prefix(max(0, limit)))
+    }
+
+    static let rainAhead: TimeInterval = 8 * 3600
+
+    /// Without what is not news (the hour a note was last edited, a list with nothing left, a routine's bare name) as
+    /// long as one line stays, and without what stands under the board already as long as two do.
+    private static func worthSaying(_ notices: [(notice: HomeNotice, order: Int)], beside: OneThing?)
+        -> [(notice: HomeNotice, order: Int)]
+    {
+        func isOldNews(_ notice: HomeNotice) -> Bool {
+            notice.clause.app == .notes || notice.text.hasSuffix(", all done")
+                || (notice.clause.app == .routines && notice.time == nil && notice.sourceWord == notice.text)
+        }
+        var kept = notices.filter { !isOldNews($0.notice) }
+        if kept.isEmpty {
+            kept = Array(notices.sorted { $0.order < $1.order }.prefix(1))
+        }
+        guard let beside else { return kept }
+        let next = kept.filter { !says(beside, $0.notice) }
+        return next.count >= 2 ? next : kept
+    }
+
+    /// Whether the one thing says what a notice says: the same minute of the same room, or the same name.
+    static func says(_ thing: OneThing, _ notice: HomeNotice) -> Bool {
+        let app: AppID? = if case let .app(app) = thing.accent {
+            app
+        } else {
+            nil
+        }
+        if let time = notice.time, let start = thing.startsAt, notice.clause.app == app,
+           abs(time.timeIntervalSince(start)) < 60
+        {
+            return true
+        }
+        guard !thing.isPrivate else { return false }
+        if thing.kind == .groceries {
+            return notice.text.hasPrefix("Groceries, ")
+        }
+        return [thing.big, thing.midKeyword].compactMap(\.self).contains { name in
+            name.contains(where: \.isLetter) && name != "Today" && notice.sourceWord == name
+        }
     }
 
     private static func nextSun(_ facts: MosaicFacts) -> (name: String, time: Date)? {
@@ -119,7 +178,7 @@ public enum HomeNotices {
         var key: String?
         if !line.isPrivate, line.app != .tasks {
             let cuts = [" at ", ", ", " is due", " tonight", " today"].compactMap { text.range(of: $0)?.lowerBound }
-            let end = cuts.min() ?? text.index(before: text.endIndex)
+            let end = cuts.min() ?? text.endIndex
             let name = String(text[..<end])
             if !name.isEmpty, !(name.first?.isNumber ?? true) {
                 key = name

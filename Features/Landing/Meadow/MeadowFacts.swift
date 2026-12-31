@@ -36,15 +36,17 @@ struct MeadowFacts: Equatable {
         let minute = (parts.hour ?? 12) * 60 + (parts.minute ?? 0)
         let day = "\(Int(calendar.startOfDay(for: now.addingTimeInterval(-4 * 3600)).timeIntervalSince1970))"
         let shown = Self.choose(items, minute: minute, day: day, defaults: defaults)
+        // What is next is the Today list's own answer, so the moth, the list and the words never disagree.
+        let next = WatchPages.ordered(shown, now: now).first { [.bud, .thirsty].contains(Self.bloom($0)) }?.id
         flowers = shown.map { item in
             let bloom = Self.bloom(item)
             return MeadowFlower(id: item.id, name: item.isPrivate ? "Private" : item.name, isPrivate: item.isPrivate,
                                 kind: Self.kind(item.id), height: Self.height(days: item.days.count), bloom: bloom,
-                                caption: item.isPrivate ? "Private" : Self.caption(item, bloom: bloom, now: now,
+                                caption: item.isPrivate ? "Private" : Self.caption(item, bloom: bloom,
+                                                                                   isNext: item.id == next, now: now,
                                                                                    calendar: calendar))
         }
-        let next = shown.first { Self.bloom($0) == .bud || Self.bloom($0) == .thirsty }
-        moth = next?.id ?? shown.filter(\.done).max { ($0.doneAt ?? .distantPast) < ($1.doneAt ?? .distantPast) }?.id
+        moth = next ?? shown.filter(\.done).max { ($0.doneAt ?? .distantPast) < ($1.doneAt ?? .distantPast) }?.id
     }
 
     static func choose(_ items: [WatchPages.Item], minute: Int, day: String,
@@ -89,7 +91,7 @@ struct MeadowFacts: Equatable {
         }
     }
 
-    static func caption(_ item: WatchPages.Item, bloom: MeadowFlower.Bloom, now: Date,
+    static func caption(_ item: WatchPages.Item, bloom: MeadowFlower.Bloom, isNext: Bool, now: Date,
                         calendar: Calendar) -> String
     {
         switch bloom {
@@ -98,13 +100,37 @@ struct MeadowFacts: Equatable {
             let times = item.days.count
             return "Done\(when), \(times) \(times == 1 ? "time" : "times") in all"
         case .bud:
-            return item.minute.map { "Next, around \(RoutinesLandingWords.clock($0))" } ?? "Still to come"
+            return budCaption(item, isNext: isNext, now: now)
         case .thirsty:
             guard let last = item.lastRun else { return "Thirsty, not done yet" }
             return "Thirsty, last time \(ago(last, now: now, calendar: calendar))"
         case .resting:
             return item.pausedUntil != nil ? "Paused" : "Not today"
         }
+    }
+
+    /// The most characters one caption line holds (354 pt of Figtree 15).
+    static let captionMost = 44
+
+    /// "Next, after Journal, around 9:50 pm", "Next, Journal is done", "Around 9:50 pm". A name too long for the line
+    /// goes, and the time stays.
+    private static func budCaption(_ item: WatchPages.Item, isNext: Bool, now: Date) -> String {
+        let around = item.minute.map { "around \(RoutinesLandingWords.clock($0))" }
+        var forms: [String] = []
+        if let after = item.after {
+            if isNext, WatchPages.isCued(item, now: now) {
+                forms.append("\(after.name) is done")
+            }
+            forms.append("after \(after.name)" + (around.map { ", \($0)" } ?? ""))
+        }
+        if let around {
+            forms.append(around)
+        }
+        let words = forms.first { $0.count + 6 <= captionMost }
+        if isNext {
+            return words.map { "Next, \($0)" } ?? "Next"
+        }
+        return words.map { $0.prefix(1).uppercased() + $0.dropFirst() } ?? "Still to come"
     }
 
     private static func minute(of date: Date, _ calendar: Calendar) -> Int {
