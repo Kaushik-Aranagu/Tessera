@@ -72,11 +72,28 @@ struct MeasureViewTests {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         model.settingsAreReal = true
+        defer { AppModel.showWeights(in: .kilograms) }
         #expect(model.displayUnits.unit(for: .weight) == nil)
         model.chooseUnit("lb", for: .weight)
         #expect(model.displayUnits.unit(for: .weight) == "lb")
         #expect(model.displayUnits.unit(for: .distance) == nil, "another kind is untouched")
         #expect(model.displayUnits.shown(Measure(82.5, "kg")).unit == "lb")
+    }
+
+    /// Pounds in Settings reach the workout and Tess's ear, and both of them; only the picture changed before.
+    @Test func hisWeightUnitReachesTheWorkoutAndTess() {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        model.settingsAreReal = true
+        defer { AppModel.showWeights(in: .kilograms) }
+        model.chooseUnit("lb", for: .weight)
+        #expect(Format.unit == .pounds && TessUnits.weight == .pounds)
+        // The next launch reads it back.
+        AppModel.showWeights(in: .kilograms)
+        model.applySettingsProcessWide()
+        #expect(Format.unit == .pounds && TessUnits.weight == .pounds)
+        model.chooseUnit("kg", for: .weight)
+        #expect(Format.unit == .kilograms && TessUnits.weight == .kilograms)
     }
 
     // MARK: The build line

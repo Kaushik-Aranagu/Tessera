@@ -13,9 +13,7 @@ extension AppModel {
 
     /// He swiped a unit: remember it for the whole kind, so every weight (or length, or time...) changes with it.
     func chooseUnit(_ unit: String, for kind: MeasureKind) {
-        guard settingsAreReal else { return }
-        _ = try? SettingsStore(engine: engine).update { $0.displayUnits.choose(unit, for: kind) }
-        touch()
+        updateSettings { $0.displayUnits.choose(unit, for: kind) }
     }
 
     /// The only fetch instance in the app. Its once-an-hour cap is per instance, so it must stay one.
@@ -43,15 +41,24 @@ extension AppModel {
 }
 
 extension AppModel {
-    /// Puts the settings with no store to read in force (quiet hours, the hour the day turns over): at launch and after
-    /// a change. Off on a throwaway store.
+    /// Puts the settings with no store to read in force (quiet hours, the hour the day turns over, the unit of
+    /// weights): at launch and after a change. Off on a throwaway store.
     func applySettingsProcessWide() {
         guard settingsAreReal else { return }
-        SettingsStore(engine: engine).read().applyProcessWide()
+        let settings = SettingsStore(engine: engine).read()
+        settings.applyProcessWide()
+        Self.showWeights(in: settings.displayUnits.massUnit ?? .kilograms)
     }
 
-    /// Every write to the settings that the process-wide ones read (quiet hours, the hour the day turns over) goes
-    /// through here, so they are in force at once.
+    /// The unit weights are shown in and the one Tess hears a bare number in, always together: apart, "80" said to a
+    /// board in pounds would be saved as 80 kg.
+    static func showWeights(in unit: MassUnit) {
+        Format.unit = unit
+        TessUnits.weight = unit
+    }
+
+    /// Every write to the settings that the process-wide ones read (quiet hours, the hour the day turns over, the
+    /// unit of weights) goes through here, so they are in force at once.
     func updateSettings(_ change: (inout TesseraSettings) -> Void) {
         guard settingsAreReal else { return }
         _ = try? SettingsStore(engine: engine).update(change)

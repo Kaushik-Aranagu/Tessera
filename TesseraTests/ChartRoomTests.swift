@@ -208,6 +208,14 @@ struct ChartRoomTests {
         #expect(room.document.parts.isEmpty && room.cursor == 0)
     }
 
+    /// Until the drying line has ended and the change asks for Allow, however busy the Mac is.
+    private func waits(_ room: ChartRoomModel) async throws {
+        for _ in 0 ..< 500 where room.change != .waiting {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(room.change == .waiting, "the change waits for Allow")
+    }
+
     private func upToTheWideningPatch(_ room: ChartRoomModel) {
         for _ in 0 ..< 3 {
             room.saySomething()
@@ -220,7 +228,7 @@ struct ChartRoomTests {
         let room = model(said: said)
         upToTheWideningPatch(room)
         room.saySomething()
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         #expect(room.pending != nil, "the drying line alone never sets it")
         #expect(room.reachLine == "This room can now mark plants watered")
         room.tapGhost()
@@ -240,7 +248,7 @@ struct ChartRoomTests {
         let room = model(said: said)
         upToTheWideningPatch(room)
         room.saySomething()
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         room.allow()
         room.does("water")
         #expect(said.lines.last == "Orchid, watered")
@@ -438,7 +446,7 @@ struct ChartRoomTests {
         #expect(room.pending?.needsAllow == true, "refused: \(room.note?.line ?? "nothing")")
         let held = app.engine.pendingRecords().filter { $0.action == "patchRoom" }
         #expect(held.count == 1 && RoomReach.holds(held[0], in: app.store), "the engine holds the widening patch")
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         #expect(room.pending != nil, "the drying line never commits it")
         let before = said.lines.count
         room.allow()
@@ -451,6 +459,49 @@ struct ChartRoomTests {
         #expect(stored.reach == ["write Plant.lastWatered"])
     }
 
+    /// Allow before the line ended once saved the change but left it waiting on screen, so nothing after it went in.
+    @Test func anEarlyAllowSavesNothingAndTheChangeCanStillBeAllowed() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let room = model()
+        room.attach(app.engine, seedsPlants: true)
+        upToTheWideningPatch(room)
+        room.saySomething()
+        #expect(room.change == .staged && room.reachLine == nil, "still drying: what it asks for isn't on screen")
+        room.allow()
+        let held = app.engine.pendingRecords().filter { $0.action == "patchRoom" }
+        #expect(held.count == 1 && RoomReach.holds(held[0], in: app.store), "nothing was saved early")
+        #expect(room.change == .staged && room.pending != nil)
+        try await waits(room)
+        #expect(room.reachLine != nil)
+        room.allow()
+        #expect(room.pending == nil && room.change == .set)
+        #expect(app.engine.pendingRecords().filter { $0.action == "patchRoom" }.isEmpty)
+        room.saySomething()
+        #expect(room.pending != nil, "the next change goes in")
+        room.tapGhost()
+        #expect(room.pending == nil && room.change == .set)
+    }
+
+    /// "Stop" to a change waiting for Allow once threw it away in the store and left it on screen for good.
+    @Test func stopToAChangeWaitingForAllowIsNotNow() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let room = model()
+        room.attach(app.engine, seedsPlants: true)
+        upToTheWideningPatch(room)
+        room.saySomething()
+        try await waits(room)
+        #expect(room.hear("stop"))
+        for _ in 0 ..< 500 where room.pending != nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(room.pending == nil && room.change == .idle && room.document.reach.isEmpty)
+        #expect(app.engine.pendingRecords().filter { $0.action == "patchRoom" }.isEmpty)
+        room.saySomething()
+        #expect(room.pending?.needsAllow == true, "the same change can be asked for again")
+    }
+
     @Test func allTheSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
@@ -460,7 +511,7 @@ struct ChartRoomTests {
             room.saySomething()
             #expect(room.pending != nil, "sentence \(index + 1) refused: \(room.note?.line ?? "nothing")")
             if room.pending?.needsAllow == true {
-                try await Task.sleep(for: .milliseconds(250))
+                try await waits(room)
                 room.allow()
             } else {
                 room.tapGhost()
@@ -879,7 +930,7 @@ struct ChartRoomTests {
         let room = model(said: said)
         upToTheWideningPatch(room)
         room.saySomething()
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         room.allow()
         #expect(keystoneItems(room).map(\.small) == ["Orchid", "Monstera", "Fern", "Basil"])
         room.does("water")

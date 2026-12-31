@@ -77,7 +77,7 @@ enum LiveV2 {
     /// (`AppModel.chooseUnit`), and the dial's own unit follows.
     @MainActor static func turnUnit(model: AppModel) {
         let next = turned(Format.unit)
-        Format.unit = next
+        AppModel.showWeights(in: next)
         model.chooseUnit(next.symbol, for: .weight)
     }
 }

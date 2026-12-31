@@ -142,9 +142,20 @@ final class LandingBoundsUITests: SimulatorOnlyTestCase {
                 }
             }
         }
+        // From xxxLarge the caption keeps a second line, and the widget and the doors sit that much lower
+        // (`ShellLayout.captionExtra`, 22 pt at AX5).
+        let extra: CGFloat = size == "AX5" ? 22 : 0
+        let placed = places.map { place in
+            var frame = Self.scaled(place.frame, scale)
+            switch place.name {
+            case "caption": frame.size.height += extra
+            case "widget", "doors": frame.origin.y += extra
+            default: break
+            }
+            return frame
+        }
         for element in shown {
-            let inside = places
-                .contains { Self.scaled($0.frame, scale).insetBy(dx: -1, dy: -1).contains(element.frame) }
+            let inside = placed.contains { $0.insetBy(dx: -1, dy: -1).contains(element.frame) }
             if !inside {
                 let fits = screenFrame.contains(element.frame)
                 out

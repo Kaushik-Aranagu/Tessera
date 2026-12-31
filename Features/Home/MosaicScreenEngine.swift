@@ -28,6 +28,14 @@ struct MosaicScreenTile {
     var offset: CGPoint
     /// A melting old tile drips away over the new one.
     var ghost: (colour: MosaicTriple, offset: CGPoint, scale: CGFloat)?
+
+    /// Where it is drawn, grown, squashed and moved about the middle of its place on the grid.
+    func frame(in rect: CGRect) -> CGRect {
+        let width = rect.width * scale
+        let height = width * scaleY
+        return CGRect(x: rect.midX - width / 2 + offset.x, y: rect.midY - height / 2 + offset.y, width: width,
+                      height: height)
+    }
 }
 
 @MainActor
