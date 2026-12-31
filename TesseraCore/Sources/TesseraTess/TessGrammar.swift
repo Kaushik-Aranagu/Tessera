@@ -102,12 +102,21 @@ public struct TessGrammar {
         return nil
     }
 
+    /// A wake word said with it ("Okay Tess, 80 for 8.") is not part of the phrase.
+    /// Only "Tess," / "Tess:" or "okay/hey Tess": "Tess's ideas list" and "Tess dinner fri" keep their Tess (QA W1).
+    /// "Tess 80 for 8" (dictation dropped the comma): a bare "Tess" before a number goes too (QA L3 on #287).
+    static func withoutWakeWord(_ phrase: String) -> String {
+        phrase.replacing(/^(?i)\s*(?:(?:ok(?:ay)?|hey)\s+tess(?:[,.:]\s*|\s+)|tess[,:]\s*|tess\s+(?=\d))/, with: "")
+    }
+
+    /// Whether he is asking, from his words as he said them: a wake word doesn't hide it, and a typed "?" counts.
+    static func asks(_ phrase: String) -> Bool {
+        let phrase = withoutWakeWord(phrase)
+        return isQuestion(normalize(phrase)) || phrase.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
+    }
+
     public func parse(_ phrase: String, context: TessContext) -> Parse? {
-        // A wake word said with it ("Okay Tess, 80 for 8.") is not part of the phrase.
-        // Only "Tess," / "Tess:" or "okay/hey Tess": "Tess's ideas list" and "Tess dinner fri" keep their Tess (QA W1).
-        // "Tess 80 for 8" (dictation dropped the comma): a bare "Tess" before a number goes too (QA L3 on #287).
-        let phrase = phrase.replacing(/^(?i)\s*(?:(?:ok(?:ay)?|hey)\s+tess(?:[,.:]\s*|\s+)|tess[,:]\s*|tess\s+(?=\d))/,
-                                      with: "")
+        let phrase = Self.withoutWakeWord(phrase)
         let text = Self.normalize(phrase)
         guard !text.isEmpty else { return nil }
         // Secret words first, before notes, recipes and questions (Research 134 R1): nothing with one leaves the phone.

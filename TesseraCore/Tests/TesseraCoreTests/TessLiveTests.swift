@@ -210,7 +210,9 @@ struct TessLiveTests {
         let maker = TaskMaker()
         let capture = appCapture()
         capture.model = maker
-        for ask in ["Should I train today", "why am I tired", "Bench before squats?"] {
+        for ask in ["Should I train today", "why am I tired", "Bench before squats?",
+                    "Okay Tess, how did bench go", "tess, why am I tired"]
+        {
             let left = await capture.capture(ask, context: TessContext())
             #expect(left.source == .none && left.records.isEmpty, "\(ask): \(left.line)")
         }
