@@ -398,6 +398,15 @@ enum WatchPages {
         return share >= 0.8 ? "Nearly always" : share >= 0.5 ? "Most times" : "Sometimes"
     }
 
+    /// What takes the hint's place once he knows the meadow: every time in all, and the first. Private ones are left
+    /// out; nil until there is enough to be glad of.
+    static func fact(_ items: [Item], now: Date, calendar: Calendar = .current) -> String? {
+        let known = items.filter { !$0.isPrivate }
+        let times = known.reduce(0) { $0 + $1.days.count }
+        guard times >= 10, let first = known.compactMap({ $0.days.min() }).min() else { return nil }
+        return "\(times) times in all, the first on \(dayWord(first, now: now, calendar: calendar))"
+    }
+
     /// "24 days in all".
     static func inAll(_ item: Item) -> String {
         "\(item.days.count) \(item.days.count == 1 ? "day" : "days") in all"

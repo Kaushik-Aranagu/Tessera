@@ -179,6 +179,10 @@ final class WatchRoomDriver: ShellRoomDriver {
         meadow.line
     }
 
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key.hasPrefix("watch."), let facts else { return nil }
         meadow.done = { [weak self] in self?.water($0.id) ?? false }
@@ -257,6 +261,13 @@ final class WatchRoomDriver: ShellRoomDriver {
         case .action("begin"):
             if let begin = facts?.begin {
                 begun = Opened(id: begin.id)
+            }
+        case .action("begin.small"):
+            begun = facts?.small.map { Opened(id: $0.id) }
+        case .action("water.small"):
+            if let small = facts?.small {
+                waterRequest = WoodlandWaterRequest(id: small.id, at: Date())
+                water(small.id)
             }
         case .action("pause"):
             if let model {
