@@ -64,9 +64,12 @@ struct MosaicFaceRig {
         guard let art else { return nil }
         let frame = FaceFrame()
         let calm = calm, bake = bake
+        let stills = FaceStills(columns: art.columns, rows: art.rows)
         return { column, row, time, colour in
             let now = frame.now(at: time)
-            let still = tint(art.colour(column: column, row: row, animation: 0, now: bake))
+            let still = stills.colour(column: column, row: row) {
+                tint(art.colour(column: column, row: row, animation: 0, now: bake))
+            }
             let live = tint(art.colour(column: column, row: row, animation: calm ? 0 : time, now: now))
             guard live.red != still.red || live.green != still.green || live.blue != still.blue else {
                 return colour
@@ -166,5 +169,30 @@ extension MosaicScreenEngine {
     /// The tile's side: 3.6 pt of the 4 pt cell on a light page, 3.2 pt on a dark one.
     var tileSide: CGFloat {
         dark ? MosaicScreenGrid.side : MosaicScreenGrid.lightSide
+    }
+}
+
+/// A face's baked tiles, each worked out once: they are what every later frame is compared with.
+@MainActor
+private final class FaceStills {
+    private let columns: Int
+    private let rows: Int
+    private var kept: [MosaicTriple?]
+
+    init(columns: Int, rows: Int) {
+        self.columns = max(columns, 0)
+        self.rows = max(rows, 0)
+        kept = Array(repeating: nil, count: self.columns * self.rows)
+    }
+
+    func colour(column: Int, row: Int, make: () -> MosaicTriple) -> MosaicTriple {
+        guard (0 ..< columns).contains(column), (0 ..< rows).contains(row) else { return make() }
+        let index = column * rows + row
+        if let colour = kept[index] {
+            return colour
+        }
+        let colour = make()
+        kept[index] = colour
+        return colour
     }
 }
