@@ -424,10 +424,11 @@ struct TrackLiveEvalTests {
 
     static func run(model: BrainID, door: @MainActor (any Brain) throws -> Door,
                     spent: @MainActor () -> Int64 = { 0 }, capReached: @MainActor () -> Bool = { false },
-                    settle: @MainActor (Int64) throws -> Void = { _ in }, first: Int? = nil) async throws -> [Row]
+                    settle: @MainActor (Int64) throws -> Void = { _ in }, first: Int? = nil,
+                    cases: [TrackEvalCorpus.Case] = TrackEvalCorpus.cases) async throws -> [Row]
     {
         var rows: [Row] = []
-        for item in TrackEvalCorpus.cases.prefix(first ?? .max) where !capReached() {
+        for item in cases.prefix(first ?? .max) where !capReached() {
             let engine = try startEngine(empty: item.isFirst)
             if let also = item.also {
                 try engine.perform(also, by: .user)
@@ -539,10 +540,14 @@ struct TrackLiveEvalTests {
 
     @Test func liveEval() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard env["TESSERA_ROOM_EVAL"] == "1", env["TESSERA_ROOM_SET"] == "track" else { return }
-        try await RoomLiveEvalTests.live(env, set: "track") { model, door, spent, capReached, settle in
+        guard env["TESSERA_ROOM_EVAL"] == "1", let set = env["TESSERA_ROOM_SET"], ["track", "ask"].contains(set)
+        else { return }
+        let only = RoomLiveEvalTests.only(env)
+        let cases = (set == "ask" ? TrackEvalCorpus.questions : TrackEvalCorpus.cases)
+            .filter { only?.contains($0.sentence) ?? true }
+        try await RoomLiveEvalTests.live(env, set: set) { model, door, spent, capReached, settle in
             try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle,
-                               first: env["TESSERA_ROOM_FIRST"].flatMap(Int.init))
+                               first: env["TESSERA_ROOM_FIRST"].flatMap(Int.init), cases: cases)
         } summary: { rows in
             (rows.count, rows.count(where: { $0.got != "noAnswer" }), rows.count(where: { $0.problem == nil }))
         }

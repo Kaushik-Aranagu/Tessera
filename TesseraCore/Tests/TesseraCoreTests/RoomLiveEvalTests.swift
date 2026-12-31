@@ -136,9 +136,9 @@ struct RoomLiveEvalTests {
 
     @Test func liveEval() async throws {
         let env = ProcessInfo.processInfo.environment
-        guard env["TESSERA_ROOM_EVAL"] == "1", env["TESSERA_ROOM_SET"] != "track" else { return }
+        guard env["TESSERA_ROOM_EVAL"] == "1", env["TESSERA_ROOM_SET"] == "room" else { return }
         try await Self.live(env, set: "room") { model, door, spent, capReached, settle in
-            try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle)
+            try await Self.run(model: model, door: door, spent: spent, capReached: capReached, settle: settle, only: Self.only(env))
         } summary: { rows in
             (rows.count, rows.count(where: { ["applied", "together"].contains($0.outcome) }),
              rows.count(where: { $0.shapeMatched || $0.offerMatched }))
@@ -153,6 +153,14 @@ struct RoomLiveEvalTests {
     /// most before it sends it, so the call that could pass this is never sent.
     static let runCapDollars = 1.0
 
+    /// The sentences this run is about, split by "|"; nil is all of them.
+    static func only(_ env: [String: String]) -> [String]? {
+        env["TESSERA_ROOM_ONLY"].map { $0.split(separator: "|").map(String.init) }
+    }
+
+    /// The most one sentence has cost, in nano: a run with a stop asks no further sentence that could take it past.
+    static let dearestSentence: Int64 = 2_100_000
+
     /// One live (or dry) run through the Door, held to the month's allowance, and its report. `summary` is how many
     /// were asked, applied and matched.
     static func live<R: Codable>(_ env: [String: String], set: String, runner: Runner<R>,
@@ -160,6 +168,7 @@ struct RoomLiveEvalTests {
     {
         let dry = env["TESSERA_ROOM_DRY"] == "1"
         let model: BrainID = env["TESSERA_ROOM_MODEL"] == "sonnet" ? .sonnet : .haiku
+        let stop = env["TESSERA_ROOM_STOP_CENTS"].flatMap(Double.init).map { Int64($0 * 10_000_000) }
         let phone = env["TESSERA_ROOM_PHONE_SPENT"].flatMap(Double.init)
         let outDir = env["TESSERA_ROOM_OUT"].map { URL(fileURLWithPath: $0) }
             ?? URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
@@ -206,7 +215,9 @@ struct RoomLiveEvalTests {
         let rows = try await runner(model, throughDoor, {
             ledger.monthTotal(now: runStart) - before
         }, {
-            let reached = !dry && ledger.monthTotal(now: runStart) >= TessUsageLedger.capNano - 1_000_000
+            let spent = ledger.monthTotal(now: runStart)
+            let isPastStop = stop.map { spent - before + dearestSentence > $0 } ?? false
+            let reached = !dry && (isPastStop || spent >= TessUsageLedger.capNano - 1_000_000)
             stopped = stopped || reached
             return reached
         }, { spent in
@@ -236,10 +247,10 @@ struct RoomLiveEvalTests {
     /// Every sentence through the room job on its own store, the model reached only through `door`.
     static func run(model: BrainID, door: @MainActor (any Brain) throws -> Door,
                     spent: @MainActor () -> Int64 = { 0 }, capReached: @MainActor () -> Bool,
-                    settle: @MainActor (Int64) throws -> Void = { _ in }) async throws -> [Row]
+                    settle: @MainActor (Int64) throws -> Void = { _ in }, only: [String]? = nil) async throws -> [Row]
     {
         var rows: [Row] = []
-        for item in RoomEvalCorpus.cases {
+        for item in RoomEvalCorpus.cases where only?.contains(item.sentence) ?? true {
             if capReached() {
                 break
             }

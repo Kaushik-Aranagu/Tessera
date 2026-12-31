@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # The live run of the Chart room's 21-sentence eval (RoomEvalCorpus), or with --set track the 52 sentences about
-# keeping track of things (TrackEvalCorpus): each sentence goes through the room job, and every
+# keeping track of things (TrackEvalCorpus), or with --set ask 10 plain questions: each sentence goes through the room job, and every
 # call goes through the Door and its ledger. Writes eval-runs/<date>-<set>-<model>.json.
 #
-#   scripts/ai/room-eval.sh [--set room|track] [--model haiku|sonnet] [--phone-spent DOLLARS] [--his-yes MESSAGE_ID] [--out DIR] [--dry]
+#   scripts/ai/room-eval.sh [--set room|track|ask] [--model haiku|sonnet] [--phone-spent DOLLARS] [--his-yes MESSAGE_ID] [--out DIR] [--only "A|B"] [--stop CENTS] [--dry]
 #
 # --dry answers each sentence with its golden patch from a scripted brain: nothing leaves the Mac and nothing is spent.
 # Without it this SPENDS MONEY on the Claude API, from the key in the Mac keychain (the key is never printed or
@@ -21,6 +21,8 @@ yes=""
 out=""
 dry=0
 first=""
+only=""
+stop=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --model) model="$2"; shift 2 ;;
@@ -29,11 +31,13 @@ while [ $# -gt 0 ]; do
     --phone-spent) phone="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --first) first="$2"; shift 2 ;;
+    --only) only="$2"; shift 2 ;;
+    --stop) stop="$2"; shift 2 ;;
     --dry) dry=1; shift ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
-case "$set" in room|track) ;; *) echo "--set must be room or track" >&2; exit 2 ;; esac
+case "$set" in room|track|ask) ;; *) echo "--set must be room, track or ask" >&2; exit 2 ;; esac
 case "$model" in haiku|sonnet) ;; *) echo "--model must be haiku or sonnet" >&2; exit 2 ;; esac
 if [ "$dry" != 1 ] && [[ "$yes" != cmsg_* ]]; then
   echo "a live run spends money and needs --his-yes MESSAGE_ID, the message where he said yes; use --dry for a free run" >&2
@@ -63,8 +67,12 @@ export TESSERA_ROOM_YES="$yes"
 # Only the first N sentences of the track set: --first 1 asks whether Claude takes the tools at all.
 [ -n "$first" ] && export TESSERA_ROOM_FIRST="$first"
 
+# Only these sentences, split by "|", and no further one once it could take this run past --stop cents.
+[ -n "$only" ] && export TESSERA_ROOM_ONLY="$only"
+[ -n "$stop" ] && export TESSERA_ROOM_STOP_CENTS="$stop"
+
 suite=RoomLiveEvalTests
-[ "$set" = track ] && suite=TrackLiveEvalTests
+[ "$set" != room ] && suite=TrackLiveEvalTests
 
 cd "$root/TesseraCore"
 if [ -x "$root/scripts/ops/mac_lanes.sh" ]; then
