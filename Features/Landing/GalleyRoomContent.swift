@@ -16,6 +16,10 @@ struct GalleyRoomContent: RoomContent {
         var doors: [DialDoor] = []
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = [[], [], []]
+        /// What each line of `needs` came from (427), in the same order.
+        var needsLeads: [[String?]] = [[], [], []]
+        /// What Tess can answer about a thing handed to her (428), by the id its line or widget item carries.
+        var asks: [String: [GalleyAsk]] = [:]
         var caption: String?
         /// What takes the rail's hint's place once he knows both gestures: the last dish he cooked.
         var captionFact: String?
@@ -271,6 +275,8 @@ extension GalleyRoomContent.Facts {
         facts.doors = doors(front, pass, leftovers: leftovers, scheme: scheme)
         let eatFirst = GalleyEatFirst.load(model: model, dinner: front.tonight?.recipe, now: AppClock.now)
         facts.needs = (0 ..< GalleyRoomContent.switcher.count).map { needs(front, pass, eatFirst, window: $0) }
+        facts.needsLeads = facts.needs.indices.map { needsLeads(front, pass, eatFirst, window: $0) }
+        facts.asks = asks(front, eatFirst, isPrivate: dinner(model: model, front: front)?.isPrivate ?? false)
         facts.rail = RailFacts.load(model: model, dinner: dinner(model: model, front: front), now: AppClock.now)
         facts.caption = facts.rail.tickets.isEmpty ? RailFacts.empty : RailFacts.hint
         facts.widget = widget(front, pass, eatFirst)
@@ -410,6 +416,52 @@ extension GalleyRoomContent.Facts {
             // The rail's ticket has the start time, so this says what the dish still needs.
             return [first, eatFirst.dinnerNeeds ?? second]
         }
+    }
+
+    /// What each line of `needs` came from, as the id a tap opens (sheet 427), in the same order. Nil leads nowhere:
+    /// "Nothing planned yet" is about no thing.
+    @MainActor
+    static func needsLeads(_ front: KitchenFront, _ pass: GalleyPass, _ eatFirst: GalleyEatFirst = .init(),
+                           window: Int) -> [String?]
+    {
+        func dish(_ meal: KitchenFront.Meal?) -> String? {
+            meal.map { $0.recipe.map(GalleyPages.recipeID) ?? "recipes" }
+        }
+        switch window {
+        case 1:
+            let tomorrow = dish(front.week.dropFirst().first?.meal)
+            return [tomorrow, tomorrow ?? "recipes"]
+        case 2:
+            return [front.week.contains { $0.meal != nil } ? "tonight" : nil, pass.toGet.isEmpty ? nil : "due"]
+        default:
+            if front.cooking != nil {
+                return ["cooking", "cooking"]
+            }
+            guard let tonight = dish(front.tonight) else {
+                let idea = eatFirst.landingLines == nil ? nil : eatFirst.ideas.first.map { GalleyPages.recipeID($0.id) }
+                return [idea, idea]
+            }
+            // What the dish still needs is on Groceries.
+            return [tonight, eatFirst.toGet == nil ? tonight : "due"]
+        }
+    }
+
+    /// The questions for tonight's dinner and for each food to use first.
+    @MainActor
+    static func asks(_ front: KitchenFront, _ eatFirst: GalleyEatFirst, isPrivate: Bool) -> [String: [GalleyAsk]] {
+        var asks: [String: [GalleyAsk]] = [:]
+        for food in eatFirst.first {
+            asks["usefirst:\(food.id.uuidString)"] = eatFirst.asks(food: food)
+        }
+        if let meal = front.tonight, !isPrivate {
+            let about = eatFirst.asks(dinner: meal.title, start: HouseTime.clock(meal.start),
+                                      minutes: meal.minutes.map { Int($0) }, isPrivate: isPrivate)
+            // The widget and the line name the same dinner by different ids.
+            for id in ["dinner", meal.recipe.map(GalleyPages.recipeID)].compactMap(\.self) {
+                asks[id] = about
+            }
+        }
+        return asks
     }
 
     /// The widget (283): what he would not have looked for, so never what the rail or the line under the title says

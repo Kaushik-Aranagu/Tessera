@@ -1,6 +1,7 @@
 import Foundation
 @testable import Tessera
 @testable import TesseraCore
+@testable import TesseraTess
 import Testing
 
 /// The Galley's words for what to eat first, tonight's ideas and keeping some.
@@ -87,6 +88,60 @@ struct GalleyEatFirstTests {
         #expect(GalleyEatFirst.quickSmall(dish(["Spinach", "Eggs"]), steps: 4) == "Uses the spinach")
         #expect(GalleyEatFirst.quickSmall(dish([]), steps: 4) == "4 steps")
         #expect(GalleyEatFirst.quickSmall(dish([]), steps: 0).isEmpty)
+    }
+
+    @Test func tessAnswersOnlyWhatTheKitchenKnows() {
+        let spinach = Self.food("Spinach"), chicken = Self.food("Chicken thighs"), jam = Self.food("Jam")
+        let omelette = DinnerIdeas.Row(id: UUID(), title: "Omelette", minutes: 10, uses: ["Spinach"],
+                                       missing: ["Eggs"], reason: "")
+        let words = GalleyEatFirst(first: [spinach, chicken], ideas: [omelette])
+        let about = words.asks(food: spinach)
+        #expect(about.map(\.word) == ["Why first", "Cook it", "Tell me"])
+        #expect(about[0].lines == ["It keeps about 3 days"] && about[0].more == "Bought Sunday")
+        #expect(about[1].lines == ["Omelette, 10 min"] && about[1].more == "Needs eggs")
+        #expect(about[2].lines == ["“Cook omelette tomorrow”", "“Buy spinach”"])
+        // Days are never said for meat, and nothing is said about how long an unknown food keeps.
+        #expect(!words.asks(food: chicken)[0].lines[0].contains("day"))
+        #expect(words.asks(food: jam).map(\.word) == ["Tell me"])
+        #expect(words.asks(food: jam)[0].lines == ["“Buy jam”"])
+    }
+
+    @Test func aboutDinnerSheSaysWhenToStartAndNothingOfAPrivateOne() {
+        let words = GalleyEatFirst(dinnerNeeds: "Needs avocado and lime")
+        let about = words.asks(dinner: "Tacos", start: "6:05 pm", minutes: 25, isPrivate: false)
+        #expect(about.map(\.word) == ["How long", "To get", "Tell me"] && about.count <= GalleyEatFirst.mostAsks)
+        #expect(about[0].lines == ["25 minutes"] && about[0].more == "Start at 6:05 pm")
+        #expect(words.asks(dinner: "Private recipe", start: "6 pm", minutes: 25, isPrivate: true).isEmpty)
+        #expect(about[1].lines == ["Avocado and lime"])
+        #expect(about[2].lines == ["“Buy avocado and lime”", "“Cook tacos tomorrow”"])
+        #expect(GalleyEatFirst().asks(dinner: "Tacos", start: "6 pm", minutes: nil, isPrivate: false).count == 1)
+        let long = GalleyEatFirst(dinnerNeeds: "Needs avocado, lime and 2 more")
+        #expect(long.asks(dinner: "Tacos", start: "6 pm", minutes: nil, isPrivate: false).last?.lines
+            == ["“Cook tacos tomorrow”"])
+        let ready = GalleyEatFirst(dinnerNeeds: "Everything is here")
+        #expect(ready.asks(dinner: "Tacos", start: "6 pm", minutes: 25, isPrivate: false).map(\.word)
+            == ["How long", "Tell me"])
+    }
+
+    /// "Tell me" only offers words that do what they say.
+    @MainActor
+    @Test func everythingSheOffersToHearIsUnderstood() throws {
+        let store = ObjectStore.open(inMemory: true)
+        let classes = try store.prepareCatalog()
+        let grammar = TessGrammar(store: store, classes: classes)
+        let words = GalleyEatFirst(ideas: [.init(id: UUID(), title: "Spinach omelette", minutes: 10,
+                                                 uses: ["Spinach"], missing: [], reason: "")],
+                                   dinnerNeeds: "Needs avocado and lime")
+        let asks = words.asks(food: Self.food("Spinach")) + words.asks(food: Self.food("Dal", .leftover))
+            + words.asks(dinner: "Black bean tacos", start: "6:05 pm", minutes: 25, isPrivate: false)
+        for said in asks.filter({ $0.word == "Tell me" }).flatMap(\.lines) {
+            let phrase = said.trimmingCharacters(in: CharacterSet(charactersIn: "“”"))
+            switch grammar.parse(phrase, context: TessContext(now: .now, calendar: .current)) {
+            case .groceries?: #expect(phrase.hasPrefix("Buy "))
+            case let .task(_, startsAt)?: #expect(phrase.hasPrefix("Cook ") && startsAt != nil)
+            default: Issue.record("\(phrase) isn't understood")
+            }
+        }
     }
 
     @Test func cookSaysHowLongAndNamesTheDishOnlyWithoutATime() {
