@@ -102,7 +102,8 @@ enum HomeThings {
     /// Core's ranked things for the space. The weather stays out until it is real (Apple weather is not entitled yet,
     /// and
     /// a sample would read as a fact); birthdays have no source on the phone yet.
-    /// `ahead` is every thing with a time from now to the next morning (sheet 407); `lead` is the first as Core made it,
+    /// `ahead` is every thing with a time from now to the next morning (sheet 407); `lead` is the first as Core made
+    /// it,
     /// so the board above doesn't say it again.
     static func make(model: AppModel, facts: MosaicFacts, routines: HomeSentence.RoutinesPart, daysAway: Int = 0)
         -> (ranked: [HomeThing], ahead: [HomeThing], lead: OneThing?)
@@ -310,7 +311,8 @@ struct HomeOneThing: View {
 
     private func mid(_ thing: HomeThing) -> some View {
         Button { open(thing) } label: {
-            Text(Self.midText(thing))
+            Text(Self.midText(Self.midLine(thing.mid, width: 262, typeSize: typeSize), keyword: thing.keyword,
+                              accent: thing.accentColor, size: Self.midSize(typeSize)))
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -321,17 +323,14 @@ struct HomeOneThing: View {
     /// (Kaushik, Oct 23)
     /// (ink
     /// for tasks).
-    static func midText(_ thing: HomeThing) -> AttributedString {
-        midText(thing.mid, keyword: thing.keyword, accent: thing.accentColor)
-    }
-
-    static func midText(_ mid: String, keyword: String?, accent: Color) -> AttributedString {
+    static func midText(_ mid: String, keyword: String?, accent: Color, size: CGFloat = 20) -> AttributedString {
+        let font = Font.custom("Figtree", fixedSize: size)
         var text = AttributedString(mid)
-        text.font = Theme.voice(size: 20)
+        text.font = font
         text.foregroundColor = Theme.Colors.ink
-        if let keyword, let range = text.range(of: keyword) {
+        if let keyword, let range = text.range(of: keyword, options: .caseInsensitive) {
             // Sheet 283: no decorative underline; the key word is 600 in its accent at the line's own size.
-            text[range].font = Theme.voice(size: 20).weight(.semibold)
+            text[range].font = font.weight(.semibold)
             text[range].foregroundColor = accent
         }
         return text
@@ -366,6 +365,48 @@ struct HomeOneThing: View {
             size -= 1
         }
         return size
+    }
+
+    /// The Middle line runs from its own top to the Small line's.
+    static let midSlot: CGFloat = 32
+
+    /// The Middle line's size: Figtree 20 scaled the same way, and stepped down so it ends before the Small line.
+    static func midSize(_ typeSize: DynamicTypeSize) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: category(min(typeSize, .accessibility1)))
+        var size = UIFontMetrics(forTextStyle: .body).scaledValue(for: 20, compatibleWith: traits)
+        while size > 20, midFont(size).lineHeight > midSlot {
+            size -= 1
+        }
+        return size
+    }
+
+    static func midFont(_ size: CGFloat) -> UIFont {
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .family: "Figtree", .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold],
+        ])
+        return UIFont(descriptor: descriptor, size: size)
+    }
+
+    /// The longest form of the Middle line that fits, never cut inside a word. VoiceOver says the whole line.
+    static func midLine(_ mid: String, width: CGFloat, typeSize: DynamicTypeSize = .large) -> String {
+        let font = midFont(midSize(typeSize)), forms = midForms(mid)
+        return forms.first { ($0 as NSString).size(withAttributes: [.font: font]).width <= width } ?? forms.last ?? mid
+    }
+
+    /// A list of things keeps how many it leaves out ("To get: banana, lime and 2 more"); any other line is cut on
+    /// whole words.
+    static func midForms(_ mid: String) -> [String] {
+        let parts = mid.components(separatedBy: ": ")
+        guard parts.count == 2 else { return FitLine.cuts(mid) }
+        let names = parts[1].components(separatedBy: ", ")
+        guard names.count > 1 else { return FitLine.cuts(mid) }
+        func opened(_ text: String) -> String {
+            text.prefix(1).uppercased() + text.dropFirst()
+        }
+        let shorter = (1 ..< names.count).reversed().map { count in
+            "\(names.prefix(count).joined(separator: ", ")) and \(names.count - count) more"
+        }
+        return [opened(mid)] + shorter.map { "\(opened(parts[0])): \($0)" } + [opened(shorter.last ?? parts[1])]
     }
 
     /// The height of the Big line at `size`, for the no-overlap check.
