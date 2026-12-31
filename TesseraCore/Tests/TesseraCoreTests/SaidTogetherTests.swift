@@ -138,6 +138,63 @@ extension TrackingJobTests {
         #expect(brain.requestsSeen.count == 1 && store.objects(of: coffee).isEmpty)
     }
 
+    /// Core's wordings: each once ended in a watering that never happened.
+    static let questions = [
+        "Do the fern and the orchid need water", "Does the fern need water and light",
+        "Should the fern and the orchid be watered", "Will the fern and the orchid need water",
+        "Can you check whether the fern and the orchid need water", "Can you say when the fern and the orchid need water",
+        "Can you look up when I watered the fern and the orchid", "Can you find out if the fern and the orchid need water",
+        "Could you remember when the fern and the orchid were watered", "Tell me if the fern and the orchid need water",
+        "Had the fern and the orchid been watered", "Had the fern been watered", "Did I water the fern and the orchid today?",
+        "Have the fern and the orchid been watered", "Tell me if I watered the fern and had a latte",
+        "Did I water the fern and add food",
+    ]
+
+    @Test func noQuestionEverWritesAnythingWhateverHerSecondAnswerIs() async throws {
+        let coffee = try keepCoffee()
+        let answer = "I can't see that, open Coffee to check"
+        let writes = [use("1", "logThing", Self.one), use("2", "changeKeeps", Self.size),
+                      use("3", "startTracking", start("Watering", "Plant"))]
+        for sentence in Self.questions {
+            #expect(!RoomJob.saysItHappened(sentence) && !RoomJob.saysToKeep(sentence, entry: false), "\(sentence)")
+            for second in writes.map({ [$0] }) + [writes] {
+                let (result, _) = await run(sentence, [Self.words(answer), second])
+                guard case .said(answer) = result else {
+                    Issue.record("\(sentence): \(result)")
+                    continue
+                }
+                #expect(store.objects(of: coffee).isEmpty && TrackedKind.field("Size", of: coffee) == nil, "\(sentence)")
+                #expect(TrackedKind.all(in: store).count == 1, "\(sentence)")
+            }
+        }
+    }
+
+    @Test func whatHeSaidHappenedOrToldHerToKeepIsStillWritten() async throws {
+        let coffee = try keepCoffee()
+        for sentence in ["I had a latte and remind me at four", "Can you log a latte and remind me at four",
+                         "Remind me at four and add a latte", "Please mark a latte and remind me at four",
+                         "Hey Tess, note a latte and remind me at four"]
+        {
+            let (result, _) = await run(sentence, [Self.words("I can't remind you at four"), [use("1", "logThing", Self.one)]])
+            guard case let .together(records, say, _) = result else {
+                Issue.record("\(sentence): \(result)")
+                continue
+            }
+            #expect(say == "Coffee added, but not the rest: \(RoomJob.leftOut)" && store.objects(of: coffee).count == 1)
+            undo(records)
+        }
+        // How the room looks may change; the plant he only asks about is not watered.
+        let title = #"{"room":"Chart room","say":"Title, set","ops":[{"op":"add","id":"t","kind":"title","place":"title","#
+            + #""props":{"text":"Coffee"}}]}"#
+        let (result, _) = await run("Make the title Coffee and tell me if I need a latte",
+                                    [Self.words("I can't tell that"), [use("1", "patchRoom", title), use("2", "logThing", Self.one)]])
+        guard case let .together(_, say, _) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(say == "Title set, but not the rest: \(RoomJob.leftOut)" && store.objects(of: coffee).isEmpty)
+    }
+
     @Test func oneThatDoesNotFitGoesBackOnceThenTheRestIsDoneAndHeIsTold() async throws {
         let coffee = try keepCoffee()
         let bad = #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":"lots"}]}"#

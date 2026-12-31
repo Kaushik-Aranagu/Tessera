@@ -52,11 +52,57 @@ extension RoomJob {
         for (index, clause) in clauses.enumerated() {
             if isAsked && index == clauses.count - 1 || isQuestion(clause) {
                 wasAsked = true
+            } else if clause[0] == "had", clauses[index...].contains(where: { $0.contains("been") && !$0[0].hasPrefix("i") }) {
+                // "Had the fern and the orchid been watered": the end of the question is in the next part.
+                wasAsked = true
             } else if saysHeDid(clause, isWhole: clauses.count == 1, canLeaveOutI: !wasAsked) {
                 return true
+            } else if !askers.isDisjoint(with: clause) {
+                // "Tell me if I watered the fern and had a latte"
+                wasAsked = true
             }
         }
         return false
+    }
+
+    /// Whether he told her to write something down or change what is kept: a part of the sentence that starts with doing
+    /// so, after nothing but a polite opening. In a question that word comes later, or not at all.
+    static func saysToKeep(_ sentence: String, entry: Bool) -> Bool {
+        let entries: Set<String> = ["log", "add", "mark", "note", "record", "track", "save", "count", "put", "write"]
+        // "Make it calmer and tell me if the fern needs water" changes what is there, and is no entry.
+        let verbs = entry ? entries : entries.union(["keep", "start", "make", "create", "stop", "rename", "call", "change",
+                                                     "remove", "drop", "take", "ask"])
+        let polite: Set<String> = ["can", "could", "would", "will", "you", "please", "also", "just", "now", "then", "and", "so",
+                                   "ok", "okay", "hey", "tess", "have", "let's", "i", "want", "need", "like", "i'd", "to"]
+        let plain = sentence.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        return plain.split { ",;:.!?\n".contains($0) }.contains { piece in
+            for (index, clause) in String(piece).components(separatedBy: " and ").enumerated() {
+                let words = clause.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+                let left = words.drop { polite.contains($0) }
+                if let verb = left.first, verbs.contains(verb) { return true }
+                // What follows a question is still asked: "did I water the fern and add food".
+                if index == 0, isQuestion(words.isEmpty ? [""] : words), !words.starts(with: ["can", "you"]),
+                   !words.starts(with: ["could", "you"])
+                {
+                    return false
+                }
+            }
+            return false
+        }
+    }
+
+    /// Her answer after a no in words went back with a push to do what she can. What it would write into his things is
+    /// taken only when he said that something happened or told her to: a question must never water a plant. How the room
+    /// looks may change, as he sees that and it is no fact about him.
+    static func guarded(_ changes: [SaidTogether.Change], sentence: String) -> [SaidTogether.Change] {
+        guard !saysItHappened(sentence) else { return changes }
+        return changes.filter { change in
+            switch change {
+            case .room: true
+            case .log: saysToKeep(sentence, entry: true)
+            case .start, .keep: saysToKeep(sentence, entry: false)
+            }
+        }
     }
 
     private static let askers: Set<String> = ["who", "what", "when", "where", "why", "how", "which", "whose", "whether", "if"]

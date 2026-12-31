@@ -232,6 +232,8 @@ public enum RoomJob {
         var held: [Call] = []
         // Her first answer said she can't do one part of a sentence with more than one, and it went back.
         var refusedPart = false
+        // Her first answer was words alone, and he only asks: what she writes after that isn't what he wants.
+        var askedInWords = false
         for round in 0 ..< 2 {
             var answer = await ask(brain, request)
             // He stopped it while she was thinking: nothing is written, whatever came back.
@@ -248,6 +250,7 @@ public enum RoomJob {
                 {
                     last = isFalse ? .noAnswer : .said(whole(text))
                     refusedPart = refusesPart(text, sentence: sentence)
+                    askedInWords = onlyAsks(sentence)
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
                     request.messages.append(BrainMessage(.user, text: wrong))
                     continue
@@ -255,6 +258,13 @@ public enum RoomJob {
                 return text.isEmpty || isFalse ? last : .said(whole(text))
             }
             var asked = sorted(answer.calls, sentence: sentence, room: room, isLast: round > 0)
+            if refusedPart || askedInWords {
+                let isUnread = asked.changes.isEmpty && !asked.unread.isEmpty
+                let kept = guarded(asked.changes, sentence: sentence)
+                // Nothing he asked for is left, so her first answer stands.
+                if kept.isEmpty, !asked.changes.isEmpty || isUnread, case .said = last { return last }
+                asked.changes = kept
+            }
             // Sent back, she may leave out the one that didn't fit: he is told that too.
             if let owed, asked.count < owed.count, asked.cant.isEmpty {
                 asked.unread.append(owed.line)
