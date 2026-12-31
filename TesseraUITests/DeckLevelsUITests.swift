@@ -42,33 +42,35 @@ final class DeckLevelsUITests: SimulatorOnlyTestCase {
         let title = app.descendants(matching: .any)["shell.doorTitle"]
         title.swipeLeft()
         sleep(1)
-        title.swipeLeft()
-        sleep(1)
-        XCTAssertTrue(settled(app).hasPrefix("route deck/1/library"))
+        // Whichever door is next on the dial.
+        let route = settled(app)
+        XCTAssertTrue(route.hasPrefix("route deck/1/") && !route.hasPrefix("route deck/1/today"), "Across to the next")
         XCTAssertTrue(app.buttons["Back to Doors"].waitForExistence(timeout: 3), "The Nav word reads Doors")
+        title.swipeRight()
+        sleep(1)
+        XCTAssertTrue(settled(app).hasPrefix("route deck/1/today"), "And back again")
         let row = firstRow(app)
         XCTAssertTrue(row.waitForExistence(timeout: 4), "The door page has rows")
         row.tap()
         XCTAssertTrue(app.descendants(matching: .any)["shell.itemTitle"].waitForExistence(timeout: 4), "A lift page")
-        XCTAssertTrue(settled(app).hasPrefix("route deck/2/library/"))
-        let nav = app.buttons["Back to Library"]
+        XCTAssertTrue(settled(app).hasPrefix("route deck/2/today/"))
+        let nav = app.buttons["Back to Today"]
         XCTAssertTrue(nav.waitForExistence(timeout: 3), "The Nav word at level 2 is the door's name")
         nav.tap()
         XCTAssertTrue(app.descendants(matching: .any)["shell.doorTitle"].waitForExistence(timeout: 4))
-        XCTAssertTrue(settled(app).hasPrefix("route deck/1/library"), "Back restored the door")
+        XCTAssertTrue(settled(app).hasPrefix("route deck/1/today"), "Back restored the door")
         XCTAssertTrue(app.descendants(matching: .any)["shell.itemTitle"].exists == false)
         app.buttons["Back to Doors"].tap()
         XCTAssertTrue(app.buttons["Back to Bridge"].waitForExistence(timeout: 4), "Back on the landing")
     }
 
-    /// The board and the landing's foot stay inside the Deck: a best goes to that lift, with its door on the way back.
+    /// The board and the landing's foot stay inside the Deck: a lift goes to its own page, with its door on the way back.
     func testTheBoardOpensTheDecksOwnPages() {
         let app = launch()
         XCTAssertTrue(app.buttons["Back to Bridge"].waitForExistence(timeout: 30))
-        let best = app.buttons.matching(NSPredicate(format: "label CONTAINS ' best '"))
-            .firstMatch
-        XCTAssertTrue(best.waitForExistence(timeout: 10), "The board shows a best")
-        best.tap()
+        let lift = app.buttons["Bench Press"].firstMatch
+        XCTAssertTrue(lift.waitForExistence(timeout: 10), "The bar names a lift")
+        lift.tap()
         XCTAssertTrue(app.descendants(matching: .any)["shell.itemTitle"].waitForExistence(timeout: 5), "Its own page")
         XCTAssertTrue(settled(app).hasPrefix("route deck/2/"))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Back to'")).firstMatch.tap()

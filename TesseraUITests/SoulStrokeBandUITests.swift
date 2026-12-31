@@ -8,6 +8,7 @@ final class SoulStrokeBandUITests: SimulatorOnlyTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "-demoTime", "18:10", "-resetDemo", "-review"]
         app.launch()
+        openSettings(app)
         let look = app.staticTexts["Look"]
         XCTAssertTrue(look.waitForExistence(timeout: 20))
         let before = look.frame.minY

@@ -1,6 +1,6 @@
 import XCTest
 
-/// QA's first-Speak check (#273): tap Speak with no script. The app must not crash, and the line must not be "The mic
+/// QA's first-Speak check (#273): hold Tess, as she is spoken to now, with no script. The app must not crash, and the line must not be "The mic
 /// is busy with a call." (that meant the audio session refused its category).
 @MainActor
 final class SpeakSmokeUITests: SimulatorOnlyTestCase {
@@ -11,12 +11,7 @@ final class SpeakSmokeUITests: SimulatorOnlyTestCase {
         let soul = app.descendants(matching: .any)["Tess"].firstMatch
         XCTAssertTrue(soul.waitForExistence(timeout: 15))
         sleep(2)
-        soul.press(forDuration: 0.12)
-        sleep(2)
-        snap(app, "opened")
-        let speak = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "Speak")).firstMatch
-        XCTAssertTrue(speak.waitForExistence(timeout: 8))
-        speak.tap()
+        soul.press(forDuration: 1.5)
         // The mic alert, then the speech alert, come from SpringBoard.
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for _ in 0 ..< 2 {

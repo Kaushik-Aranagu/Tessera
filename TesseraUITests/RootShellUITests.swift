@@ -149,10 +149,12 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         let app = launch(["-shellWalk", "watch", "-shellDoor", "today"])
         waitFor(app, route: "watch/1/today")
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'shell.row.'"))
-        guard rows.firstMatch.waitForExistence(timeout: 10), rows.count > 1 else {
-            throw XCTSkip("Fewer than two routines are due today in the sample data")
+        // Only rows still to do: a done one stays where it is when pulled left.
+        let open = rows.matching(NSPredicate(format: "NOT (label CONTAINS ', done')"))
+        guard open.firstMatch.waitForExistence(timeout: 10), open.count > 1 else {
+            throw XCTSkip("Fewer than two routines are still to do in the sample data")
         }
-        let first = rows.element(boundBy: 0).identifier, second = rows.element(boundBy: 1).identifier
+        let first = open.element(boundBy: 0).identifier, second = open.element(boundBy: 1).identifier
         swipe(app.descendants(matching: .any)[first].firstMatch, by: 140)
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'done'"),
                                              object: app.descendants(matching: .any)[first].firstMatch)
@@ -162,6 +164,11 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: putOff)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "Swipe left takes it off today")
         XCTAssertTrue(probe(app).label.hasPrefix("route watch/1/today"), "Both swipes leave the page where it is")
+        // "Not now" is kept on the phone for the day, past a relaunch: take it back, so the next run finds the row.
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "Tess offers Undo")
+        undo.tap()
+        XCTAssertTrue(putOff.waitForExistence(timeout: 10), "Undo puts it back")
     }
 
     private func swipe(_ row: XCUIElement, by distance: CGFloat) {

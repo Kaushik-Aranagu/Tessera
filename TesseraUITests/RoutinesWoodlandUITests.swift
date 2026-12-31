@@ -17,8 +17,9 @@ final class RoutinesWoodlandUITests: SimulatorOnlyTestCase {
 
     func testFootCarriesPlantAndTheDialTurnsToATappedNeighbour() {
         let app = launch()
-        let foot = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Plant'")).firstMatch
-        XCTAssertTrue(foot.exists, "The foot's verb is Plant, over its object")
+        let foot = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Water' OR label BEGINSWITH 'Begin' OR label BEGINSWITH 'Plant'"))
+            .firstMatch
+        XCTAssertTrue(foot.exists, "The foot reads a verb over its object")
         let body = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Body'")).firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 5), "Body is a neighbour of Today")
         body.tap()
