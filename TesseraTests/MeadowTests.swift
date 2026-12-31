@@ -66,14 +66,14 @@ struct MeadowTests {
         let items = [item("Walk", minute: 60), read]
         let facts = MeadowFacts(items: items, now: now, defaults: defaults())
         #expect(facts.moth == read.id)
-        #expect(facts.flowers.map(\.caption) == ["Around 1:00", "Next, Journal is done"])
+        #expect(facts.flowers.map(\.caption) == ["Around 1 am", "Next, Journal is done"])
         read.after = .init(name: "Journal")
         let later = MeadowFacts(items: [items[0], read], now: now, defaults: defaults())
-        #expect(later.moth == items[0].id && later.flowers[1].caption == "After Journal, around 3:00")
+        #expect(later.moth == items[0].id && later.flowers[1].caption == "After Journal, around 3 am")
         // A name the line can't hold goes; the time stays.
         read.after = .init(name: "Tidying the whole kitchen and the hall")
         let long = MeadowFacts(items: [items[0], read], now: now, defaults: defaults())
-        #expect(long.flowers[1].caption == "Around 3:00")
+        #expect(long.flowers[1].caption == "Around 3 am")
     }
 
     @Test func theFirstTapNamesAFlowerAndTheSecondOpensIt() {

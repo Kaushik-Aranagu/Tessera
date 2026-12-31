@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 // The Watch's page for one routine: the hours it really happens, grown as grass. One blade is one day it was done,
 // rooted at the time it was done, so his usual hour is a thick tuft and an odd day is a lone blade. The newest stand
@@ -73,13 +74,11 @@ struct GrownBody: ItemBodyKind {
         }
     }
 
-    /// "9 pm", "9:30".
+    /// "9 pm", "9:30 pm".
     static func hour(_ clock: Int) -> String {
-        let minute = ((clock % 1440) + 1440) % 1440
-        let hour = minute / 60, twelve = hour % 12 == 0 ? 12 : hour % 12
-        return minute % 60 == 0 ? "\(twelve) \(hour >= 12 ? "pm" : "am")"
-            : "\(twelve):" + String(format: "%02d", minute % 60)
+        HouseTime.clock(minuteOfDay: ((clock % 1440) + 1440) % 1440)
     }
+
 
     /// How far a blade's tip leans from its root, so blades from the same minute fan out.
     static func lean(_ index: Int) -> CGFloat {
@@ -104,7 +103,7 @@ struct GrownBody: ItemBodyKind {
 
     /// The hour's words centred on its place, kept inside the ground.
     static func hourX(_ x: CGFloat, width: CGFloat) -> CGFloat {
-        min(max(x, 24), max(width - 24, 24))
+        min(max(x, 26), max(width - 26, 26))
     }
 
     func render(in frame: CGRect, scale: CGFloat) -> ElementRender {
@@ -115,7 +114,7 @@ struct GrownBody: ItemBodyKind {
         let ground = frame.minY + Self.lineHeight * scale + Self.grassHeight
         for hour in hours {
             let x = Self.hourX(x(hour.minute, width: frame.width), width: frame.width)
-            render.runs.append(ElementRun(text: hour.word, rect: CGRect(x: frame.minX + x - 24, y: ground, width: 48,
+            render.runs.append(ElementRun(text: hour.word, rect: CGRect(x: frame.minX + x - 26, y: ground, width: 52,
                                                                         height: Self.hoursHeight),
                                           size: 13, ink: .ink2))
         }

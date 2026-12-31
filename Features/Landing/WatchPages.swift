@@ -222,7 +222,7 @@ enum WatchPages {
         }
         if let shift = pattern.shift {
             let way = shift > 0 ? "later" : "earlier"
-            facts.append(.init(label: "Lately", words: "About \(length(abs(shift))) \(way)"))
+            facts.append(.init(label: "Lately", words: "About \(HouseTime.minutes(abs(shift))) \(way)"))
         }
         if facts.count < 3 {
             let days = item.days.count
@@ -232,7 +232,7 @@ enum WatchPages {
         return GrownBody(blades: blades, before: before, facts: facts, dayStart: TesseraDay.startHour * 60)
     }
 
-    /// "9:30 to 9:50 pm", "11:40 to 12:20 am"; "Around 9:40 pm" when it hardly moves.
+    /// "9:30 to 9:50 pm", "11:40 pm to 12:20 am"; "Around 9:40 pm" when it hardly moves.
     static func span(_ window: ClosedRange<Int>) -> String {
         let low = RoutinePattern.clockMinute(window.lowerBound), high = RoutinePattern.clockMinute(window.upperBound)
         guard window.upperBound - window.lowerBound >= 15 else {
@@ -244,12 +244,6 @@ enum WatchPages {
         return (low >= 720) == (high >= 720) ? "\(first.prefix { $0 != " " }) to \(last)" : "\(first) to \(last)"
     }
 
-    /// "35 min", "1 hour", "1 h 20 min".
-    private static func length(_ minutes: Int) -> String {
-        guard minutes >= 60 else { return "\(minutes) min" }
-        let hours = minutes / 60, rest = minutes % 60
-        return rest == 0 ? "\(hours) \(hours == 1 ? "hour" : "hours")" : "\(hours) h \(rest) min"
-    }
 
     /// When it comes: "Journal is done, now this", "After Journal, around 9:40 pm", "Around 9:40 pm".
     static func when(_ item: Item, now: Date) -> String? {
@@ -324,6 +318,7 @@ enum WatchPages {
         } else if let minute = item.minute {
             let time = RoutinesLandingWords.clock(minute)
             row.value = String(time.prefix { $0 != " " })
+            row.unit = minute % 1440 >= 720 ? "pm" : "am"
             // What it comes after says more than its length, so that goes when there is one.
             row.sub = (when(item, now: now) ?? "Around \(time)")
                 + (item.after == nil ? item.length.map { ", \($0) min" } ?? "" : "")

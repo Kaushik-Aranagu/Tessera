@@ -33,7 +33,7 @@ struct WatchPagesTests {
         let thirsty = WatchPages.row(item("Journal", thirsty: true), now: now, calendar: calendar)
         #expect(thirsty.value == "thirsty" && thirsty.state == .late && thirsty.sub == "Not done yet")
         let next = WatchPages.row(item("Walk", minute: 1080), now: now, calendar: calendar)
-        #expect(next.value == "6:00" && next.sub == "Around 6:00 pm")
+        #expect(next.value == "6" && next.unit == "pm" && next.sub == "Around 6 pm")
         var hidden = item("Private routine", minute: 1080)
         hidden.isPrivate = true
         let row = WatchPages.row(hidden, now: now, calendar: calendar)
@@ -94,7 +94,7 @@ struct WatchPagesTests {
         #expect(grown.blades.count == 16 && grown.before.count == 16)
         #expect(grown.blades.last?.words.hasSuffix(", 9:50 pm, right after Journal") == true)
         #expect(grown.facts.map(\.words) == ["Around 9:50 pm", "Journal, 14 of its last 14 times", "0 days"])
-        #expect(grown.hours.count <= 5 && grown.hours.map(\.word).contains("9:30"))
+        #expect(grown.hours.count <= 5 && grown.hours.map(\.word).contains("9:30 pm"))
     }
 
     @Test func whatHeChoseShowsBeforeItHasHappened() {
@@ -122,7 +122,7 @@ struct WatchPagesTests {
     @Test func aWindowReadsLikeATime() {
         #expect(WatchPages.span(1050 ... 1070) == "9:30 to 9:50 pm")
         #expect(WatchPages.span(1180 ... 1220) == "11:40 pm to 12:20 am")
-        #expect(WatchPages.span(190 ... 210) == "7:10 to 7:30")
+        #expect(WatchPages.span(190 ... 210) == "7:10 to 7:30 am")
         #expect(WatchPages.span(1055 ... 1060) == "Around 9:35 pm")
     }
 
