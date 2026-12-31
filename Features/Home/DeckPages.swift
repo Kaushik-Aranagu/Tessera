@@ -325,7 +325,7 @@ extension DeckPages {
     /// Muscles: this week's sets, the ones the week leaves short first, then the most worked. The value is what is
     /// done; the line under it says what the plan still brings and when.
     static func muscles(_ week: MuscleWeek, now: Date, calendar: Calendar) -> DeckDoorPage {
-        return DeckDoorPage(
+        DeckDoorPage(
             line: week.short.isEmpty ? "The week covers them all" : "Room for more this week",
             rows: week.rows.map { row in
                 LevelRow(id: "muscle#\(row.id)", title: row.id.prefix(1).uppercased() + row.id.dropFirst(),

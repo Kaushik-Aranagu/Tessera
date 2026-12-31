@@ -56,8 +56,8 @@ public extension TrainingLedger {
         var mains: Set<String> = []
         var credits: [UUID: [String: Double]] = [:]
 
-        /// What one set of an exercise gives each word. Lats and upper back are both "back", and one set is still one
-        /// set of it, so a word takes the most any of its muscles gets, never the sum.
+        // What one set of an exercise gives each word. Lats and upper back are both "back", and one set is still one
+        // set of it, so a word takes the most any of its muscles gets, never the sum.
         func credit(_ exercise: ClassDef) -> [String: Double] {
             if let known = credits[exercise.id] {
                 return known

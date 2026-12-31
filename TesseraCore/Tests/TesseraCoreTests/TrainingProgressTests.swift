@@ -152,7 +152,7 @@ struct TrainingProgressTests {
         #expect(try Double(target.reps) == #require(high) && target.reason == "The plan's number")
     }
 
-        @Test func addedWeightMakesItAWeightedLift() throws {
+    @Test func addedWeightMakesItAWeightedLift() throws {
         try train("Pull-Up", daysAgo: 10, [(0, 10)])
         try train("Pull-Up", daysAgo: 5, [(10, 5)])
         let pullUp = try exercise("Pull-Up")

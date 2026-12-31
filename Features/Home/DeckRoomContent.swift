@@ -414,7 +414,7 @@ extension DeckRoomContent.Facts {
     @MainActor
     static func load(model: AppModel, scheme: ColorScheme) -> Self {
         let wall = TrainingWallFacts.load(model, dark: scheme == .dark)
-        let deck = TrainingDeckFacts.load(model, wall: wall, dark: scheme == .dark)
+        let deck = TrainingDeckFacts.load(model, wall: wall)
         return Self(wall: wall, deck: deck, rows: rows(wall: wall, deck: deck),
                     pages: DeckPages.load(model: model, wall: wall),
                     tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) },
