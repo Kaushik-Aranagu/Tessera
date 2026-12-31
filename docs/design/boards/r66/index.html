@@ -4652,9 +4652,46 @@ SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.ad
  if(p.run&&!RM){let k=0;const iv=setInterval(()=>{k++;S.now=Math.min(R.at,NOW-60+k*2);time();if(S.now>=R.at)clearInterval(iv)},90);T.push(iv)}
  window.__sh={S,near,cap:()=>capV,time,key};
  return ()=>{cancelAnimationFrame(raf);T.forEach(t=>{clearTimeout(t);clearInterval(t)})}}};
+/* 419: the page behind a door. A row says its name and one value. The row he is on opens and says one thing more;
+   the others stay short, so everything is large enough to read. Sliding down the list moves the centerpiece too. */
+const st2=h('style');st2.textContent=`
+.shr .dt{left:24px;top:100px;font-size:32px;line-height:40px;font-weight:700}.shr .dl{left:24px;top:142px;font-size:16px;line-height:24px;color:var(--i2)}
+.shr .rows{position:absolute;left:0;top:410px;width:402px;height:364px;touch-action:none;z-index:3;cursor:pointer}
+.shr .rw{position:absolute;left:24px;width:354px;top:0;transition:transform .34s cubic-bezier(.2,.85,.2,1)}
+.shr .rw>*{position:absolute;white-space:nowrap;transition:transform .34s cubic-bezier(.2,.85,.2,1),color .2s,opacity .18s}
+.shr .rn{left:0;top:0;font-size:32px;line-height:40px;font-weight:600;transform-origin:0 0;letter-spacing:-.01em}.shr .rv{right:0;top:0;font:300 32px/40px var(--num);transform-origin:100% 0}.shr .rv i{font:400 16px/1 var(--sans);font-style:normal;color:var(--i2);margin-left:4px}.shr .rv i.a{margin:0 6px 0 0}
+.shr .rs{left:0;top:42px;font-size:17px;line-height:24px;color:var(--i2);opacity:0}.shr .rw.on .rs{opacity:1}.shr .rw.on .rn{color:var(--rc)}
+.shr.lg .dl{font-size:20px}.shr.lg .rs{font-size:21px;line-height:27px}
+.shr .ob .rs{opacity:1}
+@media(prefers-reduced-motion:reduce){.shr .rw,.shr .rw>*{transition:none}}
+`;document.head.appendChild(st2);
+const PG={kitchen:{d:'Tonight',l:'Two still to get',f:['Cook','25 minutes'],r:[['Tortillas','8','','Warm them last'],['Avocado','2','','To get, with the limes'],['Limes','3','','To get'],['Black beans','1','can','Drained and rinsed'],['Salsa','½','cup','Open since Sunday'],['Cilantro','a handful','','Bought Sunday']]},
+training:{d:'Today',l:'Chest and shoulders, about 45 minutes',f:['Start','at the gym'],r:[['Bench','85','kg','4 sets of 8, up 2.5 from last time'],['Overhead press','45','kg','3 sets of 8, same as last time'],['Barbell row','60','kg','3 sets of 8, same as last time'],['Deadlift','140','kg','2 sets of 3, up 5 from last time']]},
+routines:{d:'Today',l:'Tidy is next',f:['Begin','10 minutes'],r:[['Walk','done','','212 walks in all'],['Tidy','6:40','pm','10 minutes, after dinner'],['Stretch','9','pm','9 minutes, right after Tidy most days'],['Journal','9:40','pm','Last time on Friday'],['Read','10','pm','Two chapters left']]},
+money:{d:'This month',l:'Payday is January 15',f:['Log','lunch or anything'],r:[['Still yours','2,125','','Until January 15',1],['On payday','120','','If you keep this pace',1],['Rent','1,450','','Goes out on Thursday',1],['Phone','45','','Goes out on Saturday',1],['Gym','60','','On January 9',1]]},
+notes:{d:'All notes',l:'Newest first',f:['Write','anything'],r:[['Trip packing','noon','','8 left, chargers next'],['Run plan','9:12','am','Hills on Friday'],['Garden','Mon','','Move the rosemary before the frost'],['Weekend','Sun','','Lamp, library, call Maya'],['Book club','Sat','','Dune, up to the banquet'],['Gift ideas','Fri','','A good pepper mill for Dad']]},
+weather:{d:'Hours',l:'Rain from 7 pm to midnight',f:['Alert','before the rain'],r:[['6 pm','53°','','Cloudy and calm'],['7 pm','51°','','The rain starts'],['8 pm','50°','','Light rain'],['9 pm','49°','','The heaviest hour'],['Midnight','47°','','Dry again'],['7 am','45°','','Clear, a little wind']]}};
+const OLD={kitchen:[['Black bean tacos','6:45 pm','Need avocado and lime'],['Black beans','','1 can black beans, drained'],['Corn tortillas','','6 corn tortillas'],['Avocado','','1 avocado'],['Lime','','1 lime'],['Salsa','',''],['Cilantro','','']]};
+SCREENS.shd={title:'Behind a door',room:'',accent:'ink',render(el,p){el.classList.add('shr');if(p.big)el.classList.add('lg');const id=p.r||'kitchen',P=PG[id],W0=id==='weather';LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const rc=W0?'#fff':C[id];const V={'--rc':rc,'--i2':W0?'rgba(255,255,255,.92)':'var(--ink2)'};for(const k in V)el.style.setProperty(k,V[k]);if(W0)el.style.color='#fff';
+ const sky=h('div','sky');if(W0)el.prepend(sky);const cv=h('canvas');cv.width=804;cv.height=464;el.appendChild(cv);const g=cv.getContext('2d'),key=KEYS[id],tt=h('div','ttl',Q[id].t);tt.style.color=rc;el.appendChild(tt);
+ const add=(c,t)=>{const e=h('div','t '+c,t);el.appendChild(e);return e};add('dt',P.d);add('dl',p.was?'Black bean tacos, 20 min':P.l);const cp=add('cp'),nv=add('nv','Doors'),ft=add('ft','<b>'+P.f[0]+'</b><small>'+P.f[1]+'</small>');
+ const box=h('div','rows');el.appendChild(box);const n0=p.was?OLD[id]:P.r,n=n0.length;let on=p.on||0,T=0;
+ const rows=n0.map(([a,v,u,s,ab],i)=>{const e=h('div','rw'+(p.was?' ob':''),'<div class="rn">'+a+'</div><div class="rv">'+(ab?'<i class="a">about</i>':'')+v+(u&&!p.was?'<i>'+u+'</i>':'')+'</div><div class="rs">'+(p.was?u:s)+'</div>');e.setAttribute('role','button');e.setAttribute('aria-label',[a,v,p.was?'':u,p.was?u:s].filter(Boolean).join(', '));box.appendChild(e);return e});
+ const wt=[1.7,1.3,1.08,1,.94,.88,.84].slice(0,n),ws=wt.reduce((a,b)=>a+b,0);
+ const lay=()=>{let y=4;const OH=p.big?94:84,cw=rows.map((_,i)=>i===on?0:1.16-i*.32/(n-1)),cs=cw.reduce((a,b)=>a+b),rest=Math.min(64,(356-OH)/cs*.999);rows.forEach((e,i)=>{const o=!p.was&&i===on;let H,f,vf;if(p.was){H=360*wt[i]/ws;f=Math.min(34,Math.max(17,H*.36));vf=f*.82}else{H=o?OH:Math.max(45,rest*cw[i]);f=o?32:(28-i*8/(n-1))*(p.big?1.1:1);vf=f}
+  e.classList.toggle('on',o);e.style.transform='translateY('+y.toFixed(1)+'px)';e.children[0].style.transform='scale('+(f/32).toFixed(3)+')';e.children[1].style.transform='scale('+(vf/32).toFixed(3)+')';if(p.was){const q=e.children[2].style;q.fontSize='13px';q.lineHeight='17px';q.top=(f*1.25)+'px'}e._y=y;e._h=H;y+=H})};lay();
+ const pick=(i,q)=>{if(i===on)return;on=i;lay();if(!q&&key.point)key.point(Math.min(i,3))};
+ const hit=e=>{const y=(e.clientY-phone.getBoundingClientRect().top)/K-410;let b=0;rows.forEach((r,i)=>{if(y>=r._y)b=i});return b};let dn=0;
+ if(!p.was){box.onpointerdown=e=>{dn=1;tc=0;box.setPointerCapture(e.pointerId);pick(hit(e))};box.onpointermove=e=>dn&&pick(hit(e));box.onpointerup=box.onpointercancel=()=>dn=0}
+ let cv0='',tc=0;const hint=key.hint;Object.assign(app,{a:RM?9:0,x:0,cap(s){if(p.was)s='Swipe a ticket up for its next page';else if(s===hint||!tc)s='';if(s!==cv0){cv0=s;cp.textContent=s}},widget(){},receipt(){},tick(){},sky(c){sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'}});
+ const at=e=>{const r=phone.getBoundingClientRect();return [(e.clientX-r.left)/K,(e.clientY-r.top)/K-176]};let d2=0;cv.onpointerdown=e=>{d2=1;tc=1;cv.setPointerCapture(e.pointerId);key.down(...at(e))};cv.onpointermove=e=>d2&&key.move(...at(e));cv.onpointerup=cv.onpointercancel=e=>{if(d2)key.up(...at(e));d2=0};
+ nv.onclick=()=>go('shr',{r:id,uses:3});
+ key.enter();let raf,last=0;const fr=now=>{raf=requestAnimationFrame(fr);const dt=Math.min(.034,(now-last)/1000||.016);last=now;app.a+=dt;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.clearRect(0,0,402,232);key.draw(g,RM?0:now/1000,dt)};raf=requestAnimationFrame(fr);
+ window.__shd={get on(){return on},rows};return ()=>cancelAnimationFrame(raf)}};
 MAP.push({app:'Shared by every app (414 to 418)',state:'one job for each place, hints that leave, time you can feel, coming back',screens:[
  ['shr','Galley as built, one dinner five times',{r:'kitchen',was:1}],['shr','Galley, each place says one thing',{r:'kitchen',uses:3}],['shr','A hint, until you have used it',{r:'training',uses:0}],['shr','Time getting closer',{r:'training',uses:3,run:1}],['shr','The one after that',{r:'training',uses:3,i:1}],['shr','Back after days away',{r:'training',away:1}],
  ['shr','Watch',{r:'routines',uses:3}],['shr','Purse',{r:'money',uses:3}],['shr','Log',{r:'notes',uses:3}],['shr','Lookout',{r:'weather',uses:3}],['shr','Back to the Purse',{r:'money',away:1}],['shr','Large text',{r:'kitchen',uses:3,big:1}]],note:'Drag across the time under the title to let it pass; tap it or swipe up for the one after. Touch the centerpieces, they are the ones you picked.'});
+MAP.push({app:'Behind a door (419)',state:'one row open, the rest short',screens:[['shd','Galley as built, seven small rows',{r:'kitchen',was:1}],['shd','Galley, tonight',{r:'kitchen',on:1}],['shd','Deck, today',{r:'training'}],['shd','Watch, today',{r:'routines',on:1}],['shd','Purse, this month',{r:'money'}],['shd','Log, all notes',{r:'notes'}],['shd','Lookout, hours',{r:'weather',on:1}],['shd','Large text',{r:'kitchen',on:1,big:1}]],note:'Slide down the list. The row under your finger opens, and the centerpiece follows.'});
 }
 })();
 </script>

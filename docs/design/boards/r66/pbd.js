@@ -1,0 +1,10 @@
+// 419: the page behind a door. node pbd.js [paper|black] [rm] [folder for pictures]
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');
+(async()=>{const [,,look='paper',rm,out]=process.argv,b=await chromium.launch(),bad=[],ok=(c,m)=>{if(!c)bad.push(m)};
+const pg=await b.newPage({viewport:{width:460,height:980},reducedMotion:rm==='rm'?'reduce':'no-preference'});pg.on('pageerror',e=>bad.push(e.message));await pg.goto('file://'+__dirname+'/index.html');await pg.waitForTimeout(500);
+const clean=async n=>{const o=await pg.evaluate(()=>{const o=phone.getBoundingClientRect(),q=[];current.querySelectorAll('.t,.ttl,.rn,.rv,.rs').forEach(e=>{if(+getComputedStyle(e).opacity<.5||!e.textContent)return;const g=document.createRange();g.selectNodeContents(e);const r=g.getBoundingClientRect(),k=r.height&&e.offsetHeight?e.getBoundingClientRect().height/e.offsetHeight:1;q.push({s:e.textContent.slice(0,26),b:[r.left-o.left,r.top-o.top,r.right-o.left,r.bottom-o.top],f:parseFloat(getComputedStyle(e).fontSize)*k})});return q});
+ o.forEach((x,i)=>{if(x.b[0]<22||x.b[2]>380||x.b[3]>856)bad.push(n+' off page '+x.s+x.b.map(Math.round));if(x.f<14)bad.push(n+' small '+x.s+x.f);o.slice(i+1).forEach(y=>{const w=Math.min(x.b[2],y.b[2])-Math.max(x.b[0],y.b[0]),v=Math.min(x.b[3],y.b[3])-Math.max(x.b[1],y.b[1]);if(w>1&&v>9)bad.push(n+' overlap '+x.s+' / '+y.s+' '+Math.round(v))})})};
+let i=0;const N={kitchen:6,training:4,routines:5,money:5,notes:6,weather:6};
+for(const big of [0,1])for(const r in N){await pg.evaluate(([l,p])=>{phone.dataset.look=l;reset('home');go('shd',p)},[look,{r,...(big?{big:1}:{})}]);await pg.waitForTimeout(900);
+ for(let k=0;k<N[r];k++){const p=await pg.evaluate(k=>{const o=phone.getBoundingClientRect();return [o.left+120,o.top+410+__shd.rows[k]._y+20,__shd.rows[k]._h]},k);ok(p[2]>=44,r+' row under 44 pt '+p[2]);await pg.mouse.click(p[0],p[1]);await pg.waitForTimeout(420);ok(await pg.evaluate(()=>__shd.on)===k,r+' opens '+k);await clean(r+big+' row'+k);if(k===1&&out)await (await pg.$('#phone')).screenshot({path:out+'/d'+(i++)+'.png'})}}
+await b.close();console.log(look,rm||'',bad.length?'BAD':'ok',bad)})();

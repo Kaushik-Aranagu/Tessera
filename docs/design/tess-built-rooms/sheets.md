@@ -857,3 +857,20 @@ In the build filmed on December 29 the Galley names tonight's dinner five times 
 - What the switcher's words did moves: Later is the next turn, Week is the door it already has, and the Log's windows (Newest, Due, Pinned) are its doors
 - Until he answers, the kit keeps the switcher, and 416 and 417 use the two small lines at the top right
 - Rulings on the kit (centerpieces, December 30): a hint that teaches two gestures stays until each was made three times. When a room has no fact, the line is empty once the hint is learned. Days away count from the last time he opened the app or did something in it, whichever is later
+
+## Sheet 419: the page behind a door (December 30)
+
+What I saw in the films of December 29: seven rows, each with a 13 pt gray second line, and the last rows' names at 17 pt. Much of it says the same thing twice: "Corn tortillas" over "6 corn tortillas", "6:25" beside "Around 6:25 pm". Board: "Behind a door (419)", eight scenes, sample data. Probe: `docs/design/boards/r66/pbd.js`. He hasn't seen it.
+
+- **A row says its name and one value.** Only one row, the open one, has a second line, and that line says something new. An amount is the value ("Tortillas", "8"), never a second line
+- **The open row** is 32 pt with a 17 pt line under it, 84 pt tall, its name in the room's color. When the page opens it is the one that matters now: the next routine, tonight's first lift, the first thing still to get. Not always the first row
+- **The others** step down with rank, from 28 to 20 pt for name and value alike, units at half size. This keeps his rule that no list is all one size. Rows are never under 45 pt, so seven still fit, and "4 more" stays the last row
+- **Slide down the list** and the row under his finger opens, the one before closes, and the centerpiece follows (`point(id)`). One light tick per row. The spring is the house one; rows change places, nothing fades in from elsewhere. It stays open where he let go
+- **A tap goes straight to that thing's page,** as today. Sliding is for reading, tapping is for going
+- A sideways swipe keeps its meaning (Done, Not now, in the bag). The slide starts after 10 pt up or down
+- The caption is empty here unless he touches the centerpiece itself, since the open row already says it
+- Times keep their "am" and "pm". Capital "PM" on the Lookout's hours becomes "7 pm"
+- State colors stay, on the value, not the name: "done" in green. A closed row he has finished is ink 2
+- Reduce Motion: rows are simply in their new places. Large text: names grow 10%, the second line to 21 pt; at the largest sizes four rows and "more"
+- VoiceOver: one element per row, name, value and the second line read together, whether it's open or not
+- Code: `RankedLayout` (weights, sizes, `showsSub`) and `LevelRowView` in `Kit/RankedPage.swift`. `LevelRow` needs nothing new, but each room checks that `sub` never repeats `title` or `value`, and says which row starts open

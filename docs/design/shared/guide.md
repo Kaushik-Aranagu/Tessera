@@ -31,6 +31,10 @@ If two answers share a fact, one of them is wrong. Send me the five answers for 
 11. **The action word doesn't repeat the title.** The title says "Read, after Journal", so the action says "Begin", "10 minutes".
 12. **Coming back reads the same everywhere:** "Welcome back, one thing is enough" under the title, and your one small thing in the widget.
 
+## The page behind a door (sheet 419)
+
+A row is a name and one value. Only the open row has a second line, and it says something new. Check yours: "Corn tortillas" over "6 corn tortillas" is one fact written twice. Tell the page which row starts open, the one that matters now. Sliding reads, tapping goes.
+
 ## Reuse before you make
 
 | For | Use |
