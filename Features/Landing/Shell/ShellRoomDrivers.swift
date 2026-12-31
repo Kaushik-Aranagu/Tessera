@@ -27,14 +27,55 @@ final class DeckRoomDriver: ShellRoomDriver {
     /// Tonight's bar (sheet 407). It lives here, so loading the room again never restarts it.
     @ObservationIgnored let bar = DeckBar()
     @ObservationIgnored private var facts: DeckRoomContent.Facts?
+    @ObservationIgnored private var ready: Ready?
+    private var turns = 0
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
         self.model = model
-        let facts = DeckRoomContent.Facts.load(model: model, scheme: scheme)
+        bar.willTurn = { [weak self] in self?.readyOtherUnit(scheme) }
+        // Read so that `turns` moving loads the room again.
+        _ = turns
+        let ready = self.ready
+        self.ready = nil
+        let facts = if let ready, ready.unit == Format.unit, ready.revision == model.revision, ready.scheme == scheme {
+            ready.facts
+        } else {
+            DeckRoomContent.Facts.load(model: model, scheme: scheme)
+        }
         self.facts = facts
         return DeckRoomContent(facts: facts)
+    }
+
+    /// The page in the other unit, made while his finger is still on the unit: loading takes long enough to be seen
+    /// once the number rolls.
+    private struct Ready {
+        var facts: DeckRoomContent.Facts
+        var unit: MassUnit
+        var revision: Int
+        var scheme: ColorScheme
+    }
+
+    private func readyOtherUnit(_ scheme: ColorScheme) {
+        guard let model else { return }
+        let now = Format.unit
+        let other: MassUnit = now == .kilograms ? .pounds : .kilograms
+        Format.unit = other
+        defer { Format.unit = now }
+        ready = Ready(facts: DeckRoomContent.Facts.load(model: model, scheme: scheme), unit: other,
+                      revision: model.revision, scheme: scheme)
+    }
+
+    /// The unit has turned and nothing else has changed, so what is ready is still true. Once all is at rest the room
+    /// loads in the usual way, which also watches for later changes.
+    private func unitTurned() {
+        guard let model, ready != nil else { return }
+        ready?.revision = model.revision
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            self?.turns += 1
+        }
     }
 
     private var actions: DeckActions? {
@@ -78,7 +119,7 @@ final class DeckRoomDriver: ShellRoomDriver {
     func scene(_ key: String) -> AnyView? {
         guard key == DeckRoomContent.boardKey, let facts, let actions else { return nil }
         return AnyView(DeckRouting.bar(facts, bar: bar, navigator: { [weak self] in self?.navigator },
-                                       actions: actions))
+                                       actions: actions, turned: { [weak self] in self?.unitTurned() }))
     }
 
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {

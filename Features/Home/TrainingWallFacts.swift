@@ -91,7 +91,7 @@ struct TrainingWallFacts: Equatable {
     /// The exercise behind each of the Today door's lines, in order (nil where a line names no lift), so a row on
     /// the Today page opens that one lift.
     var todayLiftIDs: [UUID?] = []
-    /// The lifts of the workout he can still do today, in his unit: the one place the bar, the doors, the opening line
+    /// The lifts of the workout he can still do today, in kilograms, with the plates he really has: the one place the bar, the doors, the opening line
     /// and the pages read tonight's weights from. Empty on any other day, and for a private workout.
     var tonight: [TonightLift] = []
     /// This week by muscle, for the Muscles door and its page.
@@ -105,7 +105,7 @@ struct TrainingWallFacts: Equatable {
     static func opening(_ exercise: UUID, in tonight: [TonightLift]) -> Double? {
         guard let lift = tonight.first(where: { $0.exercise == exercise }),
               DeckBarLift.Kind(lift.equipment) != .body, let planned = lift.planned, planned > 0 else { return nil }
-        return Format.unit.toKilograms(planned)
+        return planned
     }
 
     var stateLine: [String] {
@@ -259,7 +259,7 @@ extension TrainingWallFacts {
         case let .ready(name, _, _), let .running(name, _):
             guard name != ObjectPrivacy.routineLabel, let source = DeckPages.todaySource(model: model, now: now)
             else { return [] }
-            return model.ledger.tonightLifts(of: source, unit: Format.unit)
+            return model.ledger.tonightLifts(of: source, unit: .kilograms)
         case .done, .rest, .nothing:
             return []
         }

@@ -17,11 +17,17 @@ final class DeckBar: KeystonePiece {
     private(set) var cue = HapticCue()
     /// The place in the lift's loads he sees now, by lift.
     private(set) var picked: [UUID: Int] = [:]
+    /// The unit he reads the weights in. The bar and its plates are the same in both.
+    private(set) var shown = MassUnit.kilograms
 
     /// Saves tonight's weight for a lift; false when it did not save. Set by the room.
     @ObservationIgnored var save: (@MainActor (DeckBarLift, Double) -> Bool)?
     /// Opens a lift's page. Set by the room.
     @ObservationIgnored var open: (@MainActor (DeckBarLift) -> Void)?
+    /// A finger is on the unit, so it is likely to turn. Set by the room.
+    @ObservationIgnored var willTurn: (@MainActor () -> Void)?
+    /// He turned the unit: the rest of the app follows. Set by the room.
+    @ObservationIgnored var turned: (@MainActor (MassUnit) -> Void)?
     @ObservationIgnored var wake: (@MainActor () -> Void)?
 
     // The motion, read by the drawing.
@@ -29,10 +35,14 @@ final class DeckBar: KeystonePiece {
     @ObservationIgnored private(set) var bend = KeystoneSpring(0, stiffness: 210, damping: 7.5)
     @ObservationIgnored private(set) var slide = KeystoneSpring(0, stiffness: 130, damping: 17)
     @ObservationIgnored private(set) var plates: [DeckPlate] = []
+    /// The unit beside the number (sheet 426). The drawing says where it stands.
+    @ObservationIgnored var unit = UnitTurn()
     /// 0 to 1 as the bar rolls in.
     @ObservationIgnored private(set) var arrival = 0.0
 
     @ObservationIgnored private var drag: Drag?
+    /// The last touch was the unit's, which teaches none of the bar's own gestures.
+    @ObservationIgnored private var wasUnit = false
     @ObservationIgnored private var shownLift: UUID?
     @ObservationIgnored private var focus: UUID?
     /// What he picked and hasn't been saved yet.
@@ -62,6 +72,8 @@ final class DeckBar: KeystonePiece {
         var scrub = ScrubFeel.Drag(pitch: DeckBar.pitch)
         var from = 0
         var atEnd = false
+        /// It started on the unit, so it turns the unit and nothing else.
+        var isUnit = false
     }
 
     /// Points of finger for one weight.
@@ -117,6 +129,15 @@ final class DeckBar: KeystonePiece {
 extension DeckBar {
     /// New facts from the room, and the lift whose page is open. What he sees now stays unless it is what changed.
     func show(_ next: DeckBarFacts, focus lifted: UUID?) {
+        if next.shown != shown {
+            // Changed somewhere else (Settings).
+            shown = next.shown
+            unit.turn(toOther: shown == .pounds, from: 1)
+            if shownLift == nil {
+                unit.settle()
+            }
+            wake?()
+        }
         if next != facts {
             let current = lift?.id
             let before = Dictionary(facts.lifts.map { ($0.id, $0) }) { first, _ in first }
@@ -135,9 +156,9 @@ extension DeckBar {
                 // In the workout the next lift comes in from the right.
                 comeIn(from: 300)
             }
-            if line != nil, let lift, lift.id == current, lift.kind != .body {
+            if line != nil, line != DeckBarWords.turned, let lift, lift.id == current, lift.kind != .body {
                 // Taken back or changed elsewhere: the caption says the weight that is on the bar now.
-                line = DeckBarWords.against(weight(of: lift), last: lift.last, unit: lift.unit)
+                line = against(weight(of: lift), lift)
             }
         }
         if lifted != focus {
@@ -146,6 +167,10 @@ extension DeckBar {
                 turn(to: place)
             }
         }
+    }
+
+    private func against(_ weight: Double, _ lift: DeckBarLift) -> String {
+        DeckBarWords.against(weight, last: lift.last, unit: lift.unit, shown: lift.read(in: shown))
     }
 
     /// The caption goes back to the room's hint (a door opened or closed).
@@ -212,7 +237,7 @@ extension DeckBar {
         rack(load.side)
         bend.speed -= 8 + 20 * heft
         cue.play(changesBigPlate(old, load.side) ? .plateOnOff : .selection)
-        line = DeckBarWords.against(load.weight, last: lift.last, unit: lift.unit)
+        line = against(load.weight, lift)
         unsaved = (lift, load.weight)
         restSeconds = 0
         return next == place
@@ -235,7 +260,7 @@ extension DeckBar {
         comeIn(from: forward ? 300 : -300)
         bend.speed -= 14 + 24 * heft
         if let lift, lift.kind != .body {
-            line = DeckBarWords.against(weight(of: lift), last: lift.last, unit: lift.unit)
+            line = against(weight(of: lift), lift)
         } else {
             line = nil
         }
@@ -279,6 +304,18 @@ extension DeckBar {
         wake?()
     }
 
+    /// The other unit, coming in from `side` (1 is the right). The plates stay where they are.
+    func turnUnit(from side: Double = 1) {
+        guard let lift, lift.canTurn else { return }
+        let next: MassUnit = shown == .kilograms ? .pounds : .kilograms
+        shown = next
+        unit.turn(toOther: next == .pounds, from: side)
+        line = next == .pounds ? DeckBarWords.turned : nil
+        cue.play(.selection)
+        wake?()
+        turned?(next)
+    }
+
     /// Another screen says what is on the bar (sheet 413, the workout): the plates slide and the bar gives. Nothing
     /// is saved, nothing is felt, and it works once the workout has started. `side` is one side's plates; without it,
     /// those of the nearest weight he can load.
@@ -316,12 +353,22 @@ extension DeckBar {
     func down(_ point: CGPoint) {
         drag = Drag(start: point, last: point)
         restSeconds = 0
+        wasUnit = lift?.canTurn == true && unit.holds(point)
+        if wasUnit {
+            drag?.isUnit = true
+            willTurn?()
+        }
     }
 
     func move(_ point: CGPoint, at time: TimeInterval) {
         guard var drag else { return }
         defer { self.drag = drag }
         let across = point.x - drag.start.x, down = point.y - drag.start.y
+        if drag.isUnit {
+            unit.follow(across)
+            drag.last = point
+            return
+        }
         if drag.axis == nil {
             drag.axis = ScrubFeel.axis(dx: across, dy: down)
             drag.last = point
@@ -364,6 +411,13 @@ extension DeckBar {
             drag = nil
             restSeconds = 0
         }
+        if let drag, drag.isUnit {
+            let travel = CGSize(width: drag.last.x - drag.start.x, height: drag.last.y - drag.start.y)
+            if let side = unit.release(travel, tapped: tapped) {
+                turnUnit(from: side)
+            }
+            return
+        }
         if tapped {
             if let lift {
                 open?(lift)
@@ -380,8 +434,9 @@ extension DeckBar {
     }
 
     func taught(_ travel: CGSize, seconds _: Double) -> HintGesture? {
-        HintGesture.way(travel, across: facts.lifts.count > 1 ? .deckLift : nil,
-                        along: lift?.canChange == true ? .deckWeight : nil)
+        guard !wasUnit else { return nil }
+        return HintGesture.way(travel, across: facts.lifts.count > 1 ? .deckLift : nil,
+                               along: lift?.canChange == true ? .deckWeight : nil)
     }
 
     /// A row of today's page: its lift comes to the bar.
@@ -443,7 +498,9 @@ extension DeckBar {
             if drag == nil {
                 bend.target = 0
                 slide.target = 0
+                unit.letGo()
             }
+            unit.settle()
             bend.settle()
             slide.settle()
             for place in plates.indices {
@@ -464,6 +521,7 @@ extension DeckBar {
         }
         bend.step(seconds)
         slide.step(seconds)
+        unit.step(seconds)
         for place in plates.indices {
             plates[place].slide.step(seconds)
         }
@@ -483,13 +541,14 @@ extension DeckBar {
 
     private var isResting: Bool {
         arrival >= 1 && number.isResting(within: 0.05) && bend.isResting(within: 0.04) && slide.isResting(within: 0.1)
-            && plates.allSatisfy { !$0.isGone && $0.slide.isResting(within: 0.1) }
+            && unit.isResting && plates.allSatisfy { !$0.isGone && $0.slide.isResting(within: 0.1) }
     }
 
     private func rest() {
         number.settle()
         bend.settle()
         slide.settle()
+        unit.settle()
         for place in plates.indices {
             plates[place].slide.settle()
         }

@@ -1,7 +1,7 @@
 import Foundation
 import TesseraCore
 
-/// One of tonight's lifts as the Deck's centerpiece shows it (sheet 407), every weight in his unit. Plain values.
+/// One of tonight's lifts as the Deck's centerpiece shows it (sheet 407), every weight in `unit`. Plain values.
 struct DeckBarLift: Identifiable, Equatable {
     /// What he lifts it with, which decides the drawing.
     enum Kind: Equatable {
@@ -33,6 +33,7 @@ struct DeckBarLift: Identifiable, Equatable {
     var reps: Int
     /// Every weight he can load, lightest first.
     var loads: [Load] = []
+    /// The unit of its weights and plates. What he reads can be the other one (`DeckBar.shown`).
     var unit: MassUnit
     /// Whether a drag may change tonight's weight (not once the workout is under way).
     var canChange = true
@@ -48,10 +49,32 @@ struct DeckBarFacts: Equatable {
     var lifts: [DeckBarLift] = []
     var title = ""
     var detail = ""
+    /// The unit he reads weights in.
+    var shown = MassUnit.kilograms
+}
+
+extension DeckBarLift {
+    /// Whether its unit can be turned: it has a weight, kept in kilograms.
+    var canTurn: Bool {
+        kind != .body && unit == .kilograms
+    }
+
+    /// The unit its weights are read in: a lift kept in pounds stays in pounds.
+    func read(in shown: MassUnit) -> MassUnit {
+        unit == .pounds ? .pounds : shown
+    }
 }
 
 /// The piece's words. No full stops, no streaks.
 enum DeckBarWords {
+    static let turned = "Pounds everywhere, the same plates"
+
+    /// A weight of `unit` as it reads in `shown`.
+    static func value(_ weight: Double, unit: MassUnit, shown: MassUnit?) -> Double {
+        guard let shown, shown != unit else { return weight }
+        return Format.inUnit(unit.toKilograms(weight), unit: shown)
+    }
+
     static func number(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0 ... 2)))
     }
@@ -72,11 +95,14 @@ enum DeckBarWords {
     }
 
     /// The small line under the lift's name. A plan the plates can't make exactly says what the plates shown weigh.
-    static func under(_ lift: DeckBarLift, weight: Double, load: DeckBarLift.Load?) -> String {
+    /// The plates keep their own names in either unit.
+    static func under(_ lift: DeckBarLift, weight: Double, load: DeckBarLift.Load?,
+                      shown: MassUnit? = nil) -> String
+    {
         switch lift.kind {
         case .bar:
             if let load, abs(load.weight - weight) > 0.01 {
-                "\(number(load.weight)) on the bar"
+                "\(number(value(load.weight, unit: lift.unit, shown: shown))) on the bar"
             } else {
                 side(load?.side ?? [])
             }
@@ -87,11 +113,12 @@ enum DeckBarWords {
     }
 
     /// The caption: tonight against last time.
-    static func against(_ weight: Double, last: Double?, unit: MassUnit) -> String {
+    static func against(_ weight: Double, last: Double?, unit: MassUnit, shown: MassUnit? = nil) -> String {
         guard let last else { return "First time for this one" }
-        let change = weight - last
-        guard abs(change) > 0.01 else { return "Same as last time" }
-        return "\(number(abs(change))) \(unit.symbol) \(change > 0 ? "more" : "less") than last time"
+        guard abs(weight - last) > 0.01 else { return "Same as last time" }
+        // The two numbers he reads, so the difference is the one he would work out.
+        let change = value(weight, unit: unit, shown: shown) - value(last, unit: unit, shown: shown)
+        return "\(number(abs(change))) \((shown ?? unit).symbol) \(change > 0 ? "more" : "less") than last time"
     }
 
     /// "Bench Press, 190 lb": the line that carries the Undo, short enough to stand in one line beside it.
@@ -99,10 +126,16 @@ enum DeckBarWords {
         "\(name), \(number(weight)) \(unit.symbol)"
     }
 
-    static func spoken(_ lift: DeckBarLift, weight: Double, load: DeckBarLift.Load?) -> String {
+    static func spoken(_ lift: DeckBarLift, weight: Double, load: DeckBarLift.Load?,
+                       shown: MassUnit? = nil) -> String
+    {
         guard lift.kind != .body else { return "\(lift.sets) sets of \(lift.reps)" }
-        let unit = lift.unit == .pounds ? "pounds" : "kilograms"
-        return "\(number(weight)) \(unit), \(under(lift, weight: weight, load: load)), "
-            + against(weight, last: lift.last, unit: lift.unit).lowercased()
+        let shown = shown.map(lift.read) ?? lift.unit
+        let unit = shown == .pounds ? "pounds" : "kilograms"
+        // Kilogram plates under a number in pounds have to say so: there is no bar to look at.
+        let plates = shown != lift.unit && lift.kind == .bar && load?.side.isEmpty == false ? " in kilogram plates" : ""
+        return "\(number(value(weight, unit: lift.unit, shown: shown))) \(unit), "
+            + "\(under(lift, weight: weight, load: load, shown: shown))\(plates), "
+            + against(weight, last: lift.last, unit: lift.unit, shown: shown).lowercased()
     }
 }

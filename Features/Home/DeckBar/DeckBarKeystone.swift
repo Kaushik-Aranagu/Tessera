@@ -68,17 +68,31 @@ private struct DeckBarSpoken: View {
         let element = Color.clear
             .accessibilityElement()
             .accessibilityLabel(lift.name)
-            .accessibilityValue(DeckBarWords.spoken(lift, weight: bar.weight(of: lift), load: bar.load(of: lift)))
+            .accessibilityValue(DeckBarWords.spoken(lift, weight: bar.weight(of: lift), load: bar.load(of: lift),
+                                                    shown: bar.shown))
             .accessibilityHint("Opens the lift")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { bar.open?(lift) }
         if lift.canChange, !lift.loads.isEmpty {
-            element.accessibilityAdjustableAction { direction in
+            turning(element).accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: bar.change(lift.id, by: 1)
                 case .decrement: bar.change(lift.id, by: -1)
                 @unknown default: break
                 }
+            }
+        } else {
+            turning(element)
+        }
+    }
+
+    /// The swipe on the unit, as an action.
+    @ViewBuilder
+    private func turning(_ element: some View) -> some View {
+        if lift.canTurn {
+            element.accessibilityAction(named: bar.shown == .kilograms ? "Show pounds" : "Show kilograms") {
+                bar.point(TrainingWallTarget.exercise(lift.exercise).id)
+                bar.turnUnit()
             }
         } else {
             element
