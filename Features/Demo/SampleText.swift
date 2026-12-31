@@ -69,6 +69,13 @@ enum SampleText {
         """,
     ]
 
-    static let groceries = ["milk", "eggs", "bananas", "sourdough", "paper towels", "coffee beans",
-                             "spinach", "mushrooms"]
+    static let groceries = ["milk", "eggs", "bananas", "sourdough", "paper towels", "spinach", "mushrooms"]
+
+    /// What each shop before last Saturday's bought, and how many days ago. With last Saturday's 4 days ago, milk is
+    /// bought about every 9 days; the coffee beans were last bought 13 days ago, so they are due again.
+    static let earlierShops: [(daysAgo: Int, words: [String])] = [
+        (31, ["coffee beans", "eggs"]),
+        (22, ["milk", "coffee beans"]),
+        (13, ["milk", "coffee beans"]),
+    ]
 }
