@@ -171,7 +171,6 @@ private struct PlaceRenderer: View {
                                 .frame(width: size.width, height: 24, alignment: .leading)
                         }
                     }
-                    }
                 }
                 .padding(.top, 6)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
