@@ -129,6 +129,19 @@ struct ChartTellTests {
         #expect(rig.lines.isEmpty)
     }
 
+    /// "Undo" is never sent: it stops her, or the change still drying; with neither it is the app's to do.
+    @Test func undoStopsWhatIsOnItsWay() async {
+        let rig = Rig(Self.coffee)
+        #expect(!rig.room.tell("undo"))
+        rig.room.tell("I want to keep track of my coffee")
+        #expect(rig.room.tell("undo that") && !rig.room.isThinking)
+        rig.room.tell("I want to keep track of my coffee")
+        await rig.room.told()
+        #expect(rig.room.pending != nil)
+        #expect(rig.room.tell("undo") && rig.room.pending == nil)
+        #expect(rig.sent.allSatisfy { !$0.sentence.contains("undo") })
+    }
+
     @Test func whenClaudeIsOutOfReachHerLineSaysWhyAndHisWordsStay() async {
         let rig = Rig { _ in .init(result: .noAnswer, failure: .noKey) }
         rig.room.tell("Track my coffee")

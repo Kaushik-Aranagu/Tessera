@@ -330,7 +330,7 @@ final class SpeechListener {
 }
 
 /// What Tess does with a transcript before it's a capture: fillers squeezed out, spoken numbers made digits, and the
-/// whole phrase "undo" or "take that back" recognised as UNDO.
+/// whole phrase "undo", "undo that" or "take that back" recognised as UNDO.
 enum SpokenPhrase {
     /// Not "like": "I'd like to" is a phrase (QA U1).
     static let fillers: Set<String> = ["um", "uh", "erm", "er", "hmm"]
@@ -343,7 +343,6 @@ enum SpokenPhrase {
     }
 
     static func isUndo(_ heard: String) -> Bool {
-        let phrase = heard.lowercased().trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
-        return phrase == "undo" || phrase == "take that back"
+        SaidUndo.isSaid(clean(heard))
     }
 }

@@ -346,6 +346,11 @@ final class AppModel {
     func ask(_ said: String, to: RoomAddress?, map: TessScreenMap?, at place: AskLine.Place?,
              into facts: AskFacts) async -> String
     {
+        if SaidUndo.isSaid(said) {
+            lastAnswerSource = nil
+            lastKeepsWords = false
+            return takeBackSaid().line
+        }
         commitCapture()
         let rises = askMove.risesNext
         askMove.risesNext = nil

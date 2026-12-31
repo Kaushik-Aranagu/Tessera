@@ -1,5 +1,6 @@
 @testable import Tessera
 import TesseraCore
+import TesseraTess
 import Testing
 
 /// UndoSlot ruling: UNDO is a flat 10 s under VoiceOver; otherwise a line keeps its own time.
@@ -110,6 +111,56 @@ struct TessLineUndoTests {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(voice.waiting == nil)
+    }
+
+    /// Typed or said, "undo" is the tap on the Undo that stands, or on the one that waits under her answer.
+    @Test func undoSaidTakesBackTheLineThatStandsOrWaits() throws {
+        let model = made()
+        let voice = TessVoice()
+        for waits in [false, true] {
+            let record = try model.engine.perform(CreateTask(title: "Rent"), by: .tess).record
+            voice.say("Rent, paid", taking: [record], in: model)
+            if waits {
+                voice.say("Already paid today", isHers: true)
+            }
+            let done = model.takeBackSaid(voice: voice)
+            #expect(done.line == "Rent, taken back" && done.isBack && record.state == .undone)
+            #expect(voice.note?.text == done.line && voice.waiting == nil)
+        }
+    }
+
+    /// Its line has gone: the last change goes back, then the one before it, then there is nothing.
+    @Test func undoSaidLaterTakesBackTheLastChangeAndThenSaysThereIsNone() throws {
+        let model = made()
+        let voice = TessVoice()
+        let first = try model.engine.perform(CreateTask(title: "Mail forms"), by: .user).record
+        let second = try model.engine.perform(CreateTask(title: "Call the bank"), by: .user).record
+        #expect(model.takeBackSaid(voice: voice).isBack && second.state == .undone && first.state == .committed)
+        #expect(model.takeBackSaid(voice: voice).isBack && first.state == .undone)
+        let last = model.takeBackSaid(voice: voice)
+        #expect(last.line == "Nothing to undo" && !last.isBack)
+    }
+
+    /// One sentence that added two things: "undo" takes both, not half of it.
+    @Test func undoSaidTakesBackAllOneSentenceDid() throws {
+        let model = made()
+        let records = try ["Eggs", "Milk"].map {
+            try model.engine.perform(CreateTask(title: $0), by: .tess, pending: true).record
+        }
+        _ = model.land(TessCapture(records: records, line: "Eggs and milk, added", source: .grammar))
+        let done = model.takeBackSaid(voice: TessVoice())
+        #expect(done.line == "2 changes, taken back" && done.isBack)
+        #expect(records.allSatisfy { $0.state == .undone })
+    }
+
+    /// The whole way his words take: nothing is kept of them.
+    @Test func undoAskedOfTessKeepsNoNote() async {
+        let model = made()
+        TessVoice.shared.clear()
+        let before = model.engine.history(limit: 50).count
+        let answer = await model.asked("undo that")
+        #expect(answer.line == "Nothing to undo" && !model.lastKeepsWords)
+        #expect(model.engine.history(limit: 50).count == before && model.pendingCapture == nil)
     }
 
     @Test func overnightLinesAreSaidOnceWithTheirUndo() throws {
