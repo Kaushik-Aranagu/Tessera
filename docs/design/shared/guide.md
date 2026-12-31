@@ -2,7 +2,7 @@
 
 For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 3.
 
-Try it: the board's first page, "Your layout, and six suggestions", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
+Try it: the board's first page, "Your layout, five suggestions and two drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
 
 ## The approved landing comes first
 
@@ -10,7 +10,8 @@ Kaushik approved this layout and it doesn't change: title, **the large switching
 
 - Draw and film every landing with all of it. Never a simplified page, even to explain one idea
 - Show a change beside how it looks now, one change at a time, marked as a suggestion
-- **Sheets 414 to 419 are suggestions he hasn't agreed to:** the plain widget, near times, hints that leave, coming back, one open row. Written code may stay on a branch, but nothing with these goes to his phone before he says yes. 418 is withdrawn
+- **The plain widget (414) is dropped, his pick of December 30, 8:40 PM.** Keep the third line, the small picture and short true names
+- **Sheets 415, 416, 417 and 419 are suggestions he hasn't agreed to:** near times, hints that leave, coming back, one open row. Written code may stay on a branch, but nothing with these goes to his phone before he says yes. 418 is withdrawn
 
 ## Fill these five places before you draw anything
 
@@ -26,7 +27,7 @@ If two answers share a fact, one of them is wrong. Send me the five answers for 
 
 ## His own rules come first
 
-His words with dates, and what today's screens follow or break: https://claude.ai/artifact/8AS9wnmMMQtCNa5sgcVnS9. How an element should get its data (a draft, not agreed): `/mnt/project-files/data-layers/classes/screen-rules.md`. **The plain widget (414) breaks three of them:** a name on two lines, no small picture, no third line. I recommend dropping it, so don't build on it.
+His words with dates, and what today's screens follow or break: https://claude.ai/artifact/8AS9wnmMMQtCNa5sgcVnS9. How an element should get its data (a draft, not agreed): `/mnt/project-files/data-layers/classes/screen-rules.md`.
 
 ## Rules that hold everywhere
 

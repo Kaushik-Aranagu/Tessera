@@ -259,7 +259,7 @@ function go(id,params,opts={}){if(!SCREENS[id])return;
   setTimeout(()=>{from.remove();fromCleanup&&fromCleanup()},460)}
  else{from&&from.remove();fromCleanup&&fromCleanup()}
  tessCue(SCREENS[id].accent);drawMap()}
-function back(){if(stack.length<2)return;const top=stack.pop(),prev=stack[stack.length-1],old=current,oldC=cleanup;
+function back(){if(current&&current._up)return current._up();if(stack.length<2)return;const top=stack.pop(),prev=stack[stack.length-1],old=current,oldC=cleanup;
  const {el,c}=mount(prev.id,prev.params);stage.insertBefore(el,old);current=el;cleanup=c;
  if(!RM){old.classList.add('enter');old.style.transform='translateX(402px)';setTimeout(()=>{old.remove();oldC&&oldC()},440)}else{old.remove();oldC&&oldC()}
  tessCue(SCREENS[prev.id].accent);drawMap()}
@@ -2141,6 +2141,7 @@ function widgetV3(el,R,id){const W=R.w,box=h('div','one lw');box.style.zIndex=6;
   const st=$('.strike',cur);st.style.transition='width .2s';st.style.width='0';st.classList.remove('lift');
   if(oa==='x'&&Math.abs(dx)>50)show((wi+(dx<0?1:-1)+W.length)%W.length,'x',dx<0?1:-1);
   else if(oa==='y'&&Math.abs(dy)>44)show((wi+(dy<0?1:-1)+W.length)%W.length,'y',dy<0?1:-1);
+  else if(!oa&&W[wi].ask)W[wi].ask();
   else if(!oa&&W[wi].go)go(...W[wi].go)});
  const iv=RM?0:setInterval(()=>{if(ox==null&&document.contains(box))loop&&loop()},7000);
  /* 388: an item can leave the widget from outside (the sink got washed). If it is the one showing, the next one comes up */
@@ -4508,7 +4509,7 @@ const barbellOf=LIFTS=>{const W0=LIFTS[0].w;
 KEYS.training=barbellOf([{n:'Bench',w:85,l:82.5,r:'for 5'},{n:'Overhead press',w:45,l:45,r:'for 6'},{n:'Cable row',w:50,l:50,r:'for 10'},{n:'Deadlift',w:140,l:135,r:'for 3'}]);
 
 /* ---------- Galley: tickets with weight ---------- */
-KEYS.kitchen=(()=>{const mk=()=>[{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'min',s:'tonight, for 2',l:['Tortillas, 8','Chicken thighs, 1 lb','Onions, 2','Limes, 3','Char the tortillas first']},{n:'GET',c:'4F6A1C',big:'11',u:'things',s:'on the way home',l:['Limes','Cilantro','Feta','Milk','8 more']},{n:'RICE',c:'9A2541',big:'1',u:'day left',s:'cooked Thursday',l:['Fried rice, 12 min','or freeze it tonight']},{n:'DISHES',c:'1E6E77',big:'7',u:'waiting',s:'since lunch',l:['The big pan first','then the rest']}].map(o=>({...o,sh:new Sp(1,130,18),a:new Sp(0,62,3.4),pull:new Sp(0,260,22),drop:null}));
+const railOf=mk0=>{const mk=()=>mk0.map(o=>({...o,sh:new Sp(1,130,18),a:new Sp(0,62,3.4),pull:new Sp(0,260,22),drop:null}));
  let T=mk(),f=0,fx=80,drag=null,vx=0,lx=0,gone=[],used=0;const arrive=t0=>T.forEach((k,i)=>{k.a.s=(i%2?1:-1)*(2.4+i*.4);k.born=t0+i*.09});
  function tear(i){const k=T[i];k.drop={y:k.pull.v,v:120,r:0,w:(rnd(i+3)-.5)*2.2,x:0};gone.push(k);T.splice(i,1);f=cl(f,0,T.length-1);T.forEach(q=>q.a.s+=(rnd(q.big*3)-.5)*3);app.tick();app.receipt(k.n[0]+k.n.slice(1).toLowerCase()+', done',()=>{k.drop=null;k.pull.v=k.pull.to=0;k.sh.v=0;k.born=app.a;k.a.s=3;gone=gone.filter(z=>z!==k);T.splice(Math.min(i,T.length),0,k)})}
  function paper(g,k,w,h,t){ // origin at the clip
@@ -4519,18 +4520,19 @@ KEYS.kitchen=(()=>{const mk=()=>[{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'m
   g.restore();if(wide>.02){g.save();z();g.clip();g.globalAlpha*=wide;font(g,400,14,'IBM Plex Sans Condensed');k.l.forEach((s,q)=>{g.fillStyle=q===k.l.length-1&&k.l.length>3?'#'+k.c:'#38332B';g.fillText(s,x,95+q*16)});g.restore()}
   g.fillStyle=dark?'#8E9298':'#6F7379';g.fillRect(-8,-5,16,14);g.fillStyle=dark?'#C6C9CE':'#B4B7BC';g.fillRect(-8,-5,16,3)}
  return {hint:'Slide along the rail, pull a ticket down when it is done',enter(){T=mk();f=0;gone=[];used=0;arrive(0)},
- idx(x){let q=24,tot=T.reduce((a,k)=>a+k.sh.v,0),W0=354-8*(T.length-1);for(let i=0;i<T.length;i++){q+=T[i].sh.v/tot*W0+8;if(x<q)return i}return T.length-1},
+ idx(x){let q=24,tot=T.reduce((a,k)=>a+k.sh.v,0),W0=Math.min(354-8*(T.length-1),230*T.length);for(let i=0;i<T.length;i++){q+=T[i].sh.v/tot*W0+8;if(x<q)return i}return T.length-1},
  down(x,y){drag={x,y,ax:0};lx=x;used=1;const n=this.idx(x);if(n!==f){f=n;app.tick();T.forEach((k,i)=>k.a.s+=(i<n?1:-1)*1.3)}},
  move(x,y){if(!drag)return;const dx=x-drag.x,dy=y-drag.y;if(!drag.ax&&Math.hypot(dx,dy)>8)drag.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(drag.ax===1){vx=x-lx;lx=x;T.forEach(k=>k.a.s-=vx*.045);const n=this.idx(x);if(n!==f){f=n;app.tick()}}else if(drag.ax===2&&T[f]){T[f].pull.to=dy>0?dy*.55:dy*.1;T[f].pull.v=T[f].pull.to;T[f].a.to=cl(dx*.002,-.12,.12);if(T[f].pull.v>44&&T.length>1){tear(f);drag=null}}},
  up(){drag=null;T.forEach(k=>{k.pull.to=0;k.a.to=0})},
  point(i){f=cl(i,0,T.length-1);used=1;T.forEach((k,q)=>k.a.s+=(q%2?1:-1)*1.1)},
- act(){f=T.findIndex(k=>k.n==='TACOS');if(f<0)f=0;if(T[f])T[f].a.s+=4;app.receipt('Tacos first, 25 minutes',null)},
+ front(){return T[f]&&T[f].n},act(){f=T.findIndex(k=>k.n==='TACOS');if(f<0)f=0;if(T[f])T[f].a.s+=4;app.receipt('Tacos first, 25 minutes',null)},
  draw(g,t,dt){const e=en(0,.45);g.save();g.beginPath();g.rect(0,0,402,232);g.clip();
   const dark=LOOK!=='paper',rx=24,rw=354*e;g.fillStyle=dark?'#5B5F65':'#8B8F95';g.beginPath();g.roundRect(rx,20,rw,8,4);g.fill();g.fillStyle=dark?'#A6ABB2':'#D5D8DB';g.fillRect(rx+3,21.6,Math.max(0,rw-6),1.8);
-  T.forEach((k,i)=>{k.sh.to=i===f?2.35:1;k.sh.step(dt)});const tot=T.reduce((a,k)=>a+k.sh.v,0),W0=354-8*(T.length-1);let x=24;
+  T.forEach((k,i)=>{k.sh.to=i===f?2.35:1;k.sh.step(dt)});const tot=T.reduce((a,k)=>a+k.sh.v,0),W0=Math.min(354-8*(T.length-1),230*T.length);let x=24;
   T.forEach((k,i)=>{const w=k.sh.v/tot*W0,a=k.a.step(dt)+(RM?0:.006*Math.sin(t*1.1+i*2)),p=k.pull.step(dt),d=RM?1:ez((app.a-k.born)/.5);k.w=w;k.cx=x+w/2;g.save();g.translate(k.cx,26);g.globalAlpha=cl(d*3)*(1-app.x);g.rotate(a*.16);if(d<1){g.beginPath();g.rect(-w,-10,w*2,10+190*d);g.clip()}g.translate(0,app.x*60);const st=1+p*.0028;g.scale(1-p*.0012,st);paper(g,k,w,172,t);g.restore();x+=w+8});
   gone.forEach(k=>{const q=k.drop;if(!q)return;q.v+=1500*dt;q.y+=q.v*dt;q.r+=q.w*dt;if(q.y>260)return;g.save();g.translate(k.cx,26+q.y);g.rotate(q.r);g.globalAlpha=cl(1-q.y/250);g.scale(1,.98);paper(g,k,k.w,172,t);g.restore()});
-  g.restore();app.cap(used&&T[f]?T[f].s[0].toUpperCase()+T[f].s.slice(1):this.hint)}}})();
+  g.restore();app.cap(used&&T[f]?T[f].s[0].toUpperCase()+T[f].s.slice(1):this.hint)}}};
+KEYS.kitchen=railOf([{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'min',s:'tonight, for 2',l:['Tortillas, 8','Chicken thighs, 1 lb','Onions, 2','Limes, 3','Char the tortillas first']},{n:'GET',c:'4F6A1C',big:'11',u:'things',s:'on the way home',l:['Limes','Cilantro','Feta','Milk','8 more']},{n:'RICE',c:'9A2541',big:'1',u:'day left',s:'cooked Thursday',l:['Fried rice, 12 min','or freeze it tonight']},{n:'DISHES',c:'1E6E77',big:'7',u:'waiting',s:'since lunch',l:['The big pan first','then the rest']}]);
 
 /* ---------- Watch: the meadow ---------- */
 KEYS.routines=(()=>{const mk=()=>[{n:'Walk',x:56,st:0,h:134,k:0,c:'C2577F',cd:'EE9ABB',l:'Around 6, 20 minutes'},{n:'Tidy',x:128,st:1,h:92,k:1,c:'C08A1E',cd:'EBC56E',l:'Done this morning'},{n:'Stretch',x:201,st:0,h:122,k:2,c:'6E58B0',cd:'B9A7EE',l:'8 pm, 9 minutes'},{n:'Journal',x:274,st:-1,h:104,k:3,c:'2F6FA8',cd:'92BFEA',l:'Thirsty, last line on Wednesday'},{n:'Read',x:346,st:0,h:84,k:4,c:'C4583A',cd:'F2A88C',l:'9 pm, two chapters left'}].map(o=>({...o,o:new Sp(o.st>0?1:0,26,6),d:new Sp(o.st<0?1:0,18,8),b:new Sp(0,42,4.6)}));
@@ -4612,21 +4614,21 @@ const kgOf=v=>v===95?45:Math.round(v*.4536/2.5)*2.5;
 const toKg=s=>s.replace(/(\d+)((?:<[^>]+>|\s)*)lb\b/g,(m,n,g)=>kgOf(+n)+g+'kg');
 const deepKg=x=>typeof x==='string'?toKg(x):Array.isArray(x)?x.map(deepKg):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,deepKg(v)])):x;
 const LVT0={doors:LV.training.doors,items:LV.training.items},LVT1={doors:deepKg(LVT0.doors),items:deepKg(LVT0.items)};
-let PK=false,PR=null;
+let PK=false,PR=null,PRS={};
 const pick=on=>{PK=on;Object.assign(LV.training,on?LVT1:LVT0)};
 /* one centerpiece, however many phones show it: it is drawn once and copied, so both phones always agree */
-function piece(k,el,room){const key=KEYS[room]||DRAFTKEY,cv=h('canvas','pk2');cv.width=804;cv.height=464;cv.setAttribute('role','img');cv.setAttribute('aria-label',(SCREENS[room]?SHIP[SCREENS[room].title]:'Deck')+' centerpiece');k.appendChild(cv);const v={cv,el,g:cv.getContext('2d')};
+function piece(k,el,room){const key=KEYS[room]||DRAFTKEYS[room],cv=h('canvas','pk2');cv.width=804;cv.height=464;cv.setAttribute('role','img');cv.setAttribute('aria-label',(SCREENS[room]?SHIP[SCREENS[room].title]:SHIP[SCREENS[el.dataset.id].title])+' centerpiece');k.appendChild(cv);const v={cv,el,g:cv.getContext('2d')};
  if(room==='weather'){el.style.color='#fff';[['--ink','#fff'],['--ink2','rgba(255,255,255,.86)'],['--weather','#fff'],['--slate','rgba(255,255,255,.86)']].forEach(a=>el.style.setProperty(...a));el._sky=h('div','sgsky');el.prepend(el._sky)}
  const at=e=>{const r=cv.getBoundingClientRect(),z=r.width/402;return [(e.clientX-r.left)/z,(e.clientY-r.top)/z]};let dn=null;
- cv.onpointerdown=e=>{dn=at(e);cv.setPointerCapture(e.pointerId);e.stopPropagation();key.down(...dn)};cv.onpointermove=e=>{if(dn)key.move(...at(e))};
- cv.onpointerup=cv.onpointercancel=e=>{if(!dn)return;const a=at(e),far=Math.hypot(a[0]-dn[0],a[1]-dn[1])>20;key.up(...a);dn=null;if(far&&el._used)el._used(key)};
- if(PR&&PR.room===room&&PR.views.some(x=>x.cv.isConnected)){PR.views.push(v);return null}
- const P=PR={room,views:[v]},o=h('canvas');o.width=804;o.height=464;const g=o.getContext('2d');
+ let f0=null;cv.onpointerdown=e=>{dn=at(e);Object.assign(app,PRS[room].fn);f0=key.front&&key.front();cv.setPointerCapture(e.pointerId);e.stopPropagation();key.down(...dn)};cv.onpointermove=e=>{if(dn)key.move(...at(e))};
+ cv.onpointerup=cv.onpointercancel=e=>{if(!dn)return;const a=at(e),far=Math.hypot(a[0]-dn[0],a[1]-dn[1])>20;const still=el._tap&&Math.hypot(a[0]-dn[0],a[1]-dn[1])<8,tap=still&&(key.front?key.front()===f0&&a[0]<24+el._reach:a[0]>90&&a[0]<310&&a[1]<112);key.up(...a);dn=null;if(tap)el._tap(f0);if(far&&el._used)el._used(key)};
+ {const Q=PRS[room];if(Q&&Q.views.some(x=>x.cv.isConnected)){Q.views.push(v);return null}}
+ const P=PR=PRS[room]={room,views:[v],a:RM?9:0},o=h('canvas');o.width=804;o.height=464;const g=o.getContext('2d');
  const say=s=>P.views.forEach(x=>{const c=x.el.querySelector(':scope > .lcap'),t=x.el._cap?x.el._cap(s,s===key.hint):s;if(c&&x.cap!==t){x.cap=t;c.textContent=t;fitLine(c)}});
- Object.assign(app,{a:RM?9:0,x:0,cap:say,widget(){},tick(){if(navigator.vibrate)try{navigator.vibrate(3)}catch(_){}},receipt(t,undo){receipt(P.views[0].el,t,undo||undefined)},sky(c){P.views.forEach(x=>{if(x.el._sky)x.el._sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'})}});
+ P.fn={x:0,cap:say,widget(){},tick(){if(navigator.vibrate)try{navigator.vibrate(3)}catch(_){}},receipt(t,undo){receipt(P.views[0].el,t,undo||undefined)},sky(c){P.views.forEach(x=>{if(x.el._sky)x.el._sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'})}};Object.assign(app,P.fn,{a:P.a});
  LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];key.enter();let last=0;
- const fr=now=>{if(PR!==P)return;P.views=P.views.filter(x=>x.cv.isConnected);if(!P.views.length){PR=null;return}requestAnimationFrame(fr);
-  LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const dt=Math.min(.034,(now-last)/1000||.016);last=now;app.a+=dt;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.clearRect(0,0,402,232);key.draw(g,RM?0:now/1000,dt);P.views.forEach(x=>{x.g.clearRect(0,0,804,464);x.g.drawImage(o,0,0)})};requestAnimationFrame(fr);return null}
+ const fr=now=>{if(PRS[room]!==P)return;P.views=P.views.filter(x=>x.cv.isConnected);if(!P.views.length){delete PRS[room];if(PR===P)PR=null;return}requestAnimationFrame(fr);
+  LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const dt=Math.min(.034,(now-last)/1000||.016);last=now;P.a+=dt;Object.assign(app,P.fn,{a:P.a});g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.clearRect(0,0,402,232);key.draw(g,RM?0:now/1000,dt);P.views.forEach(x=>{x.g.clearRect(0,0,804,464);x.g.drawImage(o,0,0)})};requestAnimationFrame(fr);return null}
 const FACT={training:'Bench goes up 2.5 kg tonight',kitchen:'Four things are on the rail',routines:'The moth waits on the next one'};
 const NEAR={training:['Push A',1110],kitchen:['Tacos',1140],routines:['Walk',1080]};
 const BACK={training:[{hdr:'Where you left it',big:'Bench',mid:'Just this one, three sets',sml:'About 10 minutes',g:'barbell'},'Start','just the bench'],
@@ -4640,7 +4642,10 @@ const LOGX=[{k:'For today',c:'var(--notes)',lines:['Bench cue','You wrote it on 
 /* ================= 420, a draft: Training from its own shown things =================
    The input is /mnt/project-files/data-layers/classes/shown-training.md, field for field. deal() is "the screen": it
    hands each fact to one place, once. Nothing below deal() knows anything about training. The layout is untouched. */
-const DRAFTKEY=barbellOf([{n:'Bench press',w:60,l:60},{n:'Overhead press',w:35,l:35}]);
+const TACO={n:'TACOS',c:'B5452B',big:'7:05',u:'pm',s:'start about 7:05 pm',l:['Start about then']};
+const DRAFTKEYS={bar:barbellOf([{n:'Bench press',w:60,l:60},{n:'Overhead press',w:35,l:35}]),
+ k530:railOf([TACO,{n:'GET',c:'4F6A1C',big:'2',u:'things',s:'for the tacos',l:[]}]),k635:railOf([TACO]),
+ k742:railOf([{n:'DISHES',c:'1E6E77',big:'5',u:'to wash',s:'about 10 minutes',l:['About 10 minutes']}])};
 const BENCH={id:'bench',name:'Bench press',line:['Still going up. Stay at 60 kg','Still going up','Going up'],amount:'60 kg',because:'did'};
 const SHOWN={
  sun:{clock:'7:00',lab:'Sunday, 7 pm',tonight:{id:'sunday',name:null,because:'time'},bench:BENCH,next:{id:'pushA',name:'Push A',line:['Tomorrow, about 6 pm','Tomorrow, about 6','Tomorrow'],at:'About 6 pm',can:[['Open','Push A'],['Start','Push A'],['Move','to another day']],because:'time'}},
@@ -4660,22 +4665,63 @@ const DOORS=m=>[{k:'Today',sum:()=>sum(m==='sun'?'For tomorrow':'Push A',['Bench
  {k:'Library',sum:()=>sum('Everything you can do',['Bench press','Overhead press','Runs'])},
  {k:'Bests',sum:()=>sum('Your best set',['Bench press '+o('60')+un('kg')],'8 times, last Monday')},
  {k:'Plan',sum:()=>sum('Push day, on Mondays',['Bench press '+o('3')+un('sets'),'Aim for '+o('8 to 12')])}];
-function draftR(el,R,p){const m=p.m||'mon',d=deal(m);el.dataset.m=m;
- R={...R,still:p.still,w:d.W,keystone:k=>piece(k,el,'draft'),caption:DRAFTKEY.hint,doors:DOORS(m),noStrike:1,open:x=>receipt(el,x.k+' opens here'),
+function trainingR(el,m){const d=deal(m);return {w:d.W,doors:DOORS(m),
   sw:{x:[{k:'Today',lines:d.top},{k:m==='sun'?'This week':'Last week',lines:['Push A on Monday','A run on Thursday']},{k:'This month',lines:['Bench is climbing','A little each Monday']}]},
-  acts:d.can.map(([v,o])=>({v,o,hold:v==='Start'?1:0,f:()=>v==='Start'?turn(el,'go','did',()=>receipt(current,'Push A, started',()=>turn(current,m,'did'))):receipt(el,v==='Log'?'Set 1 is logged here':v==='Open'?'Push A opens here':v==='Move'?'Picking a day comes here':'Push A waits for you')}))};
- delete R.ready;return R}
+  acts:d.can.map(([v,o])=>({v,o,hold:v==='Start'?1:0,f:()=>v==='Start'?turn(el,'go','did',()=>receipt(current,'Push A, started',()=>turn(current,m,'did'))):receipt(el,v==='Log'?'Set 1 is logged here':v==='Open'?'Push A opens here':v==='Move'?'Picking a day comes here':'Push A waits for you')}))}}
+/* 421: Kitchen's Wednesday, from /mnt/project-files/data-layers/classes/shown-kitchen.md. The avocado and the lime are in
+   two things, so they are said in words once: the ticket shows only 2, and the action word points instead of repeating */
+const KSHOWN={k530:{clock:'5:30',lab:'Wednesday, 5:30 pm'},k635:{clock:'6:35',lab:'Wednesday, 6:35 pm'},k742:{clock:'7:42',lab:'Wednesday, 7:42 pm'},kept:{clock:'7:43',lab:'Wednesday, 7:43 pm'}};
+Object.assign(SHOWN,KSHOWN);
+const KASK={
+ dinner:{cap:'Tap the ticket again to put it away',big:'Dinner',mid:'Black bean tacos',sml:'To eat at 7:40 pm',g:'bowl',doors:[['Made from','Three things',[['Your plan on Monday'],['The recipe'],['Your last three times']],'They took you 35 minutes'],['Linked to','Belongs with',[['Groceries','get'],['The recipe']],'It lives in Tonight'],['Class','Its class',[['Planned dinner'],['A kind of To do']],'It ends when you cook or move it']]},
+ get:{cap:'Tap the ticket again to put it away',big:'Groceries',mid:'Avocado and lime',sml:'Added for black bean tacos',g:'basket',doors:[['Made from','One thing',[['Wednesday’s dinner']],'You have neither at home'],['Linked to','Belongs with',[['Black bean tacos'],['Avocado'],['Lime']],''],['Class','Its class',[['Thing to get'],['A kind of To do']],'It ends when it’s in the bag']]},
+ spinach:{c:'var(--wine)',big:'Spinach',mid:'Food at home',sml:'Leafy greens keep about 3 days',g:'bowl',doors:[['Made from','Two things',[['Sunday’s shopping'],['How long food keeps']],'Nothing has used it since'],['Linked to','Belongs with',[['Pantry, in the fridge'],['Dishes that use it']],''],['Class','Its class',[['Supply'],['A kind of Worked out']],'Worked out from shops and cooks']]},
+ rice:{big:'Rice',mid:'Food at home',sml:'Last bought in November',g:'can',doors:[['Made from','One thing',[['November’s shopping']],'Nobody has said since, so a guess'],['Linked to','Belongs with',[['Pantry, on the shelf'],['Dishes that use it']],''],['Class','Its class',[['Supply'],['A kind of Worked out']],'Worked out from shops and cooks']]},
+ dishes:{cap:'Tap the ticket again to put it away',big:'The sink',mid:'5 from tonight’s tacos',sml:'About 10 minutes',g:'plates',doors:[['Made from','One thing',[['Tonight’s cook','changed']],'It added all five'],['Linked to','Belongs with',[['Black bean tacos']],''],['Class','Its class',[['Sink']],'It empties when you wash']]},
+ changed:{hdr:'From the cook',big:'Changes',mid:'Black bean tacos, cooked',sml:'The fourth time you made them',g:'plates',doors:[['Used up','Used up',[['Lime',null,'Lime, on Groceries']],'Tap it to put it on Groceries'],['Still here','Still here',[['Tortillas '+ab+o('4')],['Black beans '+o('1')+un('can')],['Avocado '+o('1')]],'And some cilantro'],['Also','Also',[['Dishes in the sink '+o('5')],['Wednesday’s dinner, done']],'One Undo takes it all back']]}};
+function kitchenR(el,m){const late=m==='k742'||m==='kept',ask=k=>()=>turn(el,m,'did',null,k,'.lw'),keep=()=>turn(el,'kept','did',()=>receipt(current,'Kept until Saturday',()=>turn(current,m,'did')));
+ return {w:[{hdr:'Going soon',big:'Spinach',c:'var(--wine)',mid:'Use it first',sml:'Bought Sunday',g:'bowl',ask:ask('spinach')},{hdr:'On the shelf',big:'Rice',mid:'Probably some',sml:'Say if it’s out',g:'can',ask:ask('rice')}],
+  sw:{x:[{k:'Tonight',lines:['Black bean tacos',late?'Cooked at 7:42 pm':m==='k635'?'Everything is here':'Avocado, lime to get']},{k:'This week',lines:['Tacos on Wednesday','Shopped on Sunday']}]},
+  doors:[{k:'Tonight',sum:()=>late?sum('Still here',['Tortillas '+ab+o('4'),'Black beans '+o('1')+un('can'),'Avocado '+o('1')],'And some cilantro'):sum('Already here',['Tortillas '+o('8'),'Black beans '+o('2')+un('cans')],'And some cilantro')},
+   {k:'Pantry',sum:()=>sum('At home',['Eggs '+o('6'),'Spinach','Rice, probably some'],'')},
+   {k:'Recipes',sum:()=>sum('You know this one',['Black bean tacos '+o('35')+un('min')],late?'Made four times':'Made three times')},
+   {k:'Groceries',sum:()=>late?sum('You may want',['Lime'],'Tap to add it'):m==='k635'?sum('For next time',['Say “add milk”'],'Tess writes it down'):sum('For the tacos',['Avocado','Lime'],'')},
+   {k:'Leftovers',sum:()=>m==='kept'?sum('Eat first',['Black bean tacos'],'Good until Saturday'):sum('Leftovers',['What you keep goes here'],'With the day it’s good until')}],
+  acts:(late?m==='kept'?[['Wash','the dishes']]:[['Keep','some until Saturday'],['Wash','the dishes']]:m==='k635'?[['Cook','Black bean tacos'],['Move','to another day']]:[['Get','what’s missing'],['Cook','anyway'],['Move','to another day']]).map(([v,ob])=>({v,o:ob,f:()=>v==='Keep'?keep():receipt(el,v==='Get'?'The shopping list opens here':v==='Cook'?'Cooking starts here':v==='Wash'?'The sink opens here':'Picking a day comes here')})),
+  /* one line for everything the cook changed: it says only what ran out, one Undo takes all of it back, and a tap on it opens the list */
+  say:m==='k742'?{t:'The lime is used up',undo:()=>turn(el.isConnected?el:current,'k635','did'),ask:'changed'}:null}}
+const DRAFT={training:{key:()=>'bar',R:trainingR,get ask(){return ASK},tap:()=>'kg',first:'mon'},kitchen:{key:m=>m==='kept'?'k742':m,R:kitchenR,ask:KASK,tap:n=>({TACOS:'dinner',GET:'get',DISHES:'dishes'})[n],first:'k530'}};
+function draftR(el,R,p){const D=DRAFT[el.dataset.id],m=p.m||D.first,k=D.key(m);el.dataset.m=m;el.dataset.ask=p.ask||'';el._reach=354;
+ el._tap=n=>turn(el,m,'did',null,p.ask?null:D.tap(n),'.pk2');const X=D.R(el,m);
+ R={...R,...X,still:p.still,keystone:q=>piece(q,el,k),caption:DRAFTKEYS[k].hint,noStrike:1,open:x=>receipt(el,x.k+' opens here'),
+  ready:()=>{if(X.say&&!p.quiet)setTimeout(()=>{if(!el.isConnected)return;receipt(el,X.say.t,X.say.undo);const q=el.querySelector('.receipt');q.style.cursor='pointer';q.onclick=e=>{if(!e.target.closest('button'))turn(el,m,'did',null,X.say.ask,'.receipt')}},p.still?750:900)}};
+ return p.ask?askR(el,R,p,m):R}
 /* the same screen at the next moment. Only the places whose words changed move, and how they move is chosen by because:
    he did it, so the words come up out of the action word under his thumb; time passed, so they change where they stand */
-const PLACES=['.swn .ln:nth-child(1)','.swn .ln:nth-child(2)','.lw .hdr','.lw .big','.lw .mid','.lw .sml','.lw svg.lg','.act .av','.act .ao','.lsum'];
-function turn(el,m,by,then){if(!el.isConnected||el.dataset.m===m)return;const host=el.parentNode,was=el===current,oc=was?cleanup:null;window.__morphing=1;let r;try{r=mount('sg_training',{k:'draft',m,still:1,v:'new'})}finally{window.__morphing=0}
- host.insertBefore(r.el,el);if(was){current=r.el;cleanup=r.c;stack[stack.length-1]={id:'sg_training',params:{k:'draft',m}}}el.dataset.gone=1;
+/* one tap on a thing shows its inner workings (his pick, December 30, 8:40 PM: only when he asks). The same page, the same
+   places: the top half stays, the widget says what the thing is, and the wheel turns through its class, its links and
+   what it was made from. A line that leads somewhere is one more tap. to = the next thing down */
+const ASK={
+ kg:{cap:'Tap 60 kg again to put it away',big:'Next weight',mid:'Worked out from your sets',sml:'Changes when you bench again',up:null,g:'barbell',
+  doors:[['Made from','Two things',[['Monday’s three sets','sets'],['Your plan for bench','plan']],'It waits for 8 in every set'],['Linked to','Belongs with',[['Bench press'],['Push A, tonight']],'Your weight for that lift'],['Class','Its class',[['Next weight'],['A kind of Worked out']],'Never stored, always worked out']]},
+ sets:{big:'Three sets',mid:'8, 8 and 7 times',sml:'Last Monday, from 6:08 pm',up:'kg',upto:'to 60 kg',g:'barbell',
+  doors:[['Made from','This is the base',[['Your taps on Monday'],['Your fix, 6 to 7']],'Nothing sits under it'],['Linked to','Belongs with',[['Push A, last Monday'],['Bench press']],'It counts for your chest too'],['Class','Its class',[['Set'],['One time it happened']],'It stays, and can be corrected']]},
+ plan:{big:'Your plan',mid:'3 sets of 8 to 12',sml:'For bench, on push day',up:'kg',upto:'to 60 kg',g:'barbell',
+  doors:[['Made from','This is the base',[['You, when you made it']],'Nothing sits under it'],['Linked to','Belongs with',[['Push A'],['Bench press']],'Used every Monday'],['Class','Its class',[['Slot'],['Something that holds']],'It holds until you change it']]}};
+function askR(el,R,p,m){const A=DRAFT[el.dataset.id].ask[p.ask],up=()=>turn(el,m,'did',null,A.up,'.act');el._up=up;el._cap=()=>A.up?'Tap Back for one step up':A.cap||'Tap Back to put it away';
+ return {...R,w:[{hdr:A.hdr||'What it is',big:A.big,mid:A.mid,sml:A.sml,g:A.g,c:A.c}],caption:el._cap(),
+  doors:A.doors.map(([k,lb,ls,more])=>({k,sum:()=>sum(lb,ls.map(l=>l[0]),more)})),open:d=>{const D=A.doors.find(x=>x[0]===d.k),l=D[2][0];l[1]?turn(el,m,'did',null,l[1],'.lsum'):receipt(el,l[2]||l[0].replace(/<[^>]+>/g,'')+' opens here')},
+  ready:({sum:s})=>{s.style.cursor='pointer';s.onclick=e=>{const n=e.target.closest('.ln');if(!n)return;const L=s.querySelector('.sx:not(.gone)'),D=A.doors.find(x=>x[1]===L.querySelector('.lb').textContent&&x[2][0][0]===L.querySelector('.ln .nm').textContent),l=D&&D[2][[...L.querySelectorAll('.ln')].indexOf(n)];if(!l)return;l[1]?turn(el,m,'did',null,l[1],'.lsum'):receipt(el,l[2]||l[0].replace(/<[^>]+>/g,'')+' opens here')}},
+  acts:[{v:'Back',o:A.up?A.upto||'one step up':'to the '+SHIP[SCREENS[el.dataset.id].title],f:up}]}}
+const PLACES=['.lcap','.dial','.swn .ln:nth-child(1)','.swn .ln:nth-child(2)','.lw .hdr','.lw .big','.lw .mid','.lw .sml','.lw svg.lg','.act .av','.act .ao','.lsum'];
+function turn(el,m,by,then,ask,from){ask=ask||'';if(!el.isConnected||el.dataset.gone||(el.dataset.m===m&&el.dataset.ask===ask))return;const host=el.parentNode,was=el===current,oc=was?cleanup:null;window.__morphing=1;let r;try{r=mount('sg_'+el.dataset.id,{k:'draft',m,ask,still:1,quiet:el.dataset.m===m,v:'new'})}finally{window.__morphing=0}
+ host.insertBefore(r.el,el);if(was){current=r.el;cleanup=r.c;stack[stack.length-1]={id:'sg_'+el.dataset.id,params:{k:'draft',m,ask}}}el.dataset.gone=1;
  const end=()=>{el.remove();oc&&oc()};$('#l1').textContent=WIDE.matches?SHOWN[m].lab:'';const sb=document.querySelector('#rev [data-now]');if(sb)sb.textContent=SHOWN[m].lab;
  if(RM){end();then&&then();return}
  el.style.background='none';el.style.pointerEvents='none';[...el.querySelectorAll('*')].forEach(x=>x.style.visibility='hidden');let n=0;
- requestAnimationFrame(()=>{const foot=r.el.querySelector('.act').getBoundingClientRect();PLACES.forEach(s=>{const a=el.querySelector(s),b=r.el.querySelector(s);if(!b)return;const ta=a?(a.tagName==='svg'?'':a.textContent):'',tb=b.tagName==='svg'?'':b.textContent;if(ta===tb)return;n++;
+ requestAnimationFrame(()=>{const foot=(el.querySelector(from||'.act')||r.el.querySelector('.act')).getBoundingClientRect();if(from==='.pk2')foot.x+=150*K;PLACES.forEach(s=>{const a=el.querySelector(s),b=r.el.querySelector(s);if(!b)return;const ta=a?(a.tagName==='svg'?'':a.textContent):'',tb=b.tagName==='svg'?'':b.textContent;if(ta===tb)return;n++;
    if(a){a.style.visibility='visible';a.querySelectorAll('*').forEach(x=>x.style.visibility='visible');a.animate(by==='did'?[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-14px)'}]:[{opacity:1,filter:'blur(0)'},{opacity:0,filter:'blur(3px)'}],{duration:by==='did'?200:650,easing:'ease-in',fill:'forwards'})}
-   const q=b.getBoundingClientRect(),inFoot=/act/.test(s),dx=(foot.left-q.left)/K,dy=(foot.top-q.top)/K;
+   const q=b.getBoundingClientRect(),inFoot=/act/.test(s),dx=(foot.left-q.left)/K,dy=(foot.top-q.top)/K+(from==='.pk2'?50:0);
    if(by==='did')b.animate([{opacity:0,transform:inFoot?'translateY(8px)':'translate('+dx+'px,'+dy+'px) scale(.5)',transformOrigin:'0 0'},{opacity:1,transform:inFoot?'none':'translate(0,-5px) scale(1.01)',transformOrigin:'0 0',offset:.72},{opacity:1,transform:'none',transformOrigin:'0 0'}],{duration:560,delay:60+n*35,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
    else b.animate([{opacity:0,filter:'blur(3px)'},{opacity:1,filter:'blur(0)'}],{duration:900,delay:350,easing:'ease-out',fill:'backwards'})});
   setTimeout(()=>{end();then&&then()},700)})}
@@ -4701,7 +4747,7 @@ const rows0=lvRows;lvRows=function(box,rows,color,open,form){if(!box.parentNode|
  box.onpointerdown=e=>{dn=1;tk=e.clientY};box.onpointermove=e=>{if(!dn||Math.abs(e.clientY-tk)<8)return;const r=box.getBoundingClientRect(),y=(e.clientY-r.top)/(r.width/354);let b=0;E.forEach((q,i)=>{if(y>=q._y)b=i});box._slid=1;set(b)};
  box.onpointerup=box.onpointercancel=box.onpointerleave=()=>{dn=0;setTimeout(()=>box._slid=0,0)};box.addEventListener('click',e=>{if(box._slid)e.stopPropagation()},true)};
 ['training','kitchen','routines','money','notes','weather'].forEach(room=>{const S=SCREENS[room];
- SCREENS['sg_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){el.dataset.id=room;el.dataset.sg=p.v||'now';el.dataset.k=p.k||'';SGP=p;if(p.k==='draft')el.querySelector('.sbar span').textContent=SHOWN[p.m||'mon'].clock;let c;try{c=p.k==='door'?SCREENS['l1_'+room].render(el,{door:p.door||0}):S.render(el,{})}finally{SGP=null}return c}}});
+ SCREENS['sg_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){el.dataset.id=room;el.dataset.sg=p.v||'now';el.dataset.k=p.k||'';SGP=p;if(p.k==='draft')el.querySelector('.sbar span').textContent=SHOWN[p.m||DRAFT[room].first].clock;let c;try{c=p.k==='door'?SCREENS['l1_'+room].render(el,{door:p.door||0}):S.render(el,{})}finally{SGP=null}return c}}});
 const st3=h('style');st3.textContent=`
 .pk2{position:absolute;left:0;top:176px;width:402px;height:232px;touch-action:none}.sgsky{position:absolute;inset:0}
 .sgw{position:absolute;left:24px;right:24px;top:428px;height:182px;z-index:6;touch-action:none;cursor:pointer}
@@ -4714,12 +4760,12 @@ const st3=h('style');st3.textContent=`
 .sgr .rw .rs{top:42px;left:0;font:400 17px/24px var(--sans);color:var(--ink2);opacity:0}.sgr .on .rs{opacity:1}.sgr .on .rn{color:var(--rc)}
 @media(prefers-reduced-motion:reduce){.sgr .rw,.sgr .rw>span,.swn .nr{transition:none}}
 `;document.head.appendChild(st3);
-window.__sg={turn:(m,by)=>turn(current,m,by),shown:SHOWN,near,go2:(room,p)=>showSg(room,p),get PR(){return PR},get PK(){return PK}};
+window.__sg={turn:(m,by,ask,from)=>turn(current,m,by,null,ask,from),shown:SHOWN,DRAFT,near,go2:(room,p)=>showSg(room,p),get PR(){return PR},get PK(){return PK}};
 /* the review shows a room as if he came from Bridge, and the second phone beside it on a wide screen */
 let stop2=null;const st2nd=$('#stage2'),ph2=$('#phone2'),t2=$('#tess2').getContext('2d');
 const reset1=reset;reset=function(id,params){pick(false);clear2();return reset1(id,params)};
 function clear2(){stop2&&stop2();stop2=null;st2nd.innerHTML=''}
-function showSg(room,p){pick(true);clear2();stage.innerHTML='';cleanup&&cleanup();cleanup=null;current=null;PR=null;stack=[{id:'home',params:{}}];go('sg_'+room,p);
+function showSg(room,p){pick(true);clear2();stage.innerHTML='';cleanup&&cleanup();cleanup=null;current=null;PR=null;PRS={};stack=[{id:'home',params:{}}];go('sg_'+room,p);
  if(p.v==='new'&&WIDE.matches){const {el,c}=mount('sg_'+room,p.k==='draft'?{...p,m:p.m0}:{...p,v:'now'});st2nd.appendChild(el);stop2=c}}
 const WIDE=matchMedia('(min-width:1180px)');
 ph2.dataset.look=phone.dataset.look;new MutationObserver(()=>{ph2.dataset.look=phone.dataset.look;ph2.style.cssText=phone.style.cssText}).observe(phone,{attributes:true,attributeFilter:['data-look','style']});
@@ -4728,24 +4774,27 @@ ph2.dataset.look=phone.dataset.look;new MutationObserver(()=>{ph2.dataset.look=p
 /* ================= the review ================= */
 {const S=[
  {n:'What you approved, unchanged',s:'Approved',w:'Your layout with the door wheel, the switching word, the door summary and Tess, plus the centerpieces you picked on December 29. Everything after this page is only a suggestion.',t:'Turn the wheel, swipe the big word, or tap a door.',q:'Does this look right to you again?',v:[['Deck','training',{}],['Galley','kitchen',{}],['Watch','routines',{}],['Log','notes',{}],['Purse','money',{}],['Lookout','weather',{}],['Behind a door','training',{k:'door'}]]},
- {n:'The part in the middle',s:'Suggestion. Written, but not on your phone',w:'Long names stay whole. One line under the name instead of two, no small drawing at the right, no capitals, and the same lettering in every room.',t:'Look at the middle only. Nothing else changes.',q:'Keep yours, or change to this?',v:[['Galley','kitchen',{k:'widget'}],['A long name','kitchen',{k:'widget',long:1}],['Deck','training',{k:'widget'}],['Watch','routines',{k:'widget'}],['Log','notes',{k:'widget'}],['Purse','money',{k:'widget'}],['Lookout','weather',{k:'widget'}]]},
+ {n:'The part in the middle',off:1,s:'Dropped, as you picked on December 30',w:'The middle stays as you approved it: big, smaller, even smaller, and the small picture that changes with it. Names too long for one line get a shorter true name.',t:'This page is here so the numbers stay the same.',q:'',v:[['Galley','kitchen',{}],['Deck','training',{}],['Watch','routines',{}],['Log','notes',{}],['Purse','money',{}],['Lookout','weather',{}]]},
  {n:'Time that comes closer',s:'Suggestion. Written, but not on your phone',w:'The small lines at the top right say how long until the next thing, and the time gets bigger and bolder as it comes closer. The switching word stays.',t:'Watch the top right corner.',q:'Would you rather see “in 1 hr 20 min” or “at 6:30 pm”?',v:[['Watch it get closer','training',{k:'time',run:1}],['Deck','training',{k:'time'}],['Galley','kitchen',{k:'time'}],['Watch','routines',{k:'time'}]]},
  {n:'Hints that leave',s:'Suggestion. Written, but not on your phone',w:'The small line under the centerpiece explains the gesture. Once you’ve done it three times, it says something useful instead.',t:'Drag the barbell up or down three times, then wait a second.',q:'Should hints leave, or always stay?',v:[['Try it','training',{k:'hint'}],['After three times','training',{k:'hint',uses:3}],['Galley after','kitchen',{k:'hint',uses:3}],['Watch after','routines',{k:'hint',uses:3}]]},
  {n:'Coming back after days away',s:'Suggestion. Written, but not on your phone',w:'After three days away you get one small thing to start with. Nothing says how long you were gone. The wheel and the word stay.',t:'Tap the word at the bottom left and the usual page comes back.',q:'Would this make it easier to come back?',v:[['Deck','training',{k:'back'}],['Watch','routines',{k:'back'}],['Log','notes',{k:'back'}]]},
  {n:'The Log’s switching words',s:'Suggestion. Written, but not on your phone',w:'“For today” is new, and brings up a note when its thing is on today. “Due” becomes “To do”, because lists in the app don’t have dates yet.',t:'Swipe the big word sideways to go through them.',q:'Are these the right words for your notes?',v:[['Log','notes',{k:'words'}]]},
  {n:'The page behind a door',s:'Suggestion. On hold, not in the app',w:'The same rows. Only the one under your finger shows its second line, so the others can be large.',t:'Slide your finger down the list.',q:'One line at a time, or all of them like now?',v:[['Deck','training',{k:'door'}],['Watch','routines',{k:'door'}],['Galley','kitchen',{k:'door'}],['Log','notes',{k:'door'}],['Purse','money',{k:'door'}],['Lookout','weather',{k:'door'}]]},
- {n:'Training from its own data',s:'A draft. Nothing here is in the app',w:'Your layout, unchanged. What’s new is where the words come from. One made-up week makes a few finished things to show, and the page only places them.',
-  t:'Push A goes to the middle and the action word. Bench press goes to the barbell and the two lines at the top. On Sunday, tonight has nothing to say, so tomorrow’s Push A moves up.',q:'',d:[{},{t:'Overnight, tomorrow’s Push A becomes tonight’s. It’s the same Push A, so its words change where they stand.'},{t:'Hold Start, or watch it here. You did it, so the new words come up from under your thumb.'}],
-  v:[['Two moments','training',{k:'draft',m:'mon',m0:'sun'}],['Sunday turns into Monday','training',{k:'draft',m:'sun',m0:'sun',to:['mon','time']}],['You start','training',{k:'draft',m:'mon',m0:'mon',to:['go','did']}]]}];
- const DR=7,ONLY=window.__only==='draft',L2=document.querySelector('.p2 .lab');let tmr=0;
+ {draft:1,n:'Training from its own data',s:'A draft. Nothing here is in the app',w:'Your layout, unchanged. What’s new is where the words come from. One made-up week makes a few finished things to show, and the page only places them.',
+  t:'Push A goes to the middle and the action word. Bench press goes to the barbell and the two lines at the top. On Sunday, tonight has nothing to say, so tomorrow’s Push A moves up.',q:'',d:[{},{t:'Overnight, tomorrow’s Push A becomes tonight’s. It’s the same Push A, so its words change where they stand.'},{t:'Hold Start, or watch it here. You did it, so the new words come up from under your thumb.'},{t:'Tap the 60 kg. The top stays, and the lower half tells you what it is. Turn the wheel for its links and its class, tap a line to go one step down, and Back brings you up.'}],
+  v:[['Two moments','training',{k:'draft',m:'mon',m0:'sun'}],['Sunday turns into Monday','training',{k:'draft',m:'sun',m0:'sun',to:['mon','time']}],['You start','training',{k:'draft',m:'mon',m0:'mon',to:['go','did']}],['Tap the 60 kg','training',{k:'draft',m:'mon',m0:'mon',to:['mon','did','kg','.pk2']}]]},
+ {draft:1,n:'Kitchen from its own data',s:'A draft. Nothing here is in the app',w:'Your layout, unchanged, on one made-up Wednesday. The page places each thing once.',t:'The first ticket is dinner. The avocado and the lime are named once, so the second ticket only says 2. Spinach is going soon, and the cook doesn’t touch it, so it stays.',q:'',
+  d:[{},{t:'At 6:35 pm the action word turns from Get to Cook, because time passed and both things are home by then.'},{t:'The cook changed seven things. The line at the bottom says only what ran out, with one Undo for all of it. Tap that line for the full list.'},{t:'Tap the spinach. The lower half tells you what it is, what it’s linked to and what it was made from. A ticket does the same when it’s already in front.'}],
+  v:[['Two moments','kitchen',{k:'draft',m:'k742',m0:'k530'}],['Get turns into Cook','kitchen',{k:'draft',m:'k530',m0:'k530',to:['k635','time']}],['After the cook','kitchen',{k:'draft',m:'k635',m0:'k635',to:['k742','did']}],['Tap the spinach','kitchen',{k:'draft',m:'k530',m0:'k530',to:['k530','did','spinach','.lw']}]]}];
+ const ONLY=window.__only,DR0=ONLY==='kitchen'?8:7,L2=document.querySelector('.p2 .lab');let tmr=0;
  const box=$('#rev'),wide=matchMedia('(min-width:1180px)'),slim=matchMedia('(max-width:920px)');let i=0,v=0,side='new';
- const show=()=>{const [,room,p]=S[i].v[v];clearTimeout(tmr);L2.textContent='Now, as approved';if(i===DR){const m=p.to||wide.matches||side==='new'?p.m:p.m0,N=__sg.shown;document.body.classList.toggle('two',wide.matches);L2.textContent=N[p.m0].lab;$('#l1').textContent=wide.matches?N[m].lab:'';const nw=box.querySelector('[data-now]');if(nw)nw.textContent=N[m].lab;fit();__sg.go2(room,{...p,m,v:'new'});if(p.to)tmr=setTimeout(()=>__sg.turn(...p.to),1900);return}document.body.classList.toggle('two',i>0&&wide.matches);$('#l1').textContent=i&&wide.matches?'Suggested':'';fit();window.__sg.go2(room,{...p,v:i&&(wide.matches||side==='new')?'new':'now'})};
- const draw=()=>{const s=S[i];box.innerHTML='<h1>'+(ONLY?'':slim.matches?(i+1)+' of '+S.length:'Your layout, six suggestions and a draft')+'</h1><ol'+(ONLY?' hidden':'')+'>'+S.map((x,k)=>'<li><button data-s="'+k+'" aria-current="'+(k===i)+'">'+(k+1)+'. '+x.n+'</button></li>').join('')+'</ol><h2>'+s.n+'</h2><p class="st'+(i?'':' ok')+'">'+s.s+'</p><p>'+s.w+'</p><p>'+(s.d&&s.d[v].t||s.t)+'</p><div class="vw">'+s.v.map((x,k)=>'<button data-v="'+k+'" aria-pressed="'+(k===v)+'">'+x[0]+'</button>').join('')+'</div>'+(i===DR?(wide.matches?'':v?'<p class="st" data-now></p>':'<div class="ab"><button data-a="now" aria-pressed="'+(side==='now')+'">Sunday, 7 pm</button><button data-a="new" aria-pressed="'+(side==='new')+'">Monday, 5:20 pm</button></div>'):i&&!wide.matches?'<div class="ab"><button data-a="now" aria-pressed="'+(side==='now')+'">Now</button><button data-a="new" aria-pressed="'+(side==='new')+'">Suggested</button></div>':'');
+ const show=()=>{const [,room,p]=S[i].v[v];clearTimeout(tmr);L2.textContent='Now, as approved';if(S[i].draft){const m=p.to||wide.matches||side==='new'?p.m:p.m0,N=__sg.shown;document.body.classList.toggle('two',wide.matches);L2.textContent=N[p.m0].lab;$('#l1').textContent=wide.matches?N[m].lab:'';const nw=box.querySelector('[data-now]');if(nw)nw.textContent=N[m].lab;fit();__sg.go2(room,{...p,m,v:'new'});if(p.to)tmr=setTimeout(()=>__sg.turn(...p.to),1900);return}const sg=i>0&&!S[i].off;document.body.classList.toggle('two',sg&&wide.matches);$('#l1').textContent=sg&&wide.matches?'Suggested':'';fit();window.__sg.go2(room,{...p,v:sg&&(wide.matches||side==='new')?'new':'now'})};
+ const draw=()=>{const s=S[i];box.innerHTML='<h1>'+(ONLY?'':slim.matches?(i+1)+' of '+S.length:'Your layout, five suggestions and two drafts')+'</h1><ol'+(ONLY?' hidden':'')+'>'+S.map((x,k)=>'<li><button data-s="'+k+'" aria-current="'+(k===i)+'">'+(k+1)+'. '+x.n+'</button></li>').join('')+'</ol><h2>'+s.n+'</h2><p class="st'+(i?'':' ok')+'">'+s.s+'</p><p>'+s.w+'</p><p>'+(s.d&&s.d[v].t||s.t)+'</p><div class="vw">'+s.v.map((x,k)=>'<button data-v="'+k+'" aria-pressed="'+(k===v)+'">'+x[0]+'</button>').join('')+'</div>'+(s.draft?(wide.matches?'':v?'<p class="st" data-now></p>':'<div class="ab"><button data-a="now" aria-pressed="'+(side==='now')+'">'+__sg.shown[s.v[0][2].m0].lab+'</button><button data-a="new" aria-pressed="'+(side==='new')+'">'+__sg.shown[s.v[0][2].m].lab+'</button></div>'):i&&!s.off&&!wide.matches?'<div class="ab"><button data-a="now" aria-pressed="'+(side==='now')+'">Now</button><button data-a="new" aria-pressed="'+(side==='new')+'">Suggested</button></div>':'');
   $('#rev2').innerHTML=(s.q?'<p class="ask">'+s.q+'</p>':'')+'<div class="mv">'+(ONLY?'':'<button data-m="1"'+(i===S.length-1?' disabled':'')+'>Next</button><button data-m="-1"'+(i?'':' disabled')+'>Back</button>')+'<button data-l="1">'+(phone.dataset.look==='black'?'See it in light':'See it in black')+'</button></div>'};
  const to=(a,b)=>{i=a;v=b;draw();show()};
  box.onclick=$('#rev2').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.s!=null){side='new';to(+d.s,0)}else if(d.v!=null)to(i,+d.v);else if(d.a){side=d.a;to(i,v)}else if(d.m){side='new';to(Math.max(0,Math.min(S.length-1,i+ +d.m)),0);if(slim.matches)box.scrollIntoView({behavior:RM?'auto':'smooth'})}else if(d.l){setLook(phone.dataset.look==='black'?'paper':'black');to(i,v)}};
  [wide,slim].forEach(m=>m.addEventListener('change',()=>to(i,v)));
  const old=$('#old');old.addEventListener('toggle',()=>{if(old.open&&!old._d){old._d=1;fit()}});
- window.__rev={S,go:(a,b=0,s='new')=>{side=s;to(a,b)}};if(ONLY){old.hidden=true;to(DR,0)}else if(!location.hash)to(0,0);else draw()}
+ window.__rev={S,go:(a,b=0,s='new')=>{side=s;to(a,b)}};if(ONLY){old.hidden=true;to(DR0,0)}else if(!location.hash)to(0,0);else draw()}
 })();
 </script>

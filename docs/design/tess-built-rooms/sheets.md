@@ -800,7 +800,7 @@ The full-screen workout had no Tess, so he had to leave it to say "80 for 8". No
 
 > **Corrected December 30, 5:20 PM PT.** Kaushik looked at the first drawings and asked where the scroll wheels were. They were a simplified page that left out the door wheel, its blur and the switching word. **Those all stay**: nothing on the approved landing changes unless he says so, and none of 414 to 419 is agreed. They are now drawn on the approved landing itself, one change at a time, beside how it looks today, on the board's first page ("Your layout, and six suggestions"). Probe: `docs/design/boards/r66/prv.js`. Don't build or ship any of these before he answers.
 >
-> - **414, December 30, 8:20 PM PT: I recommend dropping it.** It breaks his own rules of October 23 and 25: text fits its place on one line, three sizes, and a small picture that changes with the widget. Cut names get a shorter true name instead. It waits for his answer
+> - **414 is DROPPED. Kaushik picked "Drop it" on December 30, 8:40 PM PT.** The approved widget stays: big, smaller, even smaller, and the small picture, each on one line. It breaks his own rules of October 23 and 25: text fits its place on one line, three sizes, and a small picture that changes with the widget. Cut names get a shorter true name instead
 > - 414 is only the widget's look here. The door summary, the lines at the top right and the action word stay as approved
 > - 416 shows in the second small line at the top right, 17 to 24 pt, 400 to 800. The switching word stays large
 > - 417 uses the two small lines ("Welcome back", "One thing is enough"), the widget and the action word. The switching word, the wheel and its summary stay
@@ -901,3 +901,33 @@ What drawing it showed about the fields:
 3. **A line in three lengths can't fill two places.** Sunday needs "Tomorrow" on one line and "About 6 pm" on the next. The time should come as its own words beside the line
 4. **Once he starts, the workout loses its name.** The same id becomes "Bench press", so nothing says Push A. The workout should keep its name and the set should be its own thing
 5. **`can` needs an order.** The first is the action word. On a resting evening "Open" comes before "Start"
+
+## Sheet 421: one tap shows what a thing is (December 30, evening)
+
+A draft for his pick of 8:40 PM PT: inner workings show only when he asks. Training: https://claude.ai/artifact/TKK9N9UBvhN1joUPGkRKBX, "Tap the 60 kg". Kitchen: sheet 422, "Tap the spinach".
+
+- **What he touches:** the thing itself. The 60 kg, the widget's big word, or a ticket that is already in front (the first tap brings a ticket forward, as today)
+- **What it shows:** the same page and places. The top half stays. The widget says what the thing is. The wheel holds Made from, Linked to and Class, and the summary at its left lists them. The class's own name is only behind Class, unless it's the plainest word
+- **Down:** a line that leads somewhere opens that thing the same way. 60 kg, Monday's three sets, your taps. The bottom says "This is the base"
+- **Back:** the action word becomes Back, one step at a time. Tapping the thing again or swiping from the left edge does the same
+- **Motion:** the words come from what he touched. Reduce Motion: in place
+- **VoiceOver, for the build:** an action on the thing, "What is this"
+- **Open:** a tap on the widget opens that thing's page in the app today. Here it opens the workings. One of them needs another way in
+
+## Sheet 422: Kitchen from its own data, a draft (December 30, evening)
+
+Page: https://claude.ai/artifact/2Fpnfvgnb9ALU1zv74PQ8j, number 9 on the board. Input: `/mnt/project-files/data-layers/classes/shown-kitchen.md`. The approved Galley, unchanged, at 5:30, 6:35 and 7:42 pm on one Wednesday.
+
+- **The avocado and the lime are named once**, in the line at the top right. The ticket says 2. The action word points, "Get, what's missing", and doesn't name them again
+- **"Going soon"** works as the widget's small header, in wine
+- **Get turns into Cook** where it stands, and the shopping ticket is gone, because both things are home by 6:35
+- **What the cook changed** is the Undo line: "The lime is used up". One Undo takes everything back. A tap on the line opens the full list, on the wheel: Used up, Still here, Also
+- **Keep** makes the leftover, then the action word is Wash
+
+What drawing it showed:
+
+1. **"Needs avocado and lime" is too long** for the line at the top right (about 150 pt). It reads "Avocado, lime to get"
+2. **The change line leaves after 10 s, and then its list has no way in.** Dinner should link to the cook, and the cook to its changes. Today the Dishes ticket gets there
+3. **Once both are home, dinner has nothing to say** at 6:35. I wrote "Everything is here", which isn't in the file
+4. **A time and its unit:** the ticket needs 7:05 and "pm" apart, so a time is a value with a unit, like an amount
+5. The approved switching words include Tomorrow. This week has nothing for it, so it is left out
