@@ -90,7 +90,7 @@ struct SampleDataTests {
             "Heavy legs",
             "Press day",
             "Upper back",
-            "Deadlifts and legs",
+            "Legs and glutes",
             "Journal",
             "Read",
             "Stretch",

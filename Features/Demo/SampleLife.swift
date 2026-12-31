@@ -55,7 +55,7 @@ final class SampleLife {
     /// phone's model named the days again each time, and "Push A" changed under his eyes a few seconds in.
     static let dayNames = [
         "pushA": "Chest and arms", "pullA": "Back and biceps", "legsA": "Heavy legs",
-        "pushB": "Press day", "pullB": "Upper back", "legsB": "Deadlifts and legs",
+        "pushB": "Press day", "pullB": "Upper back", "legsB": "Legs and glutes",
     ]
 
     /// Marked as a model's names, which are never improved; a day whose exercises he changes is still named again.
