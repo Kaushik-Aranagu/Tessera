@@ -405,7 +405,7 @@ final class AppModel {
             lastKeepsWords = false
             return line
         }
-        if !phrase.isEmpty, let routed = routedWrite(phrase) {
+        if !phrase.isEmpty, let routed = routedWrite(phrase, inPurse: map?.frame.room == PurseRoomContent.room) {
             putAway(talk)
             lastAnswerSource = nil
             return routed

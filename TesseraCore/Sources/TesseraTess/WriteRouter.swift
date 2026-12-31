@@ -93,12 +93,16 @@ public struct WriteRouter {
     }
 
     /// Runs one reading as Tess (a ghost row with Undo, unless the context commits at once). The line it returns is the
-    /// Home receipt: no amount.
-    public func perform(_ candidate: Candidate, with capture: TessCaptureEngine, context: TessContext = TessContext())
-        -> TessCapture
+    /// Home receipt: no amount. Said inside the Purse (`inPurse`), a bill or a debt has its name in it ("Rent, paid"),
+    /// or its private label; there is still no amount.
+    public func perform(_ candidate: Candidate, with capture: TessCaptureEngine, context: TessContext = TessContext(),
+                        inPurse: Bool = false) -> TessCapture
     {
         let result = capture.perform(parse: candidate.parse, context: context)
         guard !result.records.isEmpty else { return result }
+        if inPurse, case .purse = candidate.parse {
+            return result
+        }
         return TessCapture(records: result.records, line: candidate.receipt, source: result.source)
     }
 
