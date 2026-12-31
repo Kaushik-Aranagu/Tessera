@@ -74,6 +74,53 @@ struct SpecialDaysTests {
                              calendar: Self.calendar) == .evening)
     }
 
+    /// Opening the app only asks; the look at the day comes when Home rests, once a visit.
+    @MainActor @Test func theIconWaitsForHomeToRest() {
+        let keeper = DayIconKeeper()
+        keeper.homeRests()
+        #expect(!keeper.isDue)
+        keeper.opened()
+        #expect(keeper.isDue)
+        keeper.homeRests()
+        #expect(!keeper.isDue)
+    }
+
+    @Test func todayStandsInTheHoursLight() {
+        let rise = at(2026, 12, 31, 7, 24), set = at(2026, 12, 31, 17)
+        func light(_ hour: Int) -> TodayLight {
+            TodayLight.at(at(2026, 12, 31, hour), sunrise: rise, sunset: set)
+        }
+        #expect(light(3) == .night && light(7) == .dawn && light(12) == .day)
+        #expect(light(16) == .sunset && light(18) == .sunset && light(20) == .night)
+    }
+
+    /// Every word on Today reads at 4.5 to 1 or more anywhere on the page, under the soft light too.
+    @Test func todaysWordsReadInEveryLight() {
+        func channels(_ hex: UInt32) -> [Double] {
+            [16, 8, 0].map { Double((hex >> $0) & 0xFF) / 255 }
+        }
+        func luminance(_ color: [Double]) -> Double {
+            let linear = color.map { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        for hour in TodayLight.allCases {
+            for isDark in [false, true] {
+                let half = hour.light.half(dark: isDark)
+                let glow = RoomLightPage.glow(half, isDark: isDark, isKitchen: false)
+                for page in half.page {
+                    let lit = zip(channels(page), channels(glow.color)).map { $0 + ($1 - $0) * glow.strength }
+                    for ground in [channels(page), lit] {
+                        for word in [half.ink, half.inkSecondary] {
+                            let pair = [luminance(channels(word)), luminance(ground)].sorted()
+                            let ratio = (pair[1] + 0.05) / (pair[0] + 0.05)
+                            #expect(ratio >= 4.5, "\(hour), \(isDark ? "black" : "paper")")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: The town
 
     @Test func theYearTurnsOnce() throws {

@@ -8,8 +8,18 @@ struct TodayRoomView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var today: TodayFacts?
+    @State private var light: TodayLight?
+    @Environment(\.colorScheme) private var scheme
 
     static let rowHeight: CGFloat = 40
+
+    private var half: RoomLight.Half? {
+        light?.half(isDark: scheme == .dark)
+    }
+
+    private var ink: Color {
+        half.map { Color(hex: $0.ink) } ?? Theme.Colors.ink
+    }
 
     var body: some View {
         ScrollView {
@@ -21,13 +31,13 @@ struct TodayRoomView: View {
                     .accessibilityLabel("Back to Home")
                 Text("Today")
                     .font(Theme.voice(size: 34).weight(.semibold))
-                    .foregroundStyle(Theme.Colors.ink)
+                    .foregroundStyle(ink)
                     .padding(.top, 44)
                     .accessibilityAddTraits(.isHeader)
                 if let today {
                     Text(today.factLine)
                         .font(Theme.voice(size: 17))
-                        .foregroundStyle(Theme.Colors.inkSecondary)
+                        .foregroundStyle(half.map { Color(hex: $0.inkSecondary) } ?? Theme.Colors.inkSecondary)
                         .padding(.top, 6)
                         .padding(.bottom, 20)
                     ForEach(Array(today.lines.enumerated()), id: \.offset) { _, line in
@@ -38,7 +48,14 @@ struct TodayRoomView: View {
             .padding(.horizontal, Theme.Spacing.gutter)
         }
         .scrollIndicators(.hidden)
-        .background { ThemedBackground() }
+        .background {
+            ZStack {
+                ThemedBackground()
+                if let half {
+                    RoomLightPage(half: half, isDark: scheme == .dark, isKitchen: false)
+                }
+            }
+        }
         .background { EdgeSwipeBack() }
         .simultaneousGesture(
             DragGesture(minimumDistance: 24, coordinateSpace: .global).onEnded { value in
@@ -79,7 +96,7 @@ struct TodayRoomView: View {
 
     private func row(_ line: TodayLine) -> some View {
         let sun = line.kind == .sunrise || line.kind == .sunset
-        let tint = sun || line.isPast ? Theme.Colors.inkTertiary : Theme.Colors.ink
+        let tint = sun || line.isPast ? half.map { Color(hex: $0.inkSecondary) } ?? Theme.Colors.inkTertiary : ink
         return HStack(alignment: .firstTextBaseline, spacing: 12) {
             // Fixed layout: never an ellipsis, a smaller face, a wrap or a taller row. The longest form that fits one
             // line at 19 (words cut from the end); when not even one word fits, the line's class word.
@@ -103,5 +120,6 @@ struct TodayRoomView: View {
         let now = AppClock.now
         let facts = MosaicFacts.make(engine: model.engine, now: now)
         today = TodayFacts.make(engine: model.engine, facts: facts)
+        light = TodayLight.at(now, sunrise: facts.sunrise, sunset: facts.sunset)
     }
 }

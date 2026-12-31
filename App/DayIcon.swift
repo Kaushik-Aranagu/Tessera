@@ -2,8 +2,9 @@ import SwiftUI
 import TesseraCore
 
 /// The app icon (sheet 433): Home's town in tiles, in another picture on a day that matters. iOS shows its own alert
-/// each time an icon changes, so it stays rare: never twice in a day, never more than twice in a week, and only as he
-/// opens the app.
+/// each time an icon changes, so it stays rare: never twice in a day, never more than twice in a week, and only while
+/// he
+/// rests on Home.
 enum DayIcon: String, CaseIterable {
     case evening = "Evening", day = "Day", night = "Night", snow = "Snow", year = "New Year"
     /// The icon from before the town.
@@ -119,22 +120,30 @@ final class DayIconKeeper {
     )
 
     private static let changesKey = "dayIcon.changes"
-    /// The app stands still before iOS lays its alert over it.
+    /// He has stopped going through the pictures in Settings before iOS lays its alert over them.
     private static let settles = 1.5
 
     private var waiting: Task<Void, Never>?
+    /// He has opened the app and this visit's look at the day is still to come.
+    private(set) var isDue = false
 
-    /// He opened the app: on a day that matters the picture may change, on the next ordinary one it goes back.
-    /// `isBusy`: he is in the middle of something, so it waits for another time.
-    func opened(isBusy: @escaping @MainActor () -> Bool) {
-        guard FeatureFlagStore.isRealLaunch else { return }
-        after(Self.settles) { [weak self] in
-            guard let self, !isBusy(), kept == nil else { return }
-            let now = AppClock.now
-            guard let next = DayIcon.next(showing: showing, special: DayIcon.special(on: now, snows: Self.snows(now)),
-                                          changes: changes, now: now) else { return }
-            await show(next, now: now)
+    /// He opened the app: on a day that matters the picture may change, on the next ordinary one it goes back. That
+    /// waits until he rests on Home; if he never does, for another visit.
+    func opened() {
+        isDue = true
+    }
+
+    /// Home is on screen and nothing has happened there for a moment. Once a visit.
+    func homeRests() {
+        guard isDue else { return }
+        isDue = false
+        guard FeatureFlagStore.isRealLaunch, kept == nil, UIApplication.shared.applicationState == .active else {
+            return
         }
+        let now = AppClock.now
+        guard let next = DayIcon.next(showing: showing, special: DayIcon.special(on: now, snows: Self.snows(now)),
+                                      changes: changes, now: now) else { return }
+        Task { await show(next, now: now) }
     }
 
     /// He picked in Settings. It waits until he has stopped going through them, so there is one alert and not six.

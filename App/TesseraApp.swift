@@ -160,7 +160,7 @@ struct TesseraApp: App {
                     model.session?.refreshAfterExternalWrite()
                 }
                 if phase == .active {
-                    DayIconKeeper.shared.opened(isBusy: { model.isWorkoutPresented || model.session != nil })
+                    DayIconKeeper.shared.opened()
                 }
                 if phase == .active, !didWarmUp {
                     didWarmUp = true

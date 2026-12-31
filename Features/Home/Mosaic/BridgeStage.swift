@@ -87,6 +87,9 @@ final class BridgeStage {
     var pageWidth: CGFloat = 0
     /// The apps wheel is held: the page does not scroll under the same finger.
     var wheelHeld = false
+    /// A finger is anywhere on Home; and since when nothing has happened there (`tickRest`).
+    @ObservationIgnored var isTouched = false
+    @ObservationIgnored var restingSince: TimeInterval?
 
     // MARK: Tess (sheet 215)
 
@@ -677,5 +680,6 @@ final class BridgeStage {
             paused: !active || link != nil || moment != nil || tessOpen || !onScreen || faces.evening.isAway
                 || faces.evening.life.isMoving
         ))
+        tickRest()
     }
 }
