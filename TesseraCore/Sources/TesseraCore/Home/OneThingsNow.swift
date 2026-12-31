@@ -12,11 +12,13 @@ extension OneThings {
         static let aside = 15
         /// The day is over and nothing is ahead: before anything that can wait.
         static let evening = 30
-        /// Left from an earlier day: it waits for whatever starts within an hour and a half.
-        static let leftOver = 90
+        /// Left from an earlier day: it waits for whatever starts within three hours.
+        static let leftOver = 180
         /// His usual time went by: for two hours it is still tonight's, then it waits.
         static let usualPassed = 45, usualLongPassed = 300
         static let untimed = 600
+        /// Food that goes out today, from dinner time on.
+        static let goesOut = 120
     }
 
     /// How many open tasks take a turn. One hid the second thing of the day behind the first.
@@ -170,7 +172,7 @@ extension OneThings {
             id: "leftover-\(row.id)", kind: .meal, big: row.what, mid: "Goes out today", midKeyword: nil,
             small: row.cookedOn.map { "Cooked \(TesseraDay.weekdayName(of: $0, calendar: calendar))" } ?? "",
             accent: .app(.kitchen), done: nil, isPrivate: false, target: .room(.kitchen),
-            urgency: max(Matters.usualPassed, Int(six.timeIntervalSince(now) / 60))
+            urgency: max(Matters.goesOut, Int(six.timeIntervalSince(now) / 60))
         )
     }
 

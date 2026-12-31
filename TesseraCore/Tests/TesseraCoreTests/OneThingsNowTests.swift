@@ -119,7 +119,7 @@ struct OneThingsNowTests {
         let all = base.things(at(12)).filter { $0.kind == .task }
         #expect(all.map(\.big) == ["Walk", "Book the hotel"])
         #expect(all[0].small == "In 20 min, about 25 min")
-        #expect(all[1].mid == "Since Sunday" && all[1].small == FirstStep.step(for: "Book the hotel"))
+        #expect(all[1].mid == "Since Sunday" && all[1].small == "Open the calendar for the hotel")
         #expect(base.things(at(9)).first { $0.kind == .task }?.big == "Book the hotel", "nothing else is near")
     }
 
@@ -158,6 +158,27 @@ struct OneThingsNowTests {
         #expect(thing.isPrivate && thing.mid == "Private at 8 am")
     }
 
+    @Test func thePlansWorkoutIsOneThingThoughItIsARoutineToo() throws {
+        let plan = try base.trainingPlan()
+        let runs = (1 ... 8).map { RoutineRun(start: at(18, 15, day: 22 - $0), end: at(19, day: 22 - $0)) }
+        let part = HomeSentence.RoutinesPart(
+            facts: RoutinesLanding.facts(items: [.init(name: "Push A", count: 4, runs: runs)], running: nil,
+                                         now: at(12), calendar: base.calendar),
+            nextUsualStart: at(18, 15), nextRoutine: "Push A"
+        )
+        #expect(base.things(at(12), routines: part).contains { $0.kind == .routine })
+        let all = base.things(at(12), plan: plan, routines: part)
+        #expect(all.count { ($0.big + $0.mid).contains("Push A") } == 1 && all.contains { $0.kind == .training })
+    }
+
+    @Test func aListWithNothingLeftAsksNothing() throws {
+        let list = try base.store.create(#require(engine.classes[.list]), title: "Packing")
+        let item = try engine.perform(AddListItem(list: list.id, text: "socks"), by: .user).output
+        #expect(base.things(at(12)).contains { $0.kind == .list })
+        try engine.perform(CheckListItem(item: item.id), by: .user)
+        #expect(base.things(at(12)).allSatisfy { $0.kind != .list })
+    }
+
     // MARK: Walls
 
     @Test func noMoneyBodyHealthOrPrivateWordReachesHome() throws {
@@ -185,6 +206,13 @@ struct OneThingsNowTests {
         for hour in [11, 22] {
             #expect(!notices(at(12), rain: ("Rain", at(hour))).contains { $0.text.hasPrefix("Rain") })
         }
+    }
+
+    @Test func theBoardDropsWhatIsNoLongerNews() throws {
+        _ = try engine.perform(CreateNote(body: "Weekend ideas"), by: .user)
+        #expect(notices(at(20)).map(\.text).contains { $0.contains("edited at") }, "better than an empty board")
+        _ = try task("Mail forms", at: at(21))
+        #expect(!notices(at(20)).map(\.text).contains { $0.contains("edited at") })
     }
 
     @Test func theBoardLeavesOutWhatStandsUnderItUnlessItWouldRunShort() throws {

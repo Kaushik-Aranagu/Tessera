@@ -128,7 +128,12 @@ public enum OneThings {
                    dinner(engine, now, calendar)].compactMap(\.self).filter { !said.contains($0.kind) }
         things += tasks(engine, now, calendar).filter { !targets.contains($0.target) }
         things += [list(engine, now, calendar)].compactMap(\.self).filter { !targets.contains($0.target) }
-        things += [routine(engine, routines, now, calendar), goesOut(engine, now, calendar),
+        // The workout from his plan is a routine too: it is one thing, not two.
+        let planned = (going + things).first { $0.kind == .training }
+        let next = routine(engine, routines, now, calendar).flatMap { next in
+            planned.map { next.mid == $0.midKeyword || next.mid == $0.big } ?? false ? nil : next
+        }
+        things += [next, goesOut(engine, now, calendar),
                    OneThingMade.thing(engine: engine, now: now, calendar: calendar)].compactMap(\.self)
         things += going
         // The index counts entries sharing the same month and day, in the host's entry order, so adding or removing
@@ -343,7 +348,9 @@ public enum OneThings {
                 urgency = isWholeDay ? 300 : isAhead ? Int(when.timeIntervalSince(now) / 60)
                     : now.timeIntervalSince(when) < 3600 ? 0 : Matters.leftOver
             } else if late >= FirstStep.untouchedDays, !name.isPrivate {
-                small = FirstStep.step(for: task.title)
+                // The plain step would only say the name again.
+                let step = FirstStep.step(for: task.title)
+                small = step.hasPrefix("Spend 2 minutes") ? "Two minutes is a start" : step
             }
             var thing = OneThing(id: "task-\(task.id)", kind: .task, big: name.text, mid: mid, midKeyword: nil,
                                  small: small, accent: .ink, done: .task(task.id), isPrivate: name.isPrivate,
@@ -356,12 +363,13 @@ public enum OneThings {
 
     private static func list(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
         let facts = ListsLanding(engine: engine).facts(.init(now: now, calendar: calendar))
-        guard let lead = facts.lead, lead.total > 0 else { return nil }
+        // A list with nothing left asks nothing of him.
+        guard let lead = facts.lead, lead.left > 0 else { return nil }
         let name = AppSummaryLines.shown(lead.name, in: engine.store, classes: engine.classes)
         let items = lead.nextItems.map { AppSummaryLines.shown($0, in: engine.store, classes: engine.classes).isPrivate
             ? "a private item" : $0
         }
-        return OneThing(id: "list-\(lead.list)", kind: .list, big: lead.left == 0 ? "All done" : "\(lead.left) left",
+        return OneThing(id: "list-\(lead.list)", kind: .list, big: "\(lead.left) left",
                         mid: name.text, midKeyword: name.1 ? nil : name.text,
                         small: name.1 || items.isEmpty ? "" : "Next up: " + items.prefix(3).joined(separator: ", "),
                         accent: .app(.lists), done: nil, isPrivate: name.1, target: .object(lead.list), urgency: 700)
