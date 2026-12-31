@@ -27,7 +27,9 @@ If two answers share a fact, one of them is wrong. Send me the five answers for 
 7. **Nothing counts what he missed.** No streaks, no "overdue", no red. Things that went by are put away and can be found.
 8. **Starting is easier than finishing.** Always offer a version that takes 10 minutes or less.
 9. **Nothing moves by itself** except the centerpiece and Tess. With Reduce Motion, changes simply happen.
-10. **An empty place says how to fill it** in one short line he can say aloud. Never a zero, never a made-up entry.
+10. **An empty place says how to fill it** in one short line he can say aloud. Never a zero, never a made-up entry. In the widget that is a normal item: header "Try saying", then the words ("The bar felt heavy"), then what happens ("Tess writes it down"). A tap starts her listening where the room can do that, else it opens the action word's page.
+11. **The action word doesn't repeat the title.** The title says "Read, after Journal", so the action says "Begin", "10 minutes".
+12. **Coming back reads the same everywhere:** "Welcome back, one thing is enough" under the title, and your one small thing in the widget.
 
 ## Reuse before you make
 
