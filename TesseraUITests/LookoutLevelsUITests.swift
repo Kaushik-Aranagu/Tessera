@@ -56,7 +56,7 @@ final class LookoutLevelsUITests: SimulatorOnlyTestCase {
         still(app, "\(tag)-2-hour")
         app.buttons["Back to Hours"].tap()
         let title = app.descendants(matching: .any)["shell.doorTitle"]
-        for door in ["tonight", "week", "air", "sky"] {
+        for door in ["outside", "tonight", "week", "air", "sky"] {
             XCTAssertTrue(title.waitForExistence(timeout: 4))
             title.swipeLeft()
             sleep(1)

@@ -582,8 +582,8 @@ final class LookoutRoomDriver: ShellRoomDriver {
             alertOn: alertOn
         )
         self.facts = facts
-        night = LookoutNight(facts.snapshot)
-        plates = LookoutPlate.night(night, dark: scheme == .dark)
+        night = facts.night
+        plates = facts.plates(dark: scheme == .dark)
         return LookoutRoomContent(facts: facts)
     }
 
@@ -595,7 +595,7 @@ final class LookoutRoomDriver: ShellRoomDriver {
     func scene(_ key: String) -> AnyView? {
         guard key.hasPrefix("lookout."), facts != nil else { return nil }
         glass.open = { [weak self] in
-            guard let navigator = self?.navigator else { return }
+            guard let navigator = self?.navigator, self?.facts?.isEmpty == false else { return }
             LookoutRouting.hours(navigator)
         }
         return AnyView(LookoutGlassKeystone(glass: glass, night: night, focus: LookoutRouting.focus(navigator?.route)))
@@ -646,6 +646,8 @@ final class LookoutRoomDriver: ShellRoomDriver {
             LookoutRouting.open(id, navigator: navigator, facts: facts)
         case .action("hours"):
             navigator.push(.door(room, "hours"))
+        case .action(LookoutActions.allowID):
+            LookoutActions.allow()
         case .action("walk"):
             LookoutActions.walk(facts.snapshot)
         case .action("ask"):
