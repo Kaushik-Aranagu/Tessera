@@ -11,6 +11,18 @@ enum SampleText {
 
     static let recipes = [
         """
+        Spinach and mushroom omelette
+        Serves 1
+        Total time: 10 min
+        3 eggs
+        2 cups spinach
+        1 cup mushrooms, sliced
+
+        Cook the mushrooms in a hot pan until brown.
+        Add the spinach until it wilts.
+        Pour in the beaten eggs and fold when just set.
+        """,
+        """
         French toast
         Serves 2
         Total time: 15 min
@@ -57,5 +69,6 @@ enum SampleText {
         """,
     ]
 
-    static let groceries = ["milk", "eggs", "bananas", "sourdough", "paper towels", "coffee beans"]
+    static let groceries = ["milk", "eggs", "bananas", "sourdough", "paper towels", "coffee beans",
+                             "spinach", "mushrooms"]
 }
