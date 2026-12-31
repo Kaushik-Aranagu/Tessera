@@ -32,6 +32,8 @@ struct ShellView<Room: RoomContent>: View {
     /// Sheet 302: one soft haptic as the pull crosses the commit point (once per pull).
     @State private var pullCue = HapticCue()
     @State private var pullArmed = false
+    /// Words that change now are rolling over to another unit (sheet 426).
+    @State private var rolling = false
 
     private var reduceMotion: Bool {
         systemReduceMotion || ShellProbe.reduceMotion
@@ -57,6 +59,11 @@ struct ShellView<Room: RoomContent>: View {
                             shown: shown[place]?.id,
                             changing: navigator.change != nil
                         ))
+                        .transformEnvironment(\.contentTransition) { transition in
+                            if rolling {
+                                transition = .numericText()
+                            }
+                        }
                         .modifier(TessLineRoom(place: place, rect: rect.offsetBy(dx: dx, dy: 0)))
                         .modifier(BackPull(place: place, amount: pullAmount, reduceMotion: reduceMotion))
                         // The picture lies over the widget: a swipe or a tap that starts on it is the widget's.
@@ -182,8 +189,12 @@ struct ShellView<Room: RoomContent>: View {
         let changed = moves.filter { $0.value != .untouched && $0.value != .none }.map(\.key)
         let payloadOnly = moves.filter { $0.value == .untouched }.map(\.key).filter { shown[$0] != screen[$0] }
         // Same id: the payload refreshes in place with no move.
-        for place in payloadOnly {
-            shown[place] = screen[place]
+        if UnitTurnPage.isOn(), !reduceMotion, !changing {
+            rollOver(payloadOnly, to: screen)
+        } else {
+            for place in payloadOnly {
+                shown[place] = screen[place]
+            }
         }
         guard !changed.isEmpty, !changing else { return }
         for place in changed {
@@ -196,6 +207,22 @@ struct ShellView<Room: RoomContent>: View {
                     shown[place] = navigatorTarget[place]
                 }
             }
+        }
+    }
+
+    /// A unit was just turned (sheet 426): the words that change roll over one after another, from the top.
+    private func rollOver(_ places: [Place], to screen: Screen) {
+        let order = places.sorted {
+            ShellLayout.frame($0, in: layout).minY < ShellLayout.frame($1, in: layout).minY
+        }
+        rolling = true
+        for (index, place) in order.enumerated() {
+            let motion = Animation.easeOut(duration: UnitTurnPage.seconds).delay(Double(index) * UnitTurnPage.step)
+            withTesseraAnimation(motion, reduceMotion: false) { shown[place] = screen[place] }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            rolling = false
         }
     }
 

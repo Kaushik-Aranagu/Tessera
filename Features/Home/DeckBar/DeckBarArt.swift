@@ -87,11 +87,15 @@ struct DeckBarArt {
         case .stack: stacks(in: page)
         case .body: rod(in: page, sag: sag, half: ends)
         }
-        guard look.hasWords else { return }
+        guard look.hasWords else {
+            bar.unit.spot = nil
+            return
+        }
         let middle = height(at: Self.middle, sag: sag)
         numeral(in: page, lift: lift, baseline: middle - 20)
-        words(in: page, name: lift.name, under: DeckBarWords.under(lift, weight: bar.weight(of: lift),
-                                                                   load: bar.load(of: lift)), middle: middle)
+        let under = DeckBarWords.under(lift, weight: bar.weight(of: lift), load: bar.load(of: lift),
+                                       shown: lift.read(in: bar.shown))
+        words(in: page, name: lift.name, under: under, middle: middle)
     }
 
     static func eased(_ part: Double) -> Double {
@@ -233,12 +237,14 @@ struct DeckBarArt {
     /// there.
     private func numeral(in page: GraphicsContext, lift: DeckBarLift, baseline: CGFloat) {
         let target = bar.weight(of: lift)
-        let text: String = if lift.kind == .body || abs(bar.number.value - target) < 1 {
-            DeckBarWords.number(target)
-        } else {
-            DeckBarWords.number(lift.loads[lift.index(nearest: bar.number.value)].weight)
-        }
-        let unit = lift.kind == .body ? (lift.reps == 1 ? "rep" : "reps") : lift.unit.symbol
+        let weight = lift.kind == .body || lift.loads.isEmpty || abs(bar.number.value - target) < 1
+            ? target : lift.loads[lift.index(nearest: bar.number.value)].weight
+        let shown = lift.read(in: bar.shown)
+        // Turning the unit, the number rolls through whole ones to the other unit's.
+        let text = lift.canTurn && bar.unit.isRolling
+            ? DeckBarWords.number((weight * (1 + (MassUnit.poundsPerKilogram - 1) * bar.unit.part.value)).rounded())
+            : DeckBarWords.number(DeckBarWords.value(weight, unit: lift.unit, shown: shown))
+        let unit = lift.kind == .body ? (lift.reps == 1 ? "rep" : "reps") : shown.symbol
         let small = page.resolve(Text(unit).font(.custom("Figtree", fixedSize: 22))
             .foregroundStyle(look.inkSecondary))
         let open = CGSize(width: 1000, height: 200)
@@ -256,8 +262,18 @@ struct DeckBarArt {
         }
         let left = Self.middle - (width + 4 + unitWidth) / 2
         page.draw(number, at: CGPoint(x: left, y: baseline - number.firstBaseline(in: open)), anchor: .topLeading)
-        page.draw(small, at: CGPoint(x: left + width + 4, y: baseline - small.firstBaseline(in: open)),
-                  anchor: .topLeading)
+        guard lift.canTurn else {
+            bar.unit.spot = nil
+            page.draw(small, at: CGPoint(x: left + width + 4, y: baseline - small.firstBaseline(in: open)),
+                      anchor: .topLeading)
+            return
+        }
+        // The unit is his to swipe: it goes with the finger, fades on the way out and comes back as the other one.
+        bar.unit.spot = CGPoint(x: left + width + 4, y: baseline)
+        var turning = page
+        turning.opacity = page.opacity * bar.unit.seen
+        turning.draw(small, at: CGPoint(x: left + width + 4 + bar.unit.slide.value * 0.6,
+                                        y: baseline - small.firstBaseline(in: open)), anchor: .topLeading)
     }
 
     private func words(in page: GraphicsContext, name: String, under: String, middle: CGFloat) {

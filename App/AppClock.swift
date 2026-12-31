@@ -37,12 +37,21 @@ enum Format {
 
     /// A stored kilogram value in the chosen unit, with its symbol ("82.5 kg", "180 lb").
     static func mass(_ kilograms: Double) -> String {
-        unit.format(kilograms: kilograms)
+        "\(shown(kilograms, unit: unit)) \(unit.symbol)"
     }
 
     /// A stored kilogram value as a bare number in the chosen unit ("82.5", "182"): the unit is named beside it.
+    /// Pounds are whole, unless a half is what he really put in ("102.5").
     static func shown(_ kilograms: Double, unit: MassUnit = Format.unit) -> String {
-        Self.kilograms(unit.fromKilograms(kilograms))
+        Self.kilograms(inUnit(kilograms, unit: unit))
+    }
+
+    /// The number `shown` writes.
+    static func inUnit(_ kilograms: Double, unit: MassUnit = Format.unit) -> Double {
+        let near = unit.fromKilograms(kilograms)
+        guard unit == .pounds else { return near }
+        let exact = unit.fromKilograms(kilograms, rounded: false)
+        return abs(near - exact) < 0.001 ? near : exact.rounded()
     }
 
     static func kilograms(_ value: Double) -> String {
