@@ -45,7 +45,7 @@ struct MoneyPlanTests {
         #expect(plan().spends().map(\.amount) == [10])
         try spend("20", "dinner", at(10, 2))
         #expect(plan().spends().map(\.amount) == [20, 10])
-        #expect(store.cache.derived.moneySpends?.revision == store.revision)
+        #expect(store.cache.derived.moneySpends?.revision == plan().revision)
         engine.undoLatest()
         #expect(plan().spends().map(\.amount) == [10])
         store.softDelete(first)

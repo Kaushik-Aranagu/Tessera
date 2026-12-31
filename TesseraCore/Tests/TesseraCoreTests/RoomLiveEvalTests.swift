@@ -23,7 +23,7 @@ struct RoomLiveEvalTests {
         var outcome: String
         /// The applied patch has every shape the sentence calls for.
         var shapeMatched: Bool
-        /// A refusal's offer has the shape (Tess's nearest thing).
+        /// A refusal's offer has the shape (Tess's nearest thing), or her words offer what the sentence may be answered with.
         var offerMatched: Bool
         var tries: Int
         var say: String
@@ -266,7 +266,8 @@ struct RoomLiveEvalTests {
                 row.outcome = "refused"
                 row.refusal = refusal.line
                 row.queued = refusal.queue
-                row.offerMatched = refusal.offer.map { RoomEvalCorpus.matches($0, item) } ?? false
+                row.offerMatched = refusal.offer.map { RoomEvalCorpus.matches($0, item) }
+                    ?? RoomEvalCorpus.matches(words: refusal.line, item)
             case let .together(_, say, _):
                 // The rest was done and one part named as not possible, which is right for some.
                 row.outcome = "together"
@@ -275,6 +276,7 @@ struct RoomLiveEvalTests {
             case let .said(words):
                 row.outcome = "said"
                 row.say = words
+                row.offerMatched = RoomEvalCorpus.matches(words: words, item)
             case .tracking: row.outcome = "tracking"
             case .logged: row.outcome = "logged"
             case .keeping: row.outcome = "keeping"

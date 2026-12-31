@@ -199,6 +199,39 @@ struct RoomEvalTests {
         #expect(RoomJob.lastSaid(in: "Nowhere", engine: engine) == nil)
     }
 
+    /// "Leaf added, but not the rest" and "because the Plant kind has…" were all he read about what wasn't done.
+    @Test func whatCantBeDoneIsAlwaysNamedAndNeverCutOff() {
+        func part(_ words: String) -> String {
+            RoomJob.part(from: (try? JSONSerialization.data(withJSONObject: ["part": words])) ?? Data())
+        }
+        #expect(part("show the light, because the Plant kind has no field for it") == "show the light")
+        #expect(part("I can't put it at the top left") == "put it at the top left")
+        for words in ["show the light", String(repeating: "a", count: RoomJob.maxPart)] {
+            var outcome = SaidTogether.Outcome()
+            outcome.says = ["The line under the title and its three words, all of them set"]
+            let line = outcome.line(cant: [part(words)], limit: RoomJob.maxSaid)
+            #expect(line.hasSuffix("I can't \(words)") && line.count <= RoomJob.maxSaid, "\(line)")
+        }
+        var many = SaidTogether.Outcome()
+        many.says = ["The line under the title and its three words, all of them set"]
+        #expect(many.line(cant: ["show the light", "remind you at four"], limit: RoomJob.maxSaid)
+            == "Done, but I can't show the light, and 1 more")
+        many.says = ["Calmer, set"]
+        #expect(many.line(cant: ["show the light", "remind you at four"], limit: RoomJob.maxSaid)
+            == "Calmer set, but not the rest: I can't show the light, I can't remind you at four")
+        let longest = String(repeating: "a", count: RoomJob.maxPart)
+        #expect(many.line(cant: [longest, longest], limit: RoomJob.maxSaid) == "2 not done: I can't \(longest)")
+        let check = "I can't tell when you last watered the fern, because I don't see what your things hold, open Plants to check"
+        #expect(RoomJob.whole(check) == "I can't tell when you last watered the fern, open Plants to check")
+        let long = "I couldn't add a place for where each plant sits, because the Plant kind has nothing that says where it is"
+        #expect(RoomJob.whole(long) == "I couldn't add a place for where each plant sits")
+        let both = "Say how often and where each one sits"
+        #expect(RoomJob.whatIsWrong(with: "I can't show where each one sits", sentence: both)?.contains(RoomJob.cantDo) == true)
+        #expect(RoomJob.whatIsWrong(with: "The Plant kind has no place", sentence: "Where is it")?.contains("the word kind") == true)
+        #expect(RoomJob.whatIsWrong(with: "I can't send reminders", sentence: "Remind me at four") == nil)
+        #expect(RoomJob.whatIsWrong(with: "That's the same kind of tea", sentence: "Is it") == nil)
+    }
+
     /// patchRoom isn't strict, so any shape can come: none is applied, said to be set, or a crash.
     @Test func anOddRoomChangeIsSentBackAndNeverSaidToBeSet() async throws {
         let engine = ActionEngine(store: store, classes: classes)

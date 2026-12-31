@@ -52,11 +52,57 @@ extension RoomJob {
         for (index, clause) in clauses.enumerated() {
             if isAsked && index == clauses.count - 1 || isQuestion(clause) {
                 wasAsked = true
+            } else if clause[0] == "had", clauses[index...].contains(where: { $0.contains("been") && !$0[0].hasPrefix("i") }) {
+                // "Had the fern and the orchid been watered": the end of the question is in the next part.
+                wasAsked = true
             } else if saysHeDid(clause, isWhole: clauses.count == 1, canLeaveOutI: !wasAsked) {
                 return true
+            } else if !askers.isDisjoint(with: clause) {
+                // "Tell me if I watered the fern and had a latte"
+                wasAsked = true
             }
         }
         return false
+    }
+
+    /// Whether he told her to write something down or change what is kept: a part of the sentence that starts with doing
+    /// so, after nothing but a polite opening. In a question that word comes later, or not at all.
+    static func saysToKeep(_ sentence: String, entry: Bool) -> Bool {
+        let entries: Set<String> = ["log", "add", "mark", "note", "record", "track", "save", "count", "put", "write"]
+        // "Make it calmer and tell me if the fern needs water" changes what is there, and is no entry.
+        let verbs = entry ? entries : entries.union(["keep", "start", "make", "create", "stop", "rename", "call", "change",
+                                                     "remove", "drop", "take", "ask"])
+        let polite: Set<String> = ["can", "could", "would", "will", "you", "please", "also", "just", "now", "then", "and", "so",
+                                   "ok", "okay", "hey", "tess", "have", "let's", "i", "want", "need", "like", "i'd", "to"]
+        let plain = sentence.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        return plain.split { ",;:.!?\n".contains($0) }.contains { piece in
+            for (index, clause) in String(piece).components(separatedBy: " and ").enumerated() {
+                let words = clause.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
+                let left = words.drop { polite.contains($0) }
+                if let verb = left.first, verbs.contains(verb) { return true }
+                // What follows a question is still asked: "did I water the fern and add food".
+                if index == 0, isQuestion(words.isEmpty ? [""] : words), !words.starts(with: ["can", "you"]),
+                   !words.starts(with: ["could", "you"])
+                {
+                    return false
+                }
+            }
+            return false
+        }
+    }
+
+    /// Her answer after a no in words went back with a push to do what she can. What it would write into his things is
+    /// taken only when he said that something happened or told her to: a question must never water a plant. How the room
+    /// looks may change, as he sees that and it is no fact about him.
+    static func guarded(_ changes: [SaidTogether.Change], sentence: String) -> [SaidTogether.Change] {
+        guard !saysItHappened(sentence) else { return changes }
+        return changes.filter { change in
+            switch change {
+            case .room: true
+            case .log: saysToKeep(sentence, entry: true)
+            case .start, .keep: saysToKeep(sentence, entry: false)
+            }
+        }
     }
 
     private static let askers: Set<String> = ["who", "what", "when", "where", "why", "how", "which", "whose", "whether", "if"]
@@ -145,9 +191,50 @@ extension RoomJob {
         return call.name == cantDo ? part(from: call.input).lowercased() : String(decoding: call.input, as: UTF8.self)
     }
 
+    /// Whether he only wants to know something. Spoken requests start like questions ("can you make it calmer"), and
+    /// dictation leaves out the mark of a real one ("have the fern and the orchid been watered").
+    static func onlyAsks(_ sentence: String) -> Bool {
+        let fillers: Set<String> = ["and", "so", "well", "ok", "okay", "hey", "um", "please", "also", "just", "now", "then"]
+        let said = TessGrammar.withoutWakeWord(sentence).lowercased()
+            .split { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "\u{2019}" }.map(String.init)
+        let words = Array(said.drop { fillers.contains($0) })
+        guard let first = words.first else { return false }
+        if ["can", "could"].contains(first), words.dropFirst().first == "you" {
+            guard let verb = words.dropFirst(2).first(where: { !fillers.contains($0) }) else { return true }
+            return ["see", "tell", "know", "hear", "explain", "guess"].contains(verb)
+        }
+        if ["have", "has", "had", "was", "were"].contains(first) {
+            // "Have Tess add it", "have it sorted": he wants it done.
+            let rest = words.dropFirst()
+            let isToDo = first == "have" && !rest.contains("been")
+                && (["tess", "it", "them"].contains(rest.first) || ["the app", "the room"].contains(rest.prefix(2).joined(separator: " ")))
+            // "Had a latte and a mocha" tells; "had the fern been watered" asks.
+            return !isToDo && (first != "had" || rest.contains("been") || TessGrammar.asks(sentence))
+        }
+        return TessGrammar.asks(sentence)
+    }
+
+    /// The words before "because": what can't be done, without the why.
+    static func withoutReason(_ text: String) -> String {
+        let starts = [", because ", " because ", ", since ", ", as "].compactMap { text.range(of: $0)?.lowerBound }
+        guard let end = starts.min(), end > text.startIndex else { return text }
+        return String(text[..<end])
+    }
+
     /// An answer that is whole in `maxSaid`: one still too long the second time ends after a word, never inside one.
     static func whole(_ text: String) -> String {
         guard text.count > maxSaid else { return text }
+        // The answer comes before its reason, and is whole without it.
+        let answer = withoutReason(text)
+        // What he can do about it comes last and is kept: "open Plants to check".
+        if answer.count < text.count, let comma = text.range(of: ", ", options: .backwards),
+           text.distance(from: text.startIndex, to: comma.lowerBound) > answer.count,
+           ["open", "but", "so", "say", "try", "ask"].contains(text[comma.upperBound...].prefix { $0.isLetter }.lowercased()),
+           answer.count + text[comma.lowerBound...].count <= maxSaid
+        {
+            return answer + text[comma.lowerBound...]
+        }
+        if answer.count <= maxSaid { return answer }
         var words = text.prefix(maxSaid).split(separator: " ").map(String.init)
         // The last one may be cut, and the mark needs its room.
         repeat { words.removeLast() } while words.count > 1 && words.joined(separator: " ").count > maxSaid - 1

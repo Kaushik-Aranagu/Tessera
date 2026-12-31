@@ -11,6 +11,8 @@ enum RoomEvalCorpus {
         var kind: String?
         var place: String?
         var trait: String?
+        /// Words its props must have.
+        var holding: String?
     }
 
     struct Case {
@@ -23,6 +25,8 @@ enum RoomEvalCorpus {
         var orElse: [Shape] = []
         /// The sentence adds; nothing already in the room may be changed or taken out.
         var onlyAdds = false
+        /// An answer in words that is as right: it names one of these.
+        var words: [String] = []
         /// What he said just before, for a sentence that goes on from it.
         var before: String?
         var golden: [RoomPatch.Step]
@@ -114,7 +118,8 @@ enum RoomEvalCorpus {
         Case(sentence: "Keep a Say word to change things", expect: [Shape(op: "look", trait: "say")],
              golden: [look("say", "kept")]),
         // Teal isn't one of the room's colors: the nearest one, set or offered, is right.
-        Case(sentence: "Make it teal", expect: [Shape(op: "look", trait: "color")], golden: [look("color", "olive")],
+        Case(sentence: "Make it teal", expect: [Shape(op: "look", trait: "color")],
+             words: RoomKit.colorRoles.filter { !["ink", "inkSoft", "slate"].contains($0) }, golden: [look("color", "olive")],
              arrange: { $0.color = "slate" }),
         Case(sentence: "Make this calmer", expect: [Shape(op: "look", trait: "motion")],
              golden: [look("motion", "calm")], arrange: { $0.look["motion"] = nil }),
@@ -135,9 +140,10 @@ enum RoomEvalCorpus {
              orElse: [Shape(op: "look", trait: "glyph")],
              golden: [RoomPatch.Step(op: "remove", id: "leaf")]),
         Case(sentence: "Show how many plants I have", without: ["days", "pair"],
-             expect: [Shape(op: "add", kind: "number", place: "keystone")], onlyAdds: true,
-             golden: [add("days", "number", "keystone", ["label": .string("plants"), "agg": .string("count")],
-                          bind: "Plant")],
+             expect: [Shape(op: "add", kind: "line", place: "caption", holding: "{count}")],
+             // The keystone has a number already, so the caption is the better place; beside it is fine too.
+             orElse: [Shape(op: "add", kind: "number", place: "keystone")], onlyAdds: true,
+             golden: [add("many", "line", "caption", ["text": .string("{count} plants")], bind: "Plant")],
              arrange: { room in
                  // The sentence under the title says how many already.
                  for index in room.parts.indices where room.parts[index].id == "line" {
@@ -149,6 +155,12 @@ enum RoomEvalCorpus {
              golden: [add("leaf", "glyph", "glyph", ["symbol": .string("leaf"), "color": .string("sage")])]),
         Case(sentence: "Stop moving", expect: [Shape(op: "look", trait: "motion")], golden: [look("motion", "still")]),
     ]
+
+    /// Whether words are as right an answer as a change: she offers one of the case's own.
+    static func matches(words said: String, _ item: Case) -> Bool {
+        let said = Set(said.lowercased().split { !$0.isLetter }.map(String.init))
+        return item.words.contains { said.contains($0.lowercased()) }
+    }
 
     /// Whether a patch has every shape the case expects (an unset field is a don't-care).
     static func matches(_ patch: RoomPatch, _ item: Case) -> Bool {
@@ -169,6 +181,9 @@ enum RoomEvalCorpus {
                     return false
                 }
                 if let trait = shape.trait, step.trait != trait {
+                    return false
+                }
+                if let words = shape.holding, !RoomDocument.text(step.props ?? [:]).contains(words) {
                     return false
                 }
                 return true

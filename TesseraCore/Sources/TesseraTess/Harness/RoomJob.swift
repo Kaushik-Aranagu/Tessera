@@ -230,6 +230,10 @@ public enum RoomJob {
         var owed: (count: Int, line: String)?
         // The calls of a first answer that logged nothing when he said something happened.
         var held: [Call] = []
+        // Her first answer said she can't do one part of a sentence with more than one, and it went back.
+        var refusedPart = false
+        // Her first answer was words alone, and he only asks: what she writes after that isn't what he wants.
+        var askedInWords = false
         for round in 0 ..< 2 {
             var answer = await ask(brain, request)
             // He stopped it while she was thinking: nothing is written, whatever came back.
@@ -245,6 +249,8 @@ public enum RoomJob {
                    ?? (saysItHappened(sentence) ? askToLogOrSay : nil)
                 {
                     last = isFalse ? .noAnswer : .said(whole(text))
+                    refusedPart = refusesPart(text, sentence: sentence)
+                    askedInWords = onlyAsks(sentence)
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
                     request.messages.append(BrainMessage(.user, text: wrong))
                     continue
@@ -252,6 +258,13 @@ public enum RoomJob {
                 return text.isEmpty || isFalse ? last : .said(whole(text))
             }
             var asked = sorted(answer.calls, sentence: sentence, room: room, isLast: round > 0)
+            if refusedPart || askedInWords {
+                let isUnread = asked.changes.isEmpty && !asked.unread.isEmpty
+                let kept = guarded(asked.changes, sentence: sentence)
+                // Nothing he asked for is left, so her first answer stands.
+                if kept.isEmpty, !asked.changes.isEmpty || isUnread, case .said = last { return last }
+                asked.changes = kept
+            }
             // Sent back, she may leave out the one that didn't fit: he is told that too.
             if let owed, asked.count < owed.count, asked.cant.isEmpty {
                 asked.unread.append(owed.line)
@@ -268,7 +281,8 @@ public enum RoomJob {
             if isUnlogged, !asked.changes.isEmpty {
                 asked.unread.append(nothingLogged)
             }
-            if both.isShort {
+            // She did the rest and no longer says what she can't: he is told, or he'd wait for it.
+            if both.isShort || refusedPart && asked.cant.isEmpty && asked.unread.isEmpty && !asked.changes.isEmpty {
                 asked.unread.append(leftOut)
             }
             let step: Step
@@ -358,8 +372,24 @@ public enum RoomJob {
             return "Don't ask whether to: if what he wants is clear enough to offer, make the call now, Undo takes it back. "
                 + "Only if you can't tell what he wants, ask him that"
         }
+        if lowered.contains(/\bthe (?!same |right |only |wrong |best )\w+ kind\b/) {
+            return "He doesn't know the word kind for what he keeps. Say the same in his words, and shorter"
+        }
+        // One thing she can't do must not cost him the other.
+        if refusesPart(text, sentence: sentence) {
+            return "If any part of what he asked can be done, make that call now and call \(cantDo) for the rest. If no part "
+                + "can, say what can't be done in his words, without the reason"
+        }
         let inside = words(text).intersection(["field", "fields", "class", "classes"]).subtracting(words(sentence))
         return inside.isEmpty ? nil : "He doesn't know the word \(inside.sorted()[0]). Say the same in his words"
+    }
+
+    /// Whether she says no to a sentence that asks for more than one thing. A question asks for nothing to be done: "did I
+    /// water the fern and the orchid" must never become a watering.
+    static func refusesPart(_ text: String, sentence: String) -> Bool {
+        let lowered = text.lowercased()
+        return ["can't", "can\u{2019}t", "couldn't", "couldn\u{2019}t", "cannot"].contains(where: lowered.contains)
+            && sentence.lowercased().contains(" and ") && !onlyAsks(sentence)
     }
 
     /// "The app keeps your books" when nothing here does. He would believe it and lose what he wanted kept, so it is
@@ -400,6 +430,9 @@ public enum RoomJob {
         }
     }
 
+    /// The most characters what she can't do may have, so "2 not done: I can't" fits before it.
+    static let maxPart = 60
+
     /// The words after "I can't": what she sent, when it is one short line, or plain words when it is missing or odd.
     static func part(from input: Data) -> String {
         let object = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any]
@@ -409,7 +442,11 @@ public enum RoomJob {
             words = String(words.dropFirst(start.count))
             break
         }
-        return words.isEmpty || words.count > maxSaid - 8 ? "do all of that" : words
+        words = withoutReason(words)
+        if words.count > maxPart, let comma = words.firstIndex(of: ",") {
+            words = String(words[..<comma])
+        }
+        return words.isEmpty || words.count > maxPart ? "do all of that" : words
     }
 
     static let unreadOne = "I couldn't work out part of that"
