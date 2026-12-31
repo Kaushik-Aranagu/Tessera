@@ -110,13 +110,14 @@ public enum HomeNotices {
 
     static let rainAhead: TimeInterval = 8 * 3600
 
-    /// Without what stands under the board already, and without the hour a note was last edited, which is not news.
+    /// Without what stands under the board already, and without the hour a note was last edited, which is not news, or a list with
+    /// nothing left.
     /// The board has two rows to fill, so with fewer than two left (the sun fills one) everything stays.
     private static func worthSaying(_ notices: [(notice: HomeNotice, order: Int)], beside: OneThing?)
         -> [(notice: HomeNotice, order: Int)]
     {
         var kept = notices
-        for isSpare in [{ (notice: HomeNotice) in notice.clause.app == .notes },
+        for isSpare in [{ (notice: HomeNotice) in notice.clause.app == .notes || notice.text.hasSuffix(", all done") },
                         { notice in beside.map { says($0, notice) } ?? false }]
         {
             let next = kept.filter { !isSpare($0.notice) }

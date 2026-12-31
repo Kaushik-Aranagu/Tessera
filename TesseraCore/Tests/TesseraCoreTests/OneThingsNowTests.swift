@@ -119,7 +119,7 @@ struct OneThingsNowTests {
         let all = base.things(at(12)).filter { $0.kind == .task }
         #expect(all.map(\.big) == ["Walk", "Book the hotel"])
         #expect(all[0].small == "In 20 min, about 25 min")
-        #expect(all[1].mid == "Since Sunday" && all[1].small == FirstStep.step(for: "Book the hotel"))
+        #expect(all[1].mid == "Since Sunday" && all[1].small == "Open the calendar for the hotel")
         #expect(base.things(at(9)).first { $0.kind == .task }?.big == "Book the hotel", "nothing else is near")
     }
 
@@ -156,6 +156,26 @@ struct OneThingsNowTests {
         _ = try task("Therapy at the clinic", at: at(8, day: 23))
         let thing = try #require(base.things(at(21)).first { $0.kind == .tomorrow })
         #expect(thing.isPrivate && thing.mid == "Private at 8 am")
+    }
+
+    @Test func thePlansWorkoutIsOneThingThoughItIsARoutineToo() throws {
+        let plan = try base.trainingPlan()
+        for workout in try base.store.objects(of: #require(engine.classes[.workout])) {
+            let end = try #require(base.store.value("endedAt", of: workout)?.dateValue)
+            try base.store.set("startedAt", to: .date(end.addingTimeInterval(-3600)), on: workout)
+        }
+        let part = HomeSentence.RoutinesPart.make(engine: engine, now: at(12), calendar: base.calendar)
+        #expect(part.nextRoutine == "Push A")
+        let all = base.things(at(12), plan: plan, routines: part)
+        #expect(all.count { ($0.big + $0.mid).contains("Push A") } == 1 && all.contains { $0.kind == .training })
+    }
+
+    @Test func aListWithNothingLeftAsksNothing() throws {
+        let list = try base.store.create(#require(engine.classes[.list]), title: "Packing")
+        let item = try engine.perform(AddListItem(list: list.id, text: "socks"), by: .user).output
+        #expect(base.things(at(12)).contains { $0.kind == .list })
+        try engine.perform(CheckListItem(item: item.id), by: .user)
+        #expect(base.things(at(12)).allSatisfy { $0.kind != .list })
     }
 
     // MARK: Walls
