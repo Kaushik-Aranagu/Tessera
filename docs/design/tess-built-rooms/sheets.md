@@ -961,3 +961,25 @@ What drawing it showed:
 3. **"Leaves" with a place works.** The item leaves the Log, and the to do's page still says "Done at 5:40 pm"
 4. **A private half locks the whole note:** nothing to see, so nothing failed
 5. **One switching word isn't a switch.** This week only has Newest. Due, Pinned and From Tess would be empty
+
+## Sheet 425: Home from everyone's data, a draft (December 30, night)
+
+Number 11 on the board, and its own page (link in the project notes). Input: `/mnt/project-files/data-layers/classes/shown-home.md`. The approved Home, laid out as in the Home thread's page, on one Monday at 5:20, 5:40 and 7:45 pm, with the pixel town he picked on December 29.
+
+- **"Get" works as the big line.** "Avocado and lime" sits under it, in the green the Kitchen's Get ticket already has. Home's own line has no room, so it borrows the color of what it is about
+- **A line Home made opens the evening.** The approved item page, titled Today, with the line as its name. The next thing is large, the others smaller. Its name shows Home's reason, and each of the three facts goes one step further
+- **A line of another app opens that app's page,** with that room's name, color and centerpiece. The word at the top right says Bridge and leads back
+- **One thing left still looks finished.** Nothing marks the missing swipe. A drag gives a little and comes back
+- **Holding Call** finishes it everywhere, with Undo. The other lines don't react to holding
+
+Changed from the input, so no fact stands twice on what he can see at 7:45 pm:
+
+1. Galley's line is "The rest is here". "2 to get" repeats the big line
+2. The Deck's line is "Done at 6:58 pm". "Push A, done at 6:58 pm" repeats the line at the top
+
+What drawing it showed:
+
+1. **Three things to get don't fit.** The middle line holds about 25 letters. From three on it needs "Avocado, lime and 1 more"
+2. **"Push A and the call, done" is two things in one line,** so a tap can't open either. It opens the evening
+3. **Home has no action word,** so "Tomorrow instead" is two taps away at 7:45 pm, when it matters most. Not solved here
+4. **Two files disagree:** Push A took 31 minutes last time in the Training draft, and usually takes about 55 here
