@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import TesseraCore
 
 /// The Purse's centerpiece (sheet 407): the month's money as one line he can pull. Down tries a spend, up money
 /// coming in, and it springs back; across reads any day. Nothing is ever saved from here.
@@ -89,10 +90,10 @@ final class PurseString: KeystonePiece {
         guard let start, facts.hasLine else { return }
         let across = point.x - start.x, down = point.y - start.y
         if axis == nil, hypot(across, down) > 8 {
-            axis = abs(across) > abs(down) ? .across : .down
+            axis = abs(across) > abs(down) ? .horizontal : .vertical
         }
         switch axis {
-        case .down:
+        case .vertical:
             let next = min(max((down * 4.4 / Self.step).rounded() * Self.step, -Self.mostIn), Self.mostSpent)
             if next != tried {
                 tried = next
@@ -100,7 +101,7 @@ final class PurseString: KeystonePiece {
                 cue.play(.selection)
             }
             pull.hold(at: next)
-        case .across:
+        case .horizontal:
             let share = min(max(point.x / Self.width, 0), 1)
             scrub(to: facts.first + Int((share * Double(facts.last - facts.first)).rounded()))
         case nil:
@@ -115,7 +116,7 @@ final class PurseString: KeystonePiece {
     }
 
     func up(tapped: Bool) {
-        if axis == .down {
+        if axis == .vertical {
             wobble.hold(at: pull.value * 0.03)
             wobble.target = 0
             pull.target = 0
