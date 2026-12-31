@@ -244,6 +244,7 @@ extension PurseRoomContent.Facts {
     }
 
     /// The categories are the doors too (contract v2 §12): turning the dial turns the chart, and the other way round.
+    @MainActor
     static func doors(_ categories: [PurseCategory], ahead: PurseAhead, kinds: [String]) -> [DialDoor] {
         categories.map { item in
             let (label, lines) = ahead.summary(item.id, kinds: kinds)

@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// Deck through the standing shell (sheet 283 v5): the board keystone, title, caption and foot keep their ids when a
