@@ -142,7 +142,7 @@ struct TessKnowsPage: View {
 
 /// What Tess knows' words (what-tess-knows.md section 4).
 enum TessKnowsCopy {
-    static let empty = "Say \u{201C}remember that\u{201D} and I'll keep it here"
+    static let empty = "What I learn about your days shows up here"
     static let forget = "Forget"
     static let forgetAll = "Forget everything"
     static let forgetAllHint = "Hold to forget every line. You can undo it"

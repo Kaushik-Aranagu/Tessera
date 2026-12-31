@@ -203,8 +203,13 @@ public struct TessGrammar {
     /// A body fact with a day ("headache since tuesday") is a private note, not a task (QA R1 on #471), unless it
     /// opens with something to do: "call the doctor about my knee thu" and "refill lexapro 10mg fri" stay tasks.
     func parseTaskOrBodyFact(_ phrase: String, context: TessContext) -> Parse? {
-        Self.isSomethingToDo(phrase) ? parseTask(phrase, context: context) ?? parseBodyFact(phrase, context: context)
-            : parseBodyFact(phrase, context: context) ?? parseTask(phrase, context: context)
+        if Self.isSomethingToDo(phrase) {
+            return parseTask(phrase, context: context) ?? parseBodyFact(phrase, context: context)
+        }
+        if let fact = parseBodyFact(phrase, context: context) {
+            return fact
+        }
+        return Self.isTalk(phrase) ? nil : parseTask(phrase, context: context)
     }
 
     /// The live workout's rules for a phrase with an exercise in focus; nil when they don't apply (the other rules
@@ -593,6 +598,13 @@ public struct TessGrammar {
             .trimmingCharacters(in: CharacterSet(charactersIn: ",;:"))
             .trimmingCharacters(in: .whitespaces)
         guard !title.isEmpty, explicit || found.date != nil else { return nil }
+        // "Hold the mail until Friday": the day is when it ends, not when to do it, and the title would stop at
+        // "until". Claude reads it.
+        if !explicit, let last = title.split(separator: " ").last?.lowercased(),
+           ["until", "till", "til"].contains(last)
+        {
+            return nil
+        }
         // "plank 2:30" is a hold, not a time: leave it to the model.
         if found.bareColon, !found.saidDay, resolveExercise(title.lowercased()) != nil {
             return nil
