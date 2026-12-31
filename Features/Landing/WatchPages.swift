@@ -44,6 +44,8 @@ enum WatchPages {
         var pattern = RoutinePattern.none
         /// What it usually comes right after.
         var after: Before?
+        /// He said Not now to it today: it leaves Today and is not next anywhere, until tomorrow.
+        var isLater = false
 
         var done: Bool {
             doneAt != nil
@@ -77,7 +79,7 @@ enum WatchPages {
 
     static func members(of door: String, in items: [Item]) -> [Item] {
         switch door {
-        case "today": items.filter { $0.dueToday || $0.done }
+        case "today": items.filter { ($0.dueToday || $0.done) && !$0.isLater }
         case "lake": items.filter(\.weekly)
         case "body": items.filter { $0.grove.isEmpty || $0.grove == "body" }
         default: items.filter { $0.grove == door }
@@ -86,7 +88,7 @@ enum WatchPages {
 
     /// What it comes right after was done within the last hour and a half, and it is still to do.
     static func isCued(_ item: Item, now: Date) -> Bool {
-        guard !item.done, item.dueToday, item.pausedUntil == nil, let done = item.after?.doneAt else { return false }
+        guard isOpen(item), let done = item.after?.doneAt else { return false }
         return (0 ... 5400).contains(now.timeIntervalSince(done))
     }
 
@@ -99,7 +101,7 @@ enum WatchPages {
             return left != right ? left < right : lhs.name < rhs.name
         }
         let next = (byTime.first { isCued($0, now: now) }
-            ?? byTime.first { !$0.done && !$0.thirsty && $0.dueToday && $0.pausedUntil == nil })?.id
+            ?? byTime.first { isOpen($0) && !$0.thirsty })?.id
         func rank(_ item: Item) -> Int {
             item.done ? 3 : item.id == next ? 0 : item.thirsty && item.pausedUntil == nil ? 1 : 2
         }
@@ -122,7 +124,16 @@ enum WatchPages {
                      calendar: Calendar = .current) -> Door
     {
         let members = holding(ordered(members(of: door, in: items), now: now), held: held)
-        return Door(line: line(door, members), rows: members.map { row($0, now: now, calendar: calendar) })
+        // Something put off is not something tended, so the line never says all of today is.
+        let isQuiet = door == "today" && items.contains(where: \.isLater) && !members.contains(where: isOpen)
+        return Door(line: isQuiet ? nothingMore : line(door, members),
+                    rows: members.map { row($0, now: now, calendar: calendar) })
+    }
+
+    static let nothingMore = "Nothing more today"
+
+    private static func isOpen(_ item: Item) -> Bool {
+        !item.done && !item.isLater && item.dueToday && item.pausedUntil == nil
     }
 
     /// The routine's page: three facts, then this week, what it usually is, and one line.
@@ -266,7 +277,7 @@ enum WatchPages {
 
     static func line(_ door: String, _ members: [Item]) -> String {
         guard !members.isEmpty else { return "Nothing planted here yet" }
-        let open = members.filter { !$0.done && $0.dueToday && $0.pausedUntil == nil }
+        let open = members.filter(isOpen)
         if door == "today" {
             let done = members.count(where: \.done)
             if !open.isEmpty {
@@ -338,9 +349,10 @@ enum WatchPages {
 
     /// What the landing says about today's routines, from the Today door's own list so they never disagree.
     static func entries(_ items: [Item], now: Date) -> [WatchWords.Entry] {
-        ordered(members(of: "today", in: items), now: now).filter { $0.pausedUntil == nil }.map {
-            WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done, isCued: isCued($0, now: now),
-                             id: $0.id, after: $0.after?.name)
+        let later = items.filter { $0.isLater && $0.dueToday }
+        return (ordered(members(of: "today", in: items), now: now) + later).filter { $0.pausedUntil == nil }.map {
+            WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done, due: !$0.isLater,
+                             isCued: isCued($0, now: now), id: $0.id, after: $0.after?.name)
         }
     }
 
@@ -349,6 +361,9 @@ enum WatchPages {
         let members = ordered(members(of: door, in: items), now: now)
         guard door == "today" else { return members.prefix(3).map(\.name) }
         let open = members.filter { !$0.done && $0.pausedUntil == nil }
+        if open.isEmpty, items.contains(where: \.isLater) {
+            return [nothingMore]
+        }
         return open.isEmpty && !members.isEmpty ? ["All done today"] : open.prefix(3).map(\.name)
     }
 

@@ -99,9 +99,9 @@ public final class TessCaptureEngine: TessCapturing {
     }
 
     /// Never a pasted Claude key, even as a miss (the router refuses it, and the miss log is a file). Nor a line with a
-    /// secret word (Research 134), nor money or a body fact (Product P14, 12:30 PM PT).
+    /// secret word (Research 134), nor money or a body fact (Product P14, 12:30 PM PT), nor how he is ("I'm tired").
     private func logMiss(_ phrase: String, route: String, context: TessContext, source: String) {
-        guard !looksLikeClaudeKey(phrase), !SecretWords.mentions(phrase),
+        guard !looksLikeClaudeKey(phrase), !SecretWords.mentions(phrase), !TessGrammar.isTalk(phrase),
               !PrivateFacts.isWalled(phrase, lastWeightKg: TessRequest.lastWeightKg(context, engine: engine))
         else { return }
         missLog?.record(phrase, at: context.now, route: route, source: source)

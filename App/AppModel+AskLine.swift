@@ -183,12 +183,15 @@ extension AppModel {
             Task {
                 // The words he touched are the ones that go up.
                 askMove.risesNext = index == 0 ? 0 : nil
-                let answer = await asked(held)
-                if !answer.isQuiet, !answer.line.isEmpty, !(answer.toRoom && roomTalk.answered) {
-                    Tessera.TessVoice.shared.say(answer.line)
-                }
+                await sayBesideTess(asked(held))
             }
         }
+    }
+
+    /// A line of Tess's, for an ask said outside her layer. A room says its own on its page.
+    func sayBesideTess(_ answer: Asked) {
+        guard !answer.isQuiet, !answer.line.isEmpty, !(answer.toRoom && roomTalk.answered) else { return }
+        Tessera.TessVoice.shared.say(answer.line)
     }
 
     /// The app is in front again, maybe on another day.

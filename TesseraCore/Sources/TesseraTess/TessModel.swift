@@ -127,6 +127,10 @@ public struct TessRouter {
                 (model as? ClaudeTessModel)?.flags.heldBack += 1
                 continue
             }
+            // "I'm tired today" is talk: Claude answers it, and the small model on the phone may not file it as a task.
+            if model.route == .onDevice, request.use == .capture, TessGrammar.isTalk(request.text) {
+                continue
+            }
             engine.attribution = (model.route, model.modelName)
             let result = await model.run(request, engine: engine)
             engine.attribution = nil

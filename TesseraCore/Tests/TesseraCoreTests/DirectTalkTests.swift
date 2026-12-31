@@ -80,6 +80,21 @@ struct DirectTalkTests {
         let deck = TessFrame(room: "deck"), galley = TessFrame(room: "galley")
         #expect(desk.run.address("is my bench stuck", frame: deck).expert?.name == "Training")
         #expect(desk.run.address("how is my squat form", frame: deck).expert?.name == "Training")
+        // The Deck as it is on screen, with its calls: one of their words in a question sends it nowhere else.
+        let shown = ElementLooksTests().deckFrame()
+        for ask in ["how did bench go last week", "what should I lift after that", "how is my back squat",
+                    "how many sets did I do", "how long should I rest", "what was my best bench",
+                    "did I finish my squats", "can I rest today", "can I skip today", "could we rest today",
+                    "and how did squats go", "so was bench better than the last sets"]
+        {
+            #expect(desk.run.address(ask, frame: shown).expert?.name == "Training", "\(ask)")
+        }
+        for said in ["open this", "log 80 for 8", "I did 3 sets", "did 3 sets of squats", "did it",
+                     "can you log a set", "ok did 3 sets", "can I open the doors", "start", "show me the doors",
+                     "how do I start a workout"]
+        {
+            #expect(desk.run.address(said, frame: shown).expert == nil, "\(said)")
+        }
         #expect(desk.run.address("is my bench stuck", frame: galley).expert == nil)
         #expect(desk.run.address("is my bench stuck", frame: nil).expert == nil)
         #expect(desk.run.address("make the dial look denser", frame: deck).expert == nil)

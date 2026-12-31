@@ -55,14 +55,14 @@
                 await write("ask the Deck \(asks[1])", stage)
                 return
             }
-            Task { await model.asked(asks[0]) }
+            Task { await model.sayBesideTess(model.asked(asks[0])) }
             await wait(1.5)
             // His second one, written in her surface, so its way to the foot can be seen.
             model.commandDraft = asks[1]
             model.isCommandExpanded = true
             await wait(1.2)
             model.commandDraft = ""
-            Task { await model.asked(asks[1]) }
+            Task { await model.sayBesideTess(model.asked(asks[1])) }
             withTesseraAnimation(Theme.Motion.house, reduceMotion: UIAccessibility.isReduceMotionEnabled) {
                 model.isCommandExpanded = false
             }

@@ -105,7 +105,7 @@ public struct TessGrammar {
     /// A wake word said with it ("Okay Tess, 80 for 8.") is not part of the phrase.
     /// Only "Tess," / "Tess:" or "okay/hey Tess": "Tess's ideas list" and "Tess dinner fri" keep their Tess (QA W1).
     /// "Tess 80 for 8" (dictation dropped the comma): a bare "Tess" before a number goes too (QA L3 on #287).
-    static func withoutWakeWord(_ phrase: String) -> String {
+    nonisolated static func withoutWakeWord(_ phrase: String) -> String {
         phrase.replacing(/^(?i)\s*(?:(?:ok(?:ay)?|hey)\s+tess(?:[,.:]\s*|\s+)|tess[,:]\s*|tess\s+(?=\d))/, with: "")
     }
 
@@ -218,8 +218,13 @@ public struct TessGrammar {
     /// A body fact with a day ("headache since tuesday") is a private note, not a task (QA R1 on #471), unless it
     /// opens with something to do: "call the doctor about my knee thu" and "refill lexapro 10mg fri" stay tasks.
     func parseTaskOrBodyFact(_ phrase: String, context: TessContext) -> Parse? {
-        Self.isSomethingToDo(phrase) ? parseTask(phrase, context: context) ?? parseBodyFact(phrase, context: context)
-            : parseBodyFact(phrase, context: context) ?? parseTask(phrase, context: context)
+        if Self.isSomethingToDo(phrase) {
+            return parseTask(phrase, context: context) ?? parseBodyFact(phrase, context: context)
+        }
+        if let fact = parseBodyFact(phrase, context: context) {
+            return fact
+        }
+        return Self.isTalk(phrase) ? nil : parseTask(phrase, context: context)
     }
 
     /// The live workout's rules for a phrase with an exercise in focus; nil when they don't apply (the other rules
@@ -278,7 +283,7 @@ public struct TessGrammar {
     }
 
     /// Lead words that ask rather than tell ("what did i weigh monday", "anything due tmrw").
-    static func isQuestion(_ text: String) -> Bool {
+    nonisolated static func isQuestion(_ text: String) -> Bool {
         let first = text.split(separator: " ").first.map(String.init) ?? ""
         // "is" and "are" phrases ask (Product, 2026-10-15). "do laundry thu" stays a capture: "do" only asks with a
         // subject after it. "show" only asks as "show me / my / all".
@@ -611,6 +616,13 @@ public struct TessGrammar {
             .trimmingCharacters(in: CharacterSet(charactersIn: ",;:"))
             .trimmingCharacters(in: .whitespaces)
         guard !title.isEmpty, explicit || found.date != nil else { return nil }
+        // "Hold the mail until Friday": the day is when it ends, not when to do it, and the title would stop at
+        // "until". Claude reads it.
+        if !explicit, let last = title.split(separator: " ").last?.lowercased(),
+           ["until", "till", "til"].contains(last)
+        {
+            return nil
+        }
         // "plank 2:30" is a hold, not a time: leave it to the model.
         if found.bareColon, !found.saidDay, resolveExercise(title.lowercased()) != nil {
             return nil
@@ -620,7 +632,7 @@ public struct TessGrammar {
 
     // MARK: Helpers
 
-    static func normalize(_ text: String) -> String {
+    nonisolated static func normalize(_ text: String) -> String {
         text.lowercased()
             .replacingOccurrences(of: "×", with: "x")
             .replacingOccurrences(of: ",", with: " ")

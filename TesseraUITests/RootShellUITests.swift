@@ -82,22 +82,28 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 3), "A drag past 56 pt turns to the next action")
     }
 
-    func testARowSwipeRightStartsItAndLeftIsNotNow() throws {
+    /// Swipe right is Done and swipe left is Not now, each with Tess's Undo.
+    func testARowSwipesRightForDoneAndLeftForNotNow() throws {
         let app = launch(["-shellWalk", "watch", "-shellDoor", "today"])
         waitFor(app, route: "watch/1/today")
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'shell.row.'"))
-        guard rows.firstMatch.waitForExistence(timeout: 10) else {
-            // Sample data with nothing due today has no row to swipe.
-            throw XCTSkip("No routine is due today in the sample data")
+        guard rows.firstMatch.waitForExistence(timeout: 10), rows.count > 1 else {
+            throw XCTSkip("Fewer than two routines are due today in the sample data")
         }
-        let row = rows.firstMatch
-        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -140, dy: 0)))
-        sleep(1)
-        XCTAssertTrue(row.isHittable, "Not now leaves the page where it is")
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 140, dy: 0)))
-        let covered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: row)
-        XCTAssertEqual(XCTWaiter().wait(for: [covered], timeout: 10), .completed,
-                       "Swipe right starts it: its page opens over the shell")
+        let first = rows.element(boundBy: 0).identifier, second = rows.element(boundBy: 1).identifier
+        swipe(app.descendants(matching: .any)[first].firstMatch, by: 140)
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'done'"),
+                                             object: app.descendants(matching: .any)[first].firstMatch)
+        XCTAssertEqual(XCTWaiter().wait(for: [done], timeout: 10), .completed, "Swipe right does it for today")
+        let putOff = app.descendants(matching: .any)[second].firstMatch
+        swipe(putOff, by: -140)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: putOff)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "Swipe left takes it off today")
+        XCTAssertTrue(probe(app).label.hasPrefix("route watch/1/today"), "Both swipes leave the page where it is")
+    }
+
+    private func swipe(_ row: XCUIElement, by distance: CGFloat) {
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)))
     }
 }
