@@ -366,6 +366,7 @@ final class PurseRoomDriver: ShellRoomDriver {
     }
 
     var adding = false
+    var asking = PurseSay.Asking.spend
     var draft = ""
     var opened: Opened?
     /// The month's line (sheet 407). It lives here, so loading the room again never restarts it.
@@ -418,23 +419,53 @@ final class PurseRoomDriver: ShellRoomDriver {
                     navigator.state.keystonePage = 0
                     navigator.state.switcherIndex = 0
                 }
-            case "plan":
-                TessVoice.shared.say("Plans for the month come with Bills")
             case "ask":
                 TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
-            case "make":
-                TessVoice.shared.say("Hold me and say what the index should count")
+            case "paid", "stop", "keep":
+                settle(id, navigator.route.item)
+                // A stopped or kept one has no page here any more.
+                if id != "paid" {
+                    navigator.pop()
+                }
             default:
-                draft = ""
-                adding = true
+                ask(for: PurseSay.Asking(rawValue: id) ?? .spend)
             }
         }
         return true
     }
 
-    /// A kind opens its own page; a row that stands for a spend, bill, pool or debt opens its object.
+    /// The field, asking for one thing and showing how to say it.
+    private func ask(for asking: PurseSay.Asking) {
+        self.asking = asking
+        draft = ""
+        adding = true
+    }
+
+    /// The foot of a bill's, a debt's or a repeating spend's page.
+    private func settle(_ word: String, _ item: String?) {
+        guard let model, let item else { return }
+        let id = UUID(uuidString: item)
+        switch (word, id) {
+        case let ("paid", id?): PurseSay.paid(id, model: model, reduceMotion: false)
+        case let ("stop", id?): PurseSay.stop(id, model: model, reduceMotion: false)
+        case ("keep", _): PurseSay.keep(item, model: model, reduceMotion: false)
+        default: break
+        }
+    }
+
+    /// A kind, a bill or a repeating spend opens its own page; a row that stands for a spend, pool or debt opens its
+    /// object. On the landing the widget opens them inside their door.
     private func open(_ id: String, navigator: ShellNavigator) {
         let route = navigator.route
+        if route.level == 0 {
+            switch id {
+            case "try": ask(for: .spend)
+            case "week": navigator.push(.door(room, "kinds"))
+            case "untilpay": navigator.push(.door(room, "this month"))
+            default: navigator.push(.door(room, "bills"))
+            }
+            return
+        }
         if route.level > 0, facts?.kinds[id] != nil {
             let door = route.door ?? "kinds"
             if route.level == 1 {
@@ -468,9 +499,8 @@ private struct PursePresenter: View {
             .sheet(item: $driver.opened) { item in
                 NavigationStack { ObjectPage(route: .object(item.id)) }
             }
-            .alert("Log a spend", isPresented: $driver.adding) {
-                TextField("12.40 lunch", text: $driver.draft)
-                    .keyboardType(.numbersAndPunctuation)
+            .alert(driver.asking.title, isPresented: $driver.adding) {
+                TextField(driver.asking.example, text: $driver.draft)
                 Button("Log") { driver.log(reduceMotion: reduceMotion) }
                 Button("Cancel", role: .cancel) {}
             }

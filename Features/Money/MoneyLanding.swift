@@ -4,8 +4,7 @@ import TesseraCore
 // The Purse (Money) landing (landing contract v2): the index system in the keystone slot (PurseChart.swift), no
 // amount anywhere on the page; the categories on the dial; one line about the last spend; "Log" at the foot. Money
 // stays on this page: nothing here reaches Home, a widget, a log or Claude, and an undo reads "Reversed".
-// There is no Bills, Subscriptions, Income or Savings model in Core yet, so the wall holds spend categories only and
-// those doors say so when opened.
+// The wall holds spend categories only; pay, bills, saving and debts come from `MoneyPlan` (PurseAhead, PursePages).
 
 // MARK: - Facts
 
@@ -133,9 +132,6 @@ struct MoneyLandingView: View {
                             word: "Log", object: "A spend", hint: "Logs a spend, like 12.40 lunch",
                             alternates: [
                                 .init(verb: "Look", object: "The month") { look() },
-                                .init(verb: "Plan", object: "This month") {
-                                    TessVoice.shared.say("Plans for the month come with Bills")
-                                },
                             ]
                         ) {
                             draft = ""
@@ -147,7 +143,6 @@ struct MoneyLandingView: View {
                         .onChange(of: category) { _, _ in index = 0 }
                         .alert("Log a spend", isPresented: $adding) {
                             TextField("12.40 lunch", text: $draft)
-                                .keyboardType(.numbersAndPunctuation)
                             Button("Log") {
                                 Self.logSpend(draft, model: model, reduceMotion: reduceMotion)
                                 draft = ""
@@ -189,11 +184,16 @@ struct MoneyLandingView: View {
             TessVoice.shared.say(claudeKeyLine)
             return
         }
-        guard let amount = MoneyAmount.parse(text) else {
+        // Pay, bills, debts, goals and things to follow first; what is left is a plain spend.
+        if PurseSay.hear(text, model: model, reduceMotion: reduceMotion) {
+            return
+        }
+        let spoken = text.replacing(/^(?i)(?:spent|spend|paid)\s+/, with: "")
+        guard let amount = MoneyAmount.parse(spoken) else {
             TessVoice.shared.say("Start with the amount, like 12.40 lunch")
             return
         }
-        let note = MoneyAmount.note(after: text)
+        let note = MoneyAmount.note(after: spoken)
         let pools = ReviewChoices.shared.value(of: "moneyPools") == "On"
         guard let result = try? model.engine.perform(
             LogSpend(amount: NSDecimalNumber(decimal: amount.amount).doubleValue, typed: amount.typed,
@@ -214,15 +214,15 @@ struct MoneyLandingView: View {
 // MARK: - The indices
 
 /// Reads the ledger into the Purse's categories and indices (279): MONTH and SPEND under This month, a flow per kind
-/// under Kinds. Saving, Investing, Debts and Mine wait for their models. One currency is drawn (the month's most used);
-/// a figure never leaves as text.
+/// under Kinds. Bills, Saving, Debts and Mine are read from `MoneyPlan` on their own pages. One currency is drawn (the
+/// month's most used); a figure never leaves as text.
 @MainActor
 struct PurseBook {
     let model: AppModel
     let now: Date
     var calendar = Calendar.current
 
-    static let names = ["This month", "Kinds", "Saving", "Investing", "Debts", "Mine"]
+    static let names = ["This month", "Bills", "Kinds", "Saving", "Debts", "Mine"]
 
     func categories() -> [PurseCategory] {
         let ledger = SpendLedger(store: model.store, classes: model.classes)
@@ -278,10 +278,10 @@ struct PurseBook {
                               daysInMonth: days,
                               priorDaily: daily(mineBefore.filter { $0.category == kind }, count: priorDays, sign: 1))
         }
-        return Self.names.enumerated().map { offset, name in
-            let indices: [PurseSeries] = switch offset {
-            case 0: [monthLine, spend]
-            case 1: kindSeries
+        return Self.names.map { name in
+            let indices: [PurseSeries] = switch name {
+            case "This month": [monthLine, spend]
+            case "Kinds": kindSeries
             default: []
             }
             return PurseCategory(id: name.lowercased(), name: name, indices: indices)

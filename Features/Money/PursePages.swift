@@ -16,6 +16,8 @@ enum PursePages {
         var name: String
         var line: String
         var page: ItemPageData
+        /// The foot of its page; empty for a kind, which logs a spend.
+        var steps: [ShellStep] = []
     }
 
     nonisolated static func caption(_ door: String) -> String {
@@ -23,9 +25,9 @@ enum PursePages {
         case "this month": PurseLineFacts.hint
         case "kinds": "Open a kind to see its days"
         case "saving": "What you have put by"
-        case "investing": "What your money is in"
+        case "bills": "Open one to say it's paid"
         case "debts": "What you owe, and when it's due"
-        default: "Make one with Tess"
+        default: "What you chose to follow"
         }
     }
 
@@ -78,9 +80,10 @@ enum PursePages {
         return [
             "this month": thisMonth(plan: plan, month: month, before: before, currency: currency, now: now,
                                     calendar: calendar),
-            "kinds": kinds(month, currency: currency, now: now, calendar: calendar, isWalled: isWalled),
+            "bills": bills(plan),
+            "kinds": kinds(month, currency: currency, now: now, calendar: calendar, isWalled: isWalled,
+                           usual: { plan.usual(kind: $0, currency: currency) }),
             "saving": saving(plan.savings(), now: now, calendar: calendar),
-            "investing": Door(line: "Nothing here yet", rows: []),
             "debts": debts(plan.debts(), calendar: calendar),
             "mine": mine(plan.indices()),
         ]
@@ -110,17 +113,18 @@ enum PursePages {
             let words = pace < 95 ? "Calmer than \(name)" : pace <= 105 ? "Close to \(name)" : "Faster than \(name)"
             rows.append(LevelRow(id: "pace", title: "Pace", value: "\(pace)", sub: words))
         }
-        for due in plan.nextDrops().prefix(2) {
-            let day = dueWords(due.due, now: now, calendar: calendar)
-            var row = money(id: due.id.uuidString, due.isPrivate ? "Private bill" : due.name, due.amount,
-                            sub: "On \(day)", state: .planned)
-            if due.isPrivate {
-                row.value = ""
-                row.about = false
-                row.isPrivate = true
-            }
-            rows.append(row)
+        let late = plan.late()
+        rows.insert(contentsOf: late.prefix(2).map { self.due($0, plan: plan) }, at: 0)
+        if let pay = plan.nextPay() {
+            let short = plan.untilPay().map { $0.left < 0 ? $0.left : 0 } ?? 0
+            let day = PurseAhead(plan: plan).when(pay.day)
+            rows.append(short < 0
+                ? money(id: "untilpay", "Short before pay", short,
+                        sub: "Pay comes \(day.prefix(1).lowercased() + day.dropFirst())")
+                : money(id: "untilpay", "Pay", pay.amount, sub: day, state: .planned))
         }
+        rows += plan.nextDrops().filter { due in !late.contains { $0.id == due.id } }.prefix(2)
+            .map { self.due($0, plan: plan) }
         if rows.isEmpty {
             // Spends with no income, last month or bills are still something to show.
             let count = month.filter { ($0.currency ?? "USD") == currency }.count
@@ -145,7 +149,7 @@ enum PursePages {
     }
 
     static func kinds(_ month: [SpendLedger.Entry], currency: String, now: Date, calendar: Calendar,
-                      isWalled: (String) -> Bool) -> Door
+                      isWalled: (String) -> Bool, usual: (String) -> Decimal? = { _ in nil }) -> Door
     {
         let mine = month.filter { ($0.currency ?? "USD") == currency }
         let open = mine.filter { !isWalled($0.category) }
@@ -154,8 +158,9 @@ enum PursePages {
         var rows = groups
             .sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
             .map { kind, entries in
-                money(id: "kind:\(kind)", kind.capitalized, total(entries, currency: currency),
-                      sub: entries.count == 1 ? "1 spend" : "\(entries.count) spends")
+                let count = entries.count == 1 ? "1 spend" : "\(entries.count) spends"
+                return money(id: "kind:\(kind)", kind.capitalized, total(entries, currency: currency),
+                             sub: usual(kind).map { "\(count), about \(whole($0)) in a usual month" } ?? count)
             }
         if mine.count > open.count {
             rows.append(LevelRow(id: "private", title: "Private spend", isPrivate: true))
@@ -166,6 +171,92 @@ enum PursePages {
             line += ", \(left) more in another currency"
         }
         return Door(line: line, rows: rows)
+    }
+
+    /// Each bill and monthly payment once, what is owed longest first, then what comes every month and isn't one yet.
+    static func bills(_ plan: MoneyPlan) -> Door {
+        let all = plan.bills()
+        let found = plan.repeating()
+        let rows = all.map { due($0, plan: plan) } + found.map { found in
+            money(id: id(of: found), found.name, found.amount, sub: "Comes every month, not a bill yet",
+                  state: .planned)
+        }
+        let late = plan.late().count
+        let line = rows.isEmpty ? "Say rent 1450 on the 1st to add one"
+            : late > 0 ? (late == 1 ? "1 not paid yet" : "\(late) not paid yet")
+            : all.isEmpty ? "Nothing to pay yet" : "All paid up to today"
+        return Door(line: line, rows: rows)
+    }
+
+    /// A due day as a row: "On Thursday", or "Not paid yet, from Dec 3".
+    static func due(_ due: MoneyPlan.Due, plan: MoneyPlan) -> LevelRow {
+        let calendar = plan.calendar
+        let isLate = due.due < TesseraDay(calendar: calendar).start(of: plan.now)
+        let sub = isLate ? "Not paid yet, from \(shortDate(due.due, calendar: calendar))"
+            : PurseAhead(plan: plan).when(due.due)
+        var row = money(id: due.id.uuidString, due.name, due.amount, sub: sub, state: isLate ? .none : .planned)
+        if due.isPrivate {
+            row.value = ""
+            row.about = false
+            row.isPrivate = true
+        }
+        return row
+    }
+
+    nonisolated static func id(of found: MoneyPlan.Repeating) -> String {
+        "repeat:\(found.id)"
+    }
+
+    /// A page for each bill, debt and repeating spend: three facts, what went to it, and the word that settles it. A
+    /// walled one has none; its row opens the object itself.
+    static func owedPages(plan: MoneyPlan, accent: Color) -> [String: Kind] {
+        let calendar = plan.calendar
+        var pages: [String: Kind] = [:]
+        let debts = plan.debts()
+        for due in plan.bills() where !due.isPrivate {
+            let paid = plan.payments(toward: due.id)
+            let debt = debts.first { $0.id == due.id }
+            var facts = [ItemFact(number: whole(due.amount), label: "a month", about: true)]
+            if let debt {
+                facts.append(ItemFact(number: whole(debt.balance), label: "left to pay", about: debt.balance != 0))
+            } else {
+                facts.append(ItemFact(number: paid.first.map { whole($0.amount) } ?? "—", label: "last time",
+                                      about: !paid.isEmpty))
+            }
+            facts.append(ItemFact(number: "\(calendar.component(.day, from: due.due))", label: "day of the month"))
+            var steps = [ShellStep(id: "paid", verb: "Paid", object: due.name)]
+            if due.kind == .bill {
+                steps.append(ShellStep(id: "stop", verb: "Stop", object: "this bill"))
+            }
+            steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(due.name)"))
+            pages[due.id.uuidString] = Kind(
+                name: due.name, line: self.due(due, plan: plan).sub,
+                page: ItemPageData(facts: facts, body: .ledger(ledger(paid, name: due.name, calendar: calendar)),
+                                   accent: accent),
+                steps: steps
+            )
+        }
+        for found in plan.repeating() {
+            let facts = [ItemFact(number: whole(found.amount), label: "last time", about: true),
+                         ItemFact(number: "\(found.months)", label: "months running"),
+                         ItemFact(number: "\(found.day)", label: "usual day")]
+            let body = LedgerBody(rows: [], line: "As a bill, it goes on the line ahead of its day")
+            pages[id(of: found)] = Kind(
+                name: found.name, line: "Comes every month",
+                page: ItemPageData(facts: facts, body: .ledger(body), accent: accent),
+                steps: [ShellStep(id: "keep", verb: "Add", object: "it as a bill"),
+                        ShellStep(id: "ask", verb: "Ask", object: "Tess about \(found.name)")]
+            )
+        }
+        return pages
+    }
+
+    private static func ledger(_ paid: [MoneyPlan.Payment], name: String, calendar: Calendar) -> LedgerBody {
+        let rows = paid.prefix(5).map {
+            LedgerBody.Row(id: $0.id.uuidString, date: shortDate($0.at, calendar: calendar), what: name,
+                           amount: whole($0.amount))
+        }
+        return LedgerBody(rows: Array(rows), line: rows.isEmpty ? "Nothing paid here yet" : "")
     }
 
     static func saving(_ pools: [MoneyPlan.Saving], now: Date, calendar: Calendar) -> Door {
@@ -189,7 +280,7 @@ enum PursePages {
         }
         let goals = pools.compactMap(\.isOnPlan)
         let total = pools.reduce(Decimal(0)) { $0 + $1.balance }
-        let line = pools.isEmpty ? "Nothing here yet"
+        let line = pools.isEmpty ? "Say save 900 for a bike by May"
             : !goals.isEmpty && goals.allSatisfy(\.self) ? "On plan" : "About \(whole(total)) put away"
         return Door(line: line, rows: rows)
     }
@@ -205,7 +296,7 @@ enum PursePages {
             return figure(id: debt.id.uuidString, debt.name, debt.balance, sub: sub, isPrivate: debt.isPrivate)
         }
         let paces = debts.compactMap(\.pace)
-        let line = debts.isEmpty ? "Nothing here yet"
+        let line = debts.isEmpty ? "Say I owe 3000 on the car, 200 a month"
             : paces.contains(.behind) ? "Behind schedule"
             : !paces.isEmpty && paces.allSatisfy { $0 == .ahead } ? "Ahead of schedule" : "On schedule"
         return Door(line: line, rows: rows)
@@ -215,7 +306,7 @@ enum PursePages {
         let rows = indices.map { index in
             figure(id: index.id.uuidString, index.name, index.month, sub: "A month", isPrivate: index.isPrivate)
         }
-        return Door(line: rows.isEmpty ? "Nothing here yet" : "\(rows.count) you made", rows: rows)
+        return Door(line: rows.isEmpty ? "Say track coffee to follow it" : "\(rows.count) you made", rows: rows)
     }
 
     // MARK: Pieces
@@ -255,7 +346,7 @@ enum PursePages {
         return "\(day)\(suffix)"
     }
 
-    private static func monthName(_ date: Date, calendar: Calendar) -> String {
+    static func monthName(_ date: Date, calendar: Calendar) -> String {
         calendar.monthSymbols[calendar.component(.month, from: date) - 1]
     }
 
@@ -263,7 +354,7 @@ enum PursePages {
         "\(monthName(date, calendar: calendar).prefix(3)) \(calendar.component(.day, from: date))"
     }
 
-    private static func dueWords(_ due: Date, now: Date, calendar: Calendar) -> String {
+    static func dueWords(_ due: Date, now: Date, calendar: Calendar) -> String {
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: due).day ?? 0
         return days < 7 ? calendar.weekdaySymbols[calendar.component(.weekday, from: due) - 1]
             : shortDate(due, calendar: calendar)

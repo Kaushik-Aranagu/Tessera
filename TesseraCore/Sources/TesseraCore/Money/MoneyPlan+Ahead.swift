@@ -27,6 +27,47 @@ public extension MoneyPlan {
         }
     }
 
+    /// Each live bill and monthly payment once, on the day it is owed next: late ones first, then by day.
+    func bills() -> [Due] {
+        var seen: Set<UUID> = []
+        return (late() + nextDrops()).filter { seen.insert($0.id).inserted }
+    }
+
+    /// One time he paid a bill or toward a debt.
+    struct Payment: Equatable, Sendable, Identifiable {
+        public let id: UUID
+        public let at: Date
+        public let amount: Decimal
+    }
+
+    /// What went to a bill or a debt, newest first, with spends logged in the bill's own words.
+    func payments(toward owner: UUID) -> [Payment] {
+        let bill = allBills().first { $0.id == owner }
+        return spends().filter { row in
+            row.at <= now && (row.bill == owner || row.debt == owner
+                || bill.map { !row.isRecurring && Self.key(row.words) == Self.key($0.title) } == true)
+        }.reversed().map { Payment(id: $0.id, at: $0.at, amount: $0.amount) }
+    }
+
+    /// Money out since Monday, and the kind that took the most. The kind is nil when it is walled or nothing leads.
+    struct Week: Equatable, Sendable {
+        public let spent: Decimal
+        public let count: Int
+        public let top: String?
+    }
+
+    func week(currency picked: String? = nil) -> Week {
+        let currency = picked ?? mainCurrency()
+        let day = tessera.day(of: now)
+        let back = (calendar.component(.weekday, from: day) + 5) % 7
+        let start = tessera.start(of: calendar.date(byAdding: .day, value: -back, to: now) ?? now)
+        let rows = spends().filter { $0.at >= start && $0.at <= now && $0.currency == currency }
+        let kinds = Dictionary(grouping: rows, by: \.kind).mapValues { $0.reduce(Decimal(0)) { $0 + $1.amount } }
+        let most = kinds.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+        let top = most.flatMap { $0.isEmpty || ObjectPrivacy.isPrivateWord($0, in: store) ? nil : $0 }
+        return Week(spent: rows.reduce(Decimal(0)) { $0 + $1.amount }, count: rows.count, top: top)
+    }
+
     // MARK: Pay
 
     /// Money in he can count on: pay that came like this every time lately.

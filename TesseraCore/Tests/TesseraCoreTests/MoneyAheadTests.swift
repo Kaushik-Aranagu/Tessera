@@ -73,6 +73,26 @@ struct MoneyAheadTests {
         #expect(line.days.map(\.value).prefix(3) == [4000, 4000, 2550])
     }
 
+    @Test func eachBillIsListedOnceWithItsPayments() throws {
+        let rent = try bill("Rent", "1450", day: 28, from: at(9, 1))
+        _ = try bill("Phone", "45", day: 3, from: at(10, 1))
+        try engine.perform(PayBill(bill: rent.id, at: at(9, 28)), by: .user)
+        try spend("45", "phone", at(9, 3))
+        let plan = plan(at(10, 10))
+        #expect(plan.bills().map(\.name) == ["Phone", "Rent"])
+        #expect(plan.payments(toward: rent.id).map(\.amount) == [1450])
+        #expect(plan.payments(toward: plan.bills()[0].id).map(\.amount) == [45])
+    }
+
+    @Test func theWeekStartsOnMonday() throws {
+        try spend("50", "groceries", at(10, 11))
+        try spend("20", "groceries", at(10, 12))
+        try spend("30", "gas", at(10, 14))
+        let week = plan(at(10, 14, 13)).week()
+        #expect(week.spent == 50 && week.count == 2 && week.top == "gas")
+        #expect(plan(at(10, 11, 13)).week().spent == 50)
+    }
+
     // MARK: Pay
 
     @Test func payOnTheSameDaysIsCountedOn() throws {

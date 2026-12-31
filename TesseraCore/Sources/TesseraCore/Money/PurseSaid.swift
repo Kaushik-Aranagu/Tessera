@@ -81,6 +81,7 @@ public struct PurseReader {
         let day = Self.dueDay(in: &body)
         let isMonthly = Self.takeMonthly(&body)
         body = Self.trimmed(body)
+        // swiftlint:disable:next line_length
         guard let match = body.wholeMatch(of: /(?i)(?:my |the )?(.+?)(?: bill)?(,? (?:is|are|costs?|goes up to|went up to|went down to|will be|=)(?: now)?|,|:)? (\S+(?: (?:eur|euros?|gbp|quid|usd|dollars|bucks|inr|rs|rupees))?)(?: now)?/),
               let amount = bare(String(match.3)), let name = Self.name(String(match.1))
         else { return nil }
@@ -285,6 +286,7 @@ extension PurseReader {
 
     /// Takes "on the 1st", "due the 3rd", "every 28th" out of the sentence.
     static func dueDay(in text: inout String) -> Int? {
+        // swiftlint:disable:next line_length
         let shape = /(?i),?\s*(?:(?:is |it's )?due |goes out |comes out )?(?:on |every |each |by )?(?:the )?\b(\d{1,2})(?:st|nd|rd|th)\b(?: of (?:the|each|every) month| (?:every|each|a|of every) month)?/
         guard let match = text.firstMatch(of: shape), let day = Int(match.1), (1 ... 31).contains(day) else { return nil }
         let isMonthly = match.0.lowercased().contains("month")
