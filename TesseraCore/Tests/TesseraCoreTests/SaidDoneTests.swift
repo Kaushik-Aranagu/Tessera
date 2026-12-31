@@ -73,6 +73,20 @@ struct SaidDoneTests {
         #expect(try say("it's paid", on: bill)?.hasPrefix("Already paid today") == true)
     }
 
+    /// He gave it no day, or no monthly payment either.
+    @Test func aDebtWithNoDayIsPaidOnceADay() throws {
+        let laptop = try base.engine.perform(AddDebt(name: "Laptop", balance: "840", monthly: "280",
+                                                     from: base.kitchen.ago(3)), by: .user).output
+        #expect(try say("it's paid", on: laptop) == "did")
+        #expect(try say("it's paid", on: laptop) == "Already paid today. To pay more, say how much too")
+        let plan = MoneyPlan(store: base.store, classes: base.kitchen.classes, now: base.now,
+                             calendar: base.kitchen.calendar)
+        #expect(plan.payments(toward: laptop.id).map(\.amount) == [280])
+        let sofa = try base.engine.perform(AddDebt(name: "Sofa", balance: "300", from: base.kitchen.ago(3)), by: .user)
+            .output
+        #expect(try say("it's paid", on: sofa) == "How much was it? Say paid and the amount, with its name")
+    }
+
     @Test func aBillThatIsNotPaidStaysOwed() throws {
         let water = try base.engine.perform(AddBill(name: "Water", amount: "40", day: 30, from: base.kitchen.ago(3)),
                                             by: .user).output

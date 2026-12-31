@@ -363,11 +363,22 @@ extension HandedThings {
     /// payment said twice, and the next month has its own words. Nil when nothing is owed.
     func payment(of id: UUID) -> Heard? {
         let plan = MoneyPlan(store: store, classes: classes, now: now, calendar: calendar)
-        guard let due = plan.bills().first(where: { $0.id == id }) else { return nil }
+        guard let due = plan.bills().first(where: { $0.id == id }) else { return undated(id, plan) }
         guard plan.wasJustPaid(due), let last = plan.payments(toward: id).first else { return .does(pay(due)) }
         // The Purse's own line for it, so it reads the same however he said it.
         return .says("Already paid \(since(last.at)), the next one is \(monthDay(due.due)). "
             + "To pay that too, say pay \(monthDay(due.due)) early")
+    }
+
+    /// A debt with no day to pay it by: once a day, by its monthly payment. With no payment set, how much is his to
+    /// say.
+    private func undated(_ id: UUID, _ plan: MoneyPlan) -> Heard? {
+        guard let debt = plan.undated(id) else { return nil }
+        if plan.wasPaidToday(id), let last = plan.payments(toward: id).first {
+            return .says("Already paid \(since(last.at)). To pay more, say how much too")
+        }
+        return debt.monthly == nil ? .says("How much was it? Say paid and the amount, with its name")
+            : .does(PayDebt(debt: id, at: now))
     }
 
     private func pay(_ due: MoneyPlan.Due) -> any EngineAction {
