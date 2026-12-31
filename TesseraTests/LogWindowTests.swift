@@ -29,12 +29,21 @@ struct LogWindowTests {
         let window = try #require(LogWindow.forToday(
             [back("Bench Press", "Felt heavy on the third set, maybe the grip", more: "Narrower next time")], now: now
         ))
-        #expect(window.line == "Bench Press")
+        #expect(window.line == "A note for today", "the widget already names the thing")
         let item = try #require(window.items.first)
         #expect(item.big == "BENCH PRESS" && item.header.hasPrefix("On today, written "))
         #expect("\(item.middle) \(item.small)" == "Felt heavy on the third set, maybe the grip")
         #expect(LogWindow.forToday([], now: now) == nil)
-        #expect(LogWindow.forToday([back("A thing", "x"), back("B thing", "y")], now: now)?.line == "2 for today")
+        #expect(LogWindow.forToday([back("A thing", "x"), back("B thing", "y")], now: now)?.line == "2 notes for today")
+    }
+
+    @Test func timesAreTheHousesOwn() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let earlier = now.addingTimeInterval(-3600)
+        #expect(LogPages.when(earlier, now: now, calendar: calendar) == HouseTime.clock(earlier, calendar: calendar))
+        #expect(NotesCopy.when(now.addingTimeInterval(-90), now: now, spoken: true) == "1 minute ago")
+        #expect(NotesCopy.when(now.addingTimeInterval(-150), now: now, spoken: true) == "2 minutes ago")
     }
 
     @Test func aShortNoteIsFollowedByItsNextLine() {

@@ -329,10 +329,16 @@ extension NotesRoomContent.Facts {
             ?? model.plan.flatMap { model.ledger.dueToday(in: $0, now: facts.now) }
         let back = NotesBack(store: model.store, classes: model.classes).today(training: training, now: facts.now)
         let door = { (id: String) in facts.pages.doors[id]?.rows ?? [] }
+        let left = LogWindow.left(in: facts.pages)
+        var today = LogWindow.forToday(back, now: facts.now)
+        // Beside a returning note, the line says what is next here: the list he is in the middle of.
+        if let left {
+            today?.line = left.line
+        }
         return [
-            LogWindow.forToday(back, now: facts.now),
+            today,
             LogWindow(name: LogWindow.newest, line: facts.sentence, items: facts.widget),
-            LogWindow.left(in: facts.pages),
+            left,
             LogWindow.rows(LogWindow.pinned, door("pinned"), many: { "\($0) pinned" }, small: "Tap to open it"),
             LogWindow.rows(LogWindow.tess, door("tess"), many: { "\($0) to sort" }, small: "Tap to sort it"),
         ].compactMap(\.self)

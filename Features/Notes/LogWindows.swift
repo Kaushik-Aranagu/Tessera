@@ -22,7 +22,7 @@ struct LogWindow: Equatable {
 extension LogWindow {
     /// The notes whose thing is on today: the thing is large and the note's own words are whole under it.
     static func forToday(_ back: [NotesBack.Back], now: Date) -> LogWindow? {
-        guard let first = back.first else { return nil }
+        guard !back.isEmpty else { return nil }
         let items = back.prefix(limit).map { note in
             let said = twoLines(note.words, then: note.more)
             return WidgetItem(id: "note:\(note.id.uuidString)",
@@ -30,7 +30,8 @@ extension LogWindow {
                               big: note.thingName.uppercased(), middle: said.middle, small: said.small,
                               bigColor: NotesRoomContent.violet, strikeable: false)
         }
-        return LogWindow(name: today, line: back.count == 1 ? first.thingName : "\(back.count) for today",
+        // The widget names the thing, so the line beside it does not say it again.
+        return LogWindow(name: today, line: back.count == 1 ? "A note for today" : "\(back.count) notes for today",
                          items: Array(items))
     }
 

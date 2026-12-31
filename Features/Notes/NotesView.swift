@@ -312,12 +312,12 @@ enum NotesCopy {
             return spoken ? "just now" : "now"
         }
         if seconds < 3600 {
-            return spoken ? "\(Int(seconds / 60)) minutes ago" : "\(Int(seconds / 60)) min"
+            return spoken ? ago(Int(seconds / 60), "minute") : "\(Int(seconds / 60)) min"
         }
         // His day (04:00 to 04:00): a note from 23:30 is "2 h" at 01:30, not "yesterday".
         let tesseraDay = TesseraDay(calendar: calendar)
         if tesseraDay.isSameDay(date, now) {
-            return spoken ? "\(Int(seconds / 3600)) hours ago" : "\(Int(seconds / 3600)) h"
+            return spoken ? ago(Int(seconds / 3600), "hour") : "\(Int(seconds / 3600)) h"
         }
         if tesseraDay.day(of: date) == tesseraDay.day(-1, after: now) {
             return "yesterday"
@@ -326,6 +326,10 @@ enum NotesCopy {
             return date.formatted(.dateTime.weekday(.abbreviated))
         }
         return date.formatted(.dateTime.day().month(.abbreviated))
+    }
+
+    private static func ago(_ count: Int, _ unit: String) -> String {
+        "\(count) \(unit)\(count == 1 ? "" : "s") ago"
     }
 
     /// @ mentions in cobalt, the rest in the surrounding ink.

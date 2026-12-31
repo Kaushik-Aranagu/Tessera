@@ -36,15 +36,10 @@ struct LogPages: Equatable {
         id.hasPrefix("\(kind):") ? UUID(uuidString: String(id.dropFirst(kind.count + 1))) : nil
     }
 
-    /// "noon" or "9:12" today, "Mon" within the week, then "Oct 19".
+    /// "9:12 am" today, "Mon" within the week, then "Oct 19".
     static func when(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) {
-            let parts = calendar.dateComponents([.hour, .minute], from: date)
-            if parts.hour == 12, parts.minute == 0 {
-                return "noon"
-            }
-            let hour = (parts.hour ?? 0) % 12
-            return "\(hour == 0 ? 12 : hour):\(String(format: "%02d", parts.minute ?? 0))"
+            return HouseTime.clock(date, calendar: calendar)
         }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                            to: calendar.startOfDay(for: now)).day ?? 0
