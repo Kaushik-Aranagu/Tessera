@@ -93,16 +93,31 @@ final class BridgeStage {
             if isTouched, !oldValue {
                 touches += 1
             }
+            // The clock looks four times a second and misses a quick tap, so the finger itself starts the count again,
+            // coming down and lifting.
+            if isTouched != oldValue {
+                restAgain()
+            }
         }
     }
 
     /// Goes up with each finger that comes down on Home.
     @ObservationIgnored private(set) var touches = 0
     /// What a tap on the wheel's middle row opens; nil when that is one of his things and not a room.
-    @ObservationIgnored var front: HomeV2Door?
+    @ObservationIgnored var front: HomeV2Door? {
+        didSet {
+            // The wheel is still turning to it.
+            if front != oldValue {
+                restAgain()
+            }
+        }
+    }
+
     /// Home rests, for this many seconds. Set by the shell.
     @ObservationIgnored var rests: ((TimeInterval) -> Void)?
     @ObservationIgnored var restingSince: TimeInterval?
+    /// The same with the mosaic still too: a glance ends it.
+    @ObservationIgnored var stillSince: TimeInterval?
 
     // MARK: Tess (sheet 215)
 

@@ -97,6 +97,39 @@ struct ShellTessTests {
             == planned.map { TessShown(id: "week#0", object: $0.id) })
     }
 
+    /// The room in front is made ready under the glance the wheel sets off, and never while the wheel still turns: a
+    /// quick tap between two ticks starts the count again by itself.
+    @Test func homeRestsUnderAGlanceAndEveryTouchStartsTheCountAgain() {
+        let model = model()
+        let stage = BridgeStage()
+        stage.model = model
+        stage.onScreen = true
+        stage.scenePhase = .active
+        var rested: [TimeInterval] = []
+        stage.rests = { rested.append($0) }
+        stage.tickRest(now: 100)
+        stage.tickRest(now: 101)
+        #expect(rested == [0, 1])
+        // A tap that comes and goes between two ticks.
+        stage.isTouched = true
+        stage.isTouched = false
+        stage.tickRest(now: 101.25)
+        #expect(rested.last == 0)
+        // The wheel brings another room to the front.
+        stage.tickRest(now: 101.5)
+        stage.front = .settings
+        stage.tickRest(now: 101.75)
+        #expect(rested.last == 0)
+        stage.moment = MosaicMomentEvent(.glance(app: .notes))
+        stage.tickRest(now: 102.75)
+        #expect(rested.last == 1 && stage.stillSince == nil)
+        // Any other moment still keeps Home busy.
+        let count = rested.count
+        stage.moment = MosaicMomentEvent(.tess)
+        stage.tickRest(now: 103)
+        #expect(rested.count == count && stage.restingSince == nil)
+    }
+
     @Test func openingTheOneThingOrANoticeOnBridgeDoesWhatHisTapDoes() throws {
         let model = model()
         let now = Date()
