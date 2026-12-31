@@ -20,14 +20,15 @@ struct LogWindow: Equatable {
 
 @MainActor
 extension LogWindow {
-    /// The notes whose thing is on today: the thing is large and the note's own words fill the two lines under it.
+    /// The notes whose thing is on today: the thing is large, the note's own line is under it, then its next line.
     static func forToday(_ back: [NotesBack.Back], now: Date) -> LogWindow? {
         guard !back.isEmpty else { return nil }
         let items = back.prefix(limit).map { note in
-            let said = twoLines(note.words, then: note.more)
+            let more = NotesRoomContent.unstopped(note.more)
             return WidgetItem(id: "note:\(note.id.uuidString)",
                               header: "For today, from \(NotesCopy.when(note.written, now: now))",
-                              big: note.thingName, middle: said.middle, small: said.small,
+                              big: note.thingName, middle: NotesRoomContent.unstopped(note.words),
+                              small: more.isEmpty ? "Tap to open it" : more,
                               bigColor: NotesRoomContent.violet, strikeable: false)
         }
         // The widget names the thing, so the line beside it does not say it again.
@@ -96,19 +97,6 @@ extension LogWindow {
     }
 
     static let openBack = "openBack"
-
-    /// A note's line kept whole over the widget's two lines; when it fits in one, its next line follows.
-    static func twoLines(_ words: String, then more: String, max: Int = 26) -> (middle: String, small: String) {
-        let words = NotesRoomContent.unstopped(words), more = NotesRoomContent.unstopped(more)
-        guard words.count > max else { return (words, more) }
-        var first: [Substring] = []
-        var rest = words.split(separator: " ")
-        while let next = rest.first, (first + [next]).joined(separator: " ").count <= max || first.isEmpty {
-            first.append(next)
-            rest.removeFirst()
-        }
-        return (first.joined(separator: " "), rest.joined(separator: " "))
-    }
 
     /// A long title up to where a phrase in it ends, on a whole word, as the Log always named it; nil when it is short.
     static func shortName(_ title: String) -> String? {
