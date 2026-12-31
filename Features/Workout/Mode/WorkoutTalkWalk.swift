@@ -26,6 +26,11 @@
             }
             // The same numbers whatever the plan is, so what is heard can be told apart from what was planned.
             let isTwo = scene == "workouttwo"
+            // 24 and 20 are both on the rack: a barbell can't be loaded to 24, so there she asks about one.
+            if isTwo, let pair = screen.state.lifts.firstIndex(where: { screen.barLifts[$0.id]?.kind == .dumbbell }) {
+                screen.state.select(lift: pair)
+                await wait(1)
+            }
             screen.state.fill(weight: isTwo ? 20 : 80, reps: isTwo ? 12 : 8)
             await wait(2)
             switch scene {
@@ -51,13 +56,22 @@
                 await wait(3)
                 switch scene {
                 case "workoutask": await answer("yes", on: screen)
-                case "workoutasked": break
+                case "workoutasked":
+                    await wait(2)
+                    silence(on: screen)
                 case "workoutno":
                     screen.declined()
                     await wait(1.5)
                     await answer("85 for 8", on: screen)
                 case "workouttwo": screen.pick(1)
-                default: screen.startNow(AppClock.now)
+                default:
+                    // The rest never ends while she listens: she gives up after five quiet seconds, and then the
+                    // clock runs out by itself.
+                    await wait(2)
+                    silence(on: screen)
+                    await wait(1)
+                    let now = AppClock.now
+                    screen.state.rest(at: now, extendBy: 2 - (screen.state.restRemaining(at: now) ?? 2))
                 }
             case "workoutrest":
                 for words in ["next one 85", "30 more seconds", "that was hard", "what did I do last time"] {
@@ -90,6 +104,11 @@
             let end = AppClock.now
             await wait(0.6)
             screen.talk.end(said, at: end)
+        }
+
+        /// He said nothing. The scenes have no microphone, so its own five seconds don't run here.
+        private static func silence(on screen: WorkoutModeScreen) {
+            screen.talk.end(nil, at: AppClock.now)
         }
 
         private static func wait(_ seconds: Double) async {

@@ -194,9 +194,10 @@ final class WorkoutModeUITests: SimulatorOnlyTestCase {
     func testASkippedLiftComesBack() {
         let app = launch(scene: "workoutskip")
         let receipt = element(app, "mode.receipt")
-        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label ENDSWITH 'skipped'"),
-                                                object: receipt)
-        XCTAssertEqual(XCTWaiter.wait(for: [skipped], timeout: 35), .completed, "The receipt says what was left out")
+        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label ENDSWITH ' skipped'"),
+                                                object: element(app, "mode.words"))
+        XCTAssertEqual(XCTWaiter.wait(for: [skipped], timeout: 35), .completed, "Her line says which lift was left out")
+        XCTAssertEqual(receipt.label, "Skipped")
         expect(receipt, label: "Taken back", within: 12)
     }
 

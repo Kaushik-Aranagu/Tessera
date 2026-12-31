@@ -643,6 +643,8 @@ enum TessDates {
         var saidTime = false
         /// The time came from a bare "2:30" with no "at" (could be a duration: "plank 2:30").
         var bareColon = false
+        /// "tonight" was the only word for the time.
+        var tonightOnly = false
     }
 
     /// Cues that settle a bare hour: "wake me at 7" is morning, "drinks at 9" is evening.
@@ -760,7 +762,7 @@ enum TessDates {
             date = Self.outOfQuietHours(resolved, calendar: calendar)
         }
         return Found(date: date, remaining: remaining, saidDay: day != nil, saidTime: time != nil,
-                     bareColon: bareColon)
+                     bareColon: bareColon, tonightOnly: tonightOnly)
     }
 
     /// A past day for a log: "sat" is the last Saturday (today if it's Saturday), "yesterday", "today", "last night".

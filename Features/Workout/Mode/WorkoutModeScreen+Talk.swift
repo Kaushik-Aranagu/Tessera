@@ -192,7 +192,10 @@ extension WorkoutModeScreen {
         let count = state.skipLift(id: lift.id)
         guard count > 0 else { return missed() }
         actions.skipped(lift.id, count)
-        changed(from: before, line: "\(lift.name) skipped", skipped: [(lift.id, count)])
+        // A lift's whole name has no room over Undo: her line across the board says it for as long as Undo is there.
+        let line = "\(lift.name) skipped"
+        changed(from: before, line: "Skipped", spoken: line, skipped: [(lift.id, count)])
+        talk.say(line, for: WorkoutModeState.undoWindow)
     }
 
     private func heardWhich(_ words: String, of picks: [WorkoutTalk.Pick]) {
@@ -208,12 +211,14 @@ extension WorkoutModeScreen {
     }
 
     /// One thing he said about what is to come, with its one Undo.
-    private func changed(from before: WorkoutModeState, line: String, skipped: [(lift: String, sets: Int)] = []) {
+    private func changed(from before: WorkoutModeState, line: String, spoken: String? = nil,
+                         skipped: [(lift: String, sets: Int)] = [])
+    {
         undoPoint = UndoPoint(line: line, kind: .change(before: before, skipped: skipped),
                               until: AppClock.now.addingTimeInterval(WorkoutModeState.undoWindow))
         cue.play(.selection)
         actions.changed(state)
-        AccessibilityNotification.Announcement(line).post()
+        AccessibilityNotification.Announcement(spoken ?? line).post()
     }
 
     private func undoSaid() {

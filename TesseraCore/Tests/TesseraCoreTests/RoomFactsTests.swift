@@ -89,6 +89,13 @@ struct RoomFactsTests {
             "\(said)"
         )
         #expect(said.hasSuffix("tomorrow starts with Haircut at 10 am"), "\(said)")
+        // Home's own first thing leads, so Tess and Home give one answer to "what should I do now?".
+        let home = OneThings.ranked(
+            engine: engine, facts: MosaicFacts.make(engine: engine, now: now, calendar: calendar),
+            plan: store.activePlan(classes: classes),
+            routines: HomeSentence.RoutinesPart.make(engine: engine, now: now, calendar: calendar), calendar: calendar
+        )
+        #expect(try said.hasPrefix("first on Home: \(#require(home.first).big)"), "\(said)")
     }
 
     @Test func theForecastIsSaidWithItsNextRain() {
@@ -135,7 +142,10 @@ struct RoomFactsTests {
         let said = RoomFacts(engine: gym.engine, now: day, calendar: gym.calendar).lines(for: .training).map(\.text)
         #expect(said.first?.hasPrefix("today's workout is ") == true)
         #expect(said.dropFirst().first?.hasPrefix("with ten minutes: just the ") == true, "\(said)")
-        #expect(said.contains { $0.hasPrefix("today's lifts: ") && $0.contains("(holding near its best)") }, "\(said)")
+        #expect(
+            said.contains { $0.hasPrefix("planned for today, not bests: ") && $0.contains("(holding steady)") },
+            "\(said)"
+        )
         #expect(said.contains { $0.hasPrefix("an idea, not a rule: Bench Press: try ") }, "\(said)")
         #expect(!said.joined().contains("miss"))
     }
@@ -151,7 +161,7 @@ struct RoomFactsTests {
         #expect(said.contains { $0.hasPrefix("could be cooked tonight: Omelette (uses the spinach") }, "\(said)")
     }
 
-    @Test func theRainByTheQuarterHour() throws {
+    @Test func theRainByTheQuarterHour() {
         var report = report()
         report.quarters = (0 ..< 8).map {
             WeatherReport.Quarter(start: now.addingTimeInterval(Double($0) * 900), mm: $0 >= 3 ? 1 : 0)
