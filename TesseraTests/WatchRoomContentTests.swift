@@ -135,6 +135,16 @@ struct WatchRoomContentTests {
         #expect(landing[.doorSummary] == nil && landing[.widget] == nil)
     }
 
+    @Test func afterDaysAwayThereIsOneSmallThing() {
+        var facts = Self.facts
+        #expect(facts.back == nil)
+        facts.small = .init(id: UUID(), name: "Stretch", minutes: 8)
+        #expect(facts.back?.big == "Stretch" && facts.back?.middle == "About 8 minutes")
+        #expect(facts.back?.step.id == "water.small")
+        facts.smallHasSteps = true
+        #expect(facts.back?.step.verb == "Begin" && facts.back?.step.hold == true)
+    }
+
     @Test func theDoorsHoldNamesAndNoCounts() {
         let doors = Self.facts.doors
         #expect(doors.allSatisfy { $0.count == nil })

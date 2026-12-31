@@ -135,6 +135,16 @@ struct WatchPagesTests {
         #expect(WatchPages.small([items[1], items[2]], now: now, calendar: calendar) == nil)
     }
 
+    @Test func theFactCountsEveryTimeAndLeavesPrivateOnesOut() {
+        var read = item("Read"), hidden = item("Private routine")
+        read.days = Set((0 ..< 12).map { now.addingTimeInterval(Double($0) * -86400) })
+        hidden.isPrivate = true
+        hidden.days = [now.addingTimeInterval(-90 * 86400)]
+        let fact = WatchPages.fact([read, hidden], now: now, calendar: calendar)
+        #expect(fact?.hasPrefix("12 times in all, the first on ") == true && fact?.hasSuffix(" 15") == true)
+        #expect(WatchPages.fact([hidden, item("Walk")], now: now, calendar: calendar) == nil)
+    }
+
     @Test func aGroveNamesItsOwnAndTodayWhatIsOpen() {
         let items = [item("Walk", minute: 1080), item("Tidy", grove: "home", done: true)]
         #expect(WatchPages.doorLines("today", items, now: now) == ["Walk"])
