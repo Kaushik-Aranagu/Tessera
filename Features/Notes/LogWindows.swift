@@ -26,7 +26,8 @@ extension LogWindow {
         let items = back.prefix(limit).map { note in
             let more = NotesRoomContent.unstopped(note.more)
             return WidgetItem(id: "note:\(note.id.uuidString)",
-                              header: "For today, from \(NotesCopy.when(note.written, now: now))",
+                              // The switching word already says today, so the header says something new.
+                              header: "Written \(NotesCopy.when(note.written, now: now, spoken: true))",
                               big: note.thingName, middle: NotesRoomContent.unstopped(note.words),
                               small: more.isEmpty ? "Tap to open it" : more,
                               bigColor: NotesRoomContent.violet, strikeable: false)

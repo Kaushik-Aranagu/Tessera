@@ -31,7 +31,8 @@ struct LogWindowTests {
         ))
         #expect(window.line == "A note for today", "the widget already names the thing")
         let item = try #require(window.items.first)
-        #expect(item.big == "Bench Press" && item.header.hasPrefix("For today, from "))
+        #expect(item.big == "Bench Press" && item.header.hasPrefix("Written "))
+        #expect(!item.header.contains("today"), "the switching word says it")
         #expect(item.middle == "Felt heavy on the third set, maybe the grip" && item.small == "Narrower next time")
         let alone = LogWindow.forToday([back("Bench Press", "Felt heavy.")], now: now)?.items.first
         #expect(alone?.middle == "Felt heavy" && alone?.small == "Tap to open it")
