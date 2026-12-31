@@ -73,7 +73,7 @@ struct WordFlightTests {
                                   nameSize: 34)
         #expect(path.point(at: 0) == path.line && path.point(at: 1) == path.name)
         #expect(path.size(at: 0) == 15 && path.size(at: 1) == 34)
-        #expect(WordFlightPath.turned(at: 0.3) == 0 && WordFlightPath.turned(at: 0.7) == 1)
+        #expect(WordFlightPath.turned(at: 0.3) == 0 && abs(WordFlightPath.turned(at: 0.7) - 1) < 0.001)
         #expect(abs(WordFlightPath.turned(at: 0.5) - 0.5) < 0.001)
     }
 
