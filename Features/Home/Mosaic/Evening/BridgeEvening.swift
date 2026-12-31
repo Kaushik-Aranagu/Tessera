@@ -76,6 +76,11 @@ final class BridgeEvening {
         isAway ? nil : facts.map { RoomHint($0.hint, .bridgeHours, fact: $0.fact) }
     }
 
+    /// The hour he pulled to has nothing after it; nil at rest.
+    var free: EveningFacts.Free? {
+        isAway && index > 0 ? facts?.free(at: facts?.offset(index) ?? 0) : nil
+    }
+
     /// The one thing that hour is about; nil at rest.
     var thing: String? {
         isAway && index > 0 ? facts?.thing(at: facts?.offset(index) ?? 0) : nil

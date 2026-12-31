@@ -96,6 +96,19 @@ struct HomeThing: Identifiable, Equatable {
             .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
+    /// An hour with nothing after it. The last thing is said by its time alone, so a private one gives nothing away.
+    init(_ free: EveningFacts.Free) {
+        id = "free-hour"
+        kind = .tomorrow
+        accent = .ink
+        target = .today
+        big = "Free"
+        bigIsNumber = false
+        mid = "Last thing is \(free.day) at \(HouseTime.clock(free.last))"
+        small = ""
+        header = free.part
+    }
+
     /// What fits the time he has (sheet 429). With his finger down the time is the big word; once it has lifted, the
     /// thing is.
     init(_ free: FreeTime, sliding: Slide?) {

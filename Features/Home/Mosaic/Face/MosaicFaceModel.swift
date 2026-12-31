@@ -254,6 +254,8 @@ final class MosaicFaceModel {
 
     /// 1:1 following: `travel` is the finger's horizontal travel in points.
     func dragged(travel points: CGFloat, step: CGFloat = MosaicScreenGrid.step) {
+        // A swipe's first word is always 0, the travel since it locked: which way it goes is known only once it moves.
+        guard pullsHours != nil || points != 0 else { return }
         let hours = pullsHours ?? (current?.kind == .evening && evening.takes(points))
         if pullsHours == nil {
             pullsHours = hours
@@ -275,6 +277,7 @@ final class MosaicFaceModel {
     func released(travel points: CGFloat, velocity: CGFloat, step: CGFloat = MosaicScreenGrid.step) {
         touched()
         defer { pullsHours = nil }
+        guard pullsHours != nil else { return }
         if pullsHours == true {
             evening.release()
             return
