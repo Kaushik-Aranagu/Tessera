@@ -92,7 +92,15 @@ enum PurseSay {
     }
 
     private static func finish(model: AppModel, reduceMotion: Bool, _ act: () throws -> OpRecord?) {
-        guard let record = try? act() else {
+        let record: OpRecord
+        do {
+            guard let made = try act() else { return }
+            record = made
+        } catch let ActionError.invalidArguments(_, reason) {
+            // Its own words, as in the Bar: trying a month already paid again would change nothing.
+            TessVoice.shared.say("Didn't save that. \(reason.prefix(1).uppercased() + reason.dropFirst())")
+            return
+        } catch {
             TessVoice.shared.say("Didn't save that. Try again")
             return
         }

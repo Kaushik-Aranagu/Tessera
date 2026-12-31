@@ -187,12 +187,7 @@ public struct PurseReader {
 
     /// "Jan 31".
     private func shownDay(_ date: Date, _ pattern: String = "MMM d") -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = plan.calendar
-        formatter.timeZone = plan.calendar.timeZone
-        formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        plan.words(for: date, pattern)
     }
 
     /// The late day a payment made on `day` is for: when it is nearer than the bill's next one. Nil pays the next. Both
@@ -522,7 +517,9 @@ public extension PurseSaid {
             {
                 let end = plan.tessera.month(containing: plan.month(after: at)).end
                 guard let due, due < end else {
-                    throw MoneyPlanRules.refused(PayDebt.descriptor, "that payment isn't owed then")
+                    let today = MoneyPlan(store: engine.store, classes: engine.classes, now: engine.now(),
+                                          calendar: engine.calendar())
+                    throw MoneyPlanRules.refused(PayDebt.descriptor, today.whyNotOwed(id, for: at))
                 }
             }
             return try engine.perform(PayDebt(debt: id, amount: digits(amount), at: at, due: due), by: actor,

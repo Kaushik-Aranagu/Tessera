@@ -54,6 +54,29 @@ public extension MoneyPlan {
         return found
     }
 
+    /// Why nothing is owed for the month `date` is in, or the one after: that month is paid, or it had none yet. Names
+    /// the day owed next, never the bill: a private name is not said back.
+    internal func whyNotOwed(_ id: UUID, for date: Date) -> String {
+        let next = bills().first { $0.id == id }.map { "the next one is \(words(for: $0.due, "MMM d"))" }
+            ?? "nothing is left to pay"
+        guard dues(monthOf: date).contains(where: { $0.id == id && $0.isPaid }) else {
+            return "Nothing was due then, \(next)"
+        }
+        let day = tessera.day(of: date)
+        let isThisYear = calendar.isDate(day, equalTo: tessera.day(of: now), toGranularity: .year)
+        return "\(words(for: day, isThisYear ? "MMMM" : "MMMM yyyy")) is already paid, \(next)"
+    }
+
+    /// "Jan 28", in the plan's own calendar.
+    internal func words(for date: Date, _ pattern: String) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = pattern
+        return formatter.string(from: date)
+    }
+
     /// Its day hasn't come yet: paying it now is paying early.
     func isEarly(_ due: Due) -> Bool {
         due.due > tessera.start(of: now)

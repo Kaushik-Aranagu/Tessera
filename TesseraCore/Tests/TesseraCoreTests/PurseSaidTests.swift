@@ -206,6 +206,36 @@ struct PurseSaidTests {
         }
     }
 
+    /// A refusal says which month is paid and which day is next, and never the name.
+    @Test func aRefusedPaymentSaysWhichMonthIsPaid() throws {
+        func refusal(_ words: String) -> String? {
+            do {
+                try say(words)
+                return nil
+            } catch let ActionError.invalidArguments(_, reason) {
+                return reason
+            } catch {
+                return "\(error)"
+            }
+        }
+        for said in ["rent", "the car"] {
+            try say("paid \(said)")
+            try say("pay \(said) Nov 28 early")
+        }
+        // Two days on: said sooner, it is answered as the same payment said twice.
+        let later = engine.now().addingTimeInterval(2 * 86400)
+        engine.now = { later }
+        for said in ["rent", "the car"] {
+            #expect(refusal("paid \(said) Oct 2") == "October is already paid, the next one is Dec 28")
+            #expect(refusal("paid \(said) Dec 28") == "Nothing was due then, the next one is Dec 28")
+        }
+        #expect(throws: ActionError.invalidArguments(action: PayBill.descriptor.name,
+                                                     reason: "November is already paid, the next one is Dec 28"))
+        {
+            try engine.perform(PayBill(bill: rent.id, due: month(11).start), by: .user)
+        }
+    }
+
     /// The loan was added this month: a day last year is no payment on it, and may be one still to come.
     @Test func aDayBeforeHeHadTheLoanPaysNothing() throws {
         #expect(throws: (any Error).self) { try say("the car is paid off Dec 28") }

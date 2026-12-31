@@ -271,7 +271,11 @@ public struct PayBill: EngineAction {
                 // to be paid on September 28, with that month paid, says nothing about January.
                 ?? (at == nil ? plan.nextOwed().first { $0.id == target.id } : nil)
         }
-        guard let owed else { throw MoneyPlanRules.refused(Self.descriptor, "that bill isn't owed then") }
+        guard let owed else {
+            let today = MoneyPlan(store: store, classes: transaction.classes, now: transaction.now,
+                                  calendar: transaction.calendar)
+            throw MoneyPlanRules.refused(Self.descriptor, today.whyNotOwed(target.id, for: due ?? when))
+        }
         let typed = try amount.map { try MoneyPlanRules.amount($0, Self.descriptor) }
             ?? MoneyPlanRules.digits(owed.amount)
         let row = try MoneyPlanRules.pay(target, .init(
