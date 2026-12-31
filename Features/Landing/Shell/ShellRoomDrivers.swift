@@ -432,7 +432,7 @@ final class PurseRoomDriver: ShellRoomDriver {
     var draft = ""
     var opened: Opened?
     /// A bill or a payment he paid a moment ago and tapped again: paid for its next month only after a yes.
-    var early: MoneyPlan.Due?
+    var early: PurseSay.Again?
     var asksEarly = false
     /// The month's line (sheet 407). It lives here, so loading the room again never restarts it.
     @ObservationIgnored let string = PurseString()
@@ -528,8 +528,8 @@ final class PurseRoomDriver: ShellRoomDriver {
         let id = UUID(uuidString: item)
         switch (word, id) {
         case let ("paid", id?):
-            if let due = PurseSay.paid(id, model: model, reduceMotion: false) {
-                (early, asksEarly) = (due, true)
+            if let again = PurseSay.paid(id, model: model, reduceMotion: false) {
+                (early, asksEarly) = (again, true)
             }
         case let ("stop", id?): PurseSay.stop(id, model: model, reduceMotion: false)
         case ("keep", _): PurseSay.keep(item, model: model, reduceMotion: false)
@@ -574,14 +574,14 @@ final class PurseRoomDriver: ShellRoomDriver {
 
     /// "Pay Water for Jan 31 too?"
     var earlyTitle: String {
-        early.map { "Pay \($0.name) for \(PursePages.shortDate($0.due, calendar: .current)) too?" } ?? ""
+        early?.title ?? ""
     }
 
     func payEarly(reduceMotion: Bool) {
-        guard let model, let due = early else { return }
-        PurseSay.paid(due.id, model: model, reduceMotion: reduceMotion, isSure: true)
+        guard let model, let again = early else { return }
+        PurseSay.paid(again.id, model: model, reduceMotion: reduceMotion, isSure: true)
         // The last payment of a debt: its page has nothing left to say.
-        if navigator?.route.item == due.id.uuidString, !PurseSay.isOwed(due.id.uuidString, model: model) {
+        if navigator?.route.item == again.id.uuidString, !PurseSay.isOwed(again.id.uuidString, model: model) {
             navigator?.pop()
         }
     }
@@ -613,7 +613,7 @@ private struct PursePresenter: View {
                 Button("Cancel", role: .cancel) {}
             }
             .alert(driver.earlyTitle, isPresented: $driver.asksEarly) {
-                Button("Pay early") { driver.payEarly(reduceMotion: reduceMotion) }
+                Button(driver.early?.yes ?? "Pay") { driver.payEarly(reduceMotion: reduceMotion) }
                 Button("Not now", role: .cancel) {}
             }
     }

@@ -103,7 +103,8 @@ extension AppModel {
     /// The routed write, or nil to let Tess read the line as before: the switch Off, no app reads it, or Tess is in
     /// the middle of something (a live workout, a set-count or dated-lift ask, a running cook), where "80 x 5" is a
     /// set, not a new lift (QA on #1245).
-    func routedWrite(_ phrase: String,
+    /// In the Purse the line may name the bill it was about; anywhere else it doesn't.
+    func routedWrite(_ phrase: String, inPurse: Bool = false,
                      enabled: Bool = ReviewChoices.shared.value(of: "writeAnywhere") == "On") -> String?
     {
         guard enabled, session == nil, pendingSetAsk == nil, pendingDatedLift == nil, !isCooking,
@@ -115,14 +116,16 @@ extension AppModel {
             WriteTie.waiting = []
             let word = phrase.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if let pick = asked.first(where: { $0.app.name.lowercased() == word }) {
-                return land(WriteRouter(engine: engine).perform(pick, with: capture, context: context))
+                return land(WriteRouter(engine: engine).perform(pick, with: capture, context: context,
+                                                                 inPurse: inPurse))
             }
         }
         switch WriteRouter(engine: engine).route(phrase, context: context) {
         case .nothing:
             return nil
         case let .one(candidate):
-            return land(WriteRouter(engine: engine).perform(candidate, with: capture, context: context))
+            return land(WriteRouter(engine: engine).perform(candidate, with: capture, context: context,
+                                                             inPurse: inPurse))
         case let .tie(candidates):
             WriteTie.waiting = candidates
             let names = candidates.prefix(2).map(\.app.name)

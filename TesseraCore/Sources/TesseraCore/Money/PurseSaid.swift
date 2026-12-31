@@ -155,7 +155,11 @@ public struct PurseReader {
             : plan.tessera.isSameDay(paid, plan.now.addingTimeInterval(-86400)) ? "yesterday" : "on \(shownDay(paid))"
         guard let due = plan.bills().first(where: { $0.id == id }) else {
             // Its last payment is in and nothing is owed on any day.
-            guard same != nil || paid > plan.now.addingTimeInterval(-86400) else { return nil }
+            guard same != nil || plan.wasPaidToday(id) else { return nil }
+            // No day to name next: more toward it takes an amount.
+            guard plan.undated(id) == nil else {
+                return .ask("Already paid \(when). To pay more, say how much too")
+            }
             return .ask("Already paid \(when), nothing is left to pay")
         }
         guard same != nil || plan.wasJustPaid(due) else { return nil }
@@ -512,11 +516,15 @@ public extension PurseSaid {
                                  calendar: engine.calendar())
             let due = amount != nil ? nil : plan.bills().first { $0.id == id }?.due
             // As with a bill, a day he names pays that month or the next, never one further on or before he had it.
-            if let at, amount == nil,
-               engine.store.object(id: id).flatMap({ engine.store.value("monthlyTyped", of: $0) }) != nil
+            // One with no set day takes any day since the month he had it.
+            if let at, amount == nil, let debt = engine.store.object(id: id),
+               engine.store.value("monthlyTyped", of: debt) != nil
             {
                 let end = plan.tessera.month(containing: plan.month(after: at)).end
-                guard let due, due < end else {
+                let began = engine.store.value("startedAt", of: debt)?.dateValue ?? .distantPast
+                let isAnyDay = engine.store.value("day", of: debt) == nil
+                    && at >= plan.tessera.month(containing: began).start
+                guard isAnyDay || due.map({ $0 < end }) == true else {
                     let today = MoneyPlan(store: engine.store, classes: engine.classes, now: engine.now(),
                                           calendar: engine.calendar())
                     throw MoneyPlanRules.refused(PayDebt.descriptor, today.whyNotOwed(id, for: at))

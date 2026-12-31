@@ -245,6 +245,25 @@ struct PurseSaidTests {
         #expect(payments(car) == 0)
     }
 
+    /// "I owe 900 on the laptop, 280 a month": no day, so it is paid when he says, once.
+    @Test func aDebtWithNoDayIsPaidOnceWhenHeSays() throws {
+        try say("I owe 900 on the laptop, 280 a month")
+        let laptop = try #require(plan.debts().first { $0.name.lowercased() == "laptop" })
+        let later = engine.now().addingTimeInterval(2.4 * 86400)
+        engine.now = { later }
+        func paid() -> Int {
+            plan.payments(toward: laptop.id).count
+        }
+        #expect(plan.undated(laptop.id) != nil && !plan.bills().contains { $0.id == laptop.id })
+        #expect(throws: (any Error).self) { try say("paid the laptop Dec 28") }
+        try say("paid the laptop yesterday")
+        #expect(paid() == 1 && plan.undated(laptop.id)?.balance == 620)
+        #expect(read("paid the laptop") == "ask Already paid yesterday. To pay more, say how much too")
+        try say("paid 620 on the laptop")
+        #expect(paid() == 2 && plan.undated(laptop.id) == nil)
+        #expect(read("paid the laptop") == "ask Already paid today, nothing is left to pay")
+    }
+
     @Test func aDebtPaidOffIsNotPaidAgain() throws {
         let bike = try engine.perform(AddDebt(name: "Bike", balance: "100", monthly: "100", day: 28), by: .user).output
         let later = engine.now().addingTimeInterval(3600)

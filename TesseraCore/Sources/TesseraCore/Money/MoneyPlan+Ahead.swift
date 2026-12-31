@@ -57,15 +57,15 @@ public extension MoneyPlan {
     /// Why nothing is owed for the month `date` is in, or the one after: that month is paid, or it had none yet. Names
     /// the day owed next, never the bill: a private name is not said back.
     internal func whyNotOwed(_ id: UUID, for date: Date) -> String {
-        let next = bills().first { $0.id == id }.map { "the next one is \(words(for: $0.due, "MMM d"))" }
-            ?? "nothing is left to pay"
+        let next = bills().first { $0.id == id }.map { ", the next one is \(words(for: $0.due, "MMM d"))" }
+            ?? (undated(id) == nil ? ", nothing is left to pay" : "")
         let day = tessera.day(of: date)
         let isThisYear = calendar.isDate(day, equalTo: tessera.day(of: now), toGranularity: .year)
         guard dues(monthOf: date).contains(where: { $0.id == id && $0.isPaid }) else {
             // "Dec 28" said in October is last year's: with its year it can't be taken for the next one.
-            return "Nothing was due on \(words(for: day, isThisYear ? "MMM d" : "MMM d, yyyy")), \(next)"
+            return "Nothing was due on \(words(for: day, isThisYear ? "MMM d" : "MMM d, yyyy"))\(next)"
         }
-        return "\(words(for: day, isThisYear ? "MMMM" : "MMMM yyyy")) is already paid, \(next)"
+        return "\(words(for: day, isThisYear ? "MMMM" : "MMMM yyyy")) is already paid\(next)"
     }
 
     /// "Jan 28", in the plan's own calendar.
@@ -86,10 +86,20 @@ public extension MoneyPlan {
     /// Paid within the last day, and what is owed next is still ahead: one more tap is more likely a slip than a second
     /// month paid, so he is asked first.
     func wasJustPaid(_ due: Due) -> Bool {
-        guard isEarly(due) else { return false }
+        isEarly(due) && wasPaidToday(due.id)
+    }
+
+    /// A debt with something left on it and no day to pay it by: he gave it none, or no monthly payment. It is on no
+    /// list of days, and he pays it when he likes.
+    func undated(_ id: UUID) -> Debt? {
+        debts().first { $0.id == id && $0.balance > 0 && $0.nextDue == nil }
+    }
+
+    /// Something went to it within the last day.
+    func wasPaidToday(_ id: UUID) -> Bool {
         let since = now.addingTimeInterval(-86400)
         // Written down within the last day counts too: "paid rent on Friday" said this morning, then "rent is paid".
-        return payments(toward: due.id).prefix { $0.at > now.addingTimeInterval(-14 * 86400) }.contains { paid in
+        return payments(toward: id).prefix { $0.at > now.addingTimeInterval(-14 * 86400) }.contains { paid in
             guard paid.at <= since else { return true }
             guard let written = store.object(id: paid.id)?.createdAt else { return false }
             return written > since && written <= now
