@@ -212,6 +212,17 @@ struct RoomEvalTests {
             let line = outcome.line(cant: [part(words)], limit: RoomJob.maxSaid)
             #expect(line.hasSuffix("I can't \(words)") && line.count <= RoomJob.maxSaid, "\(line)")
         }
+        var many = SaidTogether.Outcome()
+        many.says = ["The line under the title and its three words, all of them set"]
+        #expect(many.line(cant: ["show the light", "remind you at four"], limit: RoomJob.maxSaid)
+            == "Done, but I can't show the light, and 1 more")
+        many.says = ["Calmer, set"]
+        #expect(many.line(cant: ["show the light", "remind you at four"], limit: RoomJob.maxSaid)
+            == "Calmer set, but not the rest: I can't show the light, I can't remind you at four")
+        let longest = String(repeating: "a", count: RoomJob.maxPart)
+        #expect(many.line(cant: [longest, longest], limit: RoomJob.maxSaid) == "2 not done: I can't \(longest)")
+        let check = "I can't tell when you last watered the fern, because I don't see what your things hold, open Plants to check"
+        #expect(RoomJob.whole(check) == "I can't tell when you last watered the fern, open Plants to check")
         let long = "I couldn't add a place for where each plant sits, because the Plant kind has nothing that says where it is"
         #expect(RoomJob.whole(long) == "I couldn't add a place for where each plant sits")
         let both = "Say how often and where each one sits"

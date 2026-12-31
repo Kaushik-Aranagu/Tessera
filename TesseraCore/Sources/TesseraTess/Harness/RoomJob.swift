@@ -230,6 +230,8 @@ public enum RoomJob {
         var owed: (count: Int, line: String)?
         // The calls of a first answer that logged nothing when he said something happened.
         var held: [Call] = []
+        // Her first answer said she can't do one part of a sentence with more than one, and it went back.
+        var refusedPart = false
         for round in 0 ..< 2 {
             var answer = await ask(brain, request)
             // He stopped it while she was thinking: nothing is written, whatever came back.
@@ -245,6 +247,7 @@ public enum RoomJob {
                    ?? (saysItHappened(sentence) ? askToLogOrSay : nil)
                 {
                     last = isFalse ? .noAnswer : .said(whole(text))
+                    refusedPart = refusesPart(text, sentence: sentence)
                     request.messages.append(BrainMessage(.assistant, answer.raw.map { .raw($0) }))
                     request.messages.append(BrainMessage(.user, text: wrong))
                     continue
@@ -268,7 +271,8 @@ public enum RoomJob {
             if isUnlogged, !asked.changes.isEmpty {
                 asked.unread.append(nothingLogged)
             }
-            if both.isShort {
+            // She did the rest and no longer says what she can't: he is told, or he'd wait for it.
+            if both.isShort || refusedPart && asked.cant.isEmpty && asked.unread.isEmpty && !asked.changes.isEmpty {
                 asked.unread.append(leftOut)
             }
             let step: Step
@@ -362,13 +366,20 @@ public enum RoomJob {
             return "He doesn't know the word kind for what he keeps. Say the same in his words, and shorter"
         }
         // One thing she can't do must not cost him the other.
-        let refuses = ["can't", "can\u{2019}t", "couldn't", "couldn\u{2019}t", "cannot"].contains(where: lowered.contains)
-        if refuses, sentence.lowercased().contains(" and ") {
+        if refusesPart(text, sentence: sentence) {
             return "If any part of what he asked can be done, make that call now and call \(cantDo) for the rest. If no part "
                 + "can, say what can't be done in his words, without the reason"
         }
         let inside = words(text).intersection(["field", "fields", "class", "classes"]).subtracting(words(sentence))
         return inside.isEmpty ? nil : "He doesn't know the word \(inside.sorted()[0]). Say the same in his words"
+    }
+
+    /// Whether she says no to a sentence that asks for more than one thing. A question asks for nothing to be done: "did I
+    /// water the fern and the orchid" must never become a watering.
+    static func refusesPart(_ text: String, sentence: String) -> Bool {
+        let lowered = text.lowercased()
+        return ["can't", "can\u{2019}t", "couldn't", "couldn\u{2019}t", "cannot"].contains(where: lowered.contains)
+            && sentence.lowercased().contains(" and ") && !TessGrammar.asks(sentence)
     }
 
     /// "The app keeps your books" when nothing here does. He would believe it and lose what he wanted kept, so it is
@@ -409,8 +420,8 @@ public enum RoomJob {
         }
     }
 
-    /// The most characters what she can't do may have, so "Done, but I can't" fits before it.
-    static let maxPart = 62
+    /// The most characters what she can't do may have, so "2 not done: I can't" fits before it.
+    static let maxPart = 60
 
     /// The words after "I can't": what she sent, when it is one short line, or plain words when it is missing or odd.
     static func part(from input: Data) -> String {

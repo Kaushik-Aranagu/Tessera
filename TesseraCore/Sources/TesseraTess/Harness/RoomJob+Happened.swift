@@ -157,6 +157,14 @@ extension RoomJob {
         guard text.count > maxSaid else { return text }
         // The answer comes before its reason, and is whole without it.
         let answer = withoutReason(text)
+        // What he can do about it comes last and is kept: "open Plants to check".
+        if answer.count < text.count, let comma = text.range(of: ", ", options: .backwards),
+           text.distance(from: text.startIndex, to: comma.lowerBound) > answer.count,
+           ["open", "but", "so", "say", "try", "ask"].contains(text[comma.upperBound...].prefix { $0.isLetter }.lowercased()),
+           answer.count + text[comma.lowerBound...].count <= maxSaid
+        {
+            return answer + text[comma.lowerBound...]
+        }
         if answer.count <= maxSaid { return answer }
         var words = text.prefix(maxSaid).split(separator: " ").map(String.init)
         // The last one may be cut, and the mark needs its room.

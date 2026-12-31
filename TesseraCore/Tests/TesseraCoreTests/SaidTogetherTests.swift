@@ -63,6 +63,47 @@ extension TrackingJobTests {
         }
     }
 
+    private static func words(_ text: String) -> [BrainEvent] {
+        [.text(text), .assistant([Data(#"{"type":"text","text":"x"}"#.utf8)])]
+    }
+
+    /// Her "I can't remind you at four" went back so the rest gets done, and then she said no more about it.
+    @Test func aPartSheRefusedIsStillSaidWhenSheOnlyDoesTheRest() async throws {
+        let coffee = try keepCoffee()
+        let refusal: [BrainEvent] = Self.words("I can't remind you at four")
+        let sentence = "Note the size and remind me at four"
+        let (result, brain) = await run(sentence, [refusal, [use("1", "changeKeeps", Self.size)]])
+        guard case let .together(records, say, _) = result else {
+            Issue.record("\(result)")
+            return
+        }
+        #expect(brain.requestsSeen.count == 2 && records.count == 1)
+        #expect(say == "Size added, but not the rest: \(RoomJob.leftOut)")
+        undo(records)
+        let cant = use("2", "cantDo", #"{"part":"remind you at four"}"#)
+        let (named, _) = await run(sentence, [refusal, [use("1", "changeKeeps", Self.size), cant]])
+        guard case let .together(some, told, _) = named else {
+            Issue.record("\(named)")
+            return
+        }
+        #expect(told == "Size added, but not the rest: I can't remind you at four", "said once, in her words")
+        undo(some)
+        #expect(TrackedKind.field("Size", of: coffee) == nil)
+    }
+
+    @Test func aQuestionAboutTwoThingsIsAnsweredAndNeverLogged() async throws {
+        let coffee = try keepCoffee()
+        for sentence in ["Did I have a latte and a mocha today?", "did I have a latte and a mocha today"] {
+            let (result, brain) = await run(sentence, [Self.words("I can't see that from here, open Coffee to check"),
+                                                       [use("1", "logThing", Self.one)]])
+            guard case .said("I can't see that from here, open Coffee to check") = result else {
+                Issue.record("\(result)")
+                return
+            }
+            #expect(brain.requestsSeen.count == 1 && store.objects(of: coffee).isEmpty)
+        }
+    }
+
     @Test func oneThatDoesNotFitGoesBackOnceThenTheRestIsDoneAndHeIsTold() async throws {
         let coffee = try keepCoffee()
         let bad = #"{"kind":"Coffee","thing":"","values":[{"field":"Cups","value":"lots"}]}"#
