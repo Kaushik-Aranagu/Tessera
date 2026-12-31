@@ -5,6 +5,7 @@ Kaushik, December 30, 2026, 11:32 PM PST: a centerpiece can keep its theme and c
 - `index.html` runs from this folder. `pieces.js` holds the three pieces, `phone.js` the phone around them.
 - One value, `s`: 0 is full (354 x 182 at 24, 196), 1 is small (354 x 84, same top edge). Everything below moves up 98 pt.
 - Agreed with UI/UX: title at 24, 106 as today, caption at 280, facts at 314, body from 386 to 776. The page's own layout is UI/UX's.
+- After UI/UX's look (December 30, 11:55 PM PST): one fact under the caption (90 kg best, 11 left; a dish says 20 min and 2 to get), last time in one line, older sessions one tap deeper, 17 for small things, 24 for the line he is on, the unit half the number. A plain note has no facts, so its words start higher.
 - The landing and the page behind a door keep the full piece.
 
 | Room | Opened | The piece becomes | Touch | On the way in |
