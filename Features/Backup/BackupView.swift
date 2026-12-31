@@ -94,8 +94,10 @@ struct BackupView: View {
                 // then reopen, then pick the folder again.
                 // Anything he, Tess or Siri did counts (QA R3, like Core's userOps): only seeding is "nothing yet".
                 if !model.engine.history(limit: 2000).contains(where: {
-                    // Settings writes (a look, a switch) don't count either (QA C4).
+                    // Settings writes (a look, a switch) don't count either (QA C4), nor do the training day names Tess
+                    // gives by herself at a first launch.
                     $0.actor != .system && $0.action != WriteSettings.descriptor.name
+                        && $0.action != ApplyDayName.descriptor.name
                 }) {
                     Text("Reinstalled? Restore brings back your copy from iCloud Drive")
                         .font(Theme.voice)
