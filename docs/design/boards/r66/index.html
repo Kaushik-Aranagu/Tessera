@@ -4795,6 +4795,7 @@ const rows0=lvRows;lvRows=function(box,rows,color,open,form){if(!box.parentNode|
 ['training','kitchen','routines','money','notes','weather'].forEach(room=>{const S=SCREENS[room];
  SCREENS['sg_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){el.dataset.id=room;el.dataset.sg=p.v||'now';el.dataset.k=p.k||'';SGP=p;if(p.k==='draft')el.querySelector('.sbar span').textContent=SHOWN[p.m||DRAFT[room].first].clock;let c;try{c=p.k==='door'?SCREENS['l1_'+room].render(el,{door:p.door||0}):S.render(el,{})}finally{SGP=null}if(p.k==='draft'&&p.ask)pageOn(el,p);return c}}});
 const st3=h('style');st3.textContent=`
+/* the tails of g and p were cut by the line's own box */.lfx b,.ldt b{padding-bottom:.16em;margin-bottom:-.16em}
 .ldb{border:0;background:none;padding:0;text-align:left;cursor:pointer;width:354px}.lbp .gs{display:block;margin-top:26px;font-size:17px;color:var(--ink2)}.lbp .gs button{font:700 17px var(--sans);color:var(--notes);background:none;border:0;padding:0 10px;min-height:44px;cursor:pointer}
 
 .pk2{position:absolute;left:0;top:176px;width:402px;height:232px;touch-action:none}.sgsky{position:absolute;inset:0}
