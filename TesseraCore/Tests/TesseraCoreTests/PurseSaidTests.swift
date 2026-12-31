@@ -227,8 +227,11 @@ struct PurseSaidTests {
         engine.now = { later }
         for said in ["rent", "the car"] {
             #expect(refusal("paid \(said) Oct 2") == "October is already paid, the next one is Dec 28")
-            #expect(refusal("paid \(said) Dec 28") == "Nothing was due then, the next one is Dec 28")
+            #expect(refusal("paid \(said) Dec 28") == "Nothing was due on Dec 28, 2025, the next one is Dec 28")
         }
+        // The same year needs no year: a bill he has had only since this month.
+        try engine.perform(AddBill(name: "Gym", amount: "30", day: 30), by: .user)
+        #expect(refusal("paid the gym Aug 5") == "Nothing was due on Aug 5, the next one is Oct 30")
         #expect(throws: ActionError.invalidArguments(action: PayBill.descriptor.name,
                                                      reason: "November is already paid, the next one is Dec 28"))
         {

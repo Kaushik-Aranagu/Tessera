@@ -59,11 +59,12 @@ public extension MoneyPlan {
     internal func whyNotOwed(_ id: UUID, for date: Date) -> String {
         let next = bills().first { $0.id == id }.map { "the next one is \(words(for: $0.due, "MMM d"))" }
             ?? "nothing is left to pay"
-        guard dues(monthOf: date).contains(where: { $0.id == id && $0.isPaid }) else {
-            return "Nothing was due then, \(next)"
-        }
         let day = tessera.day(of: date)
         let isThisYear = calendar.isDate(day, equalTo: tessera.day(of: now), toGranularity: .year)
+        guard dues(monthOf: date).contains(where: { $0.id == id && $0.isPaid }) else {
+            // "Dec 28" said in October is last year's: with its year it can't be taken for the next one.
+            return "Nothing was due on \(words(for: day, isThisYear ? "MMM d" : "MMM d, yyyy")), \(next)"
+        }
         return "\(words(for: day, isThisYear ? "MMMM" : "MMMM yyyy")) is already paid, \(next)"
     }
 
