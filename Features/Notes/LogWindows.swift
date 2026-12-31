@@ -34,27 +34,24 @@ extension LogWindow {
                          items: Array(items))
     }
 
-    /// Lists with something left and notes that are something to do, newest first. A list that is used again and again
-    /// counts only once he has started on it.
+    /// Lists with something left. One that is used again and again counts only once he has started on it.
     static func left(in pages: LogPages) -> LogWindow? {
-        let waiting = (pages.doors["all"]?.rows ?? []).compactMap { row -> WidgetItem? in
-            guard let page = pages.items[row.id], row.title != RecipeStock.privateItem else { return nil }
-            guard case let .list(_, lines) = page.kind else {
-                // Held, it is struck out and done; only a note can be finished whole.
-                return page.isDone == false
-                    ? WidgetItem(id: row.id, header: toDo, big: row.title, middle: "A note, \(row.value)") : nil
-            }
-            guard !pages.resting.contains(row.id), lines.contains(where: { !$0.done }) else { return nil }
+        let lists = (pages.doors["all"]?.rows ?? []).compactMap { row -> (row: LevelRow, lines: [ChecksBody.Line])? in
+            guard case let .list(_, lines)? = pages.items[row.id]?.kind, !pages.resting.contains(row.id),
+                  row.title != RecipeStock.privateItem, lines.contains(where: { !$0.done }) else { return nil }
+            return (row, lines)
+        }
+        guard let first = lists.first else { return nil }
+        let items = lists.prefix(limit).map { row, lines in
             let left = "\(lines.count { !$0.done }) left"
             let next = lines.first { !$0.done }?.text ?? ""
             return WidgetItem(id: row.id, header: toDo, big: row.title, middle: "\(left), next \(next)",
                               strikeable: false, middleShort: left)
         }
-        guard let first = waiting.first else { return nil }
         return LogWindow(name: toDo,
                          // The one he touched last, never a count of them: that reads as a backlog.
-                         line: first.middleShort.map { "\(first.big), \($0)" } ?? first.big,
-                         items: Array(waiting.prefix(limit)))
+                         line: "\(first.row.title), \(first.lines.count { !$0.done }) left",
+                         items: Array(items))
     }
 
     /// A door's own rows as a window.
@@ -87,8 +84,8 @@ extension LogWindow {
                             step: ShellStep(id: openBack, verb: "Open", object: "the list"))
         }
         let note = rows.first { row in
-            guard let page = pages.items[row.id], case .note = page.kind else { return false }
-            return page.isDone != true
+            guard case .note? = pages.items[row.id]?.kind else { return false }
+            return true
         }
         return note.map { RoomBack(id: $0.id, header: "Where you left it", big: $0.title, middle: "Your last note",
                                    step: ShellStep(id: openBack, verb: "Open", object: "the note")) }

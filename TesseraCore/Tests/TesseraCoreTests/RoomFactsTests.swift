@@ -151,9 +151,7 @@ struct RoomFactsTests {
         #expect(said.contains { $0.hasPrefix("could be cooked tonight: Omelette (uses the spinach") }, "\(said)")
     }
 
-    @Test func aNoteToDoAndTheRainByTheQuarterHour() throws {
-        try make(.note, "Call the landlord", ["body": .text("Call the landlord")])
-        #expect(text(.notes).contains("notes still to do: Call the landlord"), "\(text(.notes))")
+    @Test func theRainByTheQuarterHour() throws {
         var report = report()
         report.quarters = (0 ..< 8).map {
             WeatherReport.Quarter(start: now.addingTimeInterval(Double($0) * 900), mm: $0 >= 3 ? 1 : 0)

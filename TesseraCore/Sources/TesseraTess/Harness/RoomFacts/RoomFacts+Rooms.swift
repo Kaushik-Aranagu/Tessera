@@ -238,14 +238,6 @@ extension RoomFacts {
     func notes() -> [Line] {
         var lines = notesForToday()
         let notes = classes[.note].map { store.objects(of: $0).filter { !$0.isDeleted } } ?? []
-        let waiting = notes.filter { NoteToDo.isWaiting($0, in: store, classes: classes) }
-            .sorted { $0.createdAt > $1.createdAt }
-            .map { name($0, store.value("body", of: $0)?.stringValue ?? $0.title) }
-        if !waiting.isEmpty {
-            lines.append(Line("notes still to do: \(Self.list(waiting.map(\.text)))",
-                              waiting.prefix(Self.maxNames).contains { $0.taint == .deviceOnly }
-                                  ? .deviceOnly : .claudeSafe))
-        }
         let last: Line
         if let newest = notes.max(by: { $0.updatedAt < $1.updatedAt }) {
             let name = name(newest, store.value("body", of: newest)?.stringValue ?? newest.title)
