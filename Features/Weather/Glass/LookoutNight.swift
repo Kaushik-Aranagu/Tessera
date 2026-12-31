@@ -28,6 +28,8 @@ struct LookoutNight: Equatable {
     init() {}
 
     init(_ snapshot: WeatherSnapshot, calendar: Calendar = .current) {
+        // No forecast: nothing on the glass, and no rain on Home's evening.
+        guard snapshot.missing == nil else { return }
         let now = snapshot.now
         let falling = Self.falls(snapshot.kind)
         points = [Point(offset: 0, date: now, temperature: snapshot.temperature,

@@ -69,6 +69,7 @@ private struct KeystoneStageBody: View {
                 if !now, isDown {
                     isDown = false
                     piece.up(tapped: false)
+                    HintStore.shared.lifted(nil)
                     clock.wake()
                 }
             }
@@ -89,6 +90,7 @@ private struct KeystoneStageBody: View {
                 if !isDown {
                     isDown = true
                     began = value.time
+                    HintStore.shared.hold()
                     piece.down(value.startLocation)
                 }
                 piece.move(value.location, at: value.time.timeIntervalSinceReferenceDate)
@@ -100,6 +102,7 @@ private struct KeystoneStageBody: View {
                 let went = hypot(value.translation.width, value.translation.height)
                 let took = value.time.timeIntervalSince(began)
                 piece.up(tapped: went < Self.still && took < Self.tapSeconds)
+                HintStore.shared.lifted(piece.taught(value.translation, seconds: took))
                 clock.wake()
             }
     }

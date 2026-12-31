@@ -199,6 +199,7 @@ public extension MosaicMoodInputs {
             let hidden = words.map {
                 ObjectPrivacy.isPrivateWord($0, in: store) || SecretWords.mentions($0)
                     || PrivateFacts.isWalled($0, lastWeightKg: BodyWeight.lastKg(in: store))
+                    || TrackedKind.saysMoneyOrBody($0)
             } ?? true
             label = hidden ? MosaicMoodInputs.privateLabel(of: running, store: store) : words
             // An app word only for a thing that is shown as itself.

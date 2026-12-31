@@ -237,7 +237,9 @@ public extension MosaicFacts {
                 }
                 let masked = ObjectPrivacy.shownLabel(of: task, in: store, classes: classes)
                     ?? (PrivateFacts.isWalled(task.title, lastWeightKg: BodyWeight.lastKg(in: store))
-                        || SecretWords.mentions(task.title) ? ObjectPrivacy.taskLabel : nil)
+                        || SecretWords.mentions(task.title)
+                        // Money and body words, and what the task is about, the same as the one thing's names.
+                        || OneThings.taskName(task, engine: engine).isPrivate ? ObjectPrivacy.taskLabel : nil)
                 candidates.append(MosaicNext(title: masked ?? task.title, start: start,
                                              app: masked == nil ? task.classDef
                                                  .flatMap { ClassResolver.app(for: $0) } : nil))
