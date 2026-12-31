@@ -123,6 +123,54 @@ struct MoneyPhrasesTests {
             .contains("in October"))
     }
 
+    /// The month and the kind he asked about, never another sum. Today is October 15.
+    @Test(arguments: [
+        ("what did I spend last month", "About 1,540 spent in September. "
+            + "That includes about 1,450 on rent and about 60 on taxi"),
+        ("How much did I spend in September?", "About 1,540 spent in September. "
+            + "That includes about 1,450 on rent and about 60 on taxi"),
+        ("how much did I spend in December", "About 9 spent on coffee in December 2025"),
+        ("how much did I spend in September 2025", "Nothing logged in September 2025"),
+        ("how much did I spend on coffee this month", "About 12 spent on coffee so far in October"),
+        ("how much on coffee this month", "About 12 spent on coffee so far in October"),
+        ("what did I spend on coffee last month?", "About 30 spent on coffee in September"),
+        ("how much did coffee cost last month", "About 30 spent on coffee in September"),
+        ("how much did I spend on taxis in September", "About 60 spent on taxis in September"),
+        ("how much did I spend on taxis this month", "Nothing logged on taxis yet in October"),
+        ("how much did I pay for bills last month", "About 1,450 spent on bills in September"),
+        ("how much did I spend on eating out this month", "I don't see anything logged as eating out"),
+        ("how much money went out last month", "About 1,540 spent in September. "
+            + "That includes about 1,450 on rent and about 60 on taxi"),
+        ("what did I spend the most on this month", "About 12 spent on coffee so far in October"),
+        ("how much more did I spend this month than last month", TessGrammar.unclearSpending),
+        ("how much did I spend two months ago", TessGrammar.unclearSpending),
+        ("how much do I spend a month", TessGrammar.unclearSpending),
+        ("how much money did I get this month", TessGrammar.unclearSpending),
+        ("how much did I spend on lexapro last month", "I don't see that in what you logged"),
+    ])
+    func theMonthAndTheKindHeAsksAbout(_ phrase: String, _ answer: String) throws {
+        let calendar = context.calendar
+        for (typed, note, year, month) in [("12.40", "coffee", 2026, 10), ("30", "coffee with Sam", 2026, 9),
+                                           ("60", "taxi", 2026, 9), ("9", "coffee", 2025, 12)]
+        {
+            let at = calendar.date(from: DateComponents(year: year, month: month, day: 5, hour: 12))
+            try engine.perform(LogSpend(amount: #require(Double(typed)), typed: typed, note: note, spentAt: at),
+                               by: .user)
+        }
+        let september = try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: 5, hour: 12)))
+        let rent = try engine.perform(AddBill(name: "Rent", amount: "1450", day: 5, from: september), by: .user).output
+        try engine.perform(PayBill(bill: rent.id, at: september), by: .user)
+        #expect(read(phrase) == "ask \(answer)")
+    }
+
+    /// Tess keeps what was hers: a kind he never logged in a named month, two named months, and no month at all.
+    @Test(arguments: ["how much did I spend on eating out in September", "how much on the bench this month",
+                      "how much more did I spend in September than in August", "how much did I spend on coffee",
+                      "how much did I lift last month"])
+    func whatIsNotPlainStaysWithTess(_ phrase: String) {
+        #expect(read(phrase) == "nil")
+    }
+
     @Test func nowAsksForTheTotalAfterAShopAndTheAskCanBeSkipped() throws {
         let finish = context.now.addingTimeInterval(-1800)
         try finishedShop(at: finish)

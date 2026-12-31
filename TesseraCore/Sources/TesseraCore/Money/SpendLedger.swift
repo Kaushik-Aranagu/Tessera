@@ -76,37 +76,96 @@ public struct SpendLedger {
     /// What went out in a month, as he would say it: "About 2,143 spent so far in December. That includes about
     /// 1,450 on rent and about 400 on family". A month with one kind says it in one breath. Another currency is said
     /// beside the first, never added to it. A private kind counts in the sum and is not named.
-    public func monthLine(for date: Date, calendar: Calendar = .current) -> String {
+    ///
+    /// A month other than the one `now` is in is over: "About 1,980 spent in November".
+    public func monthLine(for date: Date, now: Date? = nil, calendar: Calendar = .current) -> String {
+        let when = when(date, now: now ?? date, calendar: calendar)
+        let all = entries(inMonthOf: date, calendar: calendar)
+        guard !all.isEmpty else { return "Nothing logged \(when.empty)" }
+        let kinds = Dictionary(grouping: all.filter { ($0.currency ?? "USD") == Self.mainCurrency(all) }, by: \.category)
+            .mapValues { spends in spends.reduce(Decimal(0)) { $0 + $1.amount } }
+        let named = kinds.filter { kind, _ in
+            kind.contains(where: \.isLetter) && !ObjectPrivacy.isPrivateWord(kind, in: store)
+        }.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2)
+        if Set(all.map(\.category)).count == 1, let only = named.first {
+            return "About \(Self.sum(all)) spent on \(only.key) \(when.spent)"
+        }
+        let line = "About \(Self.sum(all)) spent \(when.spent)"
+        guard !named.isEmpty else { return line }
+        let parts = named.map { "about \(Self.about($0.value, Self.mainCurrency(all))) on \($0.key)" }
+        return "\(line). That includes \(parts.joined(separator: " and "))"
+    }
+
+    /// The same for one kind, in his own words for it ("coffee", "phone bill", "bills"): every spend with those words in
+    /// it. One he never logged under that name is said to be missing, never answered with another sum. A private word
+    /// is not said back.
+    public func monthLine(for date: Date, kind: String, now: Date, calendar: Calendar = .current) -> String {
+        let when = when(date, now: now, calendar: calendar)
+        let isPrivate = ObjectPrivacy.containsPrivateWord(kind, in: store)
+        let found = entries(of: kind)
+        guard !found.isEmpty else {
+            return isPrivate ? "I don't see that in what you logged"
+                : "I don't see anything logged as \(kind)"
+        }
+        let month = TesseraDay(calendar: calendar).month(containing: date)
+        let mine = found.filter { $0.spentAt >= month.start && $0.spentAt < month.end }
+        let name = isPrivate ? "that" : kind
+        return mine.isEmpty ? "Nothing logged on \(name) \(when.empty)"
+            : "About \(Self.sum(mine)) spent on \(name) \(when.spent)"
+    }
+
+    /// Whether anything was ever logged in these words.
+    public func knows(kind: String) -> Bool {
+        !entries(of: kind).isEmpty
+    }
+
+    /// Every spend whose words hold all of `kind`'s, one or many ("taxi", "taxis"); "bills" is whatever paid a bill.
+    private func entries(of kind: String) -> [Entry] {
+        let asked = Self.words(kind)
+        guard !asked.isEmpty else { return [] }
+        return entries().filter { entry in
+            if asked == ["bill"], !store.linkedObjects("bill", of: entry.object).isEmpty {
+                return true
+            }
+            return asked.isSubset(of: Self.words(store.value("note", of: entry.object)?.stringValue ?? entry.category))
+        }
+    }
+
+    private static func words(_ text: String) -> Set<String> {
+        Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.map { word in
+            word.count > 4 && word.hasSuffix("ies") ? word.dropLast(3) + "y"
+                : word.count > 3 && word.hasSuffix("s") && !word.hasSuffix("ss") ? String(word.dropLast()) : String(word)
+        })
+    }
+
+    /// "so far in December" and "yet in December"; for a month gone by "in November", with its year when it's another.
+    private func when(_ date: Date, now: Date, calendar: Calendar) -> (spent: String, empty: String) {
+        let tessera = TesseraDay(calendar: calendar)
+        // The night after the 31st still belongs to that month.
+        let day = tessera.day(of: date), today = tessera.day(of: now)
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "LLLL"
-        // The night after the 31st still belongs to that month.
-        let month = formatter.string(from: TesseraDay(calendar: calendar).day(of: date))
-        let all = entries(inMonthOf: date, calendar: calendar)
-        guard !all.isEmpty else { return "Nothing logged yet in \(month)" }
+        formatter.dateFormat = calendar.isDate(day, equalTo: today, toGranularity: .year) ? "LLLL" : "LLLL yyyy"
+        let month = formatter.string(from: day)
+        return calendar.isDate(day, equalTo: today, toGranularity: .month)
+            ? ("so far in \(month)", "yet in \(month)") : ("in \(month)", "in \(month)")
+    }
+
+    /// Dollars when there are any, else the first by code.
+    private static func mainCurrency(_ entries: [Entry]) -> String {
         // No currency is dollars, as everywhere in the Purse.
-        let groups = Dictionary(grouping: all) { $0.currency ?? "USD" }
+        let codes = Set(entries.map { $0.currency ?? "USD" })
+        return codes.contains("USD") ? "USD" : codes.min() ?? "USD"
+    }
+
+    /// "404 and €60": each currency by itself, dollars first.
+    private static func sum(_ entries: [Entry]) -> String {
+        let groups = Dictionary(grouping: entries) { $0.currency ?? "USD" }
         let order = groups.keys.sorted { $0 == "USD" ? true : ($1 == "USD" ? false : $0 < $1) }
-        let sums = order.map { code in
-            Self.about((groups[code] ?? []).reduce(Decimal(0)) { $0 + $1.amount }, code)
-        }
-        let main = order[0]
-        let kinds = Dictionary(grouping: groups[main] ?? [], by: \.category).mapValues { spends in
-            spends.reduce(Decimal(0)) { $0 + $1.amount }
-        }
-        let named = kinds.filter { kind, _ in
-            kind.contains(where: \.isLetter) && !ObjectPrivacy.isPrivateWord(kind, in: store)
-        }.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2)
-        if order.count == 1, kinds.count == 1, let only = named.first {
-            return "About \(sums[0]) spent on \(only.key) so far in \(month)"
-        }
-        let sum = sums.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
-        let line = "About \(sum) spent so far in \(month)"
-        guard !named.isEmpty else { return line }
-        let parts = named.map { "about \(Self.about($0.value, main)) on \($0.key)" }
-        return "\(line). That includes \(parts.joined(separator: " and "))"
+        return order.map { code in about((groups[code] ?? []).reduce(Decimal(0)) { $0 + $1.amount }, code) }
+            .formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
     }
 
     /// A whole figure, as the Purse says it: "2,143", "€60", "60 CHF". Under one it keeps its cents, so
