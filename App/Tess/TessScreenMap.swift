@@ -59,6 +59,8 @@ struct TessScreenMap {
     }
 
     let frame: TessFrame
+    /// The object whose own page is open: what "it" is. Nil on a landing, a door's page and a page about no object.
+    let open: UUID?
     private var rows: [Place: [Row]] = [:]
     private var doors: [DialDoor] = []
     private var across: [String] = []
@@ -149,6 +151,7 @@ struct TessScreenMap {
             touched = TessFrame.Touch(place: place, item: row.item, at: touch.at)
         }
         self.rows = rows
+        open = route.item.flatMap(Self.objectID)
         frame = TessFrame(room: route.room, level: route.level, door: door,
                           window: words.isEmpty ? nil : words.joined(separator: ", "), elements: elements,
                           touch: touched, now: now)

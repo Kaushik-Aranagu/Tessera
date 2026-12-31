@@ -399,6 +399,12 @@ final class AppModel {
             lastAnswerSource = .grammar
             return line
         }
+        if to?.expert == nil, let line = saidOnPage(phrase, map: map) {
+            putAway(talk)
+            lastAnswerSource = .grammar
+            lastKeepsWords = false
+            return line
+        }
         if !phrase.isEmpty, let routed = routedWrite(phrase) {
             putAway(talk)
             lastAnswerSource = nil
