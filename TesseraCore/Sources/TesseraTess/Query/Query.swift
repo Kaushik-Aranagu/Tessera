@@ -2,8 +2,8 @@ import Foundation
 
 /// The query AST (docs/research/questions-eval.md): `from`, `where`, `during`, `group`, `agg`, `sort`, `limit`. It is
 /// the one way Tess reads numbers out of the store, so counts, bests and averages come from the data and never from a
-/// model's arithmetic. A query only reads: it never writes, and it only sees what `answerQuery` always saw (the
-/// allow-list of classes, minus anything private for Claude).
+/// model's arithmetic. A query only reads: it never writes, and it only sees an allow-list of classes, minus anything
+/// private for Claude.
 public struct Query: Codable, Equatable, Sendable {
     public struct Pred: Codable, Equatable, Sendable {
         /// A field, or a path through links: `exercise.pattern`, `workout.routine`, `parent.title`.
@@ -21,8 +21,7 @@ public struct Query: Codable, Equatable, Sendable {
 
     public struct During: Codable, Equatable, Sendable {
         /// today, tomorrow, thisWeek, lastWeek, thisMonth, lastMonth, thisYear, last7d, last30d, last90d,
-        /// date:2026-10-12,
-        /// month:2026-09
+        /// date:2026-10-12, week:2026-10-12 (the week it is in), month:2026-09, days:2026-09-01..2026-09-10
         public var range: String
         /// The date field; nil means the class's own (a set's loggedAt, a workout's endedAt, a task's due).
         public var field: String?
@@ -34,7 +33,7 @@ public struct Query: Codable, Equatable, Sendable {
     }
 
     public struct Agg: Codable, Equatable, Sendable {
-        /// list, count, sum, avg, min, max, latest
+        /// list, count, sum, avg, min, max, latest, earliest
         public var kind: String
         public var field: String?
 
@@ -79,7 +78,9 @@ public struct Query: Codable, Equatable, Sendable {
     }
 
     public static let ops: Set<String> = ["=", "!=", "<", "<=", ">", ">=", "~", "isa", "has", "none"]
-    public static let aggs: Set<String> = ["list", "count", "sum", "avg", "min", "max", "latest"]
+    public static let aggs: Set<String> = ["list", "count", "sum", "avg", "min", "max", "latest", "earliest"]
+    /// What `group` can split by besides a field: the day, week or month a row's date falls in.
+    public static let spans: Set<String> = ["day", "week", "month"]
     public static let ranges: Set<String> = ["today", "tomorrow", "thisWeek", "lastWeek", "thisMonth", "lastMonth",
                                              "thisYear", "last7d", "last30d", "last90d"]
 

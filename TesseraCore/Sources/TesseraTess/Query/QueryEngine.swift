@@ -2,7 +2,7 @@ import Foundation
 import TesseraCore
 
 /// Runs a `Query` against the store and says the answer in one line. Read only: it never writes, and it sees only
-/// the classes `answerQuery` always saw (`TessTools.countable`), minus anything private for Claude. A linked object
+/// the classes `TessTools.countable(...)` names, minus anything private for Claude. A linked object
 /// that is private reads as no value at all. Numbers come from the data: a count is a count, a best is a max.
 @MainActor
 public enum QueryEngine {
@@ -75,9 +75,7 @@ public enum QueryEngine {
         guard Query.aggs.contains(query.agg.kind) else {
             throw QueryError("agg must be one of \(Query.aggs.sorted().joined(separator: ", "))")
         }
-        if ["sum", "avg", "min", "max", "latest"].contains(query.agg.kind), query.agg.field == nil,
-           query.agg.kind != "latest"
-        {
+        if ["sum", "avg", "min", "max"].contains(query.agg.kind), query.agg.field == nil {
             throw QueryError("\(query.agg.kind) needs a field")
         }
         for predicate in query.predicates where !Query.ops.contains(predicate.op) {
@@ -92,16 +90,18 @@ public enum QueryEngine {
     }
 
     static func isKnownRange(_ range: String) -> Bool {
-        Query.ranges.contains(range) || range.hasPrefix("date:") || range.hasPrefix("month:")
+        Query.ranges.contains(range) || ["date:", "week:", "month:", "days:"].contains { range.hasPrefix($0) }
     }
 
     // MARK: Classes
 
-    /// The classes a `from` names. Only the allow-list: money, body, health and his own kinds are not here.
+    /// The classes a `from` names. Only the allow-list: spending and sleep are on it while Claude sees everything.
     static func resolveClasses(_ names: [String], engine: ActionEngine) throws -> [ClassDef] {
-        let allowed = TessTools.countable.compactMap { engine.classes[$0] }
-        let synonyms: [String: SystemCatalog.Key] = ["item": .listItem, "entry": .exerciseEntry,
-                                                     "exercise entry": .exerciseEntry, "dinner": .cook]
+        let allowed = TessTools.readable.compactMap { engine.classes[$0] }
+        let synonyms: [String: SystemCatalog.Key] = [
+            "item": .listItem, "entry": .exerciseEntry, "exercise entry": .exerciseEntry, "dinner": .cook,
+            "spending": .spend, "purchase": .spend, "expense": .spend, "sleep": .sleepNight, "night": .sleepNight,
+        ]
         var found: [ClassDef] = []
         for name in names {
             let key = singular(IngredientLine.key(for: name))
@@ -176,6 +176,12 @@ public enum QueryEngine {
         }
         if isA(.listItem) {
             return "checkedAt"
+        }
+        if isA(.spend) {
+            return "spentAt"
+        }
+        if isA(.sleepNight) {
+            return "date"
         }
         return "createdAt"
     }
@@ -414,8 +420,24 @@ public enum QueryEngine {
                     return day.month(containing: date)
                 }
             }
+            if range.hasPrefix("week:"), let date = noon(range.dropFirst(5), calendar) {
+                return day.week(containing: date)
+            }
+            if range.hasPrefix("days:") {
+                let ends = range.dropFirst(5).components(separatedBy: "..").compactMap { noon($0[...], calendar) }
+                if ends.count == 2, ends[0] <= ends[1] {
+                    return DateInterval(start: day.interval(of: ends[0]).start, end: day.interval(of: ends[1]).end)
+                }
+            }
             throw QueryError("\(range) is not a range I know")
         }
+    }
+
+    /// Noon on a "2026-09-14", so the day it falls in is never the one before.
+    private static func noon(_ text: Substring, _ calendar: Calendar) -> Date? {
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
     }
 
     // MARK: Answer
@@ -452,16 +474,23 @@ public enum QueryEngine {
                 matched: [],
                 value: 0
             ) }
-            let titles = shown.prefix(shownRows).map { label(of: $0, context) }
-            let more = shown.count > shownRows ? ", and \(shown.count - shownRows) more" : ""
-            return QueryResult(line: "\(objects.count) \(noun)\(whenWords): \(titles.joined(separator: ", "))\(more)",
+            // She sees as many rows as she asked for, up to a page. Each row says its day, so what happened when is one
+            // look and not one more call for each row.
+            let told = min(query.limit ?? shownRows, defaultListRows)
+            let titles = try shown.prefix(told).map { object in
+                let name = label(of: object, context)
+                return try date(of: object, query, &context).map { "\(name), \(dayWords($0, context))" } ?? name
+            }
+            let more = objects.count > titles.count ? ", and \(objects.count - titles.count) more" : ""
+            return QueryResult(line: "\(objects.count) \(noun)\(whenWords): \(titles.joined(separator: "; "))\(more)",
                                matched: shown.map(\.id), value: Double(objects.count))
-        case "latest":
+        case "latest", "earliest":
+            let isLatest = query.agg.kind == "latest"
             var best: (ObjectRecord, Date)?
             for object in objects {
                 let path = query.agg.field ?? defaultDateField(of: object, classes: context.classes)
                 for case let .date(date) in try values(path, of: object, &context)
-                    where date > (best?.1 ?? .distantPast)
+                    where best.map({ isLatest ? date > $0.1 : date < $0.1 }) ?? true
                 {
                     best = (object, date)
                 }
@@ -481,6 +510,23 @@ public enum QueryEngine {
         }
     }
 
+    /// The day a row is told by: the date asked about, else its class's own.
+    private static func date(of object: ObjectRecord, _ query: Query, _ context: inout Context) throws -> Date? {
+        let path = query.during?.field ?? defaultDateField(of: object, classes: context.classes)
+        for case let .date(date) in try values(path, of: object, &context) {
+            return date
+        }
+        return nil
+    }
+
+    /// The currency a spend was in, "USD" when none is kept; nil for anything else.
+    private static func currency(of object: ObjectRecord, _ context: Context) -> String? {
+        guard let classDef = object.classDef, let spend = context.classes[.spend],
+              ClassResolver.isSubclass(classDef, of: spend) else { return nil }
+        let code = context.store.value("currency", of: object)?.stringValue ?? ""
+        return code.isEmpty ? "USD" : code.uppercased()
+    }
+
     private static func numeric(_ query: Query, _ objects: [ObjectRecord], _: String, _ whenWords: String,
                                 _ context: inout Context) throws -> QueryResult
     {
@@ -494,7 +540,22 @@ public enum QueryEngine {
         guard !pairs.isEmpty else {
             return QueryResult(line: "No \(pluralNoun(query)) with a \(field)\(whenWords)", matched: [], value: nil)
         }
-        let unit = unitFor(field)
+        // Euros never add to dollars: more than one currency reads as a line for each.
+        let codes = Set(pairs.compactMap { currency(of: $0.0, context) }).sorted()
+        if codes.count > 1, query.agg.kind != "max", query.agg.kind != "min" {
+            let parts = codes.map { code in
+                let amounts = pairs.filter { currency(of: $0.0, context) == code }.map(\.1)
+                let sum = amounts.reduce(0, +)
+                let value = query.agg.kind == "avg" ? sum / Double(amounts.count) : sum
+                return amount(value, unit: code)
+            }
+            return QueryResult(
+                line: "\(label(query.agg.kind)) \(field): \(parts.joined(separator: " and "))\(whenWords)",
+                matched: [],
+                value: nil
+            )
+        }
+        let unit = codes.first ?? unitFor(field)
         let total = pairs.reduce(0) { $0 + $1.1 }
         let result: Double
         var behind: ObjectRecord?
@@ -510,8 +571,8 @@ public enum QueryEngine {
             result = high?.1 ?? 0
             behind = high?.0
         }
-        let shown = MeasureFormat.number(result, unit: unit.isEmpty ? "" : unit)
-        var line = "\(label(query.agg.kind)) \(field): \(shown)\(unit.isEmpty ? "" : " \(unit)")"
+        let shown = amount(result, unit: behind.flatMap { currency(of: $0, context) } ?? unit)
+        var line = "\(label(query.agg.kind)) \(field): \(shown)"
         if query.agg.kind == "avg" {
             line += " over \(pairs.count)"
         }
@@ -531,43 +592,90 @@ public enum QueryEngine {
         return QueryResult(line: line, matched: behind.map { [$0.id] } ?? [], value: result)
     }
 
+    /// The values a group gathers: how many rows, and their numbers.
+    private struct Group {
+        var name: String
+        /// When it starts, for a day, week or month: the order those read in.
+        var start: Date?
+        var count = 0
+        var numbers: [Double] = []
+
+        func value(_ kind: String) -> Double? {
+            switch kind {
+            case "sum": numbers.reduce(0, +)
+            case "avg": numbers.isEmpty ? nil : numbers.reduce(0, +) / Double(numbers.count)
+            case "min": numbers.min()
+            case "max": numbers.max()
+            default: Double(count)
+            }
+        }
+    }
+
+    /// The names a row goes under: a field's words, or its day, week or month.
+    private static func groupNames(_ object: ObjectRecord, _ group: String, _ query: Query,
+                                   _ context: inout Context) throws -> [(name: String, start: Date?)]
+    {
+        guard Query.spans.contains(group) else {
+            let names = try values(group, of: object, &context).map { text(of: $0) }.filter { !$0.isEmpty }
+            return Set(names).sorted().map { ($0, nil) }
+        }
+        guard let date = try date(of: object, query, &context) else { return [] }
+        let day = TesseraDay(calendar: context.calendar)
+        switch group {
+        case "month":
+            let start = day.month(containing: date).start
+            return [(monthWords(start, context), start)]
+        case "week":
+            let start = day.week(containing: date).start
+            return [("week of \(dayWords(start, context))", start)]
+        default:
+            return [(dayWords(date, context), day.interval(of: date).start)]
+        }
+    }
+
     private static func grouped(_ query: Query, _ objects: [ObjectRecord], _ group: String, _ noun: String,
                                 _ whenWords: String, _ context: inout Context, _ matched: [UUID]) throws -> QueryResult
     {
-        var totals: [String: Double] = [:]
-        var counts: [String: Int] = [:]
-        var order: [String] = []
+        let kind = query.agg.kind, field = query.agg.field
+        let isNumeric = ["sum", "avg", "min", "max"].contains(kind) && field != nil
+        let codes = isNumeric ? Set(objects.compactMap { currency(of: $0, context) }) : []
+        var groups: [String: Group] = [:]
         for object in objects {
-            let names = try values(group, of: object, &context).map { text(of: $0) }.filter { !$0.isEmpty }
-            for name in Set(names) {
-                if counts[name] == nil {
-                    order.append(name)
-                }
-                counts[name, default: 0] += 1
-                if query.agg.kind != "count", query.agg.kind != "list", let field = query.agg.field {
-                    for case let .number(number) in try values(field, of: object, &context) {
-                        totals[name, default: 0] += number
-                    }
+            for (name, start) in try groupNames(object, group, query, &context) {
+                // One currency to a group, so euros never add to dollars.
+                let key = codes.count > 1 ? "\(name) \(currency(of: object, context) ?? "")" : name
+                groups[key, default: Group(name: key, start: start)].count += 1
+                guard isNumeric, let field else { continue }
+                for case let .number(number) in try values(field, of: object, &context) where number.isFinite {
+                    groups[key]?.numbers.append(number)
                 }
             }
         }
-        let useTotals = query.agg.kind == "sum"
-        var ranked: [(name: String, value: Double)] = []
-        for name in order {
-            let value: Double = useTotals ? (totals[name] ?? 0) : Double(counts[name] ?? 0)
-            ranked.append((name: name, value: value))
-        }
-        ranked.sort { left, right in
-            left.value == right.value ? left.name < right.name : left.value > right.value
+        // Biggest first, or smallest first when the sort asks for it.
+        let smallestFirst = isNumeric && query.sort?.descending == false
+        let ranked = groups.values.compactMap { group in
+            group.value(kind).map { (name: group.name, value: $0, group: group) }
+        }.sorted { left, right in
+            if left.value != right.value {
+                return smallestFirst ? left.value < right.value : left.value > right.value
+            }
+            if let one = left.group.start, let two = right.group.start, one != two {
+                return one < two
+            }
+            return left.name < right.name
         }
         let limited = Array(ranked.prefix(query.limit ?? shownRows))
         guard !limited.isEmpty else { return QueryResult(line: "Nothing\(whenWords)", matched: [], value: 0) }
-        let unit = useTotals ? unitFor(query.agg.field ?? "") : ""
-        let parts = limited.map { "\($0.name) \(MeasureFormat.number($0.value, unit: unit))" }
+        let unit = isNumeric ? (codes.count == 1 ? codes.first ?? "" : unitFor(field ?? "")) : ""
+        let parts = limited.map { item in
+            "\(item.name) \(amount(item.value, unit: unit))"
+                + (kind == "avg" ? " over \(item.group.numbers.count)" : "")
+        }
         let more = ranked.count > limited.count ? ", and \(ranked.count - limited.count) more" : ""
-        return QueryResult(line: "\(objects.count) \(noun)\(whenWords): \(parts.joined(separator: ", "))\(more)",
+        let what = isNumeric ? ", \(label(kind)) \(field ?? "")" : ""
+        return QueryResult(line: "\(objects.count) \(noun)\(whenWords)\(what): \(parts.joined(separator: ", "))\(more)",
                            matched: matched, value: Double(objects.count),
-                           groups: limited)
+                           groups: limited.map { (name: $0.name, value: $0.value) })
     }
 
     // MARK: Words
@@ -614,17 +722,39 @@ public enum QueryEngine {
         case "last90d": " in the last 90 days"
         case let range? where range.hasPrefix("date:"): " on \(range.dropFirst(5))"
         case let range? where range.hasPrefix("month:"): " in \(range.dropFirst(6))"
+        case let range? where range.hasPrefix("week:"): " in the week of \(range.dropFirst(5))"
+        case let range? where range.hasPrefix("days:"):
+            " from \(range.dropFirst(5).components(separatedBy: "..").joined(separator: " to "))"
         default: ""
         }
     }
 
+    /// "3 Oct", with its year when that isn't this one.
     private static func dayWords(_ date: Date, _ context: Context) -> String {
+        let isThisYear = context.calendar.isDate(date, equalTo: context.now, toGranularity: .year)
+        return words(date, isThisYear ? "d MMM" : "d MMM yyyy", context)
+    }
+
+    private static func monthWords(_ date: Date, _ context: Context) -> String {
+        words(date, "MMMM yyyy", context)
+    }
+
+    private static func words(_ date: Date, _ format: String, _ context: Context) -> String {
         let formatter = DateFormatter()
         formatter.calendar = context.calendar
         formatter.timeZone = context.calendar.timeZone
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "d MMM"
+        formatter.dateFormat = format
         return formatter.string(from: date)
+    }
+
+    /// A number with its unit; minutes also as hours, since that is how he says a night.
+    private static func amount(_ value: Double, unit: String) -> String {
+        let shown = MeasureFormat.number(value, unit: unit)
+        if unit == "min" {
+            return "\(shown) min (\(String(format: "%.1f", value / 60)) h)"
+        }
+        return unit.isEmpty ? shown : "\(shown) \(unit)"
     }
 
     private static func label(_ kind: String) -> String {
@@ -638,6 +768,9 @@ public enum QueryEngine {
 
     private static func unitFor(_ field: String) -> String {
         let last = field.split(separator: ".").last.map(String.init) ?? field
+        if last.hasSuffix("Minutes") {
+            return "min"
+        }
         return ["weight", "e1rm", "volume", "targetWeight"].contains(last) ? "kg" : ""
     }
 }
