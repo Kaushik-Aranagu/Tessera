@@ -38,6 +38,15 @@ struct TessPurseTests {
         #expect(result.line.hasPrefix("Which day is Spotify due?"))
     }
 
+    @Test func saidTwiceSheSaysItIsPaidAndOnlyItsOwnWordsGoOn() throws {
+        let capture = TessCaptureEngine(engine: engine)
+        #expect(try #require(capture.grammarCapture("rent is paid", context: context)).records.count == 1)
+        let again = try #require(capture.grammarCapture("rent is paid", context: context))
+        #expect(again.records.isEmpty && again.line.hasPrefix("Already paid today, the next one is Nov 28"))
+        let early = try #require(capture.grammarCapture("pay Nov 28 early", context: context))
+        #expect(early.records.count == 1 && early.line == "Rent, paid")
+    }
+
     @Test func theRouterSendsItToMoney() {
         let router = WriteRouter(engine: engine)
         for said in ["got paid 2150", "paid rent", "paid rent 1475", "netflix is 15.99 on the 12th"] {
