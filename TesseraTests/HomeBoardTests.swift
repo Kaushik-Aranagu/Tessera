@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 @testable import Tessera
-import TesseraCore
+@testable import TesseraCore
 import Testing
 
 @MainActor
@@ -25,12 +25,13 @@ struct HomeBoardTests {
     }
 
     @Test func aNameIsShownWholeOrNotAtAll() {
-        let text = "Stretch & mobility at 6:30 pm", key = "Stretch & mobility"
-        #expect(shown(text, key: key, width: 600).hasPrefix("Stretch & mobility at 6:30"))
+        // Wider than "Workout at 6:30 pm" in the real faces and in the estimate a host without them uses.
+        let key = "Shoulders & upper back", text = "\(key) at 6:30 pm"
+        #expect(shown(text, key: key, width: 600).hasPrefix("\(key) at 6:30"))
         func measure(_ word: String) -> CGFloat {
             CellMetrics.lineWidth([DepartureSegment(text: word, kind: .app(.training))])
         }
-        #expect(shown(text, key: key, width: measure(key) + 1) == "Stretch & mobility")
+        #expect(shown(text, key: key, width: measure(key) + 1) == key)
         #expect(shown(text, key: key, width: measure(key) - 1).hasPrefix("Workout at"))
         #expect(shown(text, key: key, width: measure("Workout") + 1) == "Workout")
     }
