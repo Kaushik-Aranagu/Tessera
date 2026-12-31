@@ -11,6 +11,8 @@ final class EveningArt: @unchecked Sendable {
     var offset = 0.0
     /// What he finished today, over the town (sheet 430).
     var sky: DoneSky?
+    /// The fireworks and the fish (sheet 437).
+    var life: LakeLife?
 
     /// The tiles it has, in the window's own places: the window is 0 ..< 88 by 0 ..< 28.
     static let columns = -16 ..< 104
@@ -21,7 +23,7 @@ final class EveningArt: @unchecked Sendable {
     typealias Tone = SIMD3<Double>
 
     private var tiles: [Tone]
-    private var painted: (offset: Double, time: Double, stars: Int)?
+    private var painted: (offset: Double, time: Double, stars: Int, life: Int)?
     private var still: [Tone] = []
 
     init(facts: EveningFacts) {
@@ -36,10 +38,15 @@ final class EveningArt: @unchecked Sendable {
         // An hour of its life is as good as a year, and keeps the waves exact.
         let time = time.truncatingRemainder(dividingBy: 3600)
         let stars = sky?.version ?? 0
-        if painted?.offset != offset || painted?.time != time || painted?.stars != stars {
+        let lives = life?.version ?? 0
+        if painted?.offset != offset || painted?.time != time || painted?.stars != stars || painted?.life != lives {
             paint(at: offset, time: time, into: &tiles)
             star(at: offset, time: time, into: &tiles)
-            painted = (offset, time, stars)
+            // It happens now, so an hour he pulls to doesn't have it.
+            if let life, offset < 0.5 {
+                lay(life.tiles(), into: &tiles)
+            }
+            painted = (offset, time, stars, lives)
         }
         return Self.triple(tiles[Self.place(column, row)])
     }
@@ -79,6 +86,8 @@ final class EveningArt: @unchecked Sendable {
         /// 0 by day, 1 by night.
         var night: Double
         var rain: Double
+        /// How far rain or snow covers the sky.
+        var cloud: Double
         /// In the picture's own tiles; nil when it is down.
         var sun: SIMD2<Double>?
         var moon: SIMD2<Double>?
@@ -88,12 +97,16 @@ final class EveningArt: @unchecked Sendable {
     func light(at offset: Double) -> Light {
         let hour = facts.clock + offset
         let rise = facts.sunrise, set = max(facts.sunset, facts.sunrise + 1)
-        let rain = facts.rain(at: offset)
+        let rain = facts.rain(at: offset), cloud = max(rain, facts.snow(at: offset))
         var sky = Self.sky(hour, rise: rise, set: set)
-        // Rain takes the color out of the sky, so the hour still reads as wet when nothing may move.
+        // Rain or snow takes the color out of the sky, so the hour still reads as wet when nothing may move.
         let grey = Tone(0.36, 0.40, 0.48) * (0.45 + 0.55 * max(sky.0.max(), 0.3))
-        sky = (Self.mix(sky.0, grey, rain * 0.45), Self.mix(sky.1, grey, rain * 0.5), Self.mix(sky.2, grey, rain * 0.4))
-        var light = Light(top: sky.0, middle: sky.1, low: sky.2, night: 0, rain: rain,
+        sky = (
+            Self.mix(sky.0, grey, cloud * 0.45),
+            Self.mix(sky.1, grey, cloud * 0.5),
+            Self.mix(sky.2, grey, cloud * 0.4)
+        )
+        var light = Light(top: sky.0, middle: sky.1, low: sky.2, night: 0, rain: rain, cloud: cloud,
                           lit: min(facts.ahead(at: offset), 4))
         for day in [-24.0, 0, 24] {
             // The sun's own arc for the day, flat across the top.
@@ -162,7 +175,7 @@ final class EveningArt: @unchecked Sendable {
                 if row < Self.horizon {
                     if light.night > 0.02, row < 10, Self.stars[at] > 0.988 {
                         let blink = 0.55 + 0.45 * sin(time * 1.7 + Self.stars[at] * 900)
-                        tone = Self.mix(tone, Tone(1, 0.98, 0.92), light.night * blink * (1 - light.rain * 0.8))
+                        tone = Self.mix(tone, Tone(1, 0.98, 0.92), light.night * blink * (1 - light.cloud * 0.8))
                     }
                     tone = Self.lights(tone, x: x, y: y, light)
                     let ridge = Self.ridges[column - Self.columns.lowerBound]
@@ -194,6 +207,39 @@ final class EveningArt: @unchecked Sendable {
             }
         }
         town(light, time: time, into: &tiles)
+        snow(at: offset, time: time, night: light.night, into: &tiles)
+    }
+
+    // MARK: Snow
+
+    /// It lies on the roofs and the hill's edge as it does outside (sheet 437), and falls while it falls there.
+    private func snow(at offset: Double, time: Double, night: Double, into tiles: inout [Tone]) {
+        let cover = facts.snowCover(at: offset), falling = facts.snow(at: offset)
+        let glow = 1 - 0.25 * night
+        if cover > 0 {
+            for column in Self.columns {
+                let index = column - Self.columns.lowerBound
+                let row = Self.edges[index]
+                guard row < Self.horizon, Double((index * 7) % 11) / 11 < cover * 1.3 else { continue }
+                let at = Self.place(column, row)
+                tiles[at] = Self.mix(tiles[at], Tone(0.93, 0.94, 0.99) * glow, 0.95)
+                if cover > 0.72, (index * 5) % 7 < 4 {
+                    let under = Self.place(column, row + 1)
+                    tiles[under] = Self.mix(tiles[under], Tone(0.84, 0.87, 0.96) * glow, 0.8)
+                }
+            }
+        }
+        guard falling > 0.02 else { return }
+        let high = Double(Self.horizon - Self.rows.lowerBound), wide = Double(Self.columns.count)
+        for (index, flake) in Self.flakes.enumerated()
+            where Double(index) < Double(Self.flakes.count) * (0.4 + falling)
+        {
+            let row = (flake.y * high + time * (2.4 + flake.z * 3)).truncatingRemainder(dividingBy: high)
+            let column = (flake.x * wide + sin(time * 0.7 + Double(index)) * 1.6 + wide)
+                .truncatingRemainder(dividingBy: wide)
+            let at = Self.place(Self.columns.lowerBound + Int(column), Self.rows.lowerBound + Int(row))
+            tiles[at] = Self.mix(tiles[at], Tone(0.96, 0.96, 1), 0.35 + 0.6 * flake.z)
+        }
     }
 
     private static func above(_ y: Double, _ light: Light) -> Tone {
@@ -211,7 +257,7 @@ final class EveningArt: @unchecked Sendable {
         var tone = tone
         if let sun = light.sun {
             let away = ((x - sun.x) * (x - sun.x) + (y - sun.y) * (y - sun.y)).squareRoot()
-            let clear = 1 - light.rain * 0.7
+            let clear = 1 - light.cloud * 0.7
             if away < 5.6 {
                 tone = mix(tone, Tone(1, 0.92, 0.68), 0.95 * clear)
             } else if away < 15 {
@@ -223,7 +269,7 @@ final class EveningArt: @unchecked Sendable {
             if (dx * dx + dy * dy).squareRoot() < 4.4,
                ((dx - 2.1) * (dx - 2.1) + (dy + 1) * (dy + 1)).squareRoot() > 3.7
             {
-                tone = mix(tone, Tone(0.98, 0.94, 0.84), light.night * (1 - light.rain * 0.55))
+                tone = mix(tone, Tone(0.98, 0.94, 0.84), light.night * (1 - light.cloud * 0.55))
             }
         }
         return tone
@@ -234,9 +280,11 @@ final class EveningArt: @unchecked Sendable {
     private func star(at offset: Double, time: Double, into tiles: inout [Tone]) {
         guard let sky, !sky.stars.isEmpty else { return }
         let light = light(at: offset)
-        for tile in sky.tiles(time: time, rest: { starlight(at: $0, light, offset: offset) })
-            where Self.columns.contains(tile.column) && Self.rows.contains(tile.row)
-        {
+        lay(sky.tiles(time: time, rest: { starlight(at: $0, light, offset: offset) }), into: &tiles)
+    }
+
+    private func lay(_ lights: [DoneSky.Tile], into tiles: inout [Tone]) {
+        for tile in lights where Self.columns.contains(tile.column) && Self.rows.contains(tile.row) {
             let at = Self.place(tile.column, tile.row)
             tiles[at] = Self.mix(tiles[at], tile.tone, min(max(tile.share, 0), 1))
         }
@@ -316,6 +364,23 @@ final class EveningArt: @unchecked Sendable {
 
     private static let stars: [Double] = rows.flatMap { row in
         columns.map { MosaicSceneArt.hash($0, row, 77) }
+    }
+
+    /// The top of what stands in each column, where snow lies: a roof, or the near edge of the hill.
+    private static let edges: [Int] = columns.map { column in
+        var top = ridges[column - columns.lowerBound] + 6
+        for house in houses where column >= house.left && column < house.left + house.width {
+            let away = abs(Double(column - house.left) - Double(house.width - 1) / 2)
+            let wall = Double(horizon + 1 - house.height)
+            top = min(top, (house.pitched ? wall - (Double(house.width) / 2 - away) : wall).rounded(.up))
+        }
+        return Int(top.rounded())
+    }
+
+    /// Where each flake starts, across and down, and how near it is, all 0 to 1.
+    private static let flakes: [SIMD3<Double>] = (0 ..< 120).map { index in
+        SIMD3(MosaicSceneArt.hash(index, 1, 19), MosaicSceneArt.hash(index, 2, 29),
+              0.25 + 0.75 * MosaicSceneArt.hash(index, 3, 43))
     }
 
     /// Which columns rain falls down, and how it is spaced; 0 is a dry one.

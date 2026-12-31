@@ -7,7 +7,7 @@ struct HomeSettingsSection: View {
     @State private var flips = 0
 
     var body: some View {
-        let ids = [HomeMosaic.appsListID]
+        let ids = [HomeMosaic.appsListID, DayIconKeeper.choiceID]
         let rows = ids.compactMap { id in ReviewChoices.all.first { $0.id == id } }
         let faces = (MosaicFaceKind.allCases.map(\.switchID) + [HomeMosaic.faceTurnID])
             .compactMap { id in ReviewChoices.all.first { $0.id == id } }
