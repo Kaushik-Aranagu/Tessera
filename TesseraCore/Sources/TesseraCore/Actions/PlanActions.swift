@@ -179,23 +179,31 @@ public struct StartRoutine: EngineAction {
         guard routine.orderedChildren.contains(where: { !$0.isDeleted }) else {
             throw ActionError.invalidArguments(action: Self.descriptor.name, reason: "the routine has no exercises")
         }
-        let ledger = TrainingLedger(store: transaction.store, classes: transaction.classes)
         let workout = try transaction.create(transaction.classDef(.workout), title: routine.title)
         try transaction.setLinks("routine", on: workout, to: [routine])
         for slot in routine.orderedChildren {
-            guard let exercise = transaction.store.linkedClass("exercise", of: slot) else { continue }
-            let target = ledger.nextTarget(for: exercise, slot: slot)
-            let entry = try AddExercise(
-                workout: workout.id, exercise: exercise.id,
-                targetSets: transaction.store.number("sets", of: slot) ?? 3,
-                // A first-ever session starts light (the empty bar, light dumbbells) rather than blank.
-                targetReps: Double(target.reps),
-                targetWeight: target.weight ?? transaction.store.startingWeight(for: exercise)
-            ).apply(&transaction)
-            try transaction.setLinks("slot", on: entry, to: [slot])
+            try Self.addEntry(for: slot, to: workout, &transaction)
         }
         try StartWorkout(workout: workout.id, time: time).apply(&transaction)
         return workout
+    }
+
+    /// One slot of the plan as the workout's next exercise, at its next target.
+    @MainActor
+    static func addEntry(for slot: ObjectRecord, sets: Double? = nil, to workout: ObjectRecord,
+                         _ transaction: inout Transaction) throws
+    {
+        guard let exercise = transaction.store.linkedClass("exercise", of: slot) else { return }
+        let target = TrainingLedger(store: transaction.store, classes: transaction.classes)
+            .nextTarget(for: exercise, slot: slot)
+        let entry = try AddExercise(
+            workout: workout.id, exercise: exercise.id,
+            targetSets: sets ?? transaction.store.number("sets", of: slot) ?? 3,
+            // A first-ever session starts light (the empty bar, light dumbbells) rather than blank.
+            targetReps: Double(target.reps),
+            targetWeight: target.weight ?? transaction.store.startingWeight(for: exercise)
+        ).apply(&transaction)
+        try transaction.setLinks("slot", on: entry, to: [slot])
     }
 
     public func summary(in store: ObjectStore) -> String {

@@ -477,7 +477,10 @@ struct LookoutRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "lookout.caption", kind: .text, payload: .lines(facts.caption))
+        // The hint leaves once he has pulled the night across a few times, and never stands before news.
+        SlotContent(id: "lookout.caption", kind: .text,
+                    payload: WeatherWords.captionIsUrgent(facts.snapshot) ? .lines(facts.caption)
+                        : .hint(RoomHint("Drag across for the night", .lookoutNight, fact: facts.caption.first)))
     }
 
     private var action: SlotContent {

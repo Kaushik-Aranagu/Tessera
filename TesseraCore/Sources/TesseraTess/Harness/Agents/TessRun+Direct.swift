@@ -17,6 +17,8 @@ struct RoomSitting {
     var messages: [BrainMessage] = []
     /// The handles named so far. One handle means one thing for the whole sitting.
     var handles: [String: UUID] = [:]
+    /// The room's facts as last sent: they go again only once something in them changed.
+    var facts: [PackFragment] = []
     /// What it has read: after a page, nothing in this sitting may teach the expert.
     var read: RunProvenance?
     var lastAt: Date
@@ -201,6 +203,11 @@ extension TessRun {
         var out = [PackFragment("Now: \(now().formatted(format))")] + plain
         if context.frame?.room.lowercased() == sitting.spec.title.lowercased() {
             out.append(PackFragment(Self.shortHere))
+        }
+        let facts = sendsRoomFacts ? roomFacts().fragments(for: sitting.spec) : []
+        if facts != sitting.facts || !onClaude {
+            sitting.facts = facts
+            out += facts
         }
         for (object, line) in zip(
             about,

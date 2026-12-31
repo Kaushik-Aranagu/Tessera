@@ -39,6 +39,11 @@ struct WatchRoomContent: RoomContent {
         var begin: Begin?
         /// The one to start with now.
         var lead: UUID?
+        /// The one small thing after days away, and whether it has steps to begin.
+        var small: Begin?
+        var smallHasSteps = false
+        /// What takes the hint's place once he knows the meadow.
+        var fact: String?
 
         var trees: [WoodlandTree] {
             woodland.trees
@@ -79,6 +84,15 @@ struct WatchRoomContent: RoomContent {
         var caption: [String] {
             trees.first { $0.id == selected }.map { RoutinesWoodlandFacts.caption(for: $0, selected: true) }
                 ?? WatchWords.restCaption(hasTrees: !trees.isEmpty)
+        }
+
+        /// The one small thing the room opens with after days away; nil when nothing short fits now.
+        var back: RoomBack? {
+            guard let small, let minutes = small.minutes else { return nil }
+            let step = smallHasSteps ? ShellStep(id: "begin.small", verb: "Begin", object: "just this", hold: true)
+                : ShellStep(id: "water.small", verb: "Water", object: "just this")
+            return RoomBack(id: small.id.uuidString, header: "It fits now", big: small.name,
+                            middle: "About \(minutes) \(minutes == 1 ? "minute" : "minutes")", step: step)
         }
 
         /// What the foot's Water waters (the named tree, the one to start with, the thirstiest, the first due).
@@ -189,6 +203,13 @@ struct WatchRoomContent: RoomContent {
             facts.selected = selected
             facts.begin = Tier1b
                 .routineModeIsOn ? beginTarget(model: model, items: items, first: [selected, lead?.id]) : nil
+            facts.small = WatchPages.small(items, now: now).map {
+                Begin(id: $0.id, name: $0.name, minutes: $0.length)
+            }
+            facts.smallHasSteps = Tier1b.routineModeIsOn && beginTarget(
+                model: model, items: items.filter { $0.id == facts.small?.id }, first: []
+            ) != nil
+            facts.fact = WatchPages.fact(items, now: now)
             facts.meadow = MeadowFacts(items: facts.items, now: facts.now)
             return facts
         }
@@ -332,7 +353,8 @@ struct WatchRoomContent: RoomContent {
     /// The caption's id follows the tapped tree, so naming a tree plays the caption's own move.
     private var caption: SlotContent {
         SlotContent(id: ContentID("watch.caption.\(facts.selected?.uuidString ?? "rest")"), kind: .text,
-                    payload: .lines(facts.caption))
+                    payload: facts.selected == nil && !facts.trees.isEmpty
+                        ? .hint(RoomHint(MeadowFacts.hint, .meadowHold, fact: facts.fact)) : .lines(facts.caption))
     }
 }
 

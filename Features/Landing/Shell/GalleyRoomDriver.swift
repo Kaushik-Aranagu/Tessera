@@ -51,6 +51,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
             .frame(width: LandingKeystone<EmptyView>.size.width, height: LandingKeystone<EmptyView>.size.height))
     }
 
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
     func overlay(navigator: ShellNavigator) -> AnyView {
         self.navigator = navigator
         return AnyView(EmptyView())
@@ -164,6 +168,8 @@ final class GalleyRoomDriver: ShellRoomDriver {
         } else if let swiped = id.hasPrefix("swiped:") ? String(id.dropFirst("swiped:".count)) : nil {
             if let item = GalleyPages.uuid(swiped, kind: "toget") {
                 gotIt(item)
+            } else if let usual = GalleyPages.uuid(swiped, kind: "usual") {
+                addUsual(usual)
             }
         } else if route.level == 0 {
             item(id)
@@ -196,7 +202,17 @@ final class GalleyRoomDriver: ShellRoomDriver {
             } else {
                 cookTonight()
             }
+        case "cookQuick": (facts?.back?.id).flatMap { GalleyPages.uuid($0, kind: "recipe") }.map { cook($0) }
         case "wash": wash()
+        case "plan":
+            if let shown, let slot = shown.plan {
+                plan(shown.recipe, at: slot)
+            }
+        case "addUsual":
+            if let usual = route.item.flatMap({ GalleyPages.uuid($0, kind: "usual") }), addUsual(usual) {
+                // Its row is a thing to get now, so this page has nothing left to show.
+                navigator.pop()
+            }
         case "swap":
             if let swap = shown?.swap {
                 navigator.replace(.item(route.room, route.door ?? "tonight", GalleyPages.recipeID(swap.recipe)))
@@ -223,9 +239,47 @@ final class GalleyRoomDriver: ShellRoomDriver {
         case "cooking": cookCover = front?.cooking.map { KitchenCookCover(id: $0.id) }
         case "dinner": go(front?.tonight?.recipe.map { GalleyTicket.Opens.recipe($0) } ?? .recipes)
         case "toget": link = .groceries
+        case "sink": navigator?.push(.item(room, "tonight", "sink"))
+        case "due": navigator?.push(.door(room, "groceries"))
         case "runsout": link = .pantry
-        default: link = .recipes
+        default:
+            // The dish he comes back to opens by its own id.
+            if let dish = GalleyPages.uuid(id, kind: "recipe") {
+                recipe = .init(id: dish)
+            } else {
+                link = .recipes
+            }
         }
+    }
+
+    /// The dish as a dinner, the same task "cook tacos tonight" makes, so Home and the rail show it too.
+    private func plan(_ id: UUID, at slot: DinnerPlan.Slot) {
+        guard let model, let recipe = model.store.object(id: id) else { return }
+        let hidden = ObjectPrivacy.label(of: recipe, in: model.store, classes: model.classes)
+        let title = hidden ?? "Cook \(recipe.title.lowercased())"
+        guard let result = try? model.engine.perform(CreateTask(title: title, startsAt: slot.start, about: [id]),
+                                                     by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        let day = slot.isTonight ? "tonight" : "tomorrow"
+        TessVoice.shared.say("\(hidden ?? recipe.title), \(day) at \(HouseTime.clock(slot.start))",
+                             undo: result.record)
+    }
+
+    @discardableResult
+    private func addUsual(_ id: UUID) -> Bool {
+        guard let model, let name = model.store.object(id: id)?.title,
+              let result = try? model.engine.perform(AddGroceries(lines: [name]), by: .user)
+        else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return false
+        }
+        model.touch()
+        TessVoice.shared.say("\(GalleyPages.capitalized(name)), on Groceries", undo: result.record)
+        return true
     }
 
     private func wash() {

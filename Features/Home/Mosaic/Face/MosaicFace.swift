@@ -65,6 +65,8 @@ enum MosaicNowKind: String, Equatable, Sendable {
             return (wet ? .rain : .sun, .today)
         case .today:
             return (.clock, .today)
+        case .note:
+            return nil
         case let .room(app):
             switch app {
             case .kitchen: return (.bag, .groceries)

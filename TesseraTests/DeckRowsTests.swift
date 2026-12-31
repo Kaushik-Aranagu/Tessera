@@ -122,6 +122,7 @@ struct DeckRowsTests {
         #expect(raised == 1)
         #expect(DeckActions.opensWorkout("start"))
         #expect(DeckActions.opensWorkout("startNext"))
+        #expect(DeckActions.opensWorkout("startShort"))
         #expect(!DeckActions.opensWorkout("rest"))
     }
 }

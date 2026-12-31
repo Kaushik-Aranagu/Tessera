@@ -129,7 +129,8 @@ final class BridgeStage {
         let at = AppClock.now
         let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
-        let picked = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        let away = DaysAway.shared.days(engine: model.engine, at: at)
+        let picked = HomeThings.make(model: model, facts: read, routines: routinesPart, daysAway: away)
         (things, ahead) = (picked.ranked, picked.ahead)
         HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
@@ -151,9 +152,10 @@ final class BridgeStage {
         }
         let now = AppClock.now
         let defaults = UserDefaults.standard
-        let inputs = MosaicMoodInputs.make(engine: model.engine, facts: read, plan: model.plan,
+        var inputs = MosaicMoodInputs.make(engine: model.engine, facts: read, plan: model.plan,
                                            backShown: defaults.bool(forKey: Self.backShownKey),
                                            previous: pick.map { ($0.mood, $0.since) })
+        inputs.daysAway = away
         // A second absence says "Welcome back" again: the flag clears once he has been about for a day or two.
         if inputs.daysAway < 3, defaults.bool(forKey: Self.backShownKey), !model.isSample {
             defaults.removeObject(forKey: Self.backShownKey)
@@ -292,8 +294,10 @@ final class BridgeStage {
         return true
     }
 
-    /// A tap goes to the thing's own target: its object, its app's room, Today, or the weather.
+    /// A tap goes to the thing's own target: its object, its app's room, Today, or the weather. A workout under way or
+    /// set aside goes straight back to its set.
     func openThing(_ thing: HomeThing) {
+        guard !pickUpWorkout(thing) else { return }
         switch thing.target {
         case let .object(id):
             model?.path.append(Route.object(id))
@@ -305,6 +309,21 @@ final class BridgeStage {
         case .today, .weather:
             present(.today)
         }
+    }
+
+    /// Whether the thing was a workout he is in or set aside, now open at its set.
+    private func pickUpWorkout(_ thing: HomeThing) -> Bool {
+        guard let model, thing.kind == .training else { return false }
+        if let running = model.processes.running(), let subject = running.subject, thing.id == "going-\(subject.id)" {
+            guard model.session?.workout.id == subject.id else { return false }
+            model.isWorkoutPresented = true
+            return true
+        }
+        guard let aside = model.processes.ledger(now: AppClock.now).first(where: { thing.id == "aside-\($0.id)" })
+        else { return false }
+        // Another workout running refuses this one; Tess has said so, and he stays here.
+        model.resume(aside)
+        return true
     }
 
     // MARK: Opening rooms
@@ -563,6 +582,10 @@ final class BridgeStage {
                     }
                     return
                 }
+            }
+            if model.lastKeepsWords, tessModel.draft.isEmpty {
+                // Nobody could read it and it isn't kept as a note: his words are back in the box to say again.
+                tessModel.draft = text
             }
             tessModel.answer(answer.line.isEmpty ? "Got it" : answer.line, to: text, at: asked, saved: answer.saved,
                              by: TessLayerModel.AnswerSource(answer.source, keyPresent: model.claudeKeyPresent,

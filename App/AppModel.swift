@@ -237,6 +237,16 @@ final class AppModel {
             tessLive = TessLive(engine: engine, keys: SystemKeychain(), asksClaude: { [weak self] in
                 self?.asksClaude ?? false
             }, folder: TesseraSchema.defaultURL.deletingLastPathComponent())
+            // The forecast the Lookout shows, for Tess too. A stale one is fetched again for the next ask, without
+            // ever asking for his location.
+            tessLive?.run.forecast = {
+                Task { await LiveWeather.shared.refresh(mayAsk: false) }
+                return LiveWeather.shared.current(now: .now)
+            }
+            tessLive?.run.daysAway = { [weak self] in
+                self.map { DaysAway.shared.days(engine: $0.engine, at: AppClock.now) } ?? 0
+            }
+            Task { await LiveWeather.shared.refresh(mayAsk: false) }
         }
         // Core's calm note (store couldn't open, legacy migration pending) wins; else this launch's outcome.
         let outcome: String? = switch TesseraSchema.lastOpenOutcome {
@@ -403,6 +413,18 @@ final class AppModel {
             let answer = await live.ask(RoomAddress(expert: nil, text: phrase), frame: map?.frame)
             result = TessCapture(records: answer.records, line: answer.line, source: .claude)
             facts.take(answer)
+            if answer.failed, answer.records.isEmpty, !answer.wasStopped {
+                if let failure = answer.failure {
+                    // She couldn't be reached: his words are kept, and the line under it says why. A refusal is her
+                    // answer.
+                    if failure != .refused {
+                        result = unanswered(phrase, line: answer.line)
+                    }
+                } else {
+                    // She was reached and couldn't do it: her line says so, and his words stay in the box.
+                    result.keepsWords = !looksLikeClaudeKey(phrase)
+                }
+            }
             tessScreen.answer(answer.shell, on: map)
         }
         // While an earlier ask is still with Claude, its line stays.
@@ -415,6 +437,11 @@ final class AppModel {
         lastAnswerSource = result.source
         facts.source = result.source
         return land(result)
+    }
+
+    private func unanswered(_ phrase: String, line: String) -> TessCapture {
+        (runtime.tess as? TessCaptureEngine)?.unanswered(phrase, line: line, context: captureContext())
+            ?? TessCapture(records: [], line: line, source: .none)
     }
 
     /// A sentence said in a room he builds. The room shows that she is reading it, and its own Stop cancels this.
@@ -634,6 +661,7 @@ final class AppModel {
         let memory = TessMemoryStore(engine: engine, forgetLogURL: forgetLogURL)
         memory.reapplyForgetsIfRestored(now: now) // the first launch after a restore forgets again (QA F2b, F6)
         memory.turnover(now: now)
+        letGoOfDeletedWorkout()
         pickUpRunningWorkout(table)
         // A workout left untouched for 6 hours is wrapped up by Core; let the live session go with it.
         if let session, store.value("endedAt", of: session.workout) != nil {
@@ -736,8 +764,17 @@ final class AppModel {
         classes[key]
     }
 
+    /// An Undo that took the workout's start back takes the live session with it. Kept, the Deck says "Just started"
+    /// for a workout that is gone, and the next set has nowhere to go. Every Undo ends in `touch`, so none can miss it.
+    private func letGoOfDeletedWorkout() {
+        guard let session, store.object(id: session.workout.id)?.isDeleted ?? true else { return }
+        self.session = nil
+        isWorkoutPresented = false
+    }
+
     /// Saves and redraws. `naming: false` is for the naming pass's own writes, which must not restart the pass.
     func touch(naming: Bool = true) {
+        letGoOfDeletedWorkout()
         try? context.save()
         revision += 1
         reconcileTimerAlerts()

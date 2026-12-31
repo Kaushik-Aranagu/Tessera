@@ -27,10 +27,10 @@ struct OneThingsTests {
 
     func things(_ now: Date, plan: ObjectRecord? = nil, routines: HomeSentence.RoutinesPart? = nil,
                 birthdays: [OneThingBirthday] = [], weather: OneThingWeather? = nil,
-                unit: MassUnit = .kilograms) -> [OneThing]
+                unit: MassUnit = .kilograms, daysAway: Int = 0) -> [OneThing]
     {
         OneThings.ranked(engine: engine, facts: facts(now), plan: plan, routines: routines, birthdays: birthdays,
-                         weather: weather, unit: unit, calendar: calendar)
+                         weather: weather, unit: unit, daysAway: daysAway, calendar: calendar)
     }
 
     func trainingPlan(lift: String = "Bench Press") throws -> ObjectRecord {
@@ -283,7 +283,10 @@ struct OneThingsTests {
         let event = try store.create(#require(engine.classes[.event]), title: "Dentist")
         try store.set("start", to: .date(at(14)), on: event)
         #expect(things(at(12)).allSatisfy { !($0.big + $0.mid + $0.small).contains("Dentist") })
-        // The types stay out of every writer: widgets, Watch, Shared, intents, Tess, the app outside Home.
+        // The types stay out of every writer: widgets, Watch, Shared, intents, Tess, the app outside Home. One file may
+        // read Home's ranked lines for Tess (Kaushik, Oct 27: anything but the key may go to Claude), so "what should I
+        // do now?" has one answer. Never with a birthday or the weather, which only the app can hand in.
+        let reader = "/TesseraTess/Harness/RoomFacts/RoomFacts+Rooms.swift"
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent()
         var checked = 0
@@ -301,7 +304,11 @@ struct OneThingsTests {
                 guard let text = try? String(contentsOf: url, encoding: .utf8) else { continue }
                 checked += 1
                 inThisFolder += 1
-                for word in ["OneThing", "OneThingBirthday", "OneThingWeather", "OneThings"] {
+                let isReader = url.path.hasSuffix(reader)
+                #expect(!isReader || !text.contains("birthdays:"), "a birthday in \(url.path)")
+                for word in ["OneThing", "OneThingBirthday", "OneThingWeather", "OneThings"]
+                    where !(isReader && word == "OneThings")
+                {
                     let pattern = try Regex("\\b\(word)\\b")
                     #expect(text.firstMatch(of: pattern) == nil, "\(word) in \(url.path)")
                 }

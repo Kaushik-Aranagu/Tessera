@@ -20,10 +20,13 @@ public extension MemoryPyramid {
         }
         // Belt and braces over the shown label: a walled title, a secret word or a key never becomes leaf text, and
         // nor does anything the Door's strict scan would refuse ("ate 600 calories"), which would refuse the whole run.
+        // The same words come up again and again, and each write builds these again, so each is judged once.
         func plain(_ text: String) -> Bool {
-            !ObjectPrivacy.isPrivateTitle(text, lastWeightKg: lastKg) && !SecretWords.mentions(text)
-                && !looksLikeClaudeKey(text) && !PrivateFacts.isWalled(text, lastWeightKg: lastKg)
-                && !PrivateFacts.isCalorieShaped(text)
+            PlainLeaves.answer(text, lastWeightKg: lastKg) {
+                !ObjectPrivacy.isPrivateTitle(text, lastWeightKg: lastKg) && !SecretWords.mentions(text)
+                    && !looksLikeClaudeKey(text) && !PrivateFacts.isWalled(text, lastWeightKg: lastKg)
+                    && !PrivateFacts.isCalorieShaped(text)
+            }
         }
         func past(_ date: Date?) -> Date? {
             date.flatMap { $0 < now ? $0 : nil }
@@ -212,5 +215,32 @@ public extension MemoryPyramid {
             }
         }
         return leaves
+    }
+}
+
+/// Leaf texts already judged plain, in memory only. An answer belongs to the exact words and his last weight, so words
+/// he edits are judged fresh. A text that was refused is never kept here.
+@MainActor
+private enum PlainLeaves {
+    private struct Asked: Hashable {
+        let text: String
+        let weight: Double?
+        let seesAll: Bool
+    }
+
+    private static let limit = 20000
+    private static var known: Set<Asked> = []
+
+    static func answer(_ text: String, lastWeightKg: Double?, judge: () -> Bool) -> Bool {
+        let asked = Asked(text: text, weight: lastWeightKg, seesAll: ClaudeSees.everything)
+        if known.contains(asked) {
+            return true
+        }
+        guard judge() else { return false }
+        if known.count >= limit {
+            known.removeAll()
+        }
+        known.insert(asked)
+        return true
     }
 }

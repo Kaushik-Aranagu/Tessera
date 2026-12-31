@@ -41,6 +41,12 @@ public final class TessRun {
     public var profile: @MainActor () -> String = { "" }
     /// Today's digest (Home's day facts), a plain line or two.
     public var dayDigest: @MainActor () -> String? = { nil }
+    /// The forecast the phone holds, for the Lookout's facts; nil when it has none.
+    public var forecast: @MainActor () -> WeatherReport? = { nil }
+    /// Days since he was last here, as Home counts them, for the Bridge's facts.
+    public var daysAway: @MainActor () -> Int = { 0 }
+    /// Whether the rooms' facts go with an ask (RoomFacts).
+    public var sendsRoomFacts = true
     /// The flag `tessAsks`.
     public var flagOn: @MainActor () -> Bool = { true }
     public var now: () -> Date = { .now }
@@ -536,6 +542,9 @@ public final class TessRun {
             // it goes to Claude under lab only.
             fragments.append(PackFragment("Today: \(digest)", taint: .deviceOnly))
         }
+        if ask != nil, sendsRoomFacts {
+            fragments += roomFacts().forTess(room: frame?.room, policy: door.policy(), onlyHere: !withTools)
+        }
         if ask != nil, let told = toldLine() {
             fragments.append(told)
         }
@@ -576,6 +585,11 @@ public final class TessRun {
         }
         return Pack(system: system, cacheAfter: cache, tools: withTools ? specs : [],
                     fragments: fragments, handles: handles)
+    }
+
+    /// What is true in the rooms as of now.
+    func roomFacts() -> RoomFacts {
+        RoomFacts(engine: engine, now: now(), calendar: calendar, forecast: forecast(), daysAway: daysAway())
     }
 
     private func history() -> [BrainMessage] {
@@ -696,7 +710,11 @@ public final class TessRun {
         }
         read.read(blocks: state.messages.filter { $0.role == .assistant }.flatMap { message in
             message.content.compactMap { piece -> Data? in
-                if case let .raw(block) = piece { block } else { nil }
+                if case let .raw(block) = piece {
+                    block
+                } else {
+                    nil
+                }
             }
         })
         if let kept = state.reading {
@@ -985,9 +1003,13 @@ public final class TessRun {
         default:
             do {
                 let read = reading.flatMap { $0.runID == runID ? $0.read : nil }
-                let records = try TessTools.run(name, arguments: input, engine: engine, pending: true, now: now(),
-                                                calendar: calendar, budget: budget,
-                                                fromWeb: read?.hasUntrusted ?? false)
+                // A lookup's answer carries no taint for the Door to act on, so under strict it reads no spending, no
+                // nights and no private words at all.
+                let seesAll = ClaudeSees.everything && (name != "query" || door.policy() == .lab)
+                let records = try ClaudeSees.$everything.withValue(seesAll) {
+                    try TessTools.run(name, arguments: input, engine: engine, pending: true, now: now(),
+                                      calendar: calendar, budget: budget, fromWeb: read?.hasUntrusted ?? false)
+                }
                 budget -= records.count
                 for record in records {
                     made(record.id, sink: sink)

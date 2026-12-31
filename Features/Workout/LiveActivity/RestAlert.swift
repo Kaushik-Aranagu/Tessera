@@ -39,6 +39,17 @@ final class RestAlerts {
         self.scheduler = scheduler
     }
 
+    /// Asks for permission ahead of the first rest, when he hasn't answered before (iOS asks only once). In the same
+    /// queue, so a rest that starts while the box is up waits for his answer and still rings.
+    func askAhead() {
+        let previous = queue
+        let scheduler = scheduler
+        queue = Task { @MainActor in
+            await previous?.value
+            await scheduler.requestPermissionIfNeeded()
+        }
+    }
+
     /// Makes the pending notification match `fireAt` (nil cancels). Idempotent.
     func sync(fireAt: Date?) {
         guard fireAt != scheduledAt else { return }

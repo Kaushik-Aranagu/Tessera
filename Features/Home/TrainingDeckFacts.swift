@@ -1,6 +1,5 @@
 import SwiftUI
 import TesseraCore
-import UIKit
 
 // What Deck (the Training landing, sheets 258 and 283) writes on the blackboard and shows in the masthead and the
 // widget. Built from the same facts as the doors; nothing here draws. Private routines read "Private workout".
@@ -47,21 +46,6 @@ struct TrainingBoard: Equatable {
 
 /// Deck's masthead and widget content.
 struct TrainingDeckFacts: Equatable {
-    /// The widget's Big line in Deck's face (Barlow Condensed 600, 50 pt caps) cut on whole words to its 262 pt
-    /// slot, trailing small words dropped: never "...".
-    static func deckBig(_ text: String, width: CGFloat = 262) -> String {
-        let font = UIFont(name: "BarlowCondensed-SemiBold", size: 50) ?? .systemFont(ofSize: 50, weight: .semibold)
-        func fits(_ form: String) -> Bool {
-            (form.uppercased() as NSString).size(withAttributes: [.font: font]).width <= width
-        }
-        var words = text.split(separator: " ").map(String.init)
-        let small: Set = ["and", "the", "an", "of", "to", "in", "on", "or", "for", "with", "at"]
-        while words.count > 1, !fits(words.joined(separator: " ")) || small.contains(words.last!.lowercased()) {
-            words.removeLast()
-        }
-        return words.joined(separator: " ")
-    }
-
     let board: TrainingBoard
     /// The vertical switcher: the plan's routines by name (private ones as "Private workout").
     let routineWords: [String]
@@ -70,11 +54,6 @@ struct TrainingDeckFacts: Equatable {
     let widget: [WidgetItem]
 
     static let across = ["Today", "This week", "This month"]
-
-    /// Days trained this week as the widget's big number with its word.
-    static func weekNumber(done: Int) -> (big: String, unit: String) {
-        ("\(done)", done == 1 ? "day" : "days")
-    }
 
     /// The longest form that fits a needs line (about 20 characters at 15 pt in 150 pt); the last form otherwise.
     static func pick(_ forms: [String], limit: Int = 20) -> String {
@@ -117,7 +96,7 @@ extension TrainingDeckFacts {
     }
 
     static func load(_ model: AppModel, wall: TrainingWallFacts, now: Date = AppClock.now,
-                     dark: Bool = false, calendar: Calendar = .current) -> TrainingDeckFacts
+                     calendar: Calendar = .current) -> TrainingDeckFacts
     {
         let store = model.store
         func shown(_ title: String) -> String {
@@ -193,58 +172,47 @@ extension TrainingDeckFacts {
             [monthCount == 0 ? "Nothing yet" : "\(monthCount) this month", pick([bestLine, bests.first?.lift ?? ""])],
         ]
 
-        var widget: [WidgetItem] = []
-        switch wall.day {
-        case let .ready(name, minutes, lifts):
-            let when = model.tonightWorkout(around: now) != nil ? "Tonight" : "Today"
-            widget.append(WidgetItem(id: "today", header: when, big: name,
-                                     middle: "About \(minutes) min, \(lifts) \(lifts == 1 ? "lift" : "lifts")",
-                                     small: wall.brief?.text ?? "Tap to open it",
-                                     bigColor: TrainingSplit(name: name)?.color(dark: dark), strikeable: false,
-                                     middleShort: "\(minutes) min", smallShort: wall.brief?.name))
-        case let .running(name, done):
-            widget.append(WidgetItem(id: "today", header: "Under way", big: name,
-                                     middle: done > 0 ? "\(done) \(done == 1 ? "lift" : "lifts") done" : "Just started",
-                                     small: "Tap to pick it up", strikeable: false))
-        case let .done(name, next):
-            widget.append(WidgetItem(id: "today", header: "Today", big: name, middle: "Done",
-                                     small: next.map { "Next is \($0)" } ?? "", strikeable: false))
-        case let .rest(next, _):
-            widget.append(WidgetItem(id: "today", header: "Today", big: "Rest",
-                                     middle: next.map { "Next is \($0)" } ?? "A rest day counts too",
-                                     small: "", strikeable: false, middleShort: next ?? "Rest"))
-        case .nothing:
-            break
-        }
-        let number = weekNumber(done: doneDays)
-        widget.append(WidgetItem(id: "week", header: "This week", big: number.big, bigIsNumber: true, unit: number.unit,
-                                 middle: left, small: bestLine, strikeable: false))
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: today) {
-            let finished = model.finishedWorkouts(on: yesterday)
-            if let first = finished.first {
-                widget.append(WidgetItem(id: "yesterday",
-                                         header: "Yesterday",
-                                         big: shown(first.title),
-                                         middle: "\(first.exercisesDone) \(first.exercisesDone == 1 ? "lift" : "lifts"), \(first.sets) sets",
-                                         small: "Tap for the week", strikeable: false))
-            } else {
-                widget.append(WidgetItem(id: "yesterday", header: "Yesterday", big: "Rest",
-                                         middle: "Walks come in from Health", small: "", strikeable: false))
-            }
-        }
-        // Deck's Big line is Barlow Condensed in caps (283 v3); numbers stay Outfit.
-        widget = widget.map { item in
-            var item = item
-            item.face = .deck
-            // Deck blue unless the item is a split (241: Push clay, Pull teal, Legs plum).
-            if item.bigColor == nil {
-                item.bigColor = Theme.Colors.Accent.training
-            }
-            if !item.bigIsNumber {
-                item.big = Self.deckBig(item.big)
-            }
-            return item
-        }
+        let widget = widget(model, lifts: wall.words, now: now, calendar: calendar)
         return TrainingDeckFacts(board: board, routineWords: routineWords, needs: needs, widget: widget)
+    }
+
+    /// The widget looks back: tonight's workout already stands on the bar and under Today, so it is never here.
+    static func widget(_ model: AppModel, lifts: [WallWord], now: Date, calendar: Calendar) -> [WidgetItem] {
+        let blue = Theme.Colors.Accent.training
+        let back = model.ledger.lookBack(now: now, calendar: calendar)
+        guard back.workouts > 0 else {
+            return [WidgetItem(id: "week", header: "Try saying", big: "Bench 60 for 8", middle: "Tess writes it down",
+                               bigColor: blue, strikeable: false)]
+        }
+        var widget = [WidgetItem(
+            id: "week", header: "Last four weeks", big: "\(back.workouts)", bigIsNumber: true,
+            unit: back.workouts == 1 ? "workout" : "workouts", middle: backLine(back),
+            bigColor: blue, strikeable: false
+        )]
+        // The lift done most lately that has a new best in its last three workouts.
+        let ids = lifts.compactMap { word -> UUID? in
+            if case let .exercise(id)? = TrainingWallTarget(id: word.id) {
+                return id
+            }
+            return nil
+        }
+        let exercises = ids.compactMap { model.store.classDef(id: $0) }
+        let going = model.ledger.progress(of: exercises, now: now)
+        if let climbing = exercises.first(where: { going[$0.id]?.direction == .climbing }),
+           let progress = going[climbing.id]
+        {
+            widget.append(WidgetItem(id: "best:\(climbing.id.uuidString)", header: "Going up", big: climbing.name,
+                                     middle: TrainingSentences.progress(progress), bigColor: blue, strikeable: false))
+        }
+        return widget
+    }
+
+    /// "Two more than the four before", else how much work it was. Fewer than before is left unsaid.
+    static func backLine(_ back: LookBack) -> String {
+        guard let more = back.more else {
+            return "\(back.sets) \(back.sets == 1 ? "set" : "sets") in all"
+        }
+        let word = SpokenTime.number(more)
+        return "\(word.prefix(1).uppercased())\(word.dropFirst()) more than the four before"
     }
 }

@@ -31,6 +31,29 @@ struct DeckRoomContent: RoomContent {
         var place = TrainingPlace.gym
         /// What is on the bar.
         var bar = DeckBarFacts()
+        /// Ten minutes of today's workout, for the day he comes back; nil with a workout running or none ever done.
+        var short: ShortWorkout?
+
+        /// The room opens with this after days away (sheet 417): "Just the bench", three sets, Start.
+        var back: RoomBack? {
+            short.map { short in
+                let sets = SpokenTime.number(short.sets)
+                return RoomBack(
+                    id: TrainingWallTarget.exercise(short.exercise).id, header: "Where you left it", big: short.name,
+                    middle: "\(sets.prefix(1).uppercased())\(sets.dropFirst()) \(short.sets == 1 ? "set" : "sets"), "
+                        + "about \(HouseTime.minutes(short.minutes))",
+                    step: ShellStep(id: "startShort", verb: "Start", object: "just this", hold: true)
+                )
+            }
+        }
+
+        /// What takes the bar's hint's place once he knows it: the first lift that opens heavier than last time.
+        var raised: String? {
+            guard let lift = bar.lifts.first(where: { lift in
+                lift.last.map { (lift.planned ?? 0) > $0 + 0.001 } ?? false
+            }), let planned = lift.planned, let last = lift.last else { return nil }
+            return "\(lift.name) goes up \(PlateLoad.number(planned - last)) \(lift.unit.symbol) today"
+        }
     }
 
     let facts: Facts
@@ -146,7 +169,8 @@ struct DeckRoomContent: RoomContent {
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("deck.item.\(id).\(itemID).page"), kind: .rows,
                                payload: .item(ItemPageData(facts: shownFacts, body: body, accent: accent))),
-            .actionWord: itemFoot(name: name, start: start, isPrivate: row?.isPrivate ?? false),
+            .actionWord: itemFoot(name: name, start: start, isPrivate: row?.isPrivate ?? false,
+                                  opens: !itemID.hasPrefix("muscle#")),
             .tess: nil,
         ])
     }
@@ -155,8 +179,9 @@ struct DeckRoomContent: RoomContent {
     static let doorCaptions = [
         "today": "Slide across the bar for the next lift",
         "week": "Up and down on the bar changes tonight's weight",
+        "muscles": "A helping muscle counts half a set",
         "library": "Tap the bar to open its lift",
-        "bests": "Each best is the most you have lifted",
+        "bests": "Weight and reps together make a best",
         "plan": "A weight picked on the bar is for next time only",
     ]
 
@@ -170,7 +195,7 @@ struct DeckRoomContent: RoomContent {
     /// Today also takes back a workout he only tried, and says where he trains (a tap turns it to the other place).
     private func doorFoot(_ id: String, name: String) -> SlotContent {
         // A best is made by logging a set, so Bests logs a workout until it has a page to add to (sheet 405).
-        let first = id == "bests" ? ShellStep(id: "log", verb: "Log", object: "a workout")
+        let first = id == "bests" || id == "muscles" ? ShellStep(id: "log", verb: "Log", object: "a workout")
             : ShellStep(id: "add", verb: "Add", object: "to \(name)")
         var steps = [first,
                      ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
@@ -189,14 +214,14 @@ struct DeckRoomContent: RoomContent {
 
     /// The foot at level 2: a lift starts its first set (hold) or swaps; any other row opens or asks. A private item
     /// only asks. Two lifts share one id, so only the object eases; lift to row changes the verbs.
-    private func itemFoot(name: String, start: String?, isPrivate: Bool) -> SlotContent {
+    private func itemFoot(name: String, start: String?, isPrivate: Bool, opens: Bool) -> SlotContent {
         if let start {
             return SlotContent(id: "deck.action.lift", kind: .action, payload: .action([
                 ShellStep(id: "start", verb: "Start", object: start, hold: true),
                 ShellStep(id: "swap", verb: "Swap", object: "for dumbbells"),
             ], accent: accent))
         }
-        var steps = isPrivate ? [] : [ShellStep(id: "open", verb: "Open", object: name)]
+        var steps = isPrivate || !opens ? [] : [ShellStep(id: "open", verb: "Open", object: name)]
         steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(isPrivate ? "this" : name)"))
         return SlotContent(id: "deck.action.row", kind: .action, payload: .action(steps, accent: accent))
     }
@@ -205,7 +230,8 @@ struct DeckRoomContent: RoomContent {
     static func plainFacts(_ row: LevelRow, index: Int, count: Int, door: String, doorID: String) -> [ItemFact] {
         var facts: [ItemFact] = []
         if !row.value.isEmpty {
-            let label = ["today": "Opens at", "library": "Best", "bests": "Best", "plan": "Takes"][doorID] ?? "Value"
+            let label = ["today": "Opens at", "library": "Best", "bests": "Best", "plan": "Takes",
+                         "muscles": "Done"][doorID] ?? "Value"
             facts.append(ItemFact(number: row.value, unit: row.unit, label: label, about: doorID == "plan"))
         }
         facts.append(ItemFact(number: "\(index + 1)", unit: "of \(count)", label: door))
@@ -223,7 +249,8 @@ struct DeckRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "deck.caption", kind: .text, payload: .lines(Self.caption))
+        SlotContent(id: "deck.caption", kind: .text,
+                    payload: .hint(RoomHint(Self.caption[0], .deckWeight, .deckLift, fact: facts.raised)))
     }
 
     private var action: SlotContent? {
@@ -331,7 +358,7 @@ struct DeckActions {
 
     /// The foot's steps that bring up the live workout.
     static func opensWorkout(_ id: String) -> Bool {
-        ["start", "pickUp", "startNext"].contains(id)
+        ["start", "pickUp", "startNext", "startShort"].contains(id)
     }
 
     /// One of the foot's steps, by id.
@@ -348,8 +375,9 @@ struct DeckActions {
         case "rest":
             // Nothing is written: the plan keeps its day; Tess only says so.
             TessVoice.shared.say("Rest it is. Nothing logged, the plan keeps its day")
-        case "walk": TessVoice.shared.say("Walks come in from Health")
+        case "walk": TessVoice.shared.say("I can't keep walks yet")
         case "startNext": startNext()
+        case "startShort": startShort()
         case "library": goTo(.library)
         case "undoTry": model.undoTryToday()
         case "place": TrainingPlace.set(TrainingPlace.current() == .gym ? .home : .gym)
@@ -391,6 +419,18 @@ struct DeckActions {
         withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) { model.startRoutine(next) }
     }
 
+    /// One lift of today's workout, on the day he comes back.
+    private func startShort() {
+        let now = AppClock.now
+        guard model.session == nil, let short = model.ledger.shortWorkout(plan: model.plan, now: now),
+              let workout = try? model.engine.perform(StartShortWorkout(short, time: now), by: .user).output
+        else { return }
+        model.workoutRisesFromLane = false
+        model.session = WorkoutSession(workout: workout, model: model)
+        model.isWorkoutPresented = true
+        model.touch()
+    }
+
     /// The scaffold's foot from the same steps.
     func footAction(_ facts: TrainingWallFacts) -> LandingFootAction? {
         let steps = facts.footSteps
@@ -411,13 +451,22 @@ extension DeckRoomContent.Facts {
     @MainActor
     static func load(model: AppModel, scheme: ColorScheme) -> Self {
         let wall = TrainingWallFacts.load(model, dark: scheme == .dark)
-        let deck = TrainingDeckFacts.load(model, wall: wall, dark: scheme == .dark)
+        let deck = TrainingDeckFacts.load(model, wall: wall)
+        // Where he left it means he was using it: a routine he never started is not something to come back to.
+        let hasLifted = wall.words.contains { word in
+            if case .exercise? = TrainingWallTarget(id: word.id) {
+                return true
+            }
+            return false
+        }
         return Self(wall: wall, deck: deck, rows: rows(wall: wall, deck: deck),
                     pages: DeckPages.load(model: model, wall: wall),
                     tried: model.triedRoutine().map { ObjectPrivacy.routineTitle($0.title, in: model.store) },
                     tessLine: DeckPages.tessLine(model: model, wall: wall, now: AppClock.now),
                     place: TrainingPlace.current(),
-                    bar: DeckBarFacts.load(model: model, wall: wall, now: AppClock.now))
+                    bar: DeckBarFacts.load(model: model, wall: wall, now: AppClock.now),
+                    short: hasLifted && model.session == nil
+                        ? model.ledger.shortWorkout(plan: model.plan, now: AppClock.now) : nil)
     }
 
     /// Each door's page: Today's lifts, the week's days, the library's lifts, the bests and the plan's routines.

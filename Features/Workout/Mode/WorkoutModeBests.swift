@@ -55,7 +55,7 @@ extension WorkoutModeState {
         lifts.compactMap { lift in
             guard let best = lift.history.bestEstimate,
                   let top = lift.sets.compactMap(\.done).compactMap({ Self.epley(weight: $0.weight, reps: $0.reps) })
-                  .max(),
+                      .max(),
                   Self.beats(estimate: top, best: best) else { return nil }
             return NewBest(liftName: lift.name, estimate: top.rounded())
         }

@@ -59,6 +59,19 @@ struct TalkNotTaskTests {
         #expect(!isTask("hold the mail until friday"))
     }
 
+    /// With the live Tess behind the router, talk is left for her: nothing is made or kept, so she is asked.
+    @Test func talkIsLeftForTheLiveTess() async {
+        let tess = TessCaptureEngine(engine: engine)
+        var router = TessRouter(engine: engine, models: [GrammarTessModel(capture: tess), EagerPhoneModel()])
+        router.tessIsNext = true
+        for phrase in ["I'm tired today", "I'm away until Sunday"] {
+            let request = TessRequest(text: phrase, context: TessContext(now: now), use: .capture)
+            let talk = await router.run(request)
+            #expect(talk.source == .none && talk.records.isEmpty && !talk.keptToSort)
+        }
+        #expect(engine.pendingRecords().isEmpty)
+    }
+
     @Test func thePhoneModelNeverFilesTalk() async throws {
         let tess = TessCaptureEngine(engine: engine)
         let router = TessRouter(engine: engine, models: [GrammarTessModel(capture: tess), EagerPhoneModel()])

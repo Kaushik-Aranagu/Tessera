@@ -96,6 +96,50 @@ struct AppModelTests {
         #expect(session.spokenLoad == "82.5 kilograms, 31.25 per side")
     }
 
+    /// Closing and reopening the app in the middle of a rest: the workout opens on that rest, on the lift just done,
+    /// also after a lift's last set, when the first lift with a set left is already the next one.
+    @Test func aReopenedWorkoutGoesOnResting() throws {
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        try model.startWorkout(#require(model.tonightWorkout()))
+        let session = try #require(model.session)
+        let bench = try #require(session.currentEntry)
+        for count in 1 ... session.targetSets(of: bench) {
+            session.logSet()
+            let end = try #require(session.restEndsAt)
+            let reopened = WorkoutSession(workout: session.workout, model: model)
+            let state = WorkoutModeState.make(from: reopened, warmUp: NoWarmUp())
+            guard case let .rest(endsAt, _, lift) = state.phase else {
+                Issue.record("not resting after set \(count)")
+                continue
+            }
+            #expect(state.lifts[lift].id == bench.id.uuidString)
+            #expect(abs(endsAt.timeIntervalSince(end)) < 0.01)
+        }
+    }
+
+    /// Easy, Right or Hard stays on the set, is there again when the workout is reopened, and goes with Undo.
+    @Test func howASetFeltIsKeptAndTakenBack() throws {
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        try model.startWorkout(#require(model.tonightWorkout()))
+        let session = try #require(model.session)
+        let bench = try #require(session.currentEntry)
+        session.logSet()
+        let set = try #require(session.setRows(of: bench).last?.id)
+        session.sayFelt(.easy, of: bench)
+        session.sayFelt(.hard, of: bench)
+        #expect(session.felt(set) == .hard)
+        let state = WorkoutModeState.make(from: WorkoutSession(workout: session.workout, model: model),
+                                          warmUp: NoWarmUp())
+        #expect(state.restingLift?.sets.first?.done?.felt == .hard)
+        session.sayFelt(nil, of: bench)
+        #expect(session.felt(set) == nil && session.setRows(of: bench).count == 1)
+        session.sayFelt(.easy, of: bench)
+        session.undoLastSet()
+        #expect(session.setRows(of: bench).isEmpty && session.feltRecords.isEmpty)
+    }
+
     @Test func commandInterpreterLogsAndAnswers() {
         let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         DemoData.prepare(model)

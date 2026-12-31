@@ -322,6 +322,19 @@ extension DeckPages {
         return DeckDoorPage(line: "\(done) of \(done + planned) done", rows: rows)
     }
 
+    /// Muscles: this week's sets, the ones the week leaves short first, then the most worked. The value is what is
+    /// done; the line under it says what the plan still brings and when.
+    static func muscles(_ week: MuscleWeek, now: Date, calendar: Calendar) -> DeckDoorPage {
+        DeckDoorPage(
+            line: week.short.isEmpty ? "The week covers them all" : "Room for more this week",
+            rows: week.rows.map { row in
+                LevelRow(id: "muscle#\(row.id)", title: row.id.prefix(1).uppercased() + row.id.dropFirst(),
+                         value: TrainingSentences.sets(row.done), unit: row.done == 1 ? "set" : "sets",
+                         sub: TrainingSentences.ahead(row, now: now, calendar: calendar))
+            }
+        )
+    }
+
     /// Library: the workouts of every plan, their lifts as the sub and their usual minutes as the value; a private
     /// one is "Private workout". Nil when no routine exists (the caller keeps the lift list).
     private static func workouts(model: AppModel, wall _: TrainingWallFacts) -> DeckDoorPage? {
@@ -346,8 +359,15 @@ extension DeckPages {
         return DeckDoorPage(line: "\(rows.count) \(rows.count == 1 ? "workout" : "workouts")", rows: rows)
     }
 
+    /// How a lift is going or, when it is stuck, only the one thing to try: "Try 72.5 kg for 8, then build back".
+    static func going(_ progress: LiftProgress) -> String {
+        progress.idea.map { TrainingSentences.idea($0, unit: Format.unit) } ?? TrainingSentences.progress(progress)
+    }
+
     /// A lift's item page: facts and sets.
-    private static func item(_ lift: Lift, today: TodayPage, now: Date, calendar: Calendar) -> DeckItem {
+    private static func item(_ lift: Lift, today: TodayPage, progress: LiftProgress?, now: Date,
+                             calendar: Calendar) -> DeckItem
+    {
         let logged = lift.sessions.first.flatMap { calendar.isDate($0.date, inSameDayAs: now) ? $0 : nil }
         let before = lift.sessions.first { !calendar.isDate($0.date, inSameDayAs: now) }
         func sets(_ session: TrainingLedger.Session?) -> [DeckSets.Entry] {
@@ -365,12 +385,17 @@ extension DeckPages {
         var best = fact(lift.best?.weight, "Best")
         best.isBest = lift.best != nil
         let estimate = lift.best.flatMap { $0.e1RM > 0 ? $0.e1RM.rounded() : nil }
-        let day = lift.last.formatted(.dateTime.month(.abbreviated).day())
+        var third = fact(estimate, "Est. 1 rep")
+        // With no added weight the reps are the lift: its best is a number of reps and there is nothing to estimate.
+        if let progress, progress.measure == .reps {
+            best = ItemFact(number: DeckSets.repsText(progress.best.value), unit: "reps", label: "Best", isBest: true)
+            third = ItemFact(number: "\(progress.sessions)", label: progress.sessions == 1 ? "Workout" : "Workouts")
+        }
         return DeckItem(
             title: lift.exercise.name,
-            line: today.position[lift.exercise.id] ?? "Last \(day)",
+            line: progress.map(going) ?? today.position[lift.exercise.id] ?? "",
             facts: [fact(open, today.planned[lift.exercise.id] == nil ? "Last" : "Today"),
-                    best, fact(estimate, "Est. 1 rep")],
+                    best, third],
             sets: SetsBody(lines: lines, lastTime: DeckSets.lastTime(sets(before))),
             start: DeckSets.startObject(lines)
         )
@@ -394,6 +419,8 @@ extension DeckPages {
 
         let today = today(model: model, wall: wall, now: now, calendar: calendar)
 
+        let progress = model.ledger.progress(of: lifts.map(\.exercise), now: now)
+
         // Bests: the newest bests first, every one in gold. A best from the last month says how long ago in words.
         let bests = lifts.compactMap { lift -> (Lift, TrainingLedger.LoggedSet, Date)? in
             guard let best = lift.best, best.weight > 0,
@@ -408,8 +435,19 @@ extension DeckPages {
             return LevelRow(id: "best:\(lift.exercise.id.uuidString)#b", title: lift.exercise.name, value: text.number,
                             unit: text.unit, sub: "\(reps) \(reps == 1 ? "rep" : "reps"), \(whenText)", state: .best)
         }
+        // A lift done without added weight has its best in reps, after the weights.
+        let repBests = lifts.compactMap { lift -> (row: LevelRow, date: Date)? in
+            guard let reading = progress[lift.exercise.id], reading.measure == .reps, reading.best.value > 0
+            else { return nil }
+            let when = DeckSets.ago(reading.best.date, now: now, calendar: calendar) ?? day(reading.best.date)
+            let row = LevelRow(id: "best:\(lift.exercise.id.uuidString)#b", title: lift.exercise.name,
+                               value: DeckSets.repsText(reading.best.value), unit: "reps", sub: "In one set, \(when)",
+                               state: .best)
+            return (row, reading.best.date)
+        }.sorted { $0.date > $1.date }
+        let allBests = bestRows + repBests.map(\.row)
         let monthStart = calendar.dateInterval(of: .month, for: now)?.start ?? now
-        let fresh = bests.filter { $0.2 >= monthStart }.count
+        let fresh = (bests.map(\.2) + repBests.map(\.date)).filter { $0 >= monthStart }.count
 
         // Library: the workouts; the lift list when no routine exists yet.
         let library = workouts(model: model, wall: wall) ?? DeckDoorPage(
@@ -446,15 +484,17 @@ extension DeckPages {
             rows: today.rows
         )
         pages.doors["week"] = week(model: model, now: now, calendar: calendar)
+        pages.doors["muscles"] = muscles(wall.muscles, now: now, calendar: calendar)
         pages.doors["library"] = library
         pages.doors["bests"] = DeckDoorPage(
-            line: bestRows.isEmpty ? "None yet" : (fresh == 0 ? "None new" : "\(fresh) new since \(day(monthStart))"),
-            rows: bestRows
+            line: allBests.isEmpty ? "None yet" : (fresh == 0 ? "None new" : "\(fresh) new since \(day(monthStart))"),
+            rows: allBests
         )
         pages.doors["plan"] = DeckDoorPage(line: line("plan", "No plan yet"), rows: planRows)
         for lift in lifts {
-            pages.items[TrainingWallTarget.exercise(lift.exercise.id).id] = item(lift, today: today, now: now,
-                                                                                 calendar: calendar)
+            pages.items[TrainingWallTarget.exercise(lift.exercise.id).id] = item(
+                lift, today: today, progress: progress[lift.exercise.id], now: now, calendar: calendar
+            )
         }
         return pages
     }

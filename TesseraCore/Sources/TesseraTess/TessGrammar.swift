@@ -57,6 +57,8 @@ public struct TessGrammar {
         case inflow(MoneyAmount, source: String, pool: UUID?, note: String)
         /// Money pools: "moved 1000 to India, got 82650, fee 5".
         case poolMove(from: UUID, to: UUID, sent: MoneyAmount, arrived: MoneyAmount, fee: MoneyAmount?)
+        /// Pay, a bill, a debt, a goal: what fills the Purse.
+        case purse(PurseSaid)
         /// The groceries total after a shop.
         case shopTotal(MoneyAmount)
         /// "skip" while a groceries total is awaited.
@@ -100,12 +102,21 @@ public struct TessGrammar {
         return nil
     }
 
+    /// A wake word said with it ("Okay Tess, 80 for 8.") is not part of the phrase.
+    /// Only "Tess," / "Tess:" or "okay/hey Tess": "Tess's ideas list" and "Tess dinner fri" keep their Tess (QA W1).
+    /// "Tess 80 for 8" (dictation dropped the comma): a bare "Tess" before a number goes too (QA L3 on #287).
+    static func withoutWakeWord(_ phrase: String) -> String {
+        phrase.replacing(/^(?i)\s*(?:(?:ok(?:ay)?|hey)\s+tess(?:[,.:]\s*|\s+)|tess[,:]\s*|tess\s+(?=\d))/, with: "")
+    }
+
+    /// Whether he is asking, from his words as he said them: a wake word doesn't hide it, and a typed "?" counts.
+    static func asks(_ phrase: String) -> Bool {
+        let phrase = withoutWakeWord(phrase)
+        return isQuestion(normalize(phrase)) || phrase.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
+    }
+
     public func parse(_ phrase: String, context: TessContext) -> Parse? {
-        // A wake word said with it ("Okay Tess, 80 for 8.") is not part of the phrase.
-        // Only "Tess," / "Tess:" or "okay/hey Tess": "Tess's ideas list" and "Tess dinner fri" keep their Tess (QA W1).
-        // "Tess 80 for 8" (dictation dropped the comma): a bare "Tess" before a number goes too (QA L3 on #287).
-        let phrase = phrase.replacing(/^(?i)\s*(?:(?:ok(?:ay)?|hey)\s+tess(?:[,.:]\s*|\s+)|tess[,:]\s*|tess\s+(?=\d))/,
-                                      with: "")
+        let phrase = Self.withoutWakeWord(phrase)
         let text = Self.normalize(phrase)
         guard !text.isEmpty else { return nil }
         // Secret words first, before notes, recipes and questions (Research 134 R1): nothing with one leaves the phone.
@@ -131,6 +142,10 @@ public struct TessGrammar {
         // Money pools (switch On): after the secret words and the process in front, before generic money.
         if let pooled = parsePools(phrase, context: context) {
             return pooled
+        }
+        // Pay, bills, debts and goals, ahead of a plain spend: "paid rent" pays the bill he has.
+        if let purse = parsePurse(phrase, context: context) {
+            return purse
         }
         // Money (slice 4): after the relative sets above, before comma sets and lifts, so "80 x5" and
         // "bench 82.50 x 8" stay training and "6.50 cab" is a spend.
@@ -217,6 +232,9 @@ public struct TessGrammar {
     private func parseInFocus(_ phrase: String, text: String, context: TessContext, entry: ObjectRecord,
                               spokenRead: Bool = false) -> Live?
     {
+        if let planned = context.planned, let set = parseWithPlan(phrase, entry: entry, planned: planned) {
+            return Live(parse: set)
+        }
         // Number words typed or said ("a hundred, five", K885) are read as digits by the live rules first; one pass.
         let words = phrase.lowercased().split { !$0.isLetter }.map(String.init)
         if !spokenRead, words.contains(where: { TessSpoken.isNumberWord($0) || $0 == "plus" || $0 == "minus" }) {
@@ -270,7 +288,7 @@ public struct TessGrammar {
         // "is" and "are" phrases ask (Product, 2026-10-15). "do laundry thu" stays a capture: "do" only asks with a
         // subject after it. "show" only asks as "show me / my / all".
         let leads: Set = ["what", "whats", "what's", "when", "how", "did", "anything", "everything", "is", "are",
-                          "who", "who's", "whos", "where", "where's", "when's", "whens", "which"]
+                          "who", "who's", "whos", "where", "where's", "when's", "whens", "which", "why"]
         return leads.contains(first) || text.hasPrefix("am i ") || text.hasSuffix("?")
             || text.firstMatch(of: /^(do|does|can|could|should|have) (i|we|you)\b/) != nil
             || text.firstMatch(of: /^show (me|my|all)\b/) != nil
@@ -721,14 +739,14 @@ enum TessDates {
             } else if time.hour <= 6 {
                 hour = time.hour + 12
             } else if hourToday, let morning = calendar.date(
-                bySettingHour: time.hour,
-                minute: minute,
-                second: 0,
-                of: base
-            ),
-                morning <= now,
-                let evening = calendar.date(bySettingHour: time.hour + 12, minute: minute, second: 0, of: base),
-                evening > now
+                          bySettingHour: time.hour,
+                          minute: minute,
+                          second: 0,
+                          of: base
+                      ),
+                      morning <= now,
+                      let evening = calendar.date(bySettingHour: time.hour + 12, minute: minute, second: 0, of: base),
+                      evening > now
             {
                 hour = time.hour + 12 // 7 to 11: the next one today (both passed: tomorrow morning)
             }
