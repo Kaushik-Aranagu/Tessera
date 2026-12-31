@@ -24,6 +24,12 @@ struct GalleyEatFirst: Equatable {
              usual: UsualBuys.rows(store: model.store, classes: model.classes, now: now))
     }
 
+    /// What tonight's dinner still needs: "avocado and lime". Nil when it needs nothing, or nothing is known.
+    var toGet: String? {
+        guard let dinnerNeeds, dinnerNeeds.hasPrefix("Needs ") else { return nil }
+        return String(dinnerNeeds.dropFirst("Needs ".count))
+    }
+
     /// The longest dish that still counts as one small thing.
     static let quickMinutes = 10
 

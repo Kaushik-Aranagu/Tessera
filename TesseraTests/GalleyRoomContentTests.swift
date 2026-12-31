@@ -78,7 +78,8 @@ struct GalleyRoomContentTests {
             return
         }
         #expect(steps.steps == ["Warm the tortillas."])
-        #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", "Swap for dal"])
+        #expect(foot.map { "\($0.verb) \($0.object)" }
+            == ["Cook start the 25 min", "Swap for dal", "Open the whole recipe"])
     }
 
     @Test func aDishThatIsNotPlannedOffersTheFreeEvening() {
@@ -91,7 +92,8 @@ struct GalleyRoomContentTests {
                 Issue.record("action")
                 return
             }
-            #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", words, "Swap for dal"])
+            #expect(foot.map { "\($0.verb) \($0.object)" }
+                == ["Cook start the 25 min", words, "Swap for dal", "Open the whole recipe"])
         }
     }
 
@@ -188,17 +190,30 @@ struct GalleyRoomContentTests {
         // Nothing yet: only "Plan it from Recipes" leads somewhere.
         let empty = GalleyRoomContent.Facts.load(model: model, scheme: .light)
         #expect(empty.needsLeads == [[nil, nil], [nil, "recipes"], [nil, nil]])
-        #expect(empty.asks.isEmpty)
+        #expect(empty.holds.isEmpty && empty.held("sink") == nil)
 
         let recipe = try model.engine.perform(CreateRecipe(text: "Dal\n1 cup lentils\nSimmer 20 minutes"), by: .user)
             .output
-        try model.engine.perform(CreateTask(title: "Cook dal", startsAt: AppClock.now, about: [recipe.id]), by: .user)
+        let task = try model.engine.perform(CreateTask(title: "Cook dal", startsAt: AppClock.now, about: [recipe.id]),
+                                            by: .user).output
         let facts = GalleyRoomContent.Facts.load(model: model, scheme: .light)
         let id = GalleyPages.recipeID(recipe.id)
         #expect(facts.needs[0].first == "Dal tonight" && facts.needsLeads[0].first == id)
         #expect(facts.needsLeads[2].first == "tonight")
         #expect(zip(facts.needs, facts.needsLeads).allSatisfy { $0.count == $1.count })
-        #expect(facts.asks[id]?.last?.word == "Tell me" && facts.asks["dinner"] == facts.asks[id])
+        // The dish opens in the room, and its page can still open the full recipe.
+        let driver = GalleyRoomDriver()
+        let navigator = ShellNavigator(root: .landing("galley"))
+        _ = driver.overlay(navigator: navigator)
+        _ = driver.galleyContent(model: model, scheme: .light)
+        #expect(driver.handle(.openItem(id), navigator: navigator))
+        #expect(navigator.route == .item("galley", "recipes", id) && driver.recipe == nil)
+        _ = driver.handle(.action("open"), navigator: navigator)
+        #expect(driver.recipe?.id == recipe.id)
+        // Tonight's dinner is held as its task; another thing is held as itself.
+        #expect(facts.held(id) == task.id && facts.held("dinner") == task.id)
+        let other = UUID()
+        #expect(facts.held("toget:\(other.uuidString)") == other && facts.held("place:\(other.uuidString)") == nil)
     }
 
     @Test func theRoomIsRegistered() {
