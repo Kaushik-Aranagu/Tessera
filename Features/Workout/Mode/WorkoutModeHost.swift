@@ -35,6 +35,14 @@ struct WorkoutCover: View {
             }
         }
         .modifier(WorkoutAwake(session: model.session))
+        .task {
+            // iOS's box about notifications comes as the workout opens, not over the first rest; a moment later, so it
+            // doesn't cut the opening short.
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, let session = model.session, session.finishedAt == nil,
+                  RestActivityController.shouldDrive(session), Choice.restTimerIsOn() else { return }
+            RestAlerts.shared.askAhead()
+        }
     }
 }
 
