@@ -1,3 +1,4 @@
+import Foundation
 @testable import Tessera
 import Testing
 
@@ -29,5 +30,19 @@ struct PrivateNoteRowTests {
         let body = "Private note\nThe code is under the mat"
         #expect(NotesCopy.preview(of: body, isPrivate: true).isEmpty)
         #expect(NotesCopy.preview(of: body, isPrivate: false) == "The code is under the mat")
+    }
+}
+
+/// A note left open: the line under the title is asked again as time passes, and each time it says the new age.
+struct NoteAgeTests {
+    @Test func theAgeFollowsTheClock() {
+        let edited = Date(timeIntervalSince1970: 1_798_675_200)
+        func age(_ seconds: TimeInterval) -> String {
+            NotesCopy.context(count: 1, latest: edited, now: edited.addingTimeInterval(seconds))
+        }
+        #expect(age(30) == "One note, the latest just now")
+        #expect(age(60) == "One note, the latest 1 minute ago")
+        #expect(age(12 * 60) == "One note, the latest 12 minutes ago")
+        #expect(age(13 * 60) == "One note, the latest 13 minutes ago")
     }
 }

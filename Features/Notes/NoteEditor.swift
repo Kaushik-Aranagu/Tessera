@@ -38,11 +38,14 @@ struct NoteEditor: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let note {
-                    Text(refusedKey ? claudeKeyLine : NotesEditorCopy.context(
-                        note,
-                        links: links.count + joined.count,
-                        now: AppClock.now
-                    ))
+                    // Read again as time passes, so a note left open never says an old age.
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        Text(refusedKey ? claudeKeyLine : NotesEditorCopy.context(
+                            note,
+                            links: links.count + joined.count,
+                            now: AppClock.now
+                        ))
+                    }
                     .font(Theme.voice)
                     .foregroundStyle(refusedKey ? Theme.Colors.tess : Theme.Colors.context)
                     .contentTransition(.opacity)

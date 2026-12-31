@@ -97,12 +97,15 @@ private struct NotesIndex: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SampleDataWord()
-                Text(refusedKey ? claudeKeyLine
-                    : NotesCopy.context(count: notes.count, latest: notes.first?.updatedAt, now: AppClock.now))
-                    .font(Theme.voice)
-                    .foregroundStyle(refusedKey ? Theme.Colors.tess : Theme.Colors.context)
-                    .contentTransition(.opacity)
-                    .entrance(0)
+                // Read again as time passes, as in an open note.
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    Text(refusedKey ? claudeKeyLine
+                        : NotesCopy.context(count: notes.count, latest: notes.first?.updatedAt, now: AppClock.now))
+                }
+                .font(Theme.voice)
+                .foregroundStyle(refusedKey ? Theme.Colors.tess : Theme.Colors.context)
+                .contentTransition(.opacity)
+                .entrance(0)
                 Text("Notes")
                     .textRole(.hero)
                     .wordFit("Notes")
