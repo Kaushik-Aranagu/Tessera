@@ -57,7 +57,8 @@ struct SharedKitTests {
             book.add(.deckLift, at: now)
         }
         #expect(hint.line(learned: book.learned(at: now)) == hint.fact)
-        #expect(RoomHint("Hold it", .meadowHold).line(learned: Set(HintGesture.allCases)) == "Hold it")
+        #expect(RoomHint("Hold it", .meadowHold).line(learned: Set(HintGesture.allCases)) == nil)
+        #expect(RoomHint("Hold it").line(learned: Set(HintGesture.allCases)) == "Hold it")
     }
 
     @Test func aHintComesBackAfterThirtyDaysUntilOneUse() {
@@ -99,6 +100,26 @@ struct SharedKitTests {
     }
 
     // MARK: Coming back
+
+    @Test func readingTheAppEveryDayIsNotBeingAway() throws {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_798_570_800))
+        func day(_ count: Int) throws -> Date {
+            try #require(calendar.date(byAdding: .day, value: count, to: start))
+        }
+        let store = defaults()
+        let away = DaysAway(defaults: store)
+        // Nothing known yet: only what he did counts.
+        #expect(try away.days(sinceDone: 4, today: day(0)) == 4)
+        // He opens it daily and only reads.
+        #expect(try away.days(sinceDone: 5, today: day(1)) == 1)
+        #expect(try away.days(sinceDone: 6, today: day(2)) == 1)
+        // Five days without it, and it holds all day, also when the app starts again.
+        #expect(try away.days(sinceDone: 11, today: day(7)) == 5)
+        #expect(try DaysAway(defaults: store).days(sinceDone: 11, today: day(7)) == 5)
+        // He does something from a widget or by voice while away.
+        #expect(try away.days(sinceDone: 1, today: day(12)) == 1)
+    }
 
     @Test func eachRoomOpensWithOneThingOncePerAbsence() throws {
         let calendar = Calendar.current

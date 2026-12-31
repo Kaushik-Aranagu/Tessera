@@ -36,9 +36,9 @@ struct RoomHint: Equatable {
         self.fact = fact
     }
 
-    /// The line for what he has learned.
-    func line(learned: Set<HintGesture>) -> String {
-        guard let fact, !gestures.isEmpty, learned.isSuperset(of: gestures) else { return text }
+    /// The line for what he has learned: the hint, then the fact, or nothing at all when the room has none.
+    func line(learned: Set<HintGesture>) -> String? {
+        guard !gestures.isEmpty, learned.isSuperset(of: gestures) else { return text }
         return fact
     }
 }

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import TesseraCore
 
 /// The one small thing a room opens with after days away (sheet 417). The room picks it: 10 minutes at most, or what
 /// can't wait (a bill due within 2 days, an event today). It never says how long he was gone or what he missed.
@@ -36,7 +37,48 @@ struct RoomBack: Equatable {
     }
 }
 
-/// Which rooms still open with one thing. An absence is Home's own (`NowPicker.daysAway`, 3 days). Each one is met
+/// How many days he was away: since he last opened the app or did something in it, whichever is later. Home and every
+/// room ask here, so they never disagree. The answer holds for the whole day he came back.
+@MainActor
+final class DaysAway {
+    static let shared = DaysAway()
+
+    private struct Opened: Codable {
+        var day: Date
+        /// Days between this day and the one he opened it on before; nil the first time.
+        var gap: Int?
+    }
+
+    private let defaults: UserDefaults
+    private static let key = "shell.lastOpened"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// `-daysAway 5` plays an absence on the simulator.
+    func days(engine: ActionEngine, at now: Date) -> Int {
+        if let played = LaunchFlags.value(after: "-daysAway").flatMap(Int.init) {
+            return played
+        }
+        return days(sinceDone: NowPicker(engine: engine).daysAway(at: now), today: TesseraDay().today(now))
+    }
+
+    /// Asking also notes that the app is open today.
+    func days(sinceDone: Int, today: Date, calendar: Calendar = .current) -> Int {
+        var opened = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(Opened.self, from: $0) }
+        if opened?.day != today {
+            let gap = opened.flatMap { calendar.dateComponents([.day], from: $0.day, to: today).day }
+            opened = Opened(day: today, gap: gap.map { max(0, $0) })
+            if let data = try? JSONEncoder().encode(opened) {
+                defaults.set(data, forKey: Self.key)
+            }
+        }
+        return min(sinceDone, opened?.gap ?? sinceDone)
+    }
+}
+
+/// Which rooms still open with one thing. An absence is `DaysAway`, 3 days, the same one Home uses. Each one is met
 /// once, and it is over at the end of the day he came back.
 @MainActor
 @Observable

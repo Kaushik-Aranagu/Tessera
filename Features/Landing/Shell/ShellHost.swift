@@ -516,12 +516,11 @@ struct RootShellHost: View {
         }
     }
 
-    /// How long he was away, by Home's own rule. `-daysAway 5` plays it on the simulator.
+    /// How long he was away, by the one rule Home and the rooms share.
     private func noteReturn() {
         let now = AppClock.now
-        let days = LaunchFlags.value(after: "-daysAway").flatMap(Int.init)
-            ?? NowPicker(engine: model.engine).daysAway(at: now)
-        comingBack.opened(daysAway: days, today: TesseraDay().today(now))
+        comingBack.opened(daysAway: DaysAway.shared.days(engine: model.engine, at: now),
+                          today: TesseraDay().today(now))
     }
 
     private func wire() {

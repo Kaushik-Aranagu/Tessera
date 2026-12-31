@@ -28,7 +28,7 @@ In the landing's caption slot, replace `.lines([hint])` with:
 ```
 
 - Name every gesture the words teach. The hint stays until each was made three times, and comes back after 30 days without it.
-- `fact` is one fact about the room that no other place on the page says. Without one the hint simply stays.
+- `fact` is one fact about the room that no other place on the page says. Without one the line is left empty once the hint is learned.
 - The centerpieces count their own gestures, so there is nothing else to call. What the piece says under his finger still wins.
 - Keep the slot's id the same whether the hint or the fact shows.
 
@@ -57,6 +57,7 @@ func comingBack(model: AppModel) -> RoomBack? {
 - `id` is what your `handle(.openItem)` opens, `step.id` what your `handle(.action)` runs.
 - 10 minutes at most. What can't wait goes first: a bill due within 2 days, an event today.
 - Return nil for a room he wasn't using. The Lookout never has one.
+- An absence is 3 days since he last opened the app or did something in it, whichever is later: `DaysAway.shared.days(engine:at:)`. Home and every room use that one.
 - Never how many days, what was missed or what is behind.
 - The shell does the rest: "Welcome back", "Nothing piled up while you were out", once per absence, and the whole room as soon as he does it, opens a door or leaves.
 - It is read on every draw of that room, so answer from facts already loaded.
