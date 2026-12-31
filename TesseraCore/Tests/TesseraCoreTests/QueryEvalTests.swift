@@ -274,7 +274,7 @@ struct QueryEvalTests {
     @Test func rows32to37_tasks() throws {
         let overdue = Query(from: ["tasks"], where: [pred("isDone", "=", "false"), pred("due", "<", "today")],
                             sort: .init(field: "due"))
-        #expect(try line(overdue) == "1 task: Renew passport")
+        #expect(try line(overdue) == "1 task: Renew passport, 10 Oct")
         let today = Query(from: ["tasks"], where: [pred("isDone", "=", "true")], during: .init(range: "today",
                                                                                                field: "doneAt"))
         #expect(try line(today).hasPrefix("1 task today: Dentist"))
