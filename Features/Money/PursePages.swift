@@ -33,6 +33,13 @@ enum PursePages {
         }
     }
 
+    /// The hint on one row's own page.
+    nonisolated static func caption(item id: String) -> String {
+        id.hasPrefix(kindPrefix) ? "Its newest spends this month"
+            : id.hasPrefix("repeat:") ? "Not one of your bills yet"
+            : "What it costs, and when it went out"
+    }
+
     static func kindPages(plan: MoneyPlan, accent: Color) -> [String: Kind] {
         let now = plan.now, calendar = plan.calendar
         let currency = plan.mainCurrency()
@@ -236,7 +243,10 @@ enum PursePages {
                                       about: !paid.isEmpty))
             }
             facts.append(ItemFact(number: "\(calendar.component(.day, from: due.due))", label: "day of the month"))
-            var steps = [ShellStep(id: "paid", verb: "Paid", object: due.name)]
+            // Its day hasn't come: the word says which month it pays, so it never reads as the one just paid.
+            var steps = [plan.isEarly(due)
+                ? ShellStep(id: "paid", verb: "Pay", object: "\(shortDate(due.due, calendar: calendar)) early")
+                : ShellStep(id: "paid", verb: "Paid", object: due.name)]
             if due.kind == .bill {
                 steps.append(ShellStep(id: "stop", verb: "Stop", object: "this bill"))
             }

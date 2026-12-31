@@ -36,6 +36,14 @@ final class PurseString: KeystonePiece {
         (day - Double(facts.first)) / Double(max(facts.last - facts.first, 1)) * width
     }
 
+    /// Where a bill's word starts: right after its day, inside the line's width, and never across today's upright mark
+    /// (a bill due today or at the month's end): then it ends before the mark.
+    static func wordStart(at day: Double, wide: Double, today: Double) -> Double {
+        let left = min(day + 7, width - wide)
+        let runsIntoToday = left < today + 5 && left + wide > today - 5
+        return runsIntoToday ? max(today - 7 - wide, 0) : left
+    }
+
     var line: String? {
         if abs(tried) >= Self.step {
             return tried > 0 ? "If you spend about \(Self.figure(tried)) today"

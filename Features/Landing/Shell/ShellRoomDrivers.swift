@@ -431,16 +431,25 @@ final class PurseRoomDriver: ShellRoomDriver {
     var asking = PurseSay.Asking.spend
     var draft = ""
     var opened: Opened?
+    /// A bill or a payment he paid a moment ago and tapped again: paid for its next month only after a yes.
+    var early: MoneyPlan.Due?
+    var asksEarly = false
     /// The month's line (sheet 407). It lives here, so loading the room again never restarts it.
     @ObservationIgnored let string = PurseString()
     @ObservationIgnored private var facts: PurseRoomContent.Facts?
+    /// What `facts` were loaded from: loaded again only when it moves.
+    @ObservationIgnored private var moment: PurseRoomContent.Moment?
     @ObservationIgnored private weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
 
     func content(model: AppModel, scheme: ColorScheme) -> any RoomContent {
         self.model = model
+        let moment = PurseRoomContent.Moment(model: model, scheme: scheme)
+        if let facts, moment == self.moment {
+            return PurseRoomContent(facts: facts)
+        }
         let facts = PurseRoomContent.Facts.load(model: model, scheme: scheme)
-        self.facts = facts
+        (self.facts, self.moment) = (facts, moment)
         return PurseRoomContent(facts: facts)
     }
 
@@ -489,8 +498,8 @@ final class PurseRoomDriver: ShellRoomDriver {
                 TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
             case "paid", "stop", "keep":
                 settle(id, navigator.route.item)
-                // A stopped or kept one has no page here any more.
-                if id != "paid" {
+                // A stopped or kept one has no page here any more, nor has a debt just paid off.
+                if id != "paid" || !PurseSay.isOwed(navigator.route.item, model: model) {
                     navigator.pop()
                 }
             case _ where id.hasPrefix("paid:"):
@@ -518,7 +527,10 @@ final class PurseRoomDriver: ShellRoomDriver {
         guard let model, let item else { return }
         let id = UUID(uuidString: item)
         switch (word, id) {
-        case let ("paid", id?): PurseSay.paid(id, model: model, reduceMotion: false)
+        case let ("paid", id?):
+            if let due = PurseSay.paid(id, model: model, reduceMotion: false) {
+                (early, asksEarly) = (due, true)
+            }
         case let ("stop", id?): PurseSay.stop(id, model: model, reduceMotion: false)
         case ("keep", _): PurseSay.keep(item, model: model, reduceMotion: false)
         default: break
@@ -560,6 +572,20 @@ final class PurseRoomDriver: ShellRoomDriver {
         }
     }
 
+    /// "Pay Water for Jan 31 too?"
+    var earlyTitle: String {
+        early.map { "Pay \($0.name) for \(PursePages.shortDate($0.due, calendar: .current)) too?" } ?? ""
+    }
+
+    func payEarly(reduceMotion: Bool) {
+        guard let model, let due = early else { return }
+        PurseSay.paid(due.id, model: model, reduceMotion: reduceMotion, isSure: true)
+        // The last payment of a debt: its page has nothing left to say.
+        if navigator?.route.item == due.id.uuidString, !PurseSay.isOwed(due.id.uuidString, model: model) {
+            navigator?.pop()
+        }
+    }
+
     func log(reduceMotion: Bool) {
         guard let model else { return }
         MoneyLandingView.logSpend(draft, model: model, reduceMotion: reduceMotion)
@@ -585,6 +611,10 @@ private struct PursePresenter: View {
                 TextField(driver.asking.example, text: $driver.draft)
                 Button("Log") { driver.log(reduceMotion: reduceMotion) }
                 Button("Cancel", role: .cancel) {}
+            }
+            .alert(driver.earlyTitle, isPresented: $driver.asksEarly) {
+                Button("Pay early") { driver.payEarly(reduceMotion: reduceMotion) }
+                Button("Not now", role: .cancel) {}
             }
     }
 }

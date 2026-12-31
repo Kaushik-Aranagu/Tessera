@@ -131,7 +131,7 @@ struct PurseStringArt {
             let at = point(Double(bill.day))
             let word = text(bill.name, 13, .medium, look.inkSecondary, in: context)
             let wide = word.measure(in: CGSize(width: 140, height: 40)).width
-            let left = min(at.x + 7, PurseString.width - wide)
+            let left = PurseString.wordStart(at: at.x, wide: wide, today: today)
             // Under the big figure's corner the word goes below the line.
             let above = at.y - 12
             context.draw(word, at: CGPoint(x: left, y: left + wide > 210 && above < 86 ? at.y + 14 : above),

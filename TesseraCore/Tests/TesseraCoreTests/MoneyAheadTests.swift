@@ -73,6 +73,49 @@ struct MoneyAheadTests {
         #expect(line.days.map(\.value).prefix(3) == [4000, 4000, 2550])
     }
 
+    @Test func aBillPaidBeforeItsDayMovesToItsNextDate() throws {
+        let phone = try bill("Phone", "45", day: 2, from: at(9, 1))
+        for month in [9, 10] {
+            try engine.perform(PayBill(bill: phone.id, at: at(month, 2)), by: .user)
+        }
+        let now = at(10, 31)
+        #expect(plan(now).bills().map { day($0.due) } == [[11, 2]])
+        let early = try engine.perform(PayBill(bill: phone.id, at: now, due: at(11, 2)), by: .user).record
+        #expect(plan(now).bills().map { day($0.due) } == [[12, 2]])
+        #expect(plan(now).payments(toward: phone.id).first?.at == now)
+        // It isn't something to go out this month or next, and November's own day is not asked about again.
+        #expect(plan(now).nextDrops().isEmpty && plan(at(11, 3)).late().isEmpty)
+        engine.undo(early)
+        #expect(plan(now).bills().map { day($0.due) } == [[11, 2]])
+        engine.redo(early)
+        // And again before December: January.
+        try engine.perform(PayBill(bill: phone.id, at: now, due: at(12, 2)), by: .user)
+        #expect(plan(now).bills().map { day($0.due) } == [[1, 2]])
+        engine.now = { now }
+        try engine.perform(StopBill(bill: phone.id), by: .user)
+        #expect(plan(now).bills().isEmpty)
+    }
+
+    @Test func aDebtPaidBeforeItsDayMovesToItsNextDate() throws {
+        let car = try engine.perform(AddDebt(name: "Car loan", balance: "900", monthly: "300", day: 2,
+                                             from: at(9, 1)), by: .user).output
+        for month in [9, 10] {
+            try engine.perform(PayDebt(debt: car.id, amount: "100", at: at(month, 2)), by: .user)
+        }
+        let now = at(10, 31)
+        #expect(plan(now).bills().map { day($0.due) } == [[11, 2]])
+        let early = try engine.perform(PayDebt(debt: car.id, at: now, due: at(11, 2)), by: .user).record
+        #expect(plan(now).bills().map { day($0.due) } == [[12, 2]])
+        #expect(plan(now).debts().first?.nextDue.map(day) == [12, 2])
+        #expect(plan(now).debts().first?.balance == 400)
+        #expect(plan(at(11, 3)).late().isEmpty)
+        engine.undo(early)
+        #expect(plan(now).bills().map { day($0.due) } == [[11, 2]] && plan(now).debts().first?.balance == 700)
+        // The last payment: nothing is owed on any day.
+        try engine.perform(PayDebt(debt: car.id, amount: "700", at: now, due: at(11, 2)), by: .user)
+        #expect(plan(now).bills().isEmpty)
+    }
+
     @Test func eachBillIsListedOnceWithItsPayments() throws {
         let rent = try bill("Rent", "1450", day: 28, from: at(9, 1))
         _ = try bill("Phone", "45", day: 3, from: at(10, 1))

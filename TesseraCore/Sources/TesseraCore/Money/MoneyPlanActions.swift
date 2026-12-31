@@ -517,6 +517,8 @@ public struct PayDebt: EngineAction {
             .init("spend", .object, "A spend already logged that paid it", required: false),
             .init("pool", .object, "The pool it came out of", required: false),
             .init("at", .date, "When; defaults to now", required: false),
+            .init("due", .date, "The due day it pays; when left out it counts for the month it was paid in",
+                  required: false),
         ], isOfferedToModel: false
     )
 
@@ -525,8 +527,12 @@ public struct PayDebt: EngineAction {
     public var spend: UUID?
     public var pool: UUID?
     public var at: Date?
+    public var due: Date?
 
-    public init(debt: UUID, amount: String? = nil, spend: UUID? = nil, pool: UUID? = nil, at: Date? = nil) {
+    public init(debt: UUID, amount: String? = nil, spend: UUID? = nil, pool: UUID? = nil, at: Date? = nil,
+                due: Date? = nil)
+    {
+        self.due = due
         self.debt = debt
         self.amount = amount
         self.spend = spend
@@ -542,11 +548,15 @@ public struct PayDebt: EngineAction {
             throw MoneyPlanRules.refused(Self.descriptor, "how much was it?")
         }
         let typed = try (amount ?? usual).map { try MoneyPlanRules.amount($0, Self.descriptor) } ?? "0"
-        return try MoneyPlanRules.pay(target, .init(
+        let row = try MoneyPlanRules.pay(target, .init(
             field: "debt", spend: spend, amount: typed,
             currency: PoolRules.currencyCode(store.value("currency", of: target)?.stringValue), pool: pool,
             moment: at ?? transaction.now
         ), in: &transaction, action: Self.descriptor)
+        if let due {
+            try transaction.set("billDue", to: .date(due), on: row)
+        }
+        return row
     }
 
     public func summary(in _: ObjectStore) -> String {

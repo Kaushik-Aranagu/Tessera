@@ -43,19 +43,36 @@ enum PurseSay {
         return true
     }
 
-    /// The bill or the debt's payment went out: the late day first, else the next one owed.
-    static func paid(_ id: UUID, model: AppModel, reduceMotion: Bool) {
+    /// When something was last marked paid here. The word under his finger turns to the next bill or the next month at
+    /// once, so a tap that follows straight after is the same tap twice and pays nothing.
+    private static var lastPaid = ContinuousClock.now - .seconds(60)
+    static let sameTap = Duration.seconds(1)
+
+    /// The bill or the debt's payment went out: the late day first, else the next one owed. One he paid just now is not
+    /// paid again without a yes (`isSure`): it comes back, to ask about.
+    @discardableResult
+    static func paid(_ id: UUID, model: AppModel, reduceMotion: Bool, isSure: Bool = false) -> MoneyPlan.Due? {
+        guard isSure || ContinuousClock.now - lastPaid > sameTap else { return nil }
         let plan = MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now)
         guard let due = plan.bills().first(where: { $0.id == id }) else {
             TessVoice.shared.say("Nothing is owed there now")
-            return
+            return nil
         }
+        guard isSure || !plan.wasJustPaid(due) else { return due }
+        lastPaid = .now
         finish(model: model, reduceMotion: reduceMotion) {
             switch due.kind {
             case .bill: try model.engine.perform(PayBill(bill: id, due: due.due), by: .user).record
-            case .debt: try model.engine.perform(PayDebt(debt: id), by: .user).record
+            case .debt: try model.engine.perform(PayDebt(debt: id, due: due.due), by: .user).record
             }
         }
+        return nil
+    }
+
+    /// Whether a bill or a debt has a next day to pay, and so a page.
+    static func isOwed(_ item: String?, model: AppModel?) -> Bool {
+        guard let model, let id = item.flatMap(UUID.init(uuidString:)) else { return false }
+        return MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now).bills().contains { $0.id == id }
     }
 
     static func stop(_ id: UUID, model: AppModel, reduceMotion: Bool) {

@@ -136,7 +136,9 @@ struct PurseAhead {
             return RoomBack(id: due.id.uuidString, header: gone ? "Did it go out?" : "Goes out soon", big: due.name,
                             middle: gone ? "It was for \(was(due.due))" : when(due.due),
                             small: due.isPrivate ? "Comes every month" : "About \(PursePages.whole(due.amount)) a month",
-                            step: ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name))
+                            step: plan.isEarly(due)
+                                ? ShellStep(id: "paid:\(due.id.uuidString)", verb: "Pay", object: "\(due.name) early")
+                                : ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name))
         }
         let months = plan.months(12)
         guard months.contains(where: { $0.spent > 0 || $0.moneyIn > 0 }) else { return nil }
@@ -156,10 +158,15 @@ struct PurseAhead {
         case "bills":
             let all = plan.bills()
             guard !all.isEmpty else { return ("Try saying", ["Rent 1450 on the 1st"]) }
-            // The one under the title is said there; this starts after it.
-            let bills = all.filter { $0.id != titled }
-            guard !bills.isEmpty else { return (nil, ["Nothing else to pay"]) }
-            return (titled != nil ? "\(bills.count) more to pay" : bills.count == 1 ? "1 to pay" : "\(bills.count) to pay", bills.prefix(3).map(\.name))
+            // The next four weeks: shorter than any month, so one he pays leaves the count and its next date can't
+            // bring it back. All of them count, or paying the one under the title would add another here.
+            let end = calendar.date(byAdding: .day, value: 28, to: calendar.startOfDay(for: plan.now)) ?? plan.now
+            let soon = all.filter { $0.due < end }
+            guard !soon.isEmpty else { return (nil, ["Nothing to pay soon"]) }
+            // The one under the title is said there; the names start after it.
+            let others = soon.filter { $0.id != titled }
+            guard !others.isEmpty else { return (nil, ["Nothing else to pay"]) }
+            return ("\(soon.count) to pay", others.prefix(3).map(\.name))
         case "kinds":
             return kinds.isEmpty ? ("Try saying", ["12.40 lunch"]) : ("Most often", Array(kinds.prefix(3)))
         case "saving":

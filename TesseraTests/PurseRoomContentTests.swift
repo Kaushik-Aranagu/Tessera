@@ -1,5 +1,6 @@
 import SwiftUI
 @testable import Tessera
+import TesseraCore
 import Testing
 
 /// The Purse on the standing shell (283 v5): the chart keeps its id when a door opens, the door page fills the Door
@@ -86,6 +87,57 @@ struct PurseRoomContentTests {
             #expect(content.screen(for: route, state: RoomState()) == content.screen(for: route, state: RoomState()))
         }
         #expect(Self.facts == Self.facts, "facts loaded again for the same state are the same")
+    }
+
+    @Test func aTapThatChangesNothingKeepsWhatWasLoaded() throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let driver = PurseRoomDriver()
+        func shelf() -> PurseShelf? {
+            (driver.content(model: model, scheme: .light) as? PurseRoomContent)?.facts.shelf
+        }
+        let moment = PurseRoomContent.Moment(model: model, scheme: .light)
+        let first = try #require(shelf())
+        let again = shelf()
+        // Unless the minute turned between the two.
+        #expect(again === first || moment != PurseRoomContent.Moment(model: model, scheme: .light))
+        let added = try model.engine.perform(AddBill(name: "Rent", amount: "1450", day: 20), by: .user).record
+        #expect(moment != PurseRoomContent.Moment(model: model, scheme: .light))
+        let written = shelf()
+        #expect(written !== first && written?.door("bills")?.rows.count == 1)
+        model.engine.undo(added)
+        #expect(shelf()?.door("bills")?.rows.isEmpty == true)
+        #expect(PurseRoomContent.Moment(model: model, scheme: .dark)
+            != PurseRoomContent.Moment(model: model, scheme: .light))
+    }
+
+    @Test func aSecondTapNeverPaysTwice() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let today = TesseraDay(calendar: .current).today(AppClock.now)
+        let water = try model.engine.perform(
+            AddBill(name: "Water", amount: "60", day: Calendar.current.component(.day, from: today), from: today),
+            by: .user
+        ).output.id
+        func payments() -> Int {
+            MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now).payments(toward: water).count
+        }
+        // A test before this one may have paid something a moment ago.
+        try await Task.sleep(for: PurseSay.sameTap * 1.1)
+        #expect(PurseSay.paid(water, model: model, reduceMotion: true) == nil && payments() == 1)
+        // The same tap twice does nothing; a later one asks; only a yes pays the next month.
+        #expect(PurseSay.paid(water, model: model, reduceMotion: true) == nil && payments() == 1)
+        try await Task.sleep(for: PurseSay.sameTap * 1.1)
+        #expect(PurseSay.paid(water, model: model, reduceMotion: true)?.id == water && payments() == 1)
+        PurseSay.paid(water, model: model, reduceMotion: true, isSure: true)
+        #expect(payments() == 2)
+    }
+
+    @Test func anOpenBillHasItsOwnHint() {
+        let content = PurseRoomContent(facts: Self.facts)
+        let door = content.screen(for: .door("purse", "bills"), state: RoomState())[.caption]
+        let page = content.screen(for: .item("purse", "bills", UUID().uuidString), state: RoomState())[.caption]
+        #expect(page?.payload == .lines(["What it costs, and when it went out"]) && page?.id != door?.id)
     }
 
     @Test func theRoomIsRegistered() {

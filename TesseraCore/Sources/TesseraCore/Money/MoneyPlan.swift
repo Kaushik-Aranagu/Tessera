@@ -143,13 +143,17 @@ public struct MoneyPlan {
         }
         for debt in live(.debt) {
             let monthly = decimal("monthlyTyped", of: debt)
-            guard monthly > 0, balance(ofDebt: debt, rows: rows) > 0 || inMonth.contains(where: { $0.debt == debt.id }),
+            // A payment is for the due day it was marked with (paid early, that is a later month), else for its month.
+            let isPaid = rows.contains { row in
+                row.debt == debt.id && (row.billDue ?? row.at) >= month.start && (row.billDue ?? row.at) < month.end
+            }
+            guard monthly > 0, balance(ofDebt: debt, rows: rows) > 0 || isPaid,
                   let due = dueDay(of: debt, in: month),
                   due >= tessera.start(of: store.value("startedAt", of: debt)?.dateValue ?? .distantPast)
             else { continue }
             found.append(Due(id: debt.id, kind: .debt, name: shown(debt, ObjectPrivacy.debtLabel),
                              isPrivate: isWalled(debt), amount: monthly, currency: code(of: debt), due: due,
-                             isPaid: inMonth.contains { $0.debt == debt.id }))
+                             isPaid: isPaid))
         }
         return found.sorted { ($0.due, $0.name) < ($1.due, $1.name) }
     }
@@ -329,7 +333,7 @@ public struct MoneyPlan {
     /// Every debt, the largest first within a currency.
     public func debts() -> [Debt] {
         let rows = spends()
-        let drops = nextDrops()
+        let drops = nextOwed()
         return live(.debt).map { debt in
             let balance = balance(ofDebt: debt, rows: rows)
             let monthly = PoolRules.positive(store.value("monthlyTyped", of: debt)?.stringValue)

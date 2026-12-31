@@ -34,7 +34,36 @@ public extension MoneyPlan {
     /// Each live bill and monthly payment once, on the day it is owed next: late ones first, then by day.
     func bills() -> [Due] {
         var seen: Set<UUID> = []
-        return (late() + nextDrops()).filter { seen.insert($0.id).inserted }
+        return (late() + nextOwed()).filter { seen.insert($0.id).inserted }
+    }
+
+    /// `nextDrops`, and for each bill or payment already paid through next month, the first day after that he owes it:
+    /// paid before its day, it moves on to its next date and never leaves the list.
+    internal func nextOwed() -> [Due] {
+        var found = nextDrops()
+        var middle = month(after: now)
+        var missing = Set((dues(monthOf: now) + dues(monthOf: middle)).map(\.id)).subtracting(found.map(\.id))
+        // A stopped bill or a debt paid off has no day in a later month: the search ends with it.
+        for _ in 0 ..< 24 where !missing.isEmpty {
+            middle = month(after: middle)
+            let later = dues(monthOf: middle).filter { missing.contains($0.id) }
+            let owed = later.filter { !$0.isPaid }
+            found += owed
+            missing = Set(later.map(\.id)).subtracting(owed.map(\.id))
+        }
+        return found
+    }
+
+    /// Its day hasn't come yet: paying it now is paying early.
+    func isEarly(_ due: Due) -> Bool {
+        due.due > tessera.start(of: now)
+    }
+
+    /// Paid within the last day, and what is owed next is still ahead: one more tap is more likely a slip than a second
+    /// month paid, so he is asked first.
+    func wasJustPaid(_ due: Due) -> Bool {
+        guard isEarly(due), let last = payments(toward: due.id).first else { return false }
+        return last.at > now.addingTimeInterval(-86400)
     }
 
     /// One time he paid a bill or toward a debt.

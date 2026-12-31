@@ -129,8 +129,8 @@ struct PurseRoomContent: RoomContent {
             .doorTitle: SlotContent(id: ContentID("purse.item.\(itemID).title"), kind: .text,
                                     payload: .pageTitle(title)),
             .keystone: keystone,
-            .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
-                                  payload: .lines([doorCaption(id)])),
+            .caption: SlotContent(id: ContentID("purse.caption.item.\(itemID)"), kind: .text,
+                                  payload: .lines([PursePages.caption(item: itemID)])),
             .page: kind.map {
                 SlotContent(id: ContentID("purse.item.\(itemID).page"), kind: .rows, payload: .item($0.page))
             },
@@ -188,6 +188,33 @@ struct PurseRoomContent: RoomContent {
 }
 
 // MARK: - The facts (one source for the scaffold landing and the shell)
+
+extension PurseRoomContent {
+    /// What the Purse's facts rest on: the same moment gives the same facts. A tap inside the room makes the shell ask
+    /// for them again, and most taps change nothing.
+    struct Moment: Equatable {
+        private let store: ObjectIdentifier
+        private let written: [Int]
+        /// The shell's own step: the minute, and the hour his day turns over.
+        private let minute: Int
+        private let dayStarts: Int
+        private let calendar: Calendar
+        private let accent: Color
+        private let isDark: Bool
+
+        /// It reads the model and the look as a load does, so the shell still hears of a change to either.
+        @MainActor
+        init(model: AppModel, scheme: ColorScheme) {
+            store = ObjectIdentifier(model.store)
+            written = [model.revision, model.store.revision, model.store.context.revision, model.classes.count]
+            minute = Int((AppClock.now.timeIntervalSinceReferenceDate / 60).rounded(.down))
+            dayStarts = TesseraDay.startHour
+            calendar = .current
+            accent = LandingAccent.money
+            isDark = scheme == .dark
+        }
+    }
+}
 
 extension PurseRoomContent.Facts {
     @MainActor

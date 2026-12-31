@@ -393,7 +393,11 @@ public extension PurseSaid {
             return try engine.perform(EditDebt(debt: id, balance: "\(balance.amount)", monthly: digits(monthly),
                                                day: day, endsOn: ends), by: actor, pending: pending).record
         case let .debtPaid(id, amount):
-            return try engine.perform(PayDebt(debt: id, amount: digits(amount)), by: actor, pending: pending).record
+            // No amount is the monthly payment, for the day owed next; an amount may be extra, and moves no day.
+            let due = amount != nil ? nil : MoneyPlan(store: engine.store, classes: engine.classes, now: engine.now())
+                .bills().first { $0.id == id }?.due
+            return try engine.perform(PayDebt(debt: id, amount: digits(amount), due: due), by: actor,
+                                      pending: pending).record
         case let .saving(name, amount, until, monthly, day):
             return try engine.perform(StartSaving(name: name, target: "\(amount.amount)", by: until,
                                                   monthly: digits(monthly), day: day, currency: amount.currency),

@@ -33,6 +33,19 @@ struct PurseStringTests {
         #expect(string.said.words == "left on \(facts.date(6))")
     }
 
+    @Test func aBillsWordNeverCrossesTodaysMark() {
+        for wide in [20.0, 60, 140] {
+            for today in stride(from: 0.0, through: PurseString.width, by: 11.8) {
+                for ahead in [0, 11.8, 23.6, 200] {
+                    let day = min(today + ahead, PurseString.width)
+                    let left = PurseString.wordStart(at: day, wide: wide, today: today)
+                    #expect(left >= 0 && left + wide <= PurseString.width + 0.001)
+                    #expect(left >= today + 5 || left + wide <= today - 5, "\(wide) \(today) \(day)")
+                }
+            }
+        }
+    }
+
     @Test func pullingDownTriesASpendAndSpringsBack() {
         let string = pulled(23)
         #expect(string.line == "If you spend about 100 today")

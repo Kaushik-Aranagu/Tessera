@@ -116,6 +116,62 @@ struct PurseAheadTests {
         #expect(page.steps.map(\.id) == ["paid", "stop", "ask"])
     }
 
+    @Test func aBillPaidEarlyKeepsItsPageOnItsNextDate() throws {
+        let phone = try bill("Phone", "60", day: 2)
+        try engine.perform(PayBill(bill: phone, at: at(10, 2)), by: .user)
+        let page = { [self] in PursePages.owedPages(plan: ahead(at(10, 31)).plan, accent: .green)[phone.uuidString] }
+        #expect(page()?.line == "On Monday")
+        let early = try engine.perform(PayBill(bill: phone, at: at(10, 31), due: at(11, 2)), by: .user).record
+        #expect(page()?.name == "Phone" && page()?.line == "On Dec 2")
+        #expect(page()?.steps.map(\.id) == ["paid", "stop", "ask"])
+        guard case let .ledger(paid)? = page()?.page.body else {
+            Issue.record("its payments")
+            return
+        }
+        #expect(paid.rows.map(\.date) == ["Oct 31", "Oct 2"])
+        engine.undo(early)
+        #expect(page()?.line == "On Monday")
+    }
+
+    @Test func theWordOnAPaidBillSaysTheMonthItPaysNextAndAsksFirst() throws {
+        let water = try bill("Water", "60", day: 9)
+        let step = { [self] in
+            PursePages.owedPages(plan: ahead(at(10, 9)).plan, accent: .green)[water.uuidString]?.steps.first
+        }
+        #expect(step()?.verb == "Paid" && step()?.object == "Water")
+        #expect(!ahead(at(10, 9)).plan.wasJustPaid(try #require(ahead(at(10, 9)).plan.bills().first)))
+        let paid = try engine.perform(PayBill(bill: water, at: at(10, 9)), by: .user).record
+        #expect(step()?.verb == "Pay" && step()?.object == "Nov 9 early")
+        #expect(ahead(at(10, 9)).plan.wasJustPaid(try #require(ahead(at(10, 9)).plan.bills().first)))
+        // Two days on, one tap pays early: it is no slip any more. On its day it is simply paid.
+        #expect(!ahead(at(10, 11)).plan.wasJustPaid(try #require(ahead(at(10, 11)).plan.bills().first)))
+        #expect(!ahead(at(11, 9)).plan.wasJustPaid(try #require(ahead(at(11, 9)).plan.bills().first)))
+        engine.undo(paid)
+        #expect(step()?.verb == "Paid")
+    }
+
+    @Test func payingNeverMakesTheCountGoUp() throws {
+        for (name, day) in [("Rent", 3), ("Water", 9), ("Phone", 11), ("Gym", 20), ("Net", 28)] {
+            try bill(name, "60", day: day)
+        }
+        try pay("2100", at(9, 25))
+        // From before, on and after a due day, each paid in turn, late ones too.
+        for start in [2, 9, 12, 30] {
+            let now = at(10, start)
+            var records: [OpRecord] = []
+            var last = Int.max
+            for _ in 0 ..< 8 {
+                let label = ahead(now).summary("bills", kinds: []).label
+                let count = label.flatMap { Int($0.split(separator: " ")[0]) } ?? 1
+                #expect(count <= last, "\(start): \(count) after \(last)")
+                last = count
+                let due = try #require(ahead(now).plan.bills().first)
+                try records.append(engine.perform(PayBill(bill: due.id, at: now, due: due.due), by: .user).record)
+            }
+            records.reversed().forEach { engine.undo($0) }
+        }
+    }
+
     @Test func aPrivateBillHasNoPageNoNameAndNoFigure() throws {
         try bill("Therapy", "120", day: 20)
         let ahead = ahead(at(10, 5))
