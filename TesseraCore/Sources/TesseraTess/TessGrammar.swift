@@ -105,7 +105,7 @@ public struct TessGrammar {
     /// A wake word said with it ("Okay Tess, 80 for 8.") is not part of the phrase.
     /// Only "Tess," / "Tess:" or "okay/hey Tess": "Tess's ideas list" and "Tess dinner fri" keep their Tess (QA W1).
     /// "Tess 80 for 8" (dictation dropped the comma): a bare "Tess" before a number goes too (QA L3 on #287).
-    static func withoutWakeWord(_ phrase: String) -> String {
+    nonisolated static func withoutWakeWord(_ phrase: String) -> String {
         phrase.replacing(/^(?i)\s*(?:(?:ok(?:ay)?|hey)\s+tess(?:[,.:]\s*|\s+)|tess[,:]\s*|tess\s+(?=\d))/, with: "")
     }
 
@@ -278,7 +278,7 @@ public struct TessGrammar {
     }
 
     /// Lead words that ask rather than tell ("what did i weigh monday", "anything due tmrw").
-    static func isQuestion(_ text: String) -> Bool {
+    nonisolated static func isQuestion(_ text: String) -> Bool {
         let first = text.split(separator: " ").first.map(String.init) ?? ""
         // "is" and "are" phrases ask (Product, 2026-10-15). "do laundry thu" stays a capture: "do" only asks with a
         // subject after it. "show" only asks as "show me / my / all".
@@ -620,7 +620,7 @@ public struct TessGrammar {
 
     // MARK: Helpers
 
-    static func normalize(_ text: String) -> String {
+    nonisolated static func normalize(_ text: String) -> String {
         text.lowercased()
             .replacingOccurrences(of: "×", with: "x")
             .replacingOccurrences(of: ",", with: " ")

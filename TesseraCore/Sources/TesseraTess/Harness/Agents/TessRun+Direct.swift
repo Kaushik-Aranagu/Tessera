@@ -62,7 +62,8 @@ extension TessRun {
 
     /// Who a sentence goes to and what was said to them. By name first; then the expert just being talked to, while
     /// the person is still where that talk began; then the expert whose room is on screen. A command about something
-    /// on screen ("open this", a look change) and a question about how the app works stay with Tess.
+    /// on screen ("open this", a look change) and a question about how the app works stay with Tess. A question that
+    /// only has a command's word in it ("how did bench go") is the room's.
     public func address(_ sentence: String, frame: TessFrame?) -> RoomAddress {
         if let named = RoomAddress.parse(sentence, experts: experts) {
             return named
@@ -83,7 +84,7 @@ extension TessRun {
         if TessGuide.isAbout(sentence) || LookWords.isAbout(words) {
             return tess
         }
-        if let frame {
+        if let frame, !ToolPicker.isQuestion(sentence) {
             let pick = ToolPicker.pick(sentence, frame: frame, agent: agent,
                                        looks: SettingsStore(engine: engine).read().looks)
             guard pick.bound == nil, pick.matched.isEmpty else { return tess }

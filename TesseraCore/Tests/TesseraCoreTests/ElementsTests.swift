@@ -57,6 +57,19 @@ struct ElementsTests {
         #expect(bound.place == .widget && pick.tools == ["completeTask"])
     }
 
+    /// A question with a command's word in it changes nothing by itself.
+    @Test(arguments: ["am I done", "is that done", "what is done", "why did you move it", "when is it done"])
+    func aQuestionNeverRunsACommand(ask: String) {
+        let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
+        #expect(ToolPicker.pick(ask, frame: frame("bridge", items: [task])).bound == nil)
+    }
+
+    @Test(arguments: ["did it", "this is done", "okay that's done", "can you tick it", "open this"])
+    func aCommandStillRunsAtOnce(said: String) {
+        let task = ElementItem(id: UUID(), kind: "task", name: "Call the bank")
+        #expect(ToolPicker.pick(said, frame: frame("bridge", items: [task])).bound != nil)
+    }
+
     @Test func doneOnAListItemChecksItInstead() throws {
         let item = ElementItem(id: UUID(), kind: "list item", name: "Passport")
         let bound = try #require(ToolPicker.pick("got it", frame: frame("log", items: [item])).bound)
