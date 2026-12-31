@@ -111,9 +111,9 @@ struct PurseAhead {
     /// Nothing yet: words he can say or type.
     static func trySaying(hasLine: Bool) -> WidgetItem {
         hasLine
-            ? WidgetItem(id: "try", header: "Try saying", big: "Rent 1450 on the 1st", middle: "It goes on the line",
+            ? WidgetItem(id: "try", header: "Try saying", big: "Rent 1450 on the 1st", middle: "Tess writes it down",
                          strikeable: false)
-            : WidgetItem(id: "try", header: "Try saying", big: "Got paid 2150", middle: "It starts the line",
+            : WidgetItem(id: "try", header: "Try saying", big: "Got paid 2150", middle: "Tess writes it down",
                          strikeable: false)
     }
 
