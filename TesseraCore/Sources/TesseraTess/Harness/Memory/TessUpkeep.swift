@@ -20,13 +20,16 @@ public struct TessRunEnd: Sendable {
 /// - The router learns from a run that answered, read no page, and opened a node with `zoom`: the last node opened
 ///   stands for the one the answer rests on.
 /// - A digest holds tool names, outcomes and counts only (`RunDigest`).
-/// - Writing gists calls Claude, so it is off until `gistsPerDay` is set above zero. Gists already kept are read.
+/// - Writing gists calls Claude through the Door (its cap and sent log), at most `gistsPerDay` a day. `TessLive` turns
+///   it on for a store kept on disk.
 @MainActor
 public final class TessUpkeep {
     public static let logFileName = "tess-run-log.json"
     public static let gistFileName = "tess-gists.json"
     public static let keepRuns = 200
     public static let keepDays = 90
+    /// What the app writes (his yes, Dec 30): about half a cent on a usual day.
+    public static let gistsADay = 8
 
     struct Log: Codable {
         var digests: [RunDigest] = []
@@ -101,11 +104,15 @@ public final class TessUpkeep {
             saveRouter()
         }
         let day = Self.day(now, calendar: calendar)
-        if log.upkeptDay != day {
+        let due = log.upkeptDay != day
+        if due {
             log.upkeptDay = day
+        }
+        // Written before the upkeep, so an app closed while gists are being written doesn't pay for the day again.
+        Self.write(log, folder?.appendingPathComponent(Self.logFileName))
+        if due {
             await upkeep(run)
         }
-        Self.write(log, folder?.appendingPathComponent(Self.logFileName))
     }
 
     /// Once a day: the router forgets words that are walled now and fades year weights, gists of nodes that changed
@@ -117,10 +124,19 @@ public final class TessUpkeep {
         router.night(in: pyramid) { PyramidTerms.isWalled($0, lastWeightKg: lastKg, store: store) }
         saveRouter()
         gists.keepFresh(in: pyramid)
-        if gistsPerDay > 0 {
-            let distiller = PyramidDistiller(door: run.door)
-            gists = await distiller.refresh(pyramid, gists: gists, limit: gistsPerDay)
+        saveGists()
+        let distiller = PyramidDistiller(door: run.door)
+        let policy = run.door.policy()
+        // Lowest level first, so a node reads its children's gists. Each is kept as soon as it is paid for.
+        for path in gists.stale(in: pyramid, policy: policy).prefix(max(0, gistsPerDay)) {
+            if let gist = await distiller.distill(path, in: pyramid, gists: gists, policy: policy) {
+                gists[path, gist.policy] = gist
+                saveGists()
+            }
         }
+    }
+
+    private func saveGists() {
         Self.write(gists, folder?.appendingPathComponent(Self.gistFileName))
     }
 
