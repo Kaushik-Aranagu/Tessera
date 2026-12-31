@@ -115,7 +115,6 @@ final class DeckBar: KeystonePiece {
 // MARK: - Facts
 
 extension DeckBar {
-
     /// New facts from the room, and the lift whose page is open. What he sees now stays unless it is what changed.
     func show(_ next: DeckBarFacts, focus lifted: UUID?) {
         if next != facts {
@@ -193,7 +192,6 @@ extension DeckBar {
             plates.append(DeckPlate(size: size, order: order))
         }
     }
-
 }
 
 // MARK: - Changing it
@@ -411,7 +409,6 @@ extension DeckBar {
             settleOn(animated: true)
         }
     }
-
 }
 
 // MARK: - Motion

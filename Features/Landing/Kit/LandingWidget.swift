@@ -146,7 +146,7 @@ struct LandingWidget: View {
     }
 
     static func spoken(_ item: WidgetItem) -> String {
-        [item.isAbout ? "about" : nil, item.big, item.unit].compactMap { $0 }.joined(separator: " ")
+        [item.isAbout ? "about" : nil, item.big, item.unit].compactMap(\.self).joined(separator: " ")
     }
 
     /// Already larger than any text size makes the words around it, so it keeps its size and the name stays whole.

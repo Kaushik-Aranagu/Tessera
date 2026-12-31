@@ -11,7 +11,7 @@ struct WidgetName: Equatable {
     static func set(_ name: String, short: String? = nil, width: CGFloat,
                     measure: (String, CGFloat) -> CGFloat) -> WidgetName
     {
-        for text in [name, short].compactMap({ $0 }) where !text.isEmpty {
+        for text in [name, short].compactMap(\.self) where !text.isEmpty {
             for size in sizes {
                 if measure(text, size) <= width {
                     return WidgetName(lines: [text], size: size)
