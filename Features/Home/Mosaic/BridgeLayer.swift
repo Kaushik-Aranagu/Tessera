@@ -61,3 +61,9 @@ enum BridgePlace {
     /// The 160 pt mosaic core centred in the 182 pt keystone band.
     static let coreTop = keystone.minY + (keystone.height - HomeMosaic.moodsMosaicSize.height) / 2
 }
+
+extension EnvironmentValues {
+    /// The mosaic keeps its last picture: a room is opening over it, and the opening needs the main thread. Its clock
+    /// goes on from the time it is then, so it comes back on the right hour.
+    @Entry var mosaicHolds = false
+}

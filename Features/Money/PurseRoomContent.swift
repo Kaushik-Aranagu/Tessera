@@ -283,8 +283,14 @@ extension PurseRoomContent.Facts {
     static func doors(_ categories: [PurseCategory], ahead: PurseAhead, kinds: [String]) -> [DialDoor] {
         categories.map { item in
             let (label, lines) = ahead.summary(item.id, kinds: kinds)
-            return DialDoor(id: item.id, name: item.name, color: LandingAccent.money, label: label, needsLabel: label != nil,
-                            lines: lines)
+            return DialDoor(
+                id: item.id,
+                name: item.name,
+                color: LandingAccent.money,
+                label: label,
+                needsLabel: label != nil,
+                lines: lines
+            )
         }
     }
 

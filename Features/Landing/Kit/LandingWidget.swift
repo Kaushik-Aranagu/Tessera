@@ -145,14 +145,24 @@ struct LandingWidget<Glyph: View>: View {
                 .frame(width: Self.size.width, alignment: .leading)
                 .offset(y: 17)
             bigLine(item, done: done).offset(y: 32)
-            FitLine(forms: Self.forms(item.middle, short: item.middleShort), size: 20, color: Theme.Colors.ink, weight: .medium,
-                    short: item.middleShort)
-                .frame(width: 262, alignment: .leading)
-                .offset(y: 110)
-            FitLine(forms: Self.forms(item.small, short: item.smallShort), size: 15, color: Theme.Colors.inkSecondary, weight: .medium,
-                    short: item.smallShort)
-                .frame(width: 262, alignment: .leading)
-                .offset(y: 142)
+            FitLine(
+                forms: Self.forms(item.middle, short: item.middleShort),
+                size: 20,
+                color: Theme.Colors.ink,
+                weight: .medium,
+                short: item.middleShort
+            )
+            .frame(width: 262, alignment: .leading)
+            .offset(y: 110)
+            FitLine(
+                forms: Self.forms(item.small, short: item.smallShort),
+                size: 15,
+                color: Theme.Colors.inkSecondary,
+                weight: .medium,
+                short: item.smallShort
+            )
+            .frame(width: 262, alignment: .leading)
+            .offset(y: 142)
             glyph(item)
                 .frame(width: 80, height: 80)
                 .offset(x: 354 - 80, y: 32)
