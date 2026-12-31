@@ -101,7 +101,11 @@ struct DeckBarTests {
         }
         #expect(saved.isEmpty, "never while it moves")
         #expect(Self.settle(bar) < 400)
-        try? await Task.sleep(for: .milliseconds(30))
+        // It saves just after; a busy Mac can take a while to get there.
+        let end = ContinuousClock.now + .seconds(10)
+        while saved.isEmpty, ContinuousClock.now < end {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
         #expect(saved == [190])
         bar.flush()
         #expect(saved == [190])
