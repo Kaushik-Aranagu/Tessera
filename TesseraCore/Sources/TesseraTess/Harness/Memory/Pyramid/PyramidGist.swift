@@ -368,7 +368,7 @@ public struct PyramidDistiller {
             maxTokens: request.maxTokens + PyramidDistiller.toolOverheadTokens,
             model: ClaudeBrain.Model.haiku.rawValue
         )
-        let job = DoorJob(name: jobName, ladder: [.haiku], request: request, fragments: material.fragments,
+        let job = DoorJob(name: Self.jobName, ladder: [.haiku], request: request, fragments: material.fragments,
                           estimateNano: estimate, validator: { Self.drafts(from: $0) != nil })
         var input: Data?, outcome = ClaudeOutcome.other
         do {
