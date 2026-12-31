@@ -24,6 +24,7 @@ struct WordWallView: View {
         0xA9D48A, 0xF08E9C, 0x5FD0C0, 0xF0B07A, 0x9DB8F0, 0xF1EEE9,
     ]
 
+    private static let night: UInt32 = 0x9DA8FF
     private static let lake = [0, 1, 2, 3, 0, 1, 2, 3, 1, 0, 2, 1]
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -86,8 +87,9 @@ struct WordWallView: View {
     /// The color of a brick's slot, for a room that names one of its words elsewhere.
     static func color(_ index: Int, scheme: ColorScheme) -> Color {
         // In the Log's light the wall is its two colors and the two strongest of its picture (sheet 443).
+        // By night the last of those is too deep for a small word, so a lighter blue stands in for it.
         if let half = Theme.Colors.half(of: .notes, isDark: scheme == .dark) {
-            let four = [half.first, half.second, half.picture[0], half.picture[3]]
+            let four = [half.first, half.second, half.picture[0], scheme == .dark ? night : half.picture[3]]
             return Color(hex: four[lake[index % lake.count]])
         }
         return Color(hex: (scheme == .dark ? dark : light)[index % WordWallLayout.colorCount])

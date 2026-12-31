@@ -450,6 +450,7 @@ struct RootShellHost: View {
             BridgeTess(stage: stage)
         } else {
             BottomChrome(onSoulDoubleTap: { toBridge() }, room: onBridge ? nil : driver?.tessRoom,
+                         pageScheme: onBridge ? nil : driver?.scheme,
                          opening: driver?.tessLine(on: navigator.route))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 // She waits behind the keyboard while he types in the room itself (sheet 399).

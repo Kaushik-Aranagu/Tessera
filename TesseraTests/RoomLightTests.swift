@@ -36,6 +36,20 @@ struct RoomLightTests {
         }
     }
 
+    /// The Log's wall stands a tenth to a half down the page, and its small words need 4.5 too.
+    @Test func everyWordOfTheWallReads() {
+        for (scheme, half) in [(ColorScheme.light, RoomLight.notes.paper), (.dark, RoomLight.notes.black)] {
+            var place = EnvironmentValues()
+            place.colorScheme = scheme
+            for index in 0 ..< WordWallLayout.colorCount {
+                let color = WordWallView.color(index, scheme: scheme).resolve(in: place)
+                let hex = [color.red, color.green, color.blue]
+                    .reduce(UInt32(0)) { $0 << 8 | UInt32(($1 * 255).rounded()) }
+                #expect(LookoutPlate.contrast(hex, half.page[1]) >= 4.5, "\(scheme) \(index)")
+            }
+        }
+    }
+
     @Test func noTwoRoomsShareAColor() {
         for (index, room) in Self.rooms.enumerated() {
             for other in Self.rooms.dropFirst(index + 1) {

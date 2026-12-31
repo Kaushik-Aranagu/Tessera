@@ -10,6 +10,8 @@ struct BottomChrome: View {
     var onSoulDoubleTap: () -> Void = {}
     /// On a room's landing she wears the room's colour (sheet 283); nil keeps her own palette.
     var room: AppID?
+    /// The scheme of the page she stands on where it isn't the phone's own: the Lookout's sky takes light words always.
+    var pageScheme: ColorScheme?
     /// What she says when she opens here (the Deck's line about today); nil asks what is on his mind.
     var opening: String?
     @Environment(AppModel.self) private var model
@@ -123,6 +125,8 @@ struct BottomChrome: View {
                                             removal: .opacity.animation(.easeOut(duration: 0.16))))
             }
             resting
+                // Beside an open layer she stands on the layer's own paper.
+                .environment(\.colorScheme, model.isCommandExpanded ? colorScheme : pageScheme ?? colorScheme)
             // One host for every path to Claude (typed, spoken, or a waiting phrase drained on the way in): the line
             // sits above the soul whatever the chrome is showing (Design on #1123, sheet 106).
             if model.isAskingClaude {
@@ -313,7 +317,7 @@ struct BottomChrome: View {
                         let nears = statusFrame.minX < (voice.foot.verb?.maxX ?? 0) + FootWordsSpot.clear
                         Text(TessLayerModel.statusLine(keyPresent: model.claudeKeyPresent))
                             .font(Theme.voice(size: 12))
-                            .foregroundStyle(Theme.Colors.inkSecondary)
+                            .foregroundStyle(pageScheme == nil ? Theme.Colors.inkSecondary : Theme.Colors.ink)
                             .lineLimit(1)
                             .fixedSize()
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { statusFrame = $0 }

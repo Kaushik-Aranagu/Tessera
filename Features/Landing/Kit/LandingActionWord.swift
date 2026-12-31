@@ -3,9 +3,9 @@ import SwiftUI
 /// The foot's action (sheet 283 v3): a verb (Figtree 600 24/32, room color) over its object (500 13/18 ink 2) at
 /// x 24, bottom 22, 220 x 64. Never "Start Push A": the verb is "Start", the object is "Push A". Tap does it.
 /// Swiping across past 56 pt moves to the room's next action (`alternates`): the old verb and its object leave
-/// together, then the new pair comes in together from the swipe side. A start (`hold`) needs a 500 ms hold that fills
-/// the
-/// verb with color from left to right; a tap shows "Hold to start." Reduce Motion: a plain swap.
+/// together, then the new pair comes in together from the swipe side. A start (`hold`) needs a 500 ms hold: under his
+/// finger the verb pales and fills with color again from left to right; a tap shows "Hold to start." Reduce Motion: a
+/// plain swap.
 struct LandingFootAction {
     /// One of the room's actions: Log has Write, Speak, List; Deck has Start, Log, Rest; and so on.
     struct Step {
@@ -55,6 +55,7 @@ struct LandingActionWord: View {
     @State private var pull: CGFloat = 0
     @State private var fill: CGFloat = 0
     @State private var holdHint = false
+    @State private var isPressed = false
     @State private var cue = HapticCue()
     @State private var objectFrame = CGRect.zero
     @State private var verbFrame: CGRect?
@@ -106,6 +107,7 @@ struct LandingActionWord: View {
         .onTapGesture { tapped() }
         .onLongPressGesture(minimumDuration: 0.5, pressing: { pressing in
             guard step.hold else { return }
+            withAnimation(.easeOut(duration: 0.12)) { isPressed = pressing }
             withAnimation(pressing ? .linear(duration: 0.5) : .easeOut(duration: 0.2)) { fill = pressing ? 1 : 0 }
         }, perform: {
             guard step.hold else { return }
@@ -155,7 +157,7 @@ struct LandingActionWord: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .leading) {
                 verb(holdHint ? "Hold to \(step.verb.lowercased())" : step.verb,
-                     color: accent.opacity(step.hold ? 0.35 : 1))
+                     color: accent.opacity(step.hold && isPressed ? 0.35 : 1))
                 if step.hold {
                     verb(step.verb, color: accent)
                         .mask(alignment: .leading) {
