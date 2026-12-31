@@ -152,6 +152,13 @@ struct SlotContent: Identifiable, Equatable {
     let payload: SlotPayload
     /// A proposed change, not yet set: the place draws it at 38% ink (the Chart room's ghost, sheet 357).
     var ghost = false
+    /// What each line of a `.lines` payload came from (sheet 427), in the lines' order: the id the shell opens on a
+    /// tap, or nil for a line that leads nowhere. Empty when none of them leads.
+    var leads: [String?] = []
+
+    func lead(at index: Int) -> String? {
+        leads.indices.contains(index) ? leads[index] : nil
+    }
 }
 
 /// What the shell shows for one route: the layout and the content of each place. A missing place is `nil`: kept,

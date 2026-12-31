@@ -159,10 +159,17 @@ private struct PlaceRenderer: View {
             if !typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(lines.prefix(2).enumerated()), id: \.offset) { index, line in
-                        FitLine(forms: FitLine.cuts(line), size: 15,
-                                color: index == 0 ? Theme.Colors.ink : Theme.Colors.inkSecondary,
-                                weight: index == 0 ? .semibold : .regular)
-                            .frame(width: size.width, height: 24, alignment: .leading)
+                        let color = index == 0 ? Theme.Colors.ink : Theme.Colors.inkSecondary
+                        let weight = index == 0 ? Font.Weight.semibold : .regular
+                        let word = content.lead(at: index).map {
+                            LeadWord(lead: $0, text: line, frame: .zero, weight: weight, color: color)
+                        }
+                        LeadLine(word: word, above: index == 0 ? 20 : 0, below: index == 0 ? 0 : 20) {
+                            act(.openItem($0))
+                        } label: {
+                            FitLine(forms: FitLine.cuts(line), size: 15, color: color, weight: weight)
+                                .frame(width: size.width, height: 24, alignment: .leading)
+                        }
                     }
                 }
                 .padding(.top, 6)
@@ -465,15 +472,19 @@ private struct ShellPageRow<Label: View>: View {
 /// The Door title (level 1) and Item title (level 2) of sheet 284: the name in 34 pt bold ink over one 15 pt line.
 /// Across (a horizontal swipe, or the adjustable action for VoiceOver) goes to the next door or item: only the words
 /// change, so the route is replaced and the stack does not grow.
-private struct PageTitleView: View {
+struct PageTitleView: View {
     let title: PageTitle
     let size: CGSize
     let navigator: ShellNavigator
+
+    @Environment(\.wordFlight) private var flight
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FitLine(forms: FitLine.cuts(title.name), size: PageTitleView.nameSize, color: Theme.Colors.ink,
                     weight: .bold)
+                // The line he tapped is on its way here to become this name (sheet 427).
+                .opacity(flight?.isFlying == true ? 0 : 1)
                 .frame(height: 46, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
             FitLine(forms: FitLine.cuts(title.line), size: 15, color: Theme.Colors.inkSecondary, weight: .regular)

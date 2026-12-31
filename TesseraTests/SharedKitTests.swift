@@ -104,6 +104,10 @@ struct SharedKitTests {
         }
         #expect(hint.line(learned: book.learned(at: now)) == hint.fact)
         #expect(RoomHint("Hold it", .meadowHold).line(learned: Set(HintGesture.allCases)) == nil)
+        var first = RoomHint("Slide", .wallLean, fact: "A fact")
+        first.then = [RoomHint("Hold", .wallJoin)]
+        #expect(first.line(learned: []) == "Slide" && first.line(learned: [.wallLean]) == "Hold")
+        #expect(first.line(learned: [.wallLean, .wallJoin]) == "A fact")
         #expect(RoomHint("Hold it").line(learned: Set(HintGesture.allCases)) == "Hold it")
     }
 

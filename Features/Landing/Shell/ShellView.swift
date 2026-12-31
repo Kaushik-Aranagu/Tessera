@@ -32,13 +32,20 @@ struct ShellView<Room: RoomContent>: View {
     /// Sheet 302: one soft haptic as the pull crosses the commit point (once per pull).
     @State private var pullCue = HapticCue()
     @State private var pullArmed = false
+    /// The words of a small line on their way to the page they opened (sheet 427).
+    @State private var flight = WordFlight()
 
     private var reduceMotion: Bool {
         systemReduceMotion || ShellProbe.reduceMotion
     }
 
     private var target: Screen {
-        room.screen(for: navigator.route, state: navigator.state)
+        var screen = room.screen(for: navigator.route, state: navigator.state)
+        // A thing opened straight from the landing goes back there, so the word at the top right says so.
+        if let home = ShellBack.home(navigator.stack, on: screen) {
+            screen.slots[.navWord] = home
+        }
+        return screen
     }
 
     var body: some View {
@@ -65,12 +72,17 @@ struct ShellView<Room: RoomContent>: View {
                         .liveScope(shown[place] != nil)
                         .zIndex(place == .glyph ? 1 : 0)
                 }
+                WordFlightView(flight: flight,
+                               title: ShellLayout.screenRect(.doorTitle, in: .door, scale: scale, typeSize: typeSize)
+                                   .offsetBy(dx: dx, dy: 0))
+                    .zIndex(2)
                 backEdge(height: proxy.size.height)
                 if ShellProbe.enabled {
                     probe
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .environment(\.wordFlight, flight)
             // Bridge's mosaic measures its core and its shields in this space (its origin is the screen's top).
             .coordinateSpace(.named(BridgePlace.space))
         }
@@ -208,6 +220,9 @@ struct ShellView<Room: RoomContent>: View {
     private func change(to screen: Screen) {
         driver?.cancel()
         let crossing = appliedRoute.map { $0.room != navigator.route.room } ?? false
+        _ = appliedRoute.map {
+            flight.follow(from: $0, to: navigator.route, screen: screen, reduceMotion: reduceMotion)
+        }
         appliedRoute = navigator.route
         let changeID = navigator.change?.id
         let plan = ShellPlan(from: Screen(layout: layout, slots: shown), to: screen, crossing: crossing)
@@ -437,6 +452,15 @@ enum ShellBack {
     static func resisted(_ pull: CGFloat) -> CGFloat {
         guard pull > resistFrom else { return pull }
         return resistFrom + (min(pull, commit) - resistFrom) * resistKeeps + max(pull - commit, 0)
+    }
+
+    /// The nav word of a thing's page opened with no door between it and the landing: the room's own name. Nil keeps
+    /// the page's own word.
+    static func home(_ stack: [ShellRoute], on screen: Screen) -> SlotContent? {
+        guard let top = stack.last, top.level == 2, stack.count > 1, stack[stack.count - 2].level == 0,
+              stack[stack.count - 2].room == top.room, case let .title(name, _)? = screen[.title]?.payload
+        else { return nil }
+        return SlotContent(id: ContentID("shell.nav.\(top.room)"), kind: .text, payload: .navWord(name))
     }
 
     static func commits(_ translation: CGSize) -> Bool {

@@ -1,5 +1,6 @@
 import CoreGraphics
 @testable import Tessera
+import TesseraCore
 import Testing
 
 struct OneThingSwipeTests {
@@ -33,5 +34,24 @@ struct OneThingSwipeTests {
         #expect(wrapBack.entering == 2)
         #expect(OneThingSwipe.step(index: 0, count: 3, dx: -30) == nil)
         #expect(OneThingSwipe.step(index: 0, count: 1, dx: -90) == nil)
+    }
+
+    @Test func upIsMoreTimeAndTheEndsHold() {
+        let start = TimeSlide.start
+        #expect(FreeTime.steps[TimeSlide.index(from: start, travel: 0)] == 10)
+        #expect(FreeTime.steps[TimeSlide.index(from: start, travel: -26)] == 15)
+        #expect(FreeTime.steps[TimeSlide.index(from: start, travel: -52)] == 30)
+        #expect(FreeTime.steps[TimeSlide.index(from: start, travel: 26)] == 5)
+        #expect(FreeTime.steps[TimeSlide.index(from: start, travel: 900)] == 5)
+        #expect(FreeTime.steps[TimeSlide.index(from: start, travel: -900)] == 60)
+    }
+
+    @Test func theTimeIsTheBigWordUntilHisFingerHasLifted() {
+        let rest = FreeTime(minutes: 5, first: nil, big: "Rest", mid: "Nothing that short is waiting", small: "",
+                            names: "Rest")
+        let sliding = HomeThing(rest, sliding: .less), still = HomeThing(rest, sliding: nil)
+        #expect(sliding.big == "5" && sliding.unit == "min" && sliding.header == "If you have" && sliding.mid == "Rest")
+        #expect(still.big == "Rest" && still.unit == nil && still.header == "In 5 min")
+        #expect(sliding.taskID == nil && still.taskID == nil && sliding.look != still.look)
     }
 }

@@ -218,8 +218,9 @@ struct NotesRoomContent: RoomContent {
         case let .list(_, lines) where lines.isEmpty: [ShellStep(id: "addLine", verb: "Add", object: "something to it")]
         case .list: [ShellStep(id: "checkNext", verb: "Check", object: "the next thing"),
                      ShellStep(id: "addLine", verb: "Add", object: "something to it")]
-        case .note: [ShellStep(id: "edit", verb: "Write", object: "more"),
-                     ShellStep(id: "plan", verb: "Plan", object: "make it a list")]
+        case .note: [ShellStep(id: "edit", verb: "Write", object: "more")]
+            + (page?.linked ?? []).prefix(3).map { ShellStep(id: $0.id, verb: "Open", object: $0.name) }
+            + [ShellStep(id: "plan", verb: "Plan", object: "make it a list")]
         case nil: [ShellStep(id: "ask", verb: "Ask", object: "Tess about this")]
         }
         return SlotContent(id: "log.action.item", kind: .action, payload: .action(steps, accent: accent))
@@ -236,10 +237,14 @@ struct NotesRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "log.caption", kind: .text, payload: .hint(RoomHint(
+        var hint = RoomHint(
             "Slide to lean the wall, tap a word to open it", .wallLean, .wallOpen,
             fact: facts.firstWritten.map { "Your first note is from \(LogPages.day($0, now: facts.now))" }
-        )))
+        )
+        if facts.words.count(where: \.joins) > 1 {
+            hint.then = [RoomHint("Hold a note and put it on another", .wallJoin)]
+        }
+        return SlotContent(id: "log.caption", kind: .text, payload: .hint(hint))
     }
 
     private var action: SlotContent {
@@ -271,7 +276,8 @@ extension NotesRoomContent.Facts {
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
         var pages = LogPages.load(model: model, now: now)
         for id in pages.doors.keys {
-            pages.doors[id]?.rows = pages.doors[id]?.rows.map { $0.shortened(by: LogWindow.shortName) } ?? []
+            let rows = pages.doors[id]?.rows.map { $0.shortened(by: LogWindow.shortName) } ?? []
+            pages.doors[id]?.rows = rows
         }
         facts.words = wall(open, pages: pages, model: model)
         // The count and lines are the All notes page's own, so the dial and the page agree.
@@ -336,10 +342,20 @@ extension NotesRoomContent.Facts {
             guard case let .list(_, lines)? = pages.items[id]?.kind else { return byID[id] != nil }
             return pages.items[id]?.title != RecipeStock.privateItem && lines.contains { !$0.done }
         }.prefix(60)
+        let list = NoteList(store: model.store, classes: model.classes)
+        // Linked notes share a color, when both are on the wall.
+        let sharing = WallLinks.sharing(Dictionary(uniqueKeysWithValues: shown.compactMap { byID[$0] }.map { note in
+            (note.id.uuidString, list.linked(from: note).filter { byID["note:\($0.id.uuidString)"] != nil }
+                .map(\.id.uuidString))
+        }))
         return shown.enumerated().compactMap { index, id in
             let weight = 1 - Double(index) / Double(shown.count)
             if let note = byID[id] {
-                return NotesWallWords.word(note, weight: weight, store: model.store, classes: model.classes)
+                var word = NotesWallWords.word(note, weight: weight, store: model.store, classes: model.classes)
+                word.joins = true
+                word.sharing = sharing[word.id]
+                word.linked = list.joined(to: note).map { LogPages.linkName($0) }
+                return word
             }
             guard let page = pages.items[id], case let .list(_, lines) = page.kind else { return nil }
             return WallWord(id: id, text: page.title, weight: weight, once: true, firstLine: LogWindow.leftLine(lines))
@@ -431,6 +447,7 @@ final class NotesRoomDriver: ShellRoomDriver {
 
     func logContent(model: AppModel, scheme: ColorScheme) -> NotesRoomContent {
         self.model = model
+        wall.join = { [weak self] in self?.join($0, to: $1) }
         facts = .load(model: model, scheme: scheme)
         if !query.isEmpty {
             if found?.query != query || found?.revision != model.revision {
@@ -493,6 +510,15 @@ final class NotesRoomDriver: ShellRoomDriver {
 
     private func step(_ id: String, navigator: ShellNavigator) {
         let page = navigator.route.item.flatMap { facts.pages.items[$0] }
+        if let linked = LogPages.uuid(id, kind: "note") {
+            // A note this one is linked with: its own page, or the editor for one older than the pages hold.
+            if facts.pages.items[id] == nil {
+                opened = OpenNote(id: linked)
+            } else {
+                open(id, navigator: navigator)
+            }
+            return
+        }
         switch (id, page?.kind) {
         case (LogWindow.openBack, _):
             if let back = LogWindow.leftOff(in: facts.pages) {
@@ -524,6 +550,24 @@ final class NotesRoomDriver: ShellRoomDriver {
             naming = true
         default: break
         }
+    }
+
+    /// One note put on another on the wall: linked, with Undo.
+    private func join(_ first: String, to second: String) {
+        guard let model, let from = UUID(uuidString: first).flatMap({ model.store.object(id: $0) }),
+              let other = UUID(uuidString: second).flatMap({ model.store.object(id: $0) }) else { return }
+        let notes = NoteList(store: model.store, classes: model.classes)
+        guard !notes.joined(to: from).contains(where: { $0.id == other.id }) else {
+            TessVoice.shared.say("Already linked")
+            return
+        }
+        guard let result = try? model.engine.perform(LinkNotes(note: from.id, to: other.id), by: .user) else {
+            TessVoice.shared.say("Didn't save that. Try again")
+            return
+        }
+        model.touch()
+        TessVoice.shared.say(WallLinks.line(WallCarry.name(LogPages.linkName(from)),
+                                            WallCarry.name(LogPages.linkName(other))), undo: result.record)
     }
 
     private func toggle(_ item: UUID) {

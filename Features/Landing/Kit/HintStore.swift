@@ -4,12 +4,15 @@ import Observation
 /// A gesture a hint under a centerpiece teaches (sheet 415). The raw value is what is kept, so it never changes.
 enum HintGesture: String, CaseIterable, Sendable {
     case bridgeHours = "bridge.hours"
+    /// Up or down on Home's one thing: how long he has.
+    case bridgeTime = "bridge.time"
     case deckWeight = "deck.weight"
     case deckLift = "deck.lift"
     case railSlide = "galley.slide"
     case railPull = "galley.pull"
     case wallLean = "log.lean"
     case wallOpen = "log.open"
+    case wallJoin = "log.join"
     case lookoutNight = "lookout.night"
     case purseSpend = "purse.spend"
     case purseRead = "purse.read"
@@ -31,6 +34,8 @@ struct RoomHint: Equatable {
     let gestures: [HintGesture]
     /// What takes its place. Never what the title, the widget or a door already says; nil keeps the hint.
     var fact: String?
+    /// Hints that come after this one, each once the one before is learned.
+    var then: [RoomHint] = []
 
     init(_ text: String, _ gestures: HintGesture..., fact: String? = nil) {
         self.text = text
@@ -41,7 +46,7 @@ struct RoomHint: Equatable {
     /// The line for what he has learned: the hint, then the fact, or nothing at all when the room has none.
     func line(learned: Set<HintGesture>) -> String? {
         guard !gestures.isEmpty, learned.isSuperset(of: gestures) else { return text }
-        return fact
+        return then.first { !learned.isSuperset(of: $0.gestures) }?.text ?? fact
     }
 }
 
