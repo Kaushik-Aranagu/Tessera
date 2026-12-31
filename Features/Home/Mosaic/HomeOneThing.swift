@@ -104,12 +104,12 @@ enum HomeThings {
     /// a sample would read as a fact); birthdays have no source on the phone yet.
     /// `ahead` is every thing with a time from now to the next morning (sheet 407); `lead` is the first as Core made it,
     /// so the board above doesn't say it again.
-    static func make(model: AppModel, facts: MosaicFacts, routines: HomeSentence.RoutinesPart)
+    static func make(model: AppModel, facts: MosaicFacts, routines: HomeSentence.RoutinesPart, daysAway: Int = 0)
         -> (ranked: [HomeThing], ahead: [HomeThing], lead: OneThing?)
     {
         let unit = MassUnit(rawValue: model.displayUnits.unit(for: .weight) ?? "") ?? .kilograms
         let ranked = OneThings.ranked(engine: model.engine, facts: facts, plan: model.plan, routines: routines,
-                                      unit: unit)
+                                      unit: unit, daysAway: daysAway)
         let ahead = OneThings.ahead(engine: model.engine, ranked: ranked, now: facts.now,
                                     until: LookoutNight.end(after: facts.now))
         return (ranked.map(HomeThing.init), ahead.map(HomeThing.init), ranked.first)

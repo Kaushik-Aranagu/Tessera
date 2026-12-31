@@ -113,11 +113,12 @@ public struct OneThing: Equatable, Sendable, Identifiable {
 public enum OneThings {
     public static let limit = 7
 
-    /// The things for the space, most important first.
+    /// The things for the space, most important first. After `daysAway` of three or more, one small thing leads.
     public static func ranked(engine: ActionEngine, facts: MosaicFacts, plan: ObjectRecord?,
                               routines: HomeSentence.RoutinesPart? = nil, birthdays: [OneThingBirthday] = [],
                               weather: OneThingWeather? = nil, unit: MassUnit = .kilograms,
-                              calendar: Calendar = .current, limit: Int = OneThings.limit) -> [OneThing]
+                              daysAway: Int = 0, calendar: Calendar = .current,
+                              limit: Int = OneThings.limit) -> [OneThing]
     {
         let now = facts.now
         var things: [OneThing] = []
@@ -152,9 +153,17 @@ public enum OneThings {
             things.append(evening)
         }
         let kinds = OneThing.Kind.allCases
-        let sorted = things.sorted { lhs, rhs in
+        var sorted = things.sorted { lhs, rhs in
             lhs.urgency != rhs.urgency ? lhs.urgency < rhs.urgency
                 : (kinds.firstIndex(of: lhs.kind) ?? 0) < (kinds.firstIndex(of: rhs.kind) ?? 0)
+        }
+        let isPressing = sorted.first.map { thing in
+            thing.urgency <= Matters.aside
+                || thing.startsAt.map { $0.timeIntervalSince(now) <= Double(backWaits) * 60 } ?? false
+        } ?? false
+        if daysAway >= backAfter, !isPressing, let small = back(engine, plan: plan, now, calendar) {
+            sorted.removeAll { $0.id == small.id }
+            sorted.insert(small, at: 0)
         }
         return Array(sorted.prefix(max(0, min(limit, Self.limit))))
     }
@@ -222,6 +231,13 @@ public enum OneThings {
             small = name.1 || gap.isEmpty ? small : gap
         } else if let start {
             urgency = now.timeIntervalSince(start) < 2 * 3600 ? Matters.usualPassed : Matters.usualLongPassed
+            // His time went by: the ten-minute version is still open.
+            if !name.1, let short = stats.ledger.shortWorkout(plan: plan, now: now, calendar: calendar),
+               !TrackedKind.saysMoneyOrBody(short.name)
+            {
+                small = "Or \(short.name.prefix(1).lowercased() + short.name.dropFirst()), "
+                    + "about \(HouseTime.minutes(short.minutes))"
+            }
         }
         let ahead = start.flatMap { $0 > now ? $0 : nil }
         var thing = OneThing(
