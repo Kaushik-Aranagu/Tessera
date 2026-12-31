@@ -2,20 +2,19 @@ import Foundation
 @testable import TesseraCore
 import Testing
 
-/// Search by meaning with a made-up model: what is close, what stays out, and how it joins the word search.
+/// Search by meaning with a made-up model: what is close, in what order, and which words count.
 struct MeaningSearchTests {
     /// Knows a few words by their subject: strength, food, money.
-    final class Made: SentenceVectors {
+    final class Made: WordVectors {
         static let subjects: [[String]] = [
             ["gym", "weights", "barbell"],
             ["dinner", "soup", "lentils"],
             ["rent", "bill"],
         ]
 
-        func vector(for text: String) -> [Double]? {
-            let words = Set(text.split { !$0.isLetter }.map(String.init))
-            let vector = Self.subjects.map { subject in Double(subject.count { words.contains($0) }) }
-            return vector.contains { $0 > 0 } ? vector : nil
+        func vector(for word: String) -> [Double]? {
+            let vector = Self.subjects.map { $0.contains(word) ? 1.0 : 0 }
+            return vector.contains(1) ? vector : nil
         }
     }
 
@@ -25,43 +24,43 @@ struct MeaningSearchTests {
 
     @Test func aNoteIsFoundByWhatItIsAbout() async {
         let shed = text("Shed", "Paint the door\nweights by the wall, barbell above"), soup = text("Lentils")
-        let found = await MeaningSearch { Made() }.find("what was that idea about the garage gym?", in: [soup, shed])
+        let found = await MeaningSearch { Made() }
+            .related(to: "what was that idea about the garage gym?", in: [soup, shed])
         #expect(found.map(\.id) == [shed.id])
         #expect(found.first?.line == "weights by the wall, barbell above")
     }
 
     @Test func aTitleThatFitsShowsNoLine() async {
         let soup = text("Lentils", "Paint")
-        let found = await MeaningSearch { Made() }.find("dinner", in: [soup])
+        let found = await MeaningSearch { Made() }.related(to: "dinner", in: [soup])
         #expect(found == [MeaningSearch.Found(id: soup.id, line: nil, closeness: 1)])
     }
 
-    @Test func withoutAModelNothingIsFoundAndWordsStand() async {
-        let shed = text("Shed gym")
-        let found = await MeaningSearch { nil }.find("gym", in: [shed])
-        #expect(found.isEmpty)
-        #expect(MeaningSearch.joined(NoteSearch.find("gym", in: [shed]), with: found).map(\.id) == [shed.id])
+    @Test func everyWordHeAsksWithCounts() async {
+        let both = text("Soup bill"), one = text("Soup")
+        let found = await MeaningSearch { Made() }.related(to: "rent and dinner", in: [one, both])
+        #expect(found.map(\.id) == [both.id, one.id])
+        #expect(found.map(\.closeness) == [1, 0.5])
     }
 
-    @Test func whenEverythingIsAsCloseNothingStandsOut() async {
+    @Test func aFewAreShownAndNoMore() async {
         let same = (0 ..< 10).map { text("gym \($0)") }
-        let found = await MeaningSearch { Made() }.find("barbell", in: same)
-        #expect(found.count <= MeaningSearch.limit)
+        let found = await MeaningSearch { Made() }.related(to: "barbell", in: same)
+        #expect(found.count == MeaningSearch.limit)
     }
 
-    @Test func wholeMatchesComeFirstThenMeaningThenPartOnes() {
-        let whole = UUID(), part = UUID(), close = UUID()
-        let words = [NoteSearch.Match(id: whole, line: nil, isWhole: true),
-                     NoteSearch.Match(id: part, line: nil, isWhole: false)]
-        let meaning = [close, whole].map { MeaningSearch.Found(id: $0, line: nil, closeness: 0.8) }
-        #expect(MeaningSearch.joined(words, with: meaning).map(\.id) == [whole, close, part])
+    @Test(arguments: ["gym", "what was that", ""])
+    func withoutAModelOrASubjectNothingIsFound(said: String) async {
+        let shed = text("Shed gym")
+        let search = said == "gym" ? MeaningSearch { nil } : MeaningSearch { Made() }
+        #expect(await search.related(to: said, in: [shed]).isEmpty)
     }
 
     @Test(arguments: [
-        ("What was that idea about the garage gym?", "garage gym"), ("find my note on rent", "rent"),
-        ("garage gym", "garage gym"), ("what about that", "what about that"),
+        ("What was that idea about the garage gym?", ["garage", "gym"]), ("find my note on rent", ["rent"]),
+        ("garage gym", ["garage", "gym"]), ("what about that", []),
     ])
-    func theAskingWordsGo(said: String, subject: String) {
+    func theAskingWordsGo(said: String, subject: [String]) {
         #expect(MeaningSearch.subject(of: said) == subject)
     }
 
@@ -73,8 +72,8 @@ struct MeaningSearchTests {
 }
 
 #if canImport(NaturalLanguage)
-    /// How good Apple's model is at this, on made-up notes, free: words alone against words and meaning. Run it on the
-    /// Mac and read the printed lines; `MeaningSearch.floor` is set from them.
+    /// How good Apple's word model is at this, on made-up notes, free and on the machine. Run it on the Mac and read
+    /// the lines that start with "MEANING".
     struct MeaningSearchQualityTests {
         static let notes = [
             "Put the weights in the shed, rubber mats on the floor", "Lentil soup needs more lemon next time",
@@ -96,37 +95,42 @@ struct MeaningSearchTests {
         /// Asks no note answers.
         static let nothing = ["tax return", "swimming lessons", "laptop battery", "wedding speech"]
 
-        @Test func meaningFindsWhatWordsMiss() async {
-            let texts = Self.notes.map { NoteSearch.Text(id: UUID(), title: $0, body: $0, changed: .distantPast) }
-            let search = MeaningSearch { SystemSentenceVectors() }
-            var words = 0, first = 0, shown = 0
+        /// Notes about none of the questions, so finding one is as hard as in a real pile.
+        static let others = [
+            "Call the bank about the new card", "Haircut every five weeks looks right", "The blue mug has a chip",
+            "Ana starts her new job in March", "Try the corner table at the cafe", "Umbrella left at the office",
+            "Backup of the photos is on the small drive", "Window seat on the left for the view",
+            "Ask Leo about the board game night", "The printer needs the black cartridge",
+            "Good podcast on the history of maps", "Shoes size 43 in that brand", "Wifi name is on the back of the box",
+            "Return the drill to the neighbour upstairs", "Candles for the shelf, not the table",
+            "Museum is free on the first Sunday", "Vacuum behind the sofa", "Email the form before Friday",
+            "The song from the ending credits", "Keep the receipt for the lamp", "Coffee after two keeps me up",
+            "Ideas for the slide on pricing", "The key sticks, turn it left first", "Paint the birdhouse with the kids",
+        ]
+
+        @Test func theRightNoteIsAmongTheFirstFour() async {
+            let texts = (Self.notes + Self.others)
+                .map { NoteSearch.Text(id: UUID(), title: $0, body: $0, changed: .distantPast) }
+            let search = MeaningSearch { SystemWordVectors() }
+            let clock = ContinuousClock(), start = clock.now
+            var first = 0, shown = 0
             for (ask, index) in Self.asks {
-                let right = texts[index].id
-                let ranked = await search.rank(ask, in: texts)
-                let found = await search.find(ask, in: texts)
-                let typed = NoteSearch.find(ask, in: texts)
-                words += typed.prefix(3).contains { $0.id == right } ? 1 : 0
-                first += ranked.first?.id == right ? 1 : 0
-                shown += MeaningSearch.joined(typed, with: found).prefix(3).contains { $0.id == right } ? 1 : 0
-                let place = ranked.firstIndex { $0.id == right }.map { $0 + 1 } ?? 0
-                print("MEANING \(ask): right at \(place), \(ranked.first { $0.id == right }?.closeness ?? 0); "
-                    + "top \(ranked.first?.closeness ?? 0)")
+                let ranked = await search.related(to: ask, in: texts, limit: texts.count)
+                let place = ranked.firstIndex { $0.id == texts[index].id }.map { $0 + 1 } ?? 0
+                first += place == 1 ? 1 : 0
+                shown += (1 ... MeaningSearch.limit).contains(place) ? 1 : 0
+                print("MEANING \(ask): right at \(place); top \(ranked.first?.closeness ?? 0)")
             }
-            var wrong = 0
+            // Something always comes back for these: why a screen may only say "might be related".
             for ask in Self.nothing {
-                let found = await search.find(ask, in: texts), ranked = await search.rank(ask, in: texts)
-                wrong += found.isEmpty ? 0 : 1
-                print("MEANING nothing for \(ask): shows \(found.count), top \(ranked.first?.closeness ?? 0)")
+                let top = await search.related(to: ask, in: texts).first?.closeness ?? 0
+                print("MEANING nothing for \(ask): top \(top)")
             }
-            print("MEANING of \(Self.asks.count): words \(words), first by meaning \(first), shown \(shown); "
-                + "of \(Self.nothing.count) with no answer, \(wrong) show something")
-            #expect(first > words, "meaning puts more of them first than words do")
-            #expect(wrong == 0, "a question no note answers shows nothing")
-            // Measured on a Mac on Dec 30: 6 of 16 first, and wrong notes come as close as right ones, so the bar hides
-            // them all. No screen uses this yet; the test says so when that changes.
-            withKnownIssue("Apple's sentence model doesn't tell right from wrong well enough to show") {
-                #expect(shown > words)
-            }
+            print("MEANING of \(Self.asks.count) in \(texts.count) notes: first \(first), in the first "
+                + "\(MeaningSearch.limit) \(shown), took \(clock.now - start)")
+            // 11 and 15 on a Mac on Dec 30; Apple may change its model.
+            #expect(first >= 8)
+            #expect(shown >= 13)
         }
     }
 #endif
