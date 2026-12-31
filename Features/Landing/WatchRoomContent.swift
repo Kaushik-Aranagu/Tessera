@@ -105,7 +105,10 @@ struct WatchRoomContent: RoomContent {
                     dueToday: tree?.dueToday ?? false,
                     thirsty: tree.map { $0.health.isWithering || $0.health.isBare } ?? false,
                     pausedUntil: pause.map { model.store.value("until", of: $0)?.dateValue ?? now },
-                    days: item.runDays, stage: tree?.stageWords ?? ""
+                    days: item.runDays, stage: tree?.stageWords ?? "", pattern: item.pattern,
+                    after: item.pattern.follows.flatMap { front.item($0.routine) }.map {
+                        WatchPages.Before(name: $0.name, doneAt: $0.doneAt, moments: $0.pattern.moments)
+                    }
                 )
             }
         }
@@ -137,7 +140,8 @@ struct WatchRoomContent: RoomContent {
             facts.doors = doors(woodland, scheme: scheme)
             let items = items(woodland, front: front, model: model, now: now)
             facts.items = items
-            let landing = WatchPages.landing(items, accent: WatchRoomContent.accent, wine: WatchRoomContent.wine)
+            let landing = WatchPages.landing(items, accent: WatchRoomContent.accent, wine: WatchRoomContent.wine,
+                                             now: now)
             facts.entries = landing.entries
             facts.widget = landing.widget.isEmpty ? WatchWords.widget(woodland, wine: WatchRoomContent.wine)
                 : landing.widget

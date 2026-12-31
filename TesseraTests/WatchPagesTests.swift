@@ -1,5 +1,6 @@
 import Foundation
 @testable import Tessera
+import TesseraCore
 import Testing
 
 struct WatchPagesTests {
@@ -18,7 +19,7 @@ struct WatchPagesTests {
     @Test func theNextOneLeadsThenThirstyThenTheRestThenDone() {
         let items = [item("Read", minute: 1260), item("Journal", thirsty: true), item("Walk", minute: 1080),
                      item("Tidy", done: true)]
-        #expect(WatchPages.ordered(items).map(\.name) == ["Walk", "Journal", "Read", "Tidy"])
+        #expect(WatchPages.ordered(items, now: now).map(\.name) == ["Walk", "Journal", "Read", "Tidy"])
     }
 
     @Test func theTodayLineCountsItsOwnRows() {
@@ -48,5 +49,77 @@ struct WatchPagesTests {
         #expect(week.days.first?.word == "tended" && week.days.count == 7)
         #expect(page.facts[1].number == "1" && page.facts[1].label == "this week")
         #expect(week.days.filter(\.isToday).map(\.word) == ["today"])
+    }
+
+    // MARK: What it comes right after, and the hours it happens
+
+    /// Journal at 9:30 pm and Read twenty minutes later, December 10 to 25; Read's pattern read by the engine.
+    private func evening(journalDone: Date? = nil) -> WatchPages.Item {
+        let journal = UUID(), read = UUID()
+        func runs(_ hour: Int, _ minute: Int) -> [RoutineRun] {
+            (10 ... 25).map { day in
+                .tended(at: calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour,
+                                                               minute: minute))!)
+            }
+        }
+        let patterns = RoutinePattern.all([journal: runs(21, 30), read: runs(21, 50)], now: now, calendar: calendar)
+        var item = WatchPages.Item(id: read, name: "Read", grove: "mind", minute: 21 * 60 + 50, length: 20)
+        item.pattern = patterns[read] ?? .none
+        item.after = .init(name: "Journal", doneAt: journalDone, moments: patterns[journal]?.moments ?? [])
+        return item
+    }
+
+    @Test func aRowSaysWhatItComesAfter() {
+        #expect(WatchPages.row(evening(), now: now, calendar: calendar).sub == "After Journal, around 9:50 pm")
+        let cued = WatchPages.row(evening(journalDone: now.addingTimeInterval(-600)), now: now, calendar: calendar)
+        #expect(cued.sub == "Journal is done, now this")
+    }
+
+    @Test func theOneBeforeItBeingDoneMakesItNext() {
+        let walk = item("Walk", minute: 1080)
+        let late = evening(journalDone: now.addingTimeInterval(-600))
+        #expect(WatchPages.ordered([walk, late], now: now).map(\.name) == ["Read", "Walk"])
+        #expect(WatchPages.ordered([walk, evening()], now: now).map(\.name) == ["Walk", "Read"])
+        // Two hours on, the moment has passed.
+        let passed = evening(journalDone: now.addingTimeInterval(-7200))
+        #expect(WatchPages.ordered([walk, passed], now: now).map(\.name) == ["Walk", "Read"])
+        let landing = WatchPages.landing([walk, late], accent: .black, wine: .black, now: now)
+        #expect(landing.widget.first?.big == "Read" && landing.widget.first?.middle == "Journal is done, now this")
+        #expect(landing.entries.first?.isCued == true)
+    }
+
+    @Test func itsPageGrowsTheHoursItHappens() {
+        let page = WatchPages.itemPage(evening(), accent: .black, now: now, calendar: calendar)
+        guard case let .grown(grown) = page.body else { Issue.record("expected the grass"); return }
+        #expect(grown.blades.count == 16 && grown.before.count == 16)
+        #expect(grown.blades.last?.words.hasSuffix(", 9:50 pm, right after Journal") == true)
+        #expect(grown.facts.map(\.words) == ["Around 9:50 pm", "Journal, 14 of its last 14 times", "0 days"])
+        #expect(grown.hours.count <= 5 && grown.hours.map(\.word).contains("9:30"))
+    }
+
+    @Test func aPrivateRoutineGrowsNothing() {
+        var hidden = evening()
+        hidden.isPrivate = true
+        #expect(WatchPages.grown(hidden, now: now, calendar: calendar) == nil)
+    }
+
+    @Test func aFingerReachesBladesFromTheSameMinute() {
+        let grown = GrownBody(blades: (0 ..< 4).map { .init(minute: 1000, words: "\($0)") })
+        let reached = Set(stride(from: CGFloat(0), through: 354, by: 1).compactMap { grown.blade(at: $0, width: 354) })
+        #expect(reached.count == 4)
+        #expect(GrownBody(blades: []).blade(at: 10, width: 354) == nil)
+    }
+
+    @Test func aWindowReadsLikeATime() {
+        #expect(WatchPages.span(1050 ... 1070) == "9:30 to 9:50 pm")
+        #expect(WatchPages.span(1180 ... 1220) == "11:40 pm to 12:20 am")
+        #expect(WatchPages.span(190 ... 210) == "7:10 to 7:30")
+        #expect(WatchPages.span(1055 ... 1060) == "Around 9:35 pm")
+    }
+
+    @Test func aMorningRoutineNeverSaysBed() {
+        #expect(RoutineFinish.cue(streak: nil, evening: false, name: "Stretch") == "Stretch, tended")
+        #expect(!RoutineFinish.isEvening(now.addingTimeInterval(-9 * 3600), calendar: calendar))
+        #expect(RoutineFinish.isEvening(now, calendar: calendar))
     }
 }

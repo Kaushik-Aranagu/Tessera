@@ -9,6 +9,13 @@ enum WatchPages {
         var rows: [LevelRow]
     }
 
+    /// The routine another one comes right after.
+    struct Before: Equatable {
+        let name: String
+        var doneAt: Date?
+        var moments: [RoutinePattern.Moment] = []
+    }
+
     /// What a row says about one routine.
     struct Item: Equatable {
         let id: UUID
@@ -34,6 +41,10 @@ enum WatchPages {
         var days: Set<Date> = []
         /// The tree's stage in words ("tree", "shrub").
         var stage = ""
+        /// When it really happens (empty when walled).
+        var pattern = RoutinePattern.none
+        /// What it usually comes right after.
+        var after: Before?
 
         var done: Bool {
             doneAt != nil
@@ -74,13 +85,22 @@ enum WatchPages {
         }
     }
 
+    /// What it comes right after was done within the last hour and a half, and it is still to do.
+    static func isCued(_ item: Item, now: Date) -> Bool {
+        guard !item.done, item.dueToday, item.pausedUntil == nil, let done = item.after?.doneAt else { return false }
+        return (0 ... 5400).contains(now.timeIntervalSince(done))
+    }
+
     /// The next one by its usual time, then anything thirsty, then the rest by time, then done.
-    static func ordered(_ items: [Item]) -> [Item] {
+    ///
+    /// When the routine one comes right after was just done, that one is next whatever the clock says.
+    static func ordered(_ items: [Item], now: Date) -> [Item] {
         let byTime = items.sorted { lhs, rhs in
             let left = lhs.minute ?? Int.max, right = rhs.minute ?? Int.max
             return left != right ? left < right : lhs.name < rhs.name
         }
-        let next = byTime.first { !$0.done && !$0.thirsty && $0.dueToday && $0.pausedUntil == nil }?.id
+        let next = (byTime.first { isCued($0, now: now) }
+            ?? byTime.first { !$0.done && !$0.thirsty && $0.dueToday && $0.pausedUntil == nil })?.id
         func rank(_ item: Item) -> Int {
             item.done ? 3 : item.id == next ? 0 : item.thirsty && item.pausedUntil == nil ? 1 : 2
         }
@@ -102,7 +122,7 @@ enum WatchPages {
     static func page(_ door: String, items: [Item], now: Date, held: [UUID] = [],
                      calendar: Calendar = .current) -> Door
     {
-        let members = holding(ordered(members(of: door, in: items)), held: held)
+        let members = holding(ordered(members(of: door, in: items), now: now), held: held)
         return Door(line: line(door, members), rows: members.map { row($0, now: now, calendar: calendar) })
     }
 
@@ -155,9 +175,84 @@ enum WatchPages {
             ItemFact(number: item.minute.map { String(RoutinesLandingWords.clock($0).prefix { $0 != " " }) } ?? "—",
                      unit: item.minute.map { $0 >= 720 ? "pm" : "am" } ?? "", label: "usually"),
         ]
+        if let grown = grown(item, now: now, calendar: calendar) {
+            return ItemPageData(facts: numbers, body: .grown(grown), accent: accent)
+        }
         let line = item.thirsty && !item.done ? "Thirsty, not lost, one line waters it" : ""
         return ItemPageData(facts: numbers, body: .week(WeekBody(days: week, facts: facts, line: line)),
                             accent: accent)
+    }
+
+    /// Days needed before its hours are worth drawing; the week's table shows until then.
+    static let grownNeeded = 5
+
+    /// The hours it really happens, one blade a day, and up to three facts under it.
+    static func grown(_ item: Item, now: Date, calendar: Calendar = .current) -> GrownBody? {
+        let pattern = item.pattern
+        guard !item.isPrivate, pattern.moments.count >= grownNeeded else { return nil }
+        let today = TesseraDay(calendar: calendar).day(of: now)
+        let named = pattern.follows == nil ? nil : item.after
+        let blades = pattern.moments.map { moment in
+            let isAfter = named != nil && moment.after == pattern.follows?.routine
+            let day = calendar.isDate(moment.day, inSameDayAs: today) ? "Today"
+                : dayWord(moment.at, now: now, calendar: calendar)
+            return GrownBody.Blade(
+                minute: moment.minute,
+                words: "\(day), \(clock(moment.at, calendar: calendar))"
+                    + (isAfter ? ", right after \(named?.name ?? "")" : ""),
+                isToday: calendar.isDate(moment.day, inSameDayAs: today)
+            )
+        }
+        // The other one's blades, only on the days this one followed it.
+        let followed = Set(pattern.moments.filter { $0.after == pattern.follows?.routine }.map(\.day))
+        let before = named?.moments.filter { followed.contains($0.day) }.map(\.minute) ?? []
+        var facts: [GrownBody.Fact] = []
+        if let window = pattern.window {
+            facts.append(.init(label: "Usually", words: span(window)))
+        }
+        if let named, let follows = pattern.follows {
+            facts.append(.init(label: "After", words: "\(named.name), \(follows.times) of its last \(follows.of) times",
+                               isBefore: true))
+        }
+        if let shift = pattern.shift {
+            let way = shift > 0 ? "later" : "earlier"
+            facts.append(.init(label: "Lately", words: "About \(length(abs(shift))) \(way)"))
+        }
+        if facts.count < 3 {
+            let days = item.days.count
+            facts.append(.init(label: "In all", words: "\(days) \(days == 1 ? "day" : "days")"
+                    + (item.stage.isEmpty ? "" : ", a \(item.stage)")))
+        }
+        return GrownBody(blades: blades, before: before, facts: facts, dayStart: TesseraDay.startHour * 60)
+    }
+
+    /// "9:30 to 9:50 pm", "11:40 to 12:20 am"; "Around 9:40 pm" when it hardly moves.
+    static func span(_ window: ClosedRange<Int>) -> String {
+        let low = RoutinePattern.clockMinute(window.lowerBound), high = RoutinePattern.clockMinute(window.upperBound)
+        guard window.upperBound - window.lowerBound >= 15 else {
+            let middle = (window.lowerBound + window.upperBound) / 10 * 5
+            return "Around \(RoutinesLandingWords.clock(RoutinePattern.clockMinute(middle)))"
+        }
+        let first = RoutinesLandingWords.clock(low), last = RoutinesLandingWords.clock(high)
+        // One "pm" is enough when both are.
+        return (low >= 720) == (high >= 720) ? "\(first.prefix { $0 != " " }) to \(last)" : "\(first) to \(last)"
+    }
+
+    /// "35 min", "1 hour", "1 h 20 min".
+    private static func length(_ minutes: Int) -> String {
+        guard minutes >= 60 else { return "\(minutes) min" }
+        let hours = minutes / 60, rest = minutes % 60
+        return rest == 0 ? "\(hours) \(hours == 1 ? "hour" : "hours")" : "\(hours) h \(rest) min"
+    }
+
+    /// When it comes: "Journal is done, now this", "After Journal, around 9:40 pm", "Around 9:40 pm".
+    static func when(_ item: Item, now: Date) -> String? {
+        if let after = item.after, isCued(item, now: now) {
+            return "\(after.name) is done, now this"
+        }
+        let around = item.minute.map { "around \(RoutinesLandingWords.clock($0))" }
+        guard let after = item.after else { return around.map { "A" + $0.dropFirst() } }
+        return "After \(after.name)" + (around.map { ", \($0)" } ?? "")
     }
 
     /// "Body, every day".
@@ -223,7 +318,9 @@ enum WatchPages {
         } else if let minute = item.minute {
             let time = RoutinesLandingWords.clock(minute)
             row.value = String(time.prefix { $0 != " " })
-            row.sub = "Around \(time)" + (item.length.map { ", \($0) min" } ?? "")
+            // What it comes after says more than its length, so that goes when there is one.
+            row.sub = (when(item, now: now) ?? "Around \(time)")
+                + (item.after == nil ? item.length.map { ", \($0) min" } ?? "" : "")
         } else {
             row.sub = rhythm(item)
         }
@@ -231,22 +328,26 @@ enum WatchPages {
     }
 
     /// The landing's needs, widget and Today count, all from the Today door's own list so they never disagree.
-    static func landing(_ items: [Item], accent: Color, wine: Color)
+    static func landing(_ items: [Item], accent: Color, wine: Color, now: Date)
         -> (entries: [WatchWords.Entry], widget: [WidgetItem], lines: [String], count: Int)
     {
-        let today = ordered(members(of: "today", in: items))
-        let entries = today.map { WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done) }
+        let today = ordered(members(of: "today", in: items), now: now)
+        let entries = today.map {
+            WatchWords.Entry(name: $0.name, minute: $0.minute, done: $0.done, isCued: isCued($0, now: now))
+        }
         let open = today.filter { !$0.done && $0.pausedUntil == nil }
         let done = today.count(where: \.done)
         var widget: [WidgetItem] = []
-        if let next = open.first(where: { !$0.thirsty && $0.minute != nil }) ?? open.first(where: { !$0.thirsty }) {
+        if let next = open.first(where: { isCued($0, now: now) })
+            ?? open.first(where: { !$0.thirsty && $0.minute != nil }) ?? open.first(where: { !$0.thirsty }) {
             widget.append(WidgetItem(
                 id: next.id.uuidString, header: "Next", big: WatchWords.bigFit(next.name),
-                middle: next.minute.map { "Starts around \(RoutinesLandingWords.clock($0))" } ?? "Any time today",
+                middle: next.after != nil ? when(next, now: now) ?? ""
+                    : next.minute.map { "Starts around \(RoutinesLandingWords.clock($0))" } ?? "Any time today",
                 small: "Tap to open it", bigColor: accent, strikeable: false
             ))
         }
-        if let thirsty = open.first(where: \.thirsty) {
+        if let thirsty = open.first(where: { $0.thirsty && $0.id.uuidString != widget.first?.id }) {
             widget.append(WidgetItem(id: thirsty.id.uuidString, header: "Thirsty", big: WatchWords.bigFit(thirsty.name),
                                      middle: "Needs a little care", small: "Hold its tree to water it",
                                      bigColor: wine, strikeable: false))

@@ -153,6 +153,8 @@ enum WatchWords {
         let done: Bool
         /// Due today (only today's routines count in the needs).
         var due = true
+        /// What it comes right after was just done, so it is next.
+        var isCued = false
     }
 
     /// The two needs lines beside the switcher (283): the next one in that part of the day, then how it stands.
@@ -160,7 +162,9 @@ enum WatchWords {
     static func needs(_ time: WatchTime, _ entries: [Entry]) -> [String] {
         let mine = entries.filter { ($0.due || $0.done) && WatchTime.of(minute: $0.minute ?? 1080) == time }
         // One with a time comes first: that is what is next.
-        let open = mine.filter { !$0.done }.sorted { ($0.minute ?? .max) < ($1.minute ?? .max) }
+        let open = mine.filter { !$0.done }.sorted {
+            ($0.isCued ? 0 : 1, $0.minute ?? .max) < ($1.isCued ? 0 : 1, $1.minute ?? .max)
+        }
         let done = mine.count - open.count
         let first: String = if let next = open.first {
             next.minute.map { "\(next.name), \(RoutinesLandingWords.clock($0))" } ?? next.name
