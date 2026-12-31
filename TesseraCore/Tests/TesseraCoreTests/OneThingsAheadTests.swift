@@ -42,7 +42,8 @@ struct OneThingsAheadTests {
         try base.store.setLinks("about", on: cook, to: [recipe])
         _ = try task("Therapy at the clinic", at: base.at(20))
         let all = ahead(base.at(17))
-        #expect(all.count == 2 && all[0].big == "Cook tacos")
+        #expect(all.count == 2 && all[0].big == "Tacos" && all[0].kind == .meal,
+                "tonight's dinner, by its own name, once")
         #expect(all[1].isPrivate && all[1].big == "Private")
     }
 

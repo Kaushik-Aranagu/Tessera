@@ -174,7 +174,7 @@ struct MosaicSignSpec: Equatable {
 }
 
 extension ThingSignKind {
-    /// The sign for a ranked thing: Core's seven kinds are the seven signs.
+    /// The sign for a ranked thing: each of Core's kinds has its own.
     init(_ kind: OneThing.Kind) {
         self = switch kind {
         case .training: .training
@@ -184,6 +184,8 @@ extension ThingSignKind {
         case .list: .list
         case .weather: .weather
         case .routine: .routine
+        case .meal: .meal
+        case .tomorrow: .night
         // No sign of its own yet.
         case .made: .task
         }
