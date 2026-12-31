@@ -424,12 +424,13 @@ extension GalleyRoomContent.Facts {
         }
         // Due again by his own shops; a tap opens the Groceries door, where he adds it.
         if let due = eatFirst.usual.first {
-            items.append(item(id: "due", "About due", GalleyPages.capitalized(due.name), due.line,
+            items.append(item(id: "due", "About due", GalleyPages.capitalized(due.name),
+                              due.every == 1 ? "Every day or so" : "Every \(due.every) days or so",
                               GalleyEatFirst.lastBought(due.daysSince)))
         }
         guard items.isEmpty else { return items }
         if front.isEmpty {
-            return [item(id: "trysaying", "Try saying", "Buy spinach and eggs", "Tess puts them on Groceries",
+            return [item(id: "trysaying", "Try saying", "Buy spinach and eggs", "They go on Groceries",
                          "Tap for Recipes", short: "Buy eggs")]
         }
         if let meal = front.tonight {

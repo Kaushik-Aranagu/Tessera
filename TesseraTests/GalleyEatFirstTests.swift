@@ -91,6 +91,9 @@ struct GalleyEatFirstTests {
                                        missing: [], reason: "")
         #expect(GalleyEatFirst(ideas: [omelette]).goesIn("Spinach") == "Goes in spinach omelette")
         #expect(GalleyEatFirst(ideas: [omelette]).goesIn("Mushrooms") == "Tap for Recipes")
+        let long = DinnerIdeas.Row(id: UUID(), title: "Creamy mushroom pasta with garlic", minutes: 25,
+                                   uses: ["Mushrooms"], missing: [], reason: "")
+        #expect(GalleyEatFirst(ideas: [long]).goesIn("Mushrooms") == "Goes in mushroom pasta")
         #expect(GalleyEatFirst.lastBought(9) == "Last bought 9 days ago")
     }
 

@@ -70,7 +70,10 @@ struct GalleyEatFirst: Equatable {
 
     /// The widget's smaller line for a food: the dish it goes in, or where a tap leads.
     func goesIn(_ food: String) -> String {
-        ideas.first { $0.uses.contains(food) }.map { "Goes in \($0.title.lowercased())" } ?? "Tap for Recipes"
+        guard let title = ideas.first(where: { $0.uses.contains(food) })?.title else { return "Tap for Recipes" }
+        // A long dish goes by its short name, so the line is never cut to a food it isn't about.
+        let name = title.count > 22 ? Self.shortName(title) ?? title : title
+        return "Goes in \(name.lowercased())"
     }
 
     /// The widget's smaller line for a thing due again.
