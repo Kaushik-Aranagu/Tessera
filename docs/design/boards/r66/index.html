@@ -22,6 +22,20 @@ button.w{font:inherit;background:none;border:0;color:var(--fg2);padding:8px 0;mi
 button.w[aria-pressed="true"]{color:var(--fg);border-color:var(--acc)}
 button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .slot{width:min(402px,100%)}
+/* the review: what is new, one step at a time. Everything older is folded away under it */
+.wrap{grid-template-columns:402px minmax(0,1fr);grid-template-areas:"ph rev" "ph rev2" "ph old";grid-template-rows:auto auto 1fr;column-gap:64px;row-gap:18px}
+.wrap>.pcol{grid-area:ph}#rev{grid-area:rev;min-width:0}#rev2{grid-area:rev2;min-width:0}#old{grid-area:old;min-width:0}
+@media (max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"rev" "ph" "rev2" "old";grid-template-rows:auto;gap:16px}.wrap>.pcol{justify-self:center;width:min(402px,100%)}}
+#rev h1{font:700 30px/36px var(--sans);letter-spacing:-.015em;margin:0 0 14px}
+#rev ol{list-style:none;margin:0 0 26px;padding:0}#rev ol button{font:inherit;font-size:19px;line-height:26px;background:none;border:0;color:var(--fg2);padding:9px 0;min-height:44px;cursor:pointer;text-align:left;display:block;transition:font-weight .25s}
+#rev ol [aria-current=true]{color:var(--fg);font-weight:800}
+#rev h2{font:700 24px/30px var(--sans);margin:0 0 8px}#rev p{margin:0 0 12px;max-width:52ch;font-size:17px;line-height:25px}
+#rev2 .ask{margin:0 0 4px;max-width:52ch;font-size:19px;line-height:27px;font-weight:700}#rev .vw{display:flex;flex-wrap:wrap;gap:0 22px;margin:4px 0 14px}
+#rev .vw button,#rev2 .mv button{font:inherit;font-size:17px;background:none;border:0;padding:0;min-height:44px;cursor:pointer;color:var(--fg2)}#rev .vw [aria-pressed=true]{color:var(--acc);font-weight:700}
+#rev2 .mv{display:flex;gap:26px}#rev2 .mv button{font-weight:700;color:var(--acc)}#rev2 .mv button:disabled{display:none}
+#rev button:focus-visible,#rev2 button:focus-visible,#old summary:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+#old summary{cursor:pointer;min-height:44px;line-height:44px;font-size:17px;color:var(--fg2)}
+@media (max-width:920px){#rev ol{display:none}#rev .vw{margin:0}#rev h1{font-size:17px;line-height:24px;margin:0 0 4px;color:var(--fg2);font-weight:500;letter-spacing:0}#rev h2{font-size:23px;line-height:28px}#rev p{font-size:16px;line-height:23px;margin-bottom:6px}}
 .map h2{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:600;color:var(--fg2);margin:28px 0 6px}
 .map .app{border-top:1px solid var(--line);padding:10px 0 12px}
 .map .app>b{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:17px}
@@ -112,7 +126,7 @@ button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);ou
 </style>
 
 <div class="wrap">
-<div>
+<div class="pcol">
  <div class="slot" id="slot"><div class="phone" id="phone" data-look="paper">
   <div id="stage"></div>
   <canvas id="doorway" width="402" height="874"></canvas>
@@ -120,9 +134,11 @@ button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);ou
   <canvas id="tess" width="192" height="192" aria-label="Tess"></canvas>
   <div class="home-ind"></div>
  </div></div>
- <p class="how">Tap any highlighted word, face or door. Back is a swipe from the left edge of the phone (or Escape). Swipes and holds work as on the phone: right is Done, left is Not now, hold the one thing to strike it.</p>
+ <p class="how" hidden>Tap any highlighted word, face or door. Back is a swipe from the left edge of the phone (or Escape). Swipes and holds work as on the phone: right is Done, left is Not now, hold the one thing to strike it.</p>
 </div>
-<div>
+<section id="rev" aria-label="For your review"></section>
+<section id="rev2" aria-label="What I need from you"></section>
+<details id="old"><summary>Every older screen</summary>
  <p class="eyebrow">Round 283, with sheets 284 to 287, Oct 26</p>
  <h1>Every landing, one layout.</h1>
  <p class="lede">Every landing now opens like Bridge and keeps Bridge’s lower half: the widget in the middle and the doors dial below it. The top holds the title, a text-only switcher and the room’s needs. Tap a room in Bridge’s apps dial (or a face, or a highlighted word) to watch the flip. Swipe from the left edge, or tap “Bridge”, to go back.</p>
@@ -199,7 +215,7 @@ button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);ou
   <button class="w" data-th="shape-deck">Deck: hold the Nav word to reshape</button>
  </div>
  <nav class="map" id="map" aria-label="Every screen"></nav>
-</div>
+</details>
 </div>
 
 <script>
@@ -4693,5 +4709,21 @@ MAP.push({app:'Shared by every app (414 to 418)',state:'one job for each place, 
  ['shr','Watch',{r:'routines',uses:3}],['shr','Purse',{r:'money',uses:3}],['shr','Log',{r:'notes',uses:3}],['shr','Lookout',{r:'weather',uses:3}],['shr','Back to the Purse',{r:'money',away:1}],['shr','Large text',{r:'kitchen',uses:3,big:1}]],note:'Drag across the time under the title to let it pass; tap it or swipe up for the one after. Touch the centerpieces, they are the ones you picked.'});
 MAP.push({app:'Behind a door (419)',state:'one row open, the rest short',screens:[['shd','Galley as built, seven small rows',{r:'kitchen',was:1}],['shd','Galley, tonight',{r:'kitchen',on:1}],['shd','Deck, today',{r:'training'}],['shd','Watch, today',{r:'routines',on:1}],['shd','Purse, this month',{r:'money'}],['shd','Log, all notes',{r:'notes'}],['shd','Lookout, hours',{r:'weather',on:1}],['shd','Large text',{r:'kitchen',on:1,big:1}]],note:'Slide down the list. The row under your finger opens, and the centerpiece follows.'});
 }
+/* ================= the review ================= */
+{const S=[
+ {n:'Each place says one thing',w:'In the app, the Galley names tonight’s dinner five times on one page. Now every place has one job, and names are never cut short.',t:'Switch between before and after, then look at the other rooms.',q:'Is anything missing that you’d want to see first?',v:[['After','shr',{r:'kitchen',uses:3}],['Before','shr',{r:'kitchen',was:1}],['Deck','shr',{r:'training',uses:3}],['Watch','shr',{r:'routines',uses:3}],['Purse','shr',{r:'money',uses:3}],['Log','shr',{r:'notes',uses:3}],['Lookout','shr',{r:'weather',uses:3}]]},
+ {n:'What’s next, and when',w:'The line under the title says what’s next. The time gets bigger and bolder as it comes closer, and never says “late”. It would replace the switching word, like “Tonight”.',t:'Drag sideways across the time to let it pass. Tap it for the one after.',q:'Should this replace the switching word?',v:[['Deck','shr',{r:'training',uses:3}],['Watch it get closer','shr',{r:'training',uses:3,run:1}],['The one after','shr',{r:'training',uses:3,i:1}],['Watch','shr',{r:'routines',uses:3}]]},
+ {n:'Hints that leave',w:'The small line under the centerpiece teaches you the gesture. After you’ve used it three times it goes, and says something useful instead.',t:'Drag the barbell up or down three times, then wait a second.',q:'Is three times right, or should it leave sooner?',v:[['Deck','shr',{r:'training',uses:0}],['Galley','shr',{r:'kitchen',uses:0}],['Watch','shr',{r:'routines',uses:0}]]},
+ {n:'Coming back after days away',w:'You get one small thing to start with, ten minutes at most. Nothing says how long you were gone or what you missed.',t:'Tap “Start” and the whole room comes back.',q:'Would this make it easier to come back?',v:[['Deck','shr',{r:'training',away:1}],['Purse','shr',{r:'money',away:1}],['Watch','shr',{r:'routines',away:1}],['Log','shr',{r:'notes',away:1}]]},
+ {n:'The page behind a door',w:'In the app, up to seven rows each carry a tiny gray line. Now only the row under your finger opens and tells you more. The rest are large and short.',t:'Slide your finger down the list and watch the centerpiece follow.',q:'Is one open row enough, or do you want to see more at once?',v:[['Deck','shd',{r:'training'}],['Galley','shd',{r:'kitchen',on:1}],['Galley before','shd',{r:'kitchen',was:1}],['Watch','shd',{r:'routines',on:1}],['Purse','shd',{r:'money'}],['Log','shd',{r:'notes'}],['Lookout','shd',{r:'weather',on:1}]]},
+ {n:'Talking during a workout',w:'Touch the big number and say your set. If she isn’t sure what she heard, she asks during the rest.',t:'Touch the number. This page can’t hear you, so it plays made-up words.',q:'Would you say your sets out loud at the gym?',v:[['Say a set','wt',{say:'set'}],['She isn’t sure','wt',{say:'run',auto:900}],['Talk in the rest','wt',{say:'next',rest:1,auto:900}],['Too noisy','wt',{say:'none',auto:900}]]},
+ {n:'Tess and her experts',w:'See who is helping with what you asked, stop any of them, and look back at what they changed.',t:'Open “Two at work”, then “Stop one”.',q:'Do you want to see the experts, or only Tess?',v:[['Two at work','tm',{live:1}],['Stop one','tm',{live:1,stop:'Galley'}],['Everyone at rest','tm',{}],['Yesterday','tm',{i:3}]]}];
+ const box=$('#rev');let i=0,v=0;
+ const show=()=>{const [,id,p]=S[i].v[v];reset(id,p)};
+ const draw=()=>{const s=S[i];box.innerHTML='<h1>'+(matchMedia('(max-width:920px)').matches?'For you to look at, '+(i+1)+' of '+S.length:'Seven things to look at')+'</h1><ol>'+S.map((x,k)=>'<li><button data-s="'+k+'" aria-current="'+(k===i)+'">'+(k+1)+'. '+x.n+'</button></li>').join('')+'</ol><h2>'+s.n+'</h2><p>'+s.w+'</p><p>'+s.t+'</p><div class="vw">'+s.v.map((x,k)=>'<button data-v="'+k+'" aria-pressed="'+(k===v)+'">'+x[0]+'</button>').join('')+'</div>';$('#rev2').innerHTML='<p class="ask">'+s.q+'</p><div class="mv"><button data-m="1"'+(i===S.length-1?' disabled':'')+'>Next</button><button data-m="-1"'+(i?'':' disabled')+'>Back</button><button data-l="1">'+(phone.dataset.look==='black'?'See it in light':'See it in black')+'</button></div>'};
+ box.onclick=$('#rev2').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.s!=null){i=+d.s;v=0;draw();show()}else if(d.v!=null){v=+d.v;draw();show()}else if(d.m){i=Math.max(0,Math.min(S.length-1,i+ +d.m));v=0;draw();show();const m=matchMedia('(max-width:920px)').matches;if(m)box.scrollIntoView({behavior:RM?'auto':'smooth'})}else if(d.l){setLook(phone.dataset.look==='black'?'paper':'black');draw()}};
+ matchMedia('(max-width:920px)').addEventListener('change',draw);
+ const old=$('#old');old.addEventListener('toggle',()=>{if(old.open&&!old._d){old._d=1;fit()}});
+ window.__rev={S,go:(a,b=0)=>{i=a;v=b;draw();show()}};if(!location.hash){draw();show()}else draw()}
 })();
 </script>
