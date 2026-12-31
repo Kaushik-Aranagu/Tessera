@@ -28,6 +28,8 @@ struct GrownBody: ItemBodyKind {
     struct Hour: Equatable, Sendable {
         var minute: Int
         var word: String
+        /// The middle of its word, once placed.
+        var x: CGFloat = 0
     }
 
     /// Oldest first.
@@ -79,7 +81,6 @@ struct GrownBody: ItemBodyKind {
         HouseTime.clock(minuteOfDay: ((clock % 1440) + 1440) % 1440)
     }
 
-
     /// How far a blade's tip leans from its root, so blades from the same minute fan out.
     static func lean(_ index: Int) -> CGFloat {
         CGFloat((index * 37) % 29) - 14
@@ -101,9 +102,29 @@ struct GrownBody: ItemBodyKind {
         abs(self.x(blades[index].minute, width: width) + Self.lean(index) * 0.6 - x)
     }
 
-    /// The hour's words centred on its place, kept inside the ground.
-    static func hourX(_ x: CGFloat, width: CGFloat) -> CGFloat {
-        min(max(x, 26), max(width - 26, 26))
+    /// Half the room an hour's word takes ("9:30 pm" at 14 pt is 55), and the least between two words' middles.
+    static let hourHalf: CGFloat = 29
+    static let hourApart: CGFloat = 62
+
+    /// The hours that fit, each word centred on its place. One at an edge moves in to stay whole, and goes when that
+    /// would bring it against the next.
+    func placedHours(width: CGFloat) -> [Hour] {
+        let edge = max(width - Self.hourHalf, Self.hourHalf)
+        let all = hours.map { hour in
+            var hour = hour
+            hour.x = x(hour.minute, width: width)
+            return hour
+        }
+        // Those already whole go down first, so one that moved never pushes them out.
+        let whole = all.filter { Self.hourHalf ... edge ~= $0.x }
+        var placed: [Hour] = []
+        for var hour in whole + all.filter({ !whole.contains($0) }) {
+            hour.x = min(max(hour.x, Self.hourHalf), edge)
+            if placed.allSatisfy({ abs($0.x - hour.x) >= Self.hourApart }) {
+                placed.append(hour)
+            }
+        }
+        return placed.sorted { $0.minute < $1.minute }
     }
 
     func render(in frame: CGRect, scale: CGFloat) -> ElementRender {
@@ -112,11 +133,11 @@ struct GrownBody: ItemBodyKind {
                                                                     height: Self.lineHeight * scale),
                                       size: 14 * scale, ink: .ink2))
         let ground = frame.minY + Self.lineHeight * scale + Self.grassHeight
-        for hour in hours {
-            let x = Self.hourX(x(hour.minute, width: frame.width), width: frame.width)
-            render.runs.append(ElementRun(text: hour.word, rect: CGRect(x: frame.minX + x - 26, y: ground, width: 52,
-                                                                        height: Self.hoursHeight),
-                                          size: 13, ink: .ink2))
+        for hour in placedHours(width: frame.width) {
+            render.runs.append(ElementRun(text: hour.word,
+                                          rect: CGRect(x: frame.minX + hour.x - Self.hourHalf, y: ground,
+                                                       width: Self.hourHalf * 2, height: Self.hoursHeight),
+                                          size: 14, ink: .ink2))
         }
         var top = ground + Self.hoursHeight + Self.factsGap
         for fact in facts where top + Self.factHeight * scale <= frame.maxY {
@@ -205,7 +226,7 @@ struct GrownBodyView: View {
                     .minimumScaleFactor(0.7)
                     .frame(height: GrownBody.lineHeight * scale, alignment: .leading)
                 GeometryReader { proxy in
-                    grass(width: proxy.size.width)
+                    grass(width: proxy.size.width, left: proxy.frame(in: .global).minX)
                 }
                 .frame(height: GrownBody.grassHeight + GrownBody.hoursHeight)
                 .accessibilityElement(children: .ignore)
@@ -245,7 +266,7 @@ struct GrownBodyView: View {
         picked.flatMap { data.blades.indices.contains($0) ? data.blades[$0].words : nil }
     }
 
-    private func grass(width: CGFloat) -> some View {
+    private func grass(width: CGFloat, left: CGFloat) -> some View {
         let half = data.blades.count / 2
         let marked = picked.flatMap { data.blades.indices.contains($0) ? $0 : nil }
             ?? data.blades.firstIndex(where: \.isToday)
@@ -263,31 +284,29 @@ struct GrownBodyView: View {
                     .fill(accent)
             }
             .frame(width: width, height: GrownBody.grassHeight)
-            ForEach(data.hours, id: \.minute) { hour in
+            ForEach(data.placedHours(width: width), id: \.minute) { hour in
                 Text(hour.word)
-                    .font(.custom("Figtree", fixedSize: 13))
+                    .font(.custom("Figtree", fixedSize: 14))
                     .foregroundStyle(Theme.Colors.inkSecondary)
                     .fixedSize()
-                    .position(x: GrownBody.hourX(data.x(hour.minute, width: width), width: width),
-                              y: GrownBody.grassHeight + GrownBody.hoursHeight / 2 + 1)
+                    .position(x: hour.x, y: GrownBody.grassHeight + GrownBody.hoursHeight / 2 + 1)
             }
         }
-        .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                touch = value.location.x
-                let near = data.blade(at: value.location.x, width: width)
-                if near != picked {
-                    picked = near
-                    cue.play(.selection)
-                }
-                if press == 0, !reduceMotion {
-                    withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) { press = 1 }
-                }
-            }
-            .onEnded { _ in
+        .fingerAlong { x in
+            guard let x else {
                 withTesseraAnimation(.spring(duration: 0.6, bounce: 0.35), reduceMotion: reduceMotion) { press = 0 }
-            })
+                return
+            }
+            touch = x - left
+            let near = data.blade(at: touch, width: width)
+            if near != picked {
+                picked = near
+                cue.play(.selection)
+            }
+            if press == 0, !reduceMotion {
+                withTesseraAnimation(Theme.Motion.snappy, reduceMotion: reduceMotion) { press = 1 }
+            }
+        }
     }
 
     private func blade(_ index: Int, _ width: CGFloat) -> Blades.Blade {
