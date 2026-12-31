@@ -1,6 +1,5 @@
 import Foundation
 @testable import Tessera
-import TesseraCore
 import Testing
 
 /// Sheets 433 and 437: the icon on a day that matters, and what hardly ever happens in Home's town.
@@ -86,13 +85,40 @@ struct SpecialDaysTests {
         #expect(!keeper.isDue)
     }
 
-    @MainActor @Test func todayStandsInTheHoursLight() {
+    @Test func todayStandsInTheHoursLight() {
         let rise = at(2026, 12, 31, 7, 24), set = at(2026, 12, 31, 17)
-        func light(_ hour: Int) -> AppID {
-            TodayRoomView.light(at: at(2026, 12, 31, hour), sunrise: rise, sunset: set)
+        func light(_ hour: Int) -> TodayLight {
+            TodayLight.at(at(2026, 12, 31, hour), sunrise: rise, sunset: set)
         }
-        #expect(light(3) == .notes && light(7) == .routines && light(12) == .training)
-        #expect(light(16) == .kitchen && light(18) == .notes && light(23) == .notes)
+        #expect(light(3) == .night && light(7) == .dawn && light(12) == .day)
+        #expect(light(16) == .sunset && light(18) == .sunset && light(20) == .night)
+    }
+
+    /// Every word on Today reads at 4.5 to 1 or more anywhere on the page, under the soft light too.
+    @Test func todaysWordsReadInEveryLight() {
+        func channels(_ hex: UInt32) -> [Double] {
+            [16, 8, 0].map { Double((hex >> $0) & 0xFF) / 255 }
+        }
+        func luminance(_ color: [Double]) -> Double {
+            let linear = color.map { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        for hour in TodayLight.allCases {
+            for isDark in [false, true] {
+                let half = hour.light.half(dark: isDark)
+                let glow = RoomLightPage.glow(half, isDark: isDark, isKitchen: false)
+                for page in half.page {
+                    let lit = zip(channels(page), channels(glow.color)).map { $0 + ($1 - $0) * glow.strength }
+                    for ground in [channels(page), lit] {
+                        for word in [half.ink, half.inkSecondary] {
+                            let pair = [luminance(channels(word)), luminance(ground)].sorted()
+                            let ratio = (pair[1] + 0.05) / (pair[0] + 0.05)
+                            #expect(ratio >= 4.5, "\(hour), \(isDark ? "black" : "paper")")
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: The town
