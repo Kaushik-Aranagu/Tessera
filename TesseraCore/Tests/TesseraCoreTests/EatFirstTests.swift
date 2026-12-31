@@ -104,6 +104,37 @@ struct EatFirstTests {
         #expect(rows(at: gone).isEmpty)
     }
 
+    // MARK: What he buys again and again
+
+    func usual(in days: Int = 0) -> [UsualBuys.Row] {
+        UsualBuys.rows(store: store, classes: classes, now: now.addingTimeInterval(Double(days) * 86400),
+                       calendar: calendar)
+    }
+
+    @Test func aRegularBuyIsDueOnceItsGapHasPassedAndThenForgotten() throws {
+        try buy(["oat milk", "rice"], days: 27)
+        try buy(["oat milk"], days: 18)
+        #expect(usual().isEmpty)
+        try buy(["oat milk", "rice"], days: 9)
+        let milk = try ingredient("oat milk").id
+        #expect(usual().map(\.id) == [milk])
+        #expect(usual().first?.every == 9 && usual().first?.line == "You buy it about every 9 days")
+        // A day early it is not due; long after, he has stopped buying it.
+        #expect(usual(in: -1).isEmpty && usual(in: 9).count == 1 && usual(in: 10).isEmpty)
+    }
+
+    @Test func whatIsOnTheListOrInThePantryIsNotDue() throws {
+        for days in [27, 18, 9] {
+            try buy(["eggs", "oat milk", "password"], days: days)
+        }
+        let eggs = try ingredient("eggs").id, milk = try ingredient("oat milk").id
+        #expect(Set(usual().map(\.id)) == [eggs, milk])
+        try engine.perform(AddGroceries(lines: ["eggs"]), by: .user)
+        #expect(usual().map(\.id) == [milk])
+        try engine.perform(SetIngredientStock(item: milk, level: .in), by: .user)
+        #expect(usual().isEmpty)
+    }
+
     @Test func meatPastItsDaysIsOneLineToCheckThenGone() throws {
         try buy(["Salmon", "Spinach"], days: 3)
         let check = EatFirst.toCheck(store: store, classes: classes, now: now, calendar: calendar)

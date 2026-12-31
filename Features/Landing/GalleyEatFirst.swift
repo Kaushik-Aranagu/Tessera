@@ -9,6 +9,8 @@ struct GalleyEatFirst: Equatable {
     /// What the planned dinner still needs; nil with none planned or a private one.
     var dinnerNeeds: String?
     var toCheck: [EatFirst.Row] = []
+    /// What he buys regularly and is about due to buy again.
+    var usual: [UsualBuys.Row] = []
 
     /// How many ideas the Tonight door lists: few enough to choose from.
     static let mostIdeas = 4
@@ -18,7 +20,8 @@ struct GalleyEatFirst: Equatable {
         Self(first: EatFirst.rows(store: model.store, classes: model.classes, now: now),
              ideas: DinnerIdeas.rows(store: model.store, classes: model.classes, now: now),
              dinnerNeeds: dinner.flatMap { DinnerIdeas.needs($0, store: model.store, classes: model.classes) },
-             toCheck: EatFirst.toCheck(store: model.store, classes: model.classes, now: now))
+             toCheck: EatFirst.toCheck(store: model.store, classes: model.classes, now: now),
+             usual: UsualBuys.rows(store: model.store, classes: model.classes, now: now))
     }
 
     /// The longest dish that still counts as one small thing.
@@ -49,7 +52,7 @@ struct GalleyEatFirst: Equatable {
 
     /// Meat past its days, as the Pantry door's one plain row.
     var checkRow: LevelRow? {
-        toCheck.first.map { LevelRow(id: "check:\($0.id.uuidString)", title: $0.name, sub: $0.line) }
+        toCheck.first.map { LevelRow(id: "check:\($0.id.uuidString)", title: GalleyPages.capitalized($0.name), sub: $0.line) }
     }
 
     /// The Tonight door with nothing planned: a few dishes, each with its reason and time.
@@ -73,6 +76,15 @@ struct GalleyEatFirst: Equatable {
     /// The Pantry door's line: "14 things, use the spinach first".
     func pantryLine(_ count: String) -> String? {
         useFirst.map { "\(count), \($0.prefix(1).lowercased() + $0.dropFirst())" }
+    }
+
+    /// The Groceries door's line: "Nothing to get, milk is about due", "9 to get, milk is about due".
+    func groceriesLine(toGet: Int) -> String {
+        guard let due = usual.first else {
+            return toGet == 0 ? "Nothing to get" : "\(toGet) to get on the way"
+        }
+        let verb = IngredientLine.key(for: due.name) == due.name.lowercased() ? "is" : "are"
+        return "\(toGet == 0 ? "Nothing" : "\(toGet)") to get, \(due.name.lowercased()) \(verb) about due"
     }
 
     /// "until Saturday": the last good day offered with Keep.

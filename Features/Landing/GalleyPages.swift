@@ -144,7 +144,7 @@ extension GalleyPages {
         pages.doors["tonight"] = tonight(model: model, front: front, recipes: recipes, eatFirst: eatFirst, now: now)
         pages.doors["pantry"] = pantry(model: model, eatFirst: eatFirst)
         pages.doors["recipes"] = recipesDoor(ordered)
-        pages.doors["groceries"] = groceries(model: model)
+        pages.doors["groceries"] = groceries(model: model, eatFirst: eatFirst)
         pages.doors["leftovers"] = Door(
             line: GalleyEatFirst.leftoverLine(leftovers.map { ($0.row, $0.shown) }),
             rows: leftovers.map { kept in
@@ -291,7 +291,7 @@ extension GalleyPages {
     }
 
     @MainActor
-    private static func groceries(model: AppModel) -> Door {
+    private static func groceries(model: AppModel, eatFirst: GalleyEatFirst) -> Door {
         let groceries = Groceries(store: model.store, classes: model.classes)
         let rows: [LevelRow] = groceries.aisles().flatMap(\.items).map { item in
             let name = GroceriesCopy.name(item)
@@ -306,7 +306,7 @@ extension GalleyPages {
                             value: quantity.value, unit: quantity.unit,
                             sub: isPrivate || wanted.isEmpty ? "" : "For \(joined(wanted))", isPrivate: isPrivate)
         }
-        return Door(line: rows.isEmpty ? "Nothing to get" : "\(rows.count) to get on the way", rows: rows)
+        return Door(line: eatFirst.groceriesLine(toGet: rows.count), rows: rows)
     }
 
     @MainActor
