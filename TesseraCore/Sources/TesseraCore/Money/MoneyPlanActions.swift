@@ -267,6 +267,9 @@ public struct PayBill: EngineAction {
         } else {
             (plan.dues(monthOf: when) + plan.dues(monthOf: plan.month(after: when)))
                 .first { $0.id == target.id && !$0.isPaid }
+                // Both already paid: the first day after them, as `bills` shows it. Never for a day he named: rent said
+                // to be paid on September 28, with that month paid, says nothing about January.
+                ?? (at == nil ? plan.nextOwed().first { $0.id == target.id } : nil)
         }
         guard let owed else { throw MoneyPlanRules.refused(Self.descriptor, "that bill isn't owed then") }
         let typed = try amount.map { try MoneyPlanRules.amount($0, Self.descriptor) }

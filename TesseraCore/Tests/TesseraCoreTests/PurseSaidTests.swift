@@ -47,13 +47,14 @@ struct PurseSaidTests {
         case let .pay(amount, source, at): "pay \(sum(amount)) \(source) \(day(at))"
         case let .bill(name, amount, day): "bill \(name) \(sum(amount)) \(day)"
         case let .billChange(id, amount, day): "change \(who(id)) \(sum(amount)) \(on(day))"
-        case let .billPaid(id, amount, due): "paid \(who(id)) \(sum(amount)) \(day(due))"
+        case let .billPaid(id, amount, due, at):
+            "paid \(who(id)) \(sum(amount)) \(day(due))\(at.map { " on \(day($0))" } ?? "")"
         case let .billStops(id): "stop \(who(id))"
         case let .debt(name, amount, monthly, due, ends):
             "debt \(name) \(sum(amount)) \(sum(monthly)) \(on(due)) \(day(ends))"
         case let .debtChange(id, amount, monthly, due, ends):
             "owe \(who(id)) \(sum(amount)) \(sum(monthly)) \(on(due)) \(day(ends))"
-        case let .debtPaid(id, amount): "toward \(who(id)) \(sum(amount))"
+        case let .debtPaid(id, amount, at): "toward \(who(id)) \(sum(amount))\(at.map { " on \(day($0))" } ?? "")"
         case let .saving(name, amount, until, monthly, due):
             "save \(name) \(sum(amount)) \(day(until)) \(sum(monthly)) \(on(due))"
         case let .savingChange(id, amount, until, monthly, due):
@@ -147,7 +148,7 @@ struct PurseSaidTests {
     func aBillSaidTwiceIsPaidOnce(_ words: String) throws {
         try say(words)
         #expect(payments(rent) == 1)
-        #expect(read(words) == Self.again)
+        #expect(read(words).contains("the next one is Nov 28"))
         try say(words)
         #expect(payments(rent) == 1)
     }
@@ -180,6 +181,37 @@ struct PurseSaidTests {
         #expect(read("paid rent") == "paid Rent - -")
     }
 
+    /// This month and next are paid, so the day he means is further off than both.
+    @Test func paidWithTwoMonthsAlreadyPaidGoesToTheThird() throws {
+        try say("paid rent")
+        try say("pay rent Nov 28 early")
+        let later = engine.now().addingTimeInterval(2 * 86400)
+        engine.now = { later }
+        try say("rent is paid")
+        #expect(payments(rent) == 3)
+        #expect(read("rent is paid").contains("the next one is Jan 28"))
+    }
+
+    /// Everything through December is paid. A day he names then pays nothing further on, for the bill and the loan.
+    @Test func aDayAlreadyPaidForNeverPaysAMonthFarAhead() throws {
+        for (said, owner) in [("rent", rent), ("the car", car)] {
+            try say("paid \(said)")
+            try say("pay \(said) Nov 28 early")
+            try say("pay \(said) Dec 28 early")
+            #expect(payments(owner) == 3)
+            for day in ["yesterday", "on October 2nd", "Oct 20"] {
+                try? say("paid \(said) \(day)")
+                #expect(payments(owner) == 3, "\(said) \(day)")
+            }
+        }
+    }
+
+    /// The loan was added this month: a day last year is no payment on it, and may be one still to come.
+    @Test func aDayBeforeHeHadTheLoanPaysNothing() throws {
+        #expect(throws: (any Error).self) { try say("the car is paid off Dec 28") }
+        #expect(payments(car) == 0)
+    }
+
     @Test func aDebtPaidOffIsNotPaidAgain() throws {
         let bike = try engine.perform(AddDebt(name: "Bike", balance: "100", monthly: "100", day: 28), by: .user).output
         let later = engine.now().addingTimeInterval(3600)
@@ -188,5 +220,65 @@ struct PurseSaidTests {
         #expect(read("paid the bike") == "ask Already paid today, nothing is left to pay")
         try say("paid the bike")
         #expect(payments(bike) == 1)
+    }
+
+    /// Today is Sunday, October 25.
+    @Test(arguments: [
+        ("paid rent yesterday", "10-24"), ("paid rent on Friday", "10-23"), ("rent is paid, fri", "10-23"),
+        ("paid rent last Sunday", "10-18"), ("paid rent on the 20th", "10-20"), ("paid rent Oct 19", "10-19"),
+        ("paid rent on October 19th", "10-19"), ("paid rent on Sunday", nil), ("paid rent today", nil),
+        ("paid rent Oct 25", nil),
+    ] as [(String, String?)])
+    func aPaymentGetsTheDayHeSays(_ row: (String, String?)) throws {
+        // "Is paid" with a day it names is a payment only in the Purse.
+        for inPurse in row.0.contains("is paid") ? [true] : [true, false] {
+            #expect(read(row.0, inPurse: inPurse) == "paid Rent - -" + (row.1.map { " on 2026-\($0)" } ?? ""))
+        }
+        try say(row.0)
+        let paid = try #require(plan.payments(toward: rent.id).first)
+        #expect(calendar.component(.day, from: paid.at) == row.1.flatMap { Int($0.suffix(2)) } ?? 25)
+        // Each was for October 28.
+        #expect(plan.bills().first { $0.id == rent.id }?.due == plan.dayOf(28, in: month(11)))
+    }
+
+    private func month(_ month: Int) -> DateInterval {
+        plan.tessera.month(containing: calendar.date(from: DateComponents(year: 2026, month: month, day: 15))!)
+    }
+
+    @Test func theDayDecidesWhichDueDateItWasFor() throws {
+        engine.now = { [calendar] in calendar.date(from: DateComponents(year: 2026, month: 11, day: 24, hour: 15))! }
+        // Nothing was marked for October: paid November 2 it is October's, paid November 23 it is November's.
+        #expect(read("paid rent on the 2nd") == "paid Rent - 2026-10-28 on 2026-11-2")
+        let first = try #require(try PurseReader(plan: plan, inPurse: true).read("paid rent on the 2nd")?
+            .perform(by: .user, engine: engine))
+        #expect(plan.bills().first { $0.id == rent.id }?.due == plan.dayOf(28, in: month(11)))
+        try say("paid rent yesterday")
+        #expect(plan.bills().first { $0.id == rent.id }?.due == plan.dayOf(28, in: month(12)))
+        #expect(read("paid rent on the 2nd").hasPrefix("ask Already paid on Nov 2"))
+        #expect(payments(rent) == 2)
+        engine.undo(first)
+        #expect(payments(rent) == 1)
+        // The loan the same way.
+        try say("paid the car yesterday")
+        #expect(plan.payments(toward: car.id).first.map { calendar.component(.day, from: $0.at) } == 23)
+        #expect(plan.bills().first { $0.id == car.id }?.due == plan.dayOf(28, in: month(12)))
+        try say("paid the car yesterday")
+        #expect(payments(car) == 1)
+    }
+
+    /// Dated days ago but written down just now: "rent is paid" after it is the same payment.
+    @Test func aPaymentWrittenDownJustNowIsNotPaidAgain() throws {
+        try say("paid rent on the 20th")
+        let paid = try #require(plan.payments(toward: rent.id).first)
+        store.object(id: paid.id)?.createdAt = engine.now().addingTimeInterval(-60)
+        #expect(read("rent is paid").hasPrefix("ask Already paid on Oct 20, the next one is Nov 28"))
+        store.object(id: paid.id)?.createdAt = engine.now().addingTimeInterval(-2 * 86400)
+        #expect(read("rent is paid") == "paid Rent - -")
+    }
+
+    @Test func payTakesAWeekdayAndADateToo() {
+        #expect(read("got paid 2150 on Friday") == "pay 2150 paycheck 2026-10-23")
+        #expect(read("got paid 2150 Oct 15") == "pay 2150 paycheck 2026-10-15")
+        #expect(read("got paid 2150 Dec 31") == "pay 2150 paycheck 2025-12-31")
     }
 }

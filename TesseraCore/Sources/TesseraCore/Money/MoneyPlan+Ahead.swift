@@ -62,8 +62,14 @@ public extension MoneyPlan {
     /// Paid within the last day, and what is owed next is still ahead: one more tap is more likely a slip than a second
     /// month paid, so he is asked first.
     func wasJustPaid(_ due: Due) -> Bool {
-        guard isEarly(due), let last = payments(toward: due.id).first else { return false }
-        return last.at > now.addingTimeInterval(-86400)
+        guard isEarly(due) else { return false }
+        let since = now.addingTimeInterval(-86400)
+        // Written down within the last day counts too: "paid rent on Friday" said this morning, then "rent is paid".
+        return payments(toward: due.id).prefix { $0.at > now.addingTimeInterval(-14 * 86400) }.contains { paid in
+            guard paid.at <= since else { return true }
+            guard let written = store.object(id: paid.id)?.createdAt else { return false }
+            return written > since && written <= now
+        }
     }
 
     /// One time he paid a bill or toward a debt.
