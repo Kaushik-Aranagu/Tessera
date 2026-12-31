@@ -327,7 +327,7 @@ struct DeckRoomContentTests {
             return lines.first
         }
         #expect(caption(.door("deck", "today")) == "Slide across the bar for the next lift")
-        #expect(caption(.door("deck", "bests")) == "Each best is the most you have lifted")
+        #expect(caption(.door("deck", "bests")) == "Weight and reps together make a best")
         #expect(caption(.door("deck", "plan")) == "A weight picked on the bar is for next time only")
         #expect(caption(Self.benchRoute) == caption(.door("deck", "today")))
         let door = content.screen(for: .door("deck", "today"), state: RoomState())
