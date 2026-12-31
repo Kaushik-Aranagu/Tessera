@@ -81,6 +81,79 @@ struct TessUpkeepTests {
         #expect(haiku.streamCount == 2)
     }
 
+    /// An upkeep over the dated pyramid, on a day in it, with a brain whose replies write no gist.
+    func dated(day: Int = 23) throws -> (rig: TessRunTests.Rig, haiku: ScriptedBrain) {
+        let pyramid = PyramidRouterTests().makePyramid()
+        let now = PyramidRouterTests().date(2026, 10, day, 10)
+        let haiku = ScriptedBrain(.haiku, rounds: [])
+        let r = try helper.rig([.haiku: haiku])
+        r.run.now = { now }
+        r.run.calendar = EvalWorld.calendar
+        r.run.pyramidSource = { pyramid }
+        return (r, haiku)
+    }
+
+    var end: TessRunEnd {
+        TessRunEnd(runID: UUID(), ask: "hello", reading: .unknown, answered: true)
+    }
+
+    func upkeep(_ r: TessRunTests.Rig, in folder: URL, gists: Int = 2) -> TessUpkeep {
+        let upkeep = TessUpkeep(engine: r.engine, trace: r.run.trace, folder: folder)
+        upkeep.gistsPerDay = gists
+        return upkeep
+    }
+
+    @Test func aFailedGistWaitsAndTheNewestDaysComeFirst() async throws {
+        let (r, haiku) = try dated()
+        let kept = try folder()
+        await upkeep(r, in: kept).ran(end, in: r.run)
+        let first = haiku.requestsSeen.map { String(describing: $0.messages) }
+        #expect(first.count == 2 && first[0].contains("/time/2026/10/22") && first[1].contains("/time/2026/10/20"))
+        let tomorrow = PyramidRouterTests().date(2026, 10, 24, 10)
+        r.run.now = { tomorrow }
+        await upkeep(r, in: kept).ran(end, in: r.run)
+        let next = haiku.requestsSeen.dropFirst(2).map { String(describing: $0.messages) }
+        #expect(next.count == 2 && next[0].contains("/time/2026/10/05") && next[1].contains("/time/2026/10/02"))
+    }
+
+    @Test func aFileThatCantBeReadIsLeftAloneAndNothingIsPaidTwice() async throws {
+        let (r, haiku) = try dated()
+        let kept = try folder()
+        await upkeep(r, in: kept).ran(end, in: r.run)
+        let log = kept.appendingPathComponent(TessUpkeep.logFileName)
+        let before = try Data(contentsOf: log)
+        // As on a locked phone: the file is there and can't be read.
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: log.path)
+        let launched = upkeep(r, in: kept)
+        await launched.ran(end, in: r.run)
+        #expect(haiku.streamCount == 2)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: log.path)
+        #expect(try Data(contentsOf: log) == before)
+        await launched.ran(end, in: r.run)
+        #expect(haiku.streamCount == 2)
+    }
+
+    @Test func aChangedNodesGistIsDroppedAfterTheNextRun() async throws {
+        let (r, _) = try dated()
+        let kept = try folder()
+        var gists = PyramidGists()
+        gists["/time/2026/08", .lab] = PyramidGist(path: "/time/2026/08", hash: 1, policy: .lab, sentences: [],
+                                                   dropped: [])
+        try FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)
+        let file = kept.appendingPathComponent(TessUpkeep.gistFileName)
+        try JSONEncoder().encode(gists).write(to: file)
+        await upkeep(r, in: kept, gists: 0).ran(end, in: r.run)
+        #expect(try JSONDecoder().decode(PyramidGists.self, from: Data(contentsOf: file)) == PyramidGists())
+    }
+
+    @Test func aSummaryCallIsNotWhyAnAskFailed() {
+        func span(_ name: String, _ outcome: String) -> TraceSpan {
+            TraceSpan(kind: .brain, name: name, at: .now, totalMs: 1, outcome: outcome, runID: nil)
+        }
+        let spans = [span("tess-turn", "offline"), span(PyramidDistiller.jobName, "works")]
+        #expect(TessLive.lastAskSpan(spans)?.outcome == "offline")
+    }
+
     @Test func gistsSurviveARoundTripAndAStaleOneIsDropped() throws {
         let pyramid = PyramidRouterTests().makePyramid()
         let month = "/time/2026/08"

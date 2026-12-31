@@ -364,5 +364,6 @@ of a new day, once the reply is out.
 - **Run memory** (`tess-run-log.json`, 200 runs or 90 days): a digest of each run. Tool paths are learned from the
   log and ride in the pack as one line once a path has three tries; runs that used a tool or got no answer are leaves.
 - **Gists** (`tess-gists.json`): read, pruned, and written through the Door, at most 8 a day (on since Dec 30, about
-  half a cent on a usual day). Lowest level first, so a long history takes weeks to reach its months.
+  half a cent on a usual day). Only finished periods, children before parents, newest first; one that fails waits a
+  week. A file that can't be read (a locked phone) is never written over.
 - A store held only in memory (Sample data) writes none of the three.
