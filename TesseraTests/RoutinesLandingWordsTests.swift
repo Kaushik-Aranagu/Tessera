@@ -20,7 +20,7 @@ struct RoutinesLandingWordsTests {
 
     @Test func aLineAfterSevenRunsGivesTheUsualStartAndLength() {
         #expect(RoutinesLandingWords.usualLine(name: "Morning", days: 14, startMinuteOfDay: 6 * 60 + 40,
-                                               lengthMinutes: 22) == "Morning, 14 days, usually 6:40, 22 min")
+                                               lengthMinutes: 22) == "Morning, 14 days, usually 6:40 am, 22 min")
         #expect(RoutinesLandingWords.usualLine(name: "Night", days: 11, startMinuteOfDay: 18 * 60 + 35,
                                                lengthMinutes: 95) == "Night, 11 days, usually 6:35 pm, 1 hr 35 min")
     }
@@ -30,7 +30,7 @@ struct RoutinesLandingWordsTests {
         parts.year = 2026; parts.month = 10; parts.day = 22; parts.hour = 6; parts.minute = 58
         let calendar = Calendar(identifier: .gregorian)
         let date = calendar.date(from: parts) ?? .now
-        #expect(RoutinesLandingWords.doneLine(name: "Morning", at: date, calendar: calendar) == "Morning, done at 6:58")
+        #expect(RoutinesLandingWords.doneLine(name: "Morning", at: date, calendar: calendar) == "Morning, done at 6:58 am")
     }
 
     @Test func noLineEverMentionsAMissOrAStreak() {
@@ -44,22 +44,23 @@ struct RoutinesLandingWordsTests {
     }
 
     @Test func theClockReadsTheHouseWay() {
-        #expect(RoutinesLandingWords.clock(6 * 60 + 40) == "6:40")
+        #expect(RoutinesLandingWords.clock(6 * 60 + 40) == "6:40 am")
         #expect(RoutinesLandingWords.clock(12 * 60 + 5) == "12:05 pm")
         #expect(RoutinesLandingWords.clock(18 * 60 + 15) == "6:15 pm")
         #expect(RoutinesLandingWords.clock(10) == "12:10 am")
+        #expect(RoutinesLandingWords.clock(22 * 60) == "10 pm")
     }
 
     @Test func theRailValueFallsBackToStepsBeforeSevenRuns() {
         #expect(RoutinesLandingWords.railValue(days: nil, startMinuteOfDay: nil, lengthMinutes: nil, count: 6,
                                                workout: false) == "6 steps")
         #expect(RoutinesLandingWords.railValue(days: 14, startMinuteOfDay: 400, lengthMinutes: 22, count: 6,
-                                               workout: false) == "14 days, usually 6:40, 22 min")
+                                               workout: false) == "14 days, usually 6:40 am, 22 min")
     }
 
     @Test func theVoiceReadsTheCountsInWords() {
         #expect(RoutinesLandingWords.spokenLine(name: "Morning", days: 14, startMinuteOfDay: 400, lengthMinutes: 22)
-            == "Morning. Ran 14 of the last 30 days. Usually starts 6:40. Usually 22 minutes")
+            == "Morning. Ran 14 of the last 30 days. Usually starts 6:40 am. Usually 22 minutes")
         #expect(RoutinesLandingWords.spokenTop(name: "Morning", step: "Shoes on", onStep: "4 minutes on this step")
             == "Morning is running. Step: Shoes on. 4 minutes on this step")
     }

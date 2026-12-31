@@ -101,6 +101,42 @@ private struct PageSwipe: ViewModifier {
     }
 }
 
+// MARK: Finger along
+
+/// A finger run sideways along a drawing (the grass on a routine's page), or a tap on it.
+private struct FingerAlong: ViewModifier {
+    let onMove: (_ globalX: CGFloat?) -> Void
+
+    @State private var tracker = SwipeTracker()
+    @GestureState private var touching = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onTapGesture(coordinateSpace: .global) { point in
+                onMove(point.x)
+                onMove(nil)
+            }
+            .simultaneousGesture(
+                DragGesture(minimumDistance: CGFloat(GestureTuning.dragStart), coordinateSpace: .global)
+                    .updating($touching) { _, state, _ in state = true }
+                    .onChanged { value in
+                        guard tracker.update(
+                            startX: Double(value.startLocation.x), dx: Double(value.translation.width),
+                            dy: Double(value.translation.height), sides: .both, limit: .infinity
+                        ) != nil else { return }
+                        onMove(value.location.x)
+                    }
+            )
+            // Lifted, or taken by a scroll: either way the drawing settles.
+            .onChange(of: touching) { _, isTouching in
+                guard !isTouching else { return }
+                tracker.reset()
+                onMove(nil)
+            }
+    }
+}
+
 // MARK: Pull
 
 private struct PullGesture: ViewModifier {
@@ -140,6 +176,12 @@ extension View {
     /// A side swipe that turns a page: `next` is true for a drag to the left. Runs alongside the page's own scroll.
     func pageSwipe(_ onTurn: @escaping (_ next: Bool) -> Void) -> some View {
         modifier(PageSwipe(onTurn: onTurn))
+    }
+
+    /// A finger along a drawing: its x on the screen while it moves sideways or taps, nil when it lets go. A drag that
+    /// starts upright is the page's own scroll and never reports.
+    func fingerAlong(_ onMove: @escaping (_ globalX: CGFloat?) -> Void) -> some View {
+        modifier(FingerAlong(onMove: onMove))
     }
 
     /// A pull down (`down` true) or up that opens or closes something. Runs alongside the page's own scroll.
