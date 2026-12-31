@@ -48,6 +48,35 @@ struct TessLineUndoTests {
         #expect(voice.note == nil)
     }
 
+    /// "It's paid" said twice: the second line has nothing to take back and must not end the first one's Undo.
+    @Test func aLineWithNothingToTakeBackNeverEndsAnUndo() throws {
+        let voice = TessVoice()
+        var ran = 0
+        voice.say("Rent, paid", takeBack: { ran += 1 })
+        voice.say("January is already paid")
+        voice.say("Nothing is owed there now")
+        #expect(voice.note?.text == "Nothing is owed there now")
+        #expect(voice.waiting?.note.text == "Rent, paid")
+        voice.letGo()
+        #expect(voice.note?.text == "Rent, paid" && voice.note?.canUndo == true && voice.waiting == nil)
+        try voice.undo(#require(voice.note), in: made(), reduceMotion: true)
+        #expect(ran == 1 && voice.note == nil && voice.waiting == nil)
+    }
+
+    /// The Undo doesn't run out while Tess is open over it.
+    @Test func anUndoHeCannotSeeKeepsItsTime() async throws {
+        let voice = TessVoice()
+        voice.say("Milk, later", holds: .milliseconds(200), takeBack: {})
+        voice.isCovered(true)
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(voice.note?.text == "Milk, later")
+        voice.isCovered(false)
+        while voice.note != nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(voice.waiting == nil)
+    }
+
     @Test func overnightLinesAreSaidOnceWithTheirUndo() throws {
         let model = made()
         let voice = TessVoice()

@@ -64,6 +64,8 @@ struct RecipesRoomPage: View {
             ReceiptLine(receipts: receipts).padding(.horizontal, Theme.Spacing.gutter)
             foot(focused)
         }
+        // Every place on this page has a fixed height, so its type stops where the places still hold it.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .roomPage(.kitchen)
         .background {
             if !full {
@@ -91,6 +93,27 @@ struct RecipesRoomPage: View {
     // MARK: Parts
 
     private func header(toGet: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                if full {
+                    withTesseraAnimation(Theme.Motion.firm, reduceMotion: reduceMotion) { full = false }
+                } else {
+                    dismiss()
+                }
+            } label: {
+                Text(full ? "‹ Recipes" : "‹ Kitchen")
+                    .textRole(.data)
+                    .foregroundStyle(Theme.Colors.inkSecondary)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(HandleButtonStyle())
+            .accessibilityLabel(full ? "Back to Recipes" : "Back to Kitchen")
+            titleLine(toGet: toGet)
+        }
+        .padding(.horizontal, Theme.Spacing.gutter)
+    }
+
+    private func titleLine(toGet: Int) -> some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Recipes")
                 .font(Theme.voice(size: 17).weight(.semibold))
@@ -102,8 +125,7 @@ struct RecipesRoomPage: View {
                 .foregroundStyle(Theme.Colors.inkSecondary)
                 .contentTransition(.numericText())
         }
-        .padding(.horizontal, Theme.Spacing.gutter)
-        .frame(minHeight: 44)
+        .frame(minHeight: 32)
     }
 
     private func brief(_ board: RecipesRoomBoard) -> some View {

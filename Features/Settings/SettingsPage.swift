@@ -164,6 +164,7 @@ struct SettingsPage: View {
                 .padding(.bottom, Theme.Spacing.section)
             }
             .scrollIndicators(.hidden)
+            .fadesAtTop()
             .task {
                 // From the "Sample data" word on Today: down to Review, whose Shown page holds the switch.
                 guard SampleData.shared.jumpsToSwitch else { return }

@@ -135,7 +135,8 @@ final class GalleyRoomDriver: ShellRoomDriver {
     private func go(_ opens: GalleyTicket.Opens) {
         switch opens {
         case let .recipe(id): recipe = .init(id: id)
-        case .recipes: link = .recipes
+        // His recipes are the room's own door, not a page over it.
+        case .recipes: navigator?.push(.door(room, "recipes"))
         case .groceries: link = .groceries
         case .pantry: link = .pantry
         }
@@ -260,7 +261,7 @@ final class GalleyRoomDriver: ShellRoomDriver {
             } else if let dish = GalleyPages.uuid(id, kind: "recipe") {
                 recipe = .init(id: dish)
             } else {
-                link = .recipes
+                go(.recipes)
             }
         }
     }
@@ -348,7 +349,7 @@ final class GalleyRoomDriver: ShellRoomDriver {
         if let id = front?.tonight?.recipe {
             cook(id)
         } else {
-            link = .recipes
+            go(.recipes)
         }
     }
 

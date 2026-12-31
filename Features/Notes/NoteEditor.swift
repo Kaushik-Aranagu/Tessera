@@ -134,6 +134,7 @@ struct NoteEditor: View {
             .tesseraAnimation(Theme.Motion.house, value: (joined + links).map(\.id))
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .scrollDismissesKeyboard(.interactively)
         .roomPage(.notes)
         .toolbarTitleDisplayMode(.inline)

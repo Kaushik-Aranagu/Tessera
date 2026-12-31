@@ -97,7 +97,7 @@ struct ListsShelfPage: View {
             .padding(.horizontal, Theme.Spacing.gutter)
             .padding(.vertical, Theme.Spacing.l)
         }
-        .scrollIndicators(.hidden)
+        .scrollIndicators(.hidden).fadesAtTop()
         .roomPage(.notes)
         .onAppear {
             // Once per visit, the running list's fact (13.3); never an item's words.
@@ -297,7 +297,7 @@ private struct ListPage: View {
                 .padding(.horizontal, Theme.Spacing.gutter)
                 .padding(.vertical, Theme.Spacing.l)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.hidden).fadesAtTop()
             // A tap anywhere outside the option words folds them (10.5), down to the foot of a short list too (QA on
             // #844); rows and words take their own taps first.
             .background {
@@ -845,7 +845,7 @@ struct PutAwayShelf: Hashable {
                 .padding(.horizontal, Theme.Spacing.gutter)
                 .padding(.vertical, Theme.Spacing.l)
             }
-            .scrollIndicators(.hidden)
+            .scrollIndicators(.hidden).fadesAtTop()
             .roomPage(.notes)
             .toolbar(.hidden, for: .navigationBar)
         }

@@ -199,6 +199,7 @@ struct BackupView: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .background { ThemedBackground() }
         .navigationBarBackButtonHidden(isPresented)
         .background { EdgeSwipeBack() }

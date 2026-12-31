@@ -296,7 +296,7 @@ final class AppModel {
 
     /// A capture Tess made that is still wet paint: drawn as a ghost row until committed or dropped.
     private(set) var pendingCapture: OpRecord?
-    /// The capture just committed, for the Undo in the Ask Tess bar (about 4 s).
+    /// The capture just committed, for the Undo in the Ask Tess bar.
     private(set) var lastCapture: OpRecord?
     /// Every record the last capture committed (one phrase can log several sets); Undo reverts them all.
     @ObservationIgnored private(set) var lastCaptures: [OpRecord] = []
@@ -305,6 +305,8 @@ final class AppModel {
     @ObservationIgnored private var lastCaptureID: UUID?
 
     static let captureDryTime: Double = 2
+    /// How long a kept capture can be taken back beside Tess: her line with the Undo stands 10 s.
+    static let captureUndoTime: Double = 10
 
     /// Proposes a task as a pending op (a ghost). It dries into a normal row after `captureDryTime` unless dropped.
     @discardableResult
@@ -585,7 +587,7 @@ final class AppModel {
         lastCaptureID = id
         touch()
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(Self.captureUndoTime))
             if let self, lastCaptureID == id {
                 lastCapture = nil
                 lastCaptureID = nil

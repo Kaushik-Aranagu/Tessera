@@ -210,6 +210,10 @@ struct GalleyRoomContentTests {
         #expect(navigator.route == .item("galley", "recipes", id) && driver.recipe == nil)
         _ = driver.handle(.action("open"), navigator: navigator)
         #expect(driver.recipe?.id == recipe.id)
+        // "Tap for Recipes" on the widget opens the room's own door, never the old page over the room.
+        navigator.push(.landing("galley"))
+        #expect(driver.handle(.openItem("fresh"), navigator: navigator))
+        #expect(navigator.route == .door("galley", "recipes") && driver.link == nil)
         // Tonight's dinner is held as its task; another thing is held as itself.
         #expect(facts.held(id) == task.id && facts.held("dinner") == task.id)
         let other = UUID()

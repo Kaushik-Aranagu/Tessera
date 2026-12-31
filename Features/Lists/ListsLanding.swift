@@ -563,6 +563,7 @@ struct ListsKindPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .roomPage(.notes)
         .toolbar(.hidden, for: .navigationBar)
     }

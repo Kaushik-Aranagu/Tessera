@@ -83,7 +83,7 @@ struct PlansView: View {
         .padding(.bottom, HomeRoom.dockClearance)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         if typeSize.isAccessibilitySize {
-            ScrollView(.vertical) { content }.scrollIndicators(.hidden)
+            ScrollView(.vertical) { content }.scrollIndicators(.hidden).fadesAtTop()
         } else {
             content
         }

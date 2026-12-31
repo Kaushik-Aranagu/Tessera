@@ -130,6 +130,7 @@ struct ObjectPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .scrollEdgeEffectStyle(.soft, for: .top)
         .background { ThemedBackground() }
         .toolbarTitleDisplayMode(.inline)

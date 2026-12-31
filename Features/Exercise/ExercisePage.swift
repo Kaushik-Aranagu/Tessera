@@ -20,6 +20,7 @@ struct ExercisePage: View {
             content(digest)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .roomPage(.training)
         .toolbarTitleDisplayMode(.inline)
         // The plain back word, not the round glass button (Design on #1219); the edge swipe stays.

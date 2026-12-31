@@ -48,6 +48,7 @@ struct RootView: View {
                         .toolbarVisibility(.hidden, for: .navigationBar)
                         .navigationDestination(for: Route.self) { route in
                             ObjectPage(route: route)
+                                .environment(\.topWordHeight, SettingsV2.isOn ? 44 : 0)
                                 .environment(\.animateEntrance, model.consumeFirstVisit(route))
                                 // Only the top of the stack is seen; the pages under it and any cover hide it.
                                 .liveScope(model.path.last == route && !covered)

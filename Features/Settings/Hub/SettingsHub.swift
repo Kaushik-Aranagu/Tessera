@@ -109,6 +109,7 @@ struct SettingsHub: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .background { ThemedBackground() }
         .background { EdgeSwipeBack() }
         .navigationBarBackButtonHidden()
@@ -276,6 +277,7 @@ struct HubPage<Content: View>: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .background { ThemedBackground() }
         .background { EdgeSwipeBack() }
         .navigationBarBackButtonHidden()

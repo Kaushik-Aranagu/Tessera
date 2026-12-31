@@ -40,6 +40,7 @@ struct LandingPage<Lead: View>: View {
                 .padding(.bottom, Theme.Spacing.section)
             }
             .scrollIndicators(.hidden)
+            .fadesAtTop()
         } else {
             VStack(alignment: .leading, spacing: 0) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)

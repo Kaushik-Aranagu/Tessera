@@ -85,6 +85,7 @@ struct TrainingStatsPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .roomPage(.training)
     }
 

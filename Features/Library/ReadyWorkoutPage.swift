@@ -114,6 +114,7 @@ struct ReadyWorkoutPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .roomPage(.training)
         .toolbarVisibility(.hidden, for: .navigationBar)
     }

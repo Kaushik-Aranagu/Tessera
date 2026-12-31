@@ -123,6 +123,8 @@ struct PantryRoomPage: View {
             ReceiptLine(receipts: receipts).padding(.horizontal, Theme.Spacing.gutter)
             foot(place: place)
         }
+        // Every place on this page has a fixed height, so its type stops where the places still hold it.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .roomPage(.kitchen)
         .background { EdgeSwipeBack() }
         .toolbar(.hidden, for: .navigationBar)

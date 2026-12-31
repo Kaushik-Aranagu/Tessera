@@ -125,7 +125,10 @@ struct PlaceDial: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: Self.headline, alignment: .top)
+        // The names are drawn as large as the page allows already, and their places never grow.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        // As wide as the page and never wider, whatever a name takes.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: Self.headline, alignment: .topLeading)
         .frame(height: large ? nil : Self.headline, alignment: .top)
         .clipped()
         .contentShape(Rectangle())
@@ -183,7 +186,7 @@ struct PlaceDial: View {
             }
             .fixedSize()
             .scaleEffect(scale, anchor: .leading)
-            .frame(maxWidth: .infinity, minHeight: Self.slot, maxHeight: Self.slot, alignment: .leading)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: Self.slot, maxHeight: Self.slot, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -453,7 +456,7 @@ struct KitchenBriefLine: View {
     let text: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    static let height: CGFloat = 22
+    static let height: CGFloat = 26
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -461,6 +464,7 @@ struct KitchenBriefLine: View {
                 .font(Theme.voice(size: 17))
                 .foregroundStyle(Theme.Colors.ink)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .id(text)
                 .transition(reduceMotion ? .identity : .modifier(active: ReceiptClip(progress: 0),
                                                                  identity: ReceiptClip(progress: 1)))

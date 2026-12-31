@@ -95,6 +95,7 @@ struct TessKnowsPage: View {
             .padding(.bottom, Theme.Spacing.section)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .background { ThemedBackground() }
         .background { EdgeSwipeBack() }
         .navigationBarBackButtonHidden()

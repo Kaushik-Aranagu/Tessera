@@ -29,6 +29,15 @@ final class TessVoice {
     private(set) var note: Note?
     @ObservationIgnored private var leaving: Task<Void, Never>?
     @ObservationIgnored private var leavesAt = ContinuousClock.now
+    /// A line with its Undo that something else she said stands over, and the time it still has. It comes back when
+    /// that goes, so he always has the whole 10 s to take a thing back.
+    @ObservationIgnored private(set) var waiting: (note: Note, left: Duration)?
+    /// Her open surface or an answer is over the line (`isCovered`).
+    @ObservationIgnored private var isUnder = false
+    /// The time the covered line still has, and since when.
+    @ObservationIgnored private var covered: (left: Duration, since: ContinuousClock.Instant)?
+    /// Being taken back right now: what that says never keeps the old line waiting.
+    @ObservationIgnored private var undoing: UUID?
     /// Where her words and the room's action word stand on the screen, so neither ever covers the other.
     let foot = FootPlaces()
 
@@ -36,9 +45,16 @@ final class TessVoice {
     /// overrides how long it stays.
     func say(_ text: String, undo: OpRecord? = nil, holds: Duration? = nil, takeBack: (() -> Void)? = nil) {
         let note = Note(text: text, undo: undo, takeBack: takeBack)
-        self.note = note
         let canUndo = undo != nil || takeBack != nil
+        if canUndo {
+            waiting = nil
+        } else if let old = self.note, old.canUndo, old.id != undoing, left > .zero {
+            waiting = (old, left)
+        }
+        covered = nil
+        self.note = note
         leave(at: .now + Self.hold(undo: canUndo, holds: holds ?? Self.reading(text, undo: canUndo)))
+        cover()
     }
 
     private func leave(at end: ContinuousClock.Instant) {
@@ -47,8 +63,42 @@ final class TessVoice {
         leaving = Task { @MainActor in
             try? await Task.sleep(until: end, clock: .continuous)
             guard !Task.isCancelled else { return }
-            note = nil
+            letGo()
         }
+    }
+
+    /// The time the line on show still has.
+    private var left: Duration {
+        covered?.left ?? ContinuousClock.now.duration(to: leavesAt)
+    }
+
+    /// Something else stands over the line, or no longer does. An Undo he can't see doesn't run out, for a minute.
+    func isCovered(_ isCovered: Bool) {
+        isUnder = isCovered
+        if isCovered {
+            cover()
+        } else if let now = covered {
+            covered = nil
+            leave(at: .now + (ContinuousClock.now - now.since < Self.coveredAtMost ? now.left : .zero))
+        }
+    }
+
+    private func cover() {
+        guard isUnder, covered == nil, note?.canUndo == true, left > .zero else { return }
+        covered = (left, .now)
+        leaving?.cancel()
+    }
+
+    /// How long an Undo waits out of sight at the most.
+    static let coveredAtMost = Duration.seconds(60)
+
+    /// The line goes. The one that waited under it is back, with its Undo.
+    func letGo() {
+        guard let waiting else { return clear() }
+        self.waiting = nil
+        note = waiting.note
+        leave(at: .now + waiting.left)
+        cover()
     }
 
     /// He is rolling a long line under his finger: it stays while he does, and at least `stays` after he stops.
@@ -86,10 +136,17 @@ final class TessVoice {
     func clear() {
         leaving?.cancel()
         note = nil
+        waiting = nil
+        covered = nil
     }
 
     /// Undo under `note`, wherever it is drawn: takes back what the line says and says so.
     func undo(_ note: Note, in model: AppModel, reduceMotion: Bool) {
+        undoing = note.id
+        defer { undoing = nil }
+        if waiting?.note.id == note.id {
+            waiting = nil
+        }
         if let record = note.undo {
             _ = model.engine.undo(record)
         }

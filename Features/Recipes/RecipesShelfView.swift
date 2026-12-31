@@ -128,6 +128,7 @@ private struct RecipesShelfPage: View {
             .padding(.vertical, Theme.Spacing.l)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .roomPage(.kitchen)
         .onAppear {
             guard !spoke else { return }

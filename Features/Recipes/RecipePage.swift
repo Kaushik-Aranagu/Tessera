@@ -41,6 +41,7 @@ struct RecipePage: View {
         if typeSize.isAccessibilitySize {
             ScrollView { page }
                 .scrollIndicators(.hidden)
+                .fadesAtTop()
                 // Room to scroll the last line out from under Tess.
                 .contentMargins(.bottom, 96, for: .scrollContent)
                 .roomPage(.kitchen)
@@ -547,6 +548,7 @@ private struct RecipeOriginal: View {
             .padding(.vertical, Theme.Spacing.l)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .roomPage(.kitchen)
     }
 }

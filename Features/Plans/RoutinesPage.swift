@@ -80,6 +80,7 @@ struct RoutinesPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .scrollEdgeEffectStyle(.soft, for: .top)
         .roomPage(.training)
         .toolbarTitleDisplayMode(.inline)

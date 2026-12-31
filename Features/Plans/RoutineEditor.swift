@@ -87,6 +87,7 @@ struct RoutineEditor: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
+            .fadesAtTop()
             // Tess's band (her line and UNDO beside the soul) is never a place a row comes to rest.
             .contentMargins(.bottom, 84, for: .scrollContent)
         }
@@ -276,6 +277,18 @@ private struct SlotEditorRow: View {
     /// A private routine's row names no muscles.
     var isPrivate = false
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The sets stand under the name at the largest text sizes, so the name has the whole width and stays whole.
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .center))
+    }
+
+    private var wordLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.l))
+    }
 
     var body: some View {
         let exercise = model.store.linkedClass("exercise", of: slot)
@@ -285,18 +298,22 @@ private struct SlotEditorRow: View {
         let high = model.store.number("repMax", of: slot) ?? low
         VStack(alignment: .leading, spacing: Theme.Spacing.m) {
             Button(action: onToggle) {
-                HStack(alignment: .center) {
+                rowLayout {
                     Text(exercise?.name ?? "Exercise")
+                        .wordFit(exercise?.name ?? "Exercise", points: 21, style: .body)
                         .textRole(.body)
                         .foregroundStyle(Theme.Colors.ink)
-                        .lineLimit(2)
-                    Spacer(minLength: Theme.Spacing.m)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !typeSize.isAccessibilitySize {
+                        Spacer(minLength: Theme.Spacing.m)
+                    }
                     Text(TrainingPage.scheme(sets: sets, repMin: low, repMax: high))
                         .textRole(.label)
                         .foregroundStyle(isOpen ? Theme.Colors.live : Theme.Colors.inkSecondary)
                         .monospacedDigit()
                 }
-                .frame(minHeight: 50)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(HandleButtonStyle())
@@ -318,7 +335,7 @@ private struct SlotEditorRow: View {
                     StepLine(label: "Reps to", value: Int(high), range: Int(low) ... 50) {
                         perform(EditSlot(slot: slot.id, repMax: Double($0)))
                     }
-                    HStack(spacing: Theme.Spacing.l) {
+                    wordLayout {
                         if !isFirst {
                             word("Earlier") { perform(MoveSlot(slot: slot.id, toIndex: index - 1)) }
                         }
@@ -326,7 +343,9 @@ private struct SlotEditorRow: View {
                             word("Later") { perform(MoveSlot(slot: slot.id, toIndex: index + 1)) }
                         }
                         word("Swap", action: onSwap)
-                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize {
+                            Spacer(minLength: 0)
+                        }
                         word("Take out", color: Theme.Colors.live) { perform(DeleteObject(object: slot.id)) }
                     }
                 }
@@ -429,6 +448,8 @@ struct ExerciseLibraryList: View {
                     ForEach(group.exercises, id: \.id) { exercise in
                         Button { onPick(exercise) } label: {
                             Text(exercise.name)
+                                .wordFit(exercise.name, points: 21, style: .body)
+                                .multilineTextAlignment(.leading)
                                 .textRole(.body)
                                 .foregroundStyle(Theme.Colors.ink)
                                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

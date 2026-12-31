@@ -184,9 +184,11 @@ struct BottomChrome: View {
             guard !Task.isCancelled else { return }
             withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = nil }
         }
+        .onChange(of: coversNote) { _, covers in voice.isCovered(covers) }
         .onDisappear {
             askLeft()
             carryReply()
+            voice.isCovered(false)
         }
         .onAppear {
             model.soul.handle(.appeared)
@@ -527,6 +529,8 @@ struct BottomChrome: View {
 
     /// Runs on every open, including when another screen opens Tess with a draft ("log bench ").
     private func opened() {
+        // What he could still take back comes back when she closes.
+        carryReply()
         reply = nil
         setAsk = nil
         liftAsk = nil
@@ -937,6 +941,8 @@ extension BottomChrome {
             close()
             if canUndo {
                 undo()
+            } else if let waiting = voice.waiting?.note {
+                voice.undo(waiting, in: model, reduceMotion: reduceMotion)
             } else {
                 say("Nothing to undo")
             }
@@ -1042,6 +1048,10 @@ extension BottomChrome {
 
     /// Tess's line beside the soul, faded after 4 s.
     private func say(_ text: String, capture: UUID? = nil) {
+        // A line with nothing to take back stands over one that has something, and never ends it.
+        if AskSlot.captureUndo(reply: capture, pending: model.pendingCapture?.id, last: model.lastCapture?.id) == nil {
+            carryReply()
+        }
         replyCapture = capture
         withTesseraAnimation(reduceMotion: reduceMotion) { reply = text }
         // Her side of the line (back to rest after 4 s) is the router's timer.
@@ -1065,8 +1075,10 @@ extension BottomChrome {
             TesseraSchema.clearLaunchNote()
         }
         withTesseraAnimation(reduceMotion: reduceMotion) {
+            if reply == nil {
+                voice.letGo()
+            }
             reply = nil
-            voice.clear()
             model.launchNote = nil
         }
     }
@@ -1082,6 +1094,11 @@ extension BottomChrome {
         } else {
             replyLeaves(at: max(replyLeavesAt, .now + TessVoice.stays))
         }
+    }
+
+    /// Her open surface or an answer of hers is over the line beside her, so its Undo is out of reach.
+    private var coversNote: Bool {
+        model.isCommandExpanded || (reply != nil && !canUndo)
     }
 
     /// UNDO only ever sits under the line whose record it reverts: a Home line ("Done. …", "Carried 2 tasks") shows

@@ -48,6 +48,7 @@ struct AboutPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.hidden)
+        .fadesAtTop()
         .background { ThemedBackground() }
         .toolbarVisibility(.hidden, for: .navigationBar)
     }
