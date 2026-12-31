@@ -15,6 +15,9 @@ struct PurseStringArt {
 
     private static let ground = 138.0
     private static let rise = 112.0
+    /// The big figure and its words hold the top right corner: from this share of the width, down to this height.
+    private static let figureStarts = 0.48
+    private static let figureEnds = 82.0
 
     private var facts: PurseLineFacts {
         string.facts
@@ -22,8 +25,7 @@ struct PurseStringArt {
 
     /// The most and the least the scale holds, from the untouched line, so pulling never rescales it.
     private var range: (low: Double, high: Double) {
-        let high = max(facts.values.max() ?? 0, 1) * 1.03
-        return (min(facts.values.min() ?? 0, 0), high)
+        facts.scale(rise: Self.rise, underFigure: Self.ground - Self.figureEnds, from: Self.figureStarts)
     }
 
     private func y(_ value: Double) -> Double {
