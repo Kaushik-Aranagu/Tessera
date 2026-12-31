@@ -119,10 +119,6 @@ struct RootShellContent: RoomContent {
         if screen.flip == nil {
             screen.flip = flips[route.room]
         }
-        // Sheet 414: the widget's name has the whole width, so nothing is drawn beside it.
-        if screen.layout == .landing {
-            screen.slots[.glyph] = nil
-        }
         if let back, back.room == route.room {
             screen = back.thing.show(on: screen, room: back.room, accent: back.accent)
         }

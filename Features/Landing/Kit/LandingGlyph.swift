@@ -38,16 +38,18 @@ enum GlyphKind: String, CaseIterable {
             needles.contains { words.contains($0) }
         }
         let rules: [(GlyphKind, Bool)] = [
+            // The Log's lists: whatever the list is called.
+            (.checklist, header.lowercased() == "to do"),
             (.bulb, has("repair", "fix", "lamp")),
             (.book, has("club", "book", "read")),
             (.checklist, has("packing", "list", "plan")),
             (.spark, has("tess")),
             // Lookout's quiet sky (283 library: rain, moon, sun): a steady or dry spell is the sun, never the cover;
             // "No rain" must not draw rain.
-            (.sun, has("steady", "no rain", "coming dry", "staying dry")),
+            (.sun, has("steady", "no rain", "coming dry", "staying dry", "best outside")),
             (.rain, has("rain", "storm", "shower")),
             (.moon, has("low", "night", "tonight")),
-            (.sun, has("driest", "clear", "sunny")),
+            (.sun, has("driest", "clear", "sunny", "partly cloudy", "cloudy", "overcast")),
             (.steps, has("walk", "run", "steps")),
             (.ticks, has("this week", "of 6", "week")),
             (.barbell, has("push", "pull", "legs", "lift")),
@@ -61,6 +63,21 @@ enum GlyphKind: String, CaseIterable {
             (.calendar, has("drop", "rent", "due")),
             (.coins, has("today", "spent", "spend")),
             (.indexLine, has("still yours", "pace", "month")),
+            // What the rooms say since December: each still gets one of its own drawings, never the cover.
+            (.bowl, has("use first")),
+            (.basket, has("runs out", "about due")),
+            (.barbell, has("going up", "best")),
+            (.birdAndFlower, has("lately", "usually")),
+            (.grove, has("goes together", "in all")),
+            (.indexLine, has("costs more", "costs less")),
+            (.calendar, has("next pay")),
+            (.coins, has("this week")),
+            // Nothing there yet, and the words to say.
+            (.spark, has("try saying")),
+            (.barbell, has("try saying")),
+            (.basket, has("try saying")),
+            (.grove, has("try saying")),
+            (.coins, has("try saying")),
         ]
         return rules.first { $0.1 && (room == nil || $0.0.room == room) }?.0
     }

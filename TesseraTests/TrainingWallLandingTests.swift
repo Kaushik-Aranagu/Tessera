@@ -168,9 +168,29 @@ struct TrainingWallLandingTests {
         #expect(deck.widget.allSatisfy { !$0.strikeable })
         // Every Big line wears a colour: Deck blue, or its split's colour (241); never plain ink or rust.
         #expect(deck.widget.allSatisfy { $0.bigColor != nil })
-        let shown = deck.needs.flatMap(\.self) + deck.widget.flatMap { [$0.big, $0.middle] }
+        // Four lines and a picture, as on his phone: a smaller line and the Deck's own letters on every item.
+        #expect(deck.widget.allSatisfy { !$0.middle.isEmpty && !$0.small.isEmpty && $0.face == .deck })
+        let shown = deck.needs.flatMap(\.self) + deck.widget.flatMap { [$0.big, $0.middle, $0.small] }
             + [deck.board.headline, deck.board.detail]
         #expect(shown.allSatisfy { !$0.contains(" of ") && !$0.contains("...") && !$0.contains("…") }, "\(shown)")
+    }
+
+    @Test func aLongLiftHasAShorterTrueName() {
+        func short(_ name: String, _ aliases: String) -> String? {
+            TrainingDeckFacts.shortName(name, aliases: aliases)
+        }
+        #expect(short("Close-Grip Bench Press", "CGBP, Close-Grip Bench") == "Close-Grip Bench")
+        #expect(short("Dumbbell Lateral Raise", "Side Raise, DB Lateral") == "Side Raise")
+        #expect(short("Romanian Deadlift", "RDL, BB RDL") == nil, "it fits as it is")
+        #expect(short("Machine Shoulder Press", "Seated Shoulder Press Machine") == nil, "a longer name is no help")
+        let hidden = TrainingDeckFacts.shortName("Dumbbell Lateral Raise", aliases: "Side Raise") { _ in true }
+        #expect(hidden == nil)
+    }
+
+    @Test func theGoingUpLineSaysTheBestSet() {
+        #expect(TrainingDeckFacts.bestLine(weight: 82.5, reps: 8) == "\(Format.mass(82.5)) for 8")
+        #expect(TrainingDeckFacts.bestLine(weight: 0, reps: 12) == "12 reps")
+        #expect(TrainingDeckFacts.bestLine(weight: 0, reps: 1) == "1 rep")
     }
 
     @Test func privateRoutinesStayOffTheBoardAndSwitcher() throws {
