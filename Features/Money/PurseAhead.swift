@@ -135,11 +135,13 @@ struct PurseAhead {
             let gone = due.due < calendar.startOfDay(for: plan.now)
             return RoomBack(id: due.id.uuidString, header: gone ? "Did it go out?" : "Goes out soon", big: due.name,
                             middle: gone ? "It was for \(was(due.due))" : when(due.due),
+                            small: due.isPrivate ? "Comes every month" : "About \(PursePages.whole(due.amount)) a month",
                             step: ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name))
         }
         let months = plan.months(12)
         guard months.contains(where: { $0.spent > 0 || $0.moneyIn > 0 }) else { return nil }
         return RoomBack(id: "try", header: "When you're ready", big: "Your last buy", middle: "One minute",
+                        small: "A price and a word is enough",
                         step: ShellStep(id: "log", verb: "Log", object: "it"))
     }
 

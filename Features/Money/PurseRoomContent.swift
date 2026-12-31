@@ -100,7 +100,8 @@ struct PurseRoomContent: RoomContent {
                                   payload: .lines([doorCaption(id)])),
             .page: SlotContent(id: ContentID("purse.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
-                                                               swipes: id == "bills", swipeName: "Paid"))),
+                                                               swipes: id == "bills", swipeName: "Paid",
+                                                               opensOn: page?.opensOn))),
             .actionWord: doorAction(id, name),
             .tess: nil,
         ])

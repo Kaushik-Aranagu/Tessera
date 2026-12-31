@@ -9,6 +9,8 @@ enum PursePages {
     struct Door: Equatable {
         var line: String
         var rows: [LevelRow]
+        /// The row that is open first, where that isn't the first one still to do.
+        var opensOn: String?
     }
 
     /// A kind's page: "Food" over "October so far", three facts and its newest spends.
@@ -134,7 +136,11 @@ enum PursePages {
                 line = "Nothing here yet"
             }
         }
-        return Door(line: line, rows: rows)
+        // What goes out next matters more than how the month compares; short before pay matters more still.
+        let isShort = plan.untilPay().map { $0.left < 0 } == true
+        let next = late.first { !$0.isPrivate }?.id
+            ?? (isShort ? nil : plan.nextDrops().first { !$0.isPrivate }?.id)
+        return Door(line: line, rows: rows, opensOn: next?.uuidString ?? (isShort ? "untilpay" : nil))
     }
 
     /// Spending so far against last month to the same day, as a plain number; nil when last month is empty by then.
@@ -282,7 +288,10 @@ enum PursePages {
         let total = pools.reduce(Decimal(0)) { $0 + $1.balance }
         let line = pools.isEmpty ? "Say save 900 for a bike by May"
             : !goals.isEmpty && goals.allSatisfy(\.self) ? "On plan" : "About \(whole(total)) put away"
-        return Door(line: line, rows: rows)
+        // The goal whose day comes first.
+        let soonest = pools.filter { !$0.isPrivate && ($0.share ?? 1) < 1 && $0.by != nil }
+            .min { ($0.by ?? .distantFuture) < ($1.by ?? .distantFuture) }
+        return Door(line: line, rows: rows, opensOn: soonest?.id.uuidString)
     }
 
     static func debts(_ debts: [MoneyPlan.Debt], calendar: Calendar) -> Door {
@@ -299,12 +308,14 @@ enum PursePages {
         let line = debts.isEmpty ? "Say I owe 3000 on the car, 200 a month"
             : paces.contains(.behind) ? "Behind schedule"
             : !paces.isEmpty && paces.allSatisfy { $0 == .ahead } ? "Ahead of schedule" : "On schedule"
-        return Door(line: line, rows: rows)
+        return Door(line: line, rows: rows, opensOn: debts.first { $0.balance > 0 && !$0.isPrivate }?.id.uuidString)
     }
 
     static func mine(_ indices: [MoneyPlan.Index]) -> Door {
         let rows = indices.map { index in
-            figure(id: index.id.uuidString, index.name, index.month, sub: "A month", isPrivate: index.isPrivate)
+            figure(id: index.id.uuidString, index.name, index.month,
+                   sub: index.usual.map { "About \(whole($0)) in a usual month" } ?? "So far this month",
+                   isPrivate: index.isPrivate)
         }
         return Door(line: rows.isEmpty ? "Say track coffee to follow it" : "\(rows.count) you made", rows: rows)
     }

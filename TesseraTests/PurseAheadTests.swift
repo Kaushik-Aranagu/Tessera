@@ -122,6 +122,7 @@ struct PurseAheadTests {
         let row = try #require(PursePages.bills(ahead.plan).rows.first)
         #expect(row.isPrivate && row.value.isEmpty && !row.about)
         #expect(PursePages.owedPages(plan: ahead.plan, accent: .green).isEmpty)
+        #expect(self.ahead(at(10, 19)).back()?.small == "Comes every month")
         let words = ahead.needs(window: 0, wall: MoneyWall()) + ahead.summary("bills", kinds: []).lines + [row.title]
         #expect(!words.contains { $0.localizedCaseInsensitiveContains("therapy") })
     }
@@ -134,7 +135,20 @@ struct PurseAheadTests {
         #expect(ahead(at(10, 5)).back()?.step.id == "log")
         #expect(ahead(at(10, 7)).back()?.step.id == "paid:\(rent.uuidString)")
         #expect(ahead(at(10, 7)).back()?.middle == "On Friday")
+        #expect(ahead(at(10, 7)).back()?.small == "About 1,450 a month")
+        #expect(ahead(at(10, 5)).back()?.small == "A price and a word is enough")
         #expect(ahead(at(10, 12)).back()?.middle == "It was for Friday")
+    }
+
+    @Test func thisMonthOpensOnWhatGoesOutNext() throws {
+        let rent = try bill("Rent", "1450", day: 9)
+        for day in [5, 11] {
+            let plan = ahead(at(10, day)).plan
+            let door = PursePages.thisMonth(plan: plan, month: [], before: [], currency: "USD", now: at(10, day),
+                                            calendar: calendar)
+            #expect(door.opensOn == rent.uuidString)
+            #expect(door.rows.contains { $0.id == door.opensOn })
+        }
     }
 
     @Test func aMonthlySpendIsOfferedAsABill() throws {
