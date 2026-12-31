@@ -96,7 +96,7 @@ extension TrainingDeckFacts {
     }
 
     static func load(_ model: AppModel, wall: TrainingWallFacts, now: Date = AppClock.now,
-                     dark: Bool = false, calendar: Calendar = .current) -> TrainingDeckFacts
+                     calendar: Calendar = .current) -> TrainingDeckFacts
     {
         let store = model.store
         func shown(_ title: String) -> String {

@@ -61,6 +61,11 @@ final class DeckRoomDriver: ShellRoomDriver {
         bar.line
     }
 
+    /// After days away: one lift of today's workout, ten minutes at most.
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
     /// Her line about today, on the landing and on Today; every other page keeps her question.
     func tessLine(on route: ShellRoute) -> String? {
         route.level == 0 || (route.level == 1 && route.door == DeckRoomContent.firstDoor) ? facts?.tessLine : nil
