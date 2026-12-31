@@ -91,9 +91,11 @@ struct RootView: View {
                     if let session = model.session, !model.isWorkoutPresented,
                        model.processes.running()?.subject?.id == session.workout.id
                     {
-                        RunningSeam(session: session) { model.isWorkoutPresented = true }
-                            .ignoresSafeArea(edges: .top)
-                            .transition(.opacity)
+                        RunningSeam(session: session, height: proxy.safeAreaInsets.top + 10) {
+                            model.isWorkoutPresented = true
+                        }
+                        .ignoresSafeArea(edges: .top)
+                        .transition(.opacity)
                     }
                 }
             }
