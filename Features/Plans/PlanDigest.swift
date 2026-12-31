@@ -4,11 +4,18 @@ import TesseraCore
 // The plan's week and month, as plain values (docs/design/plans.md, docs/product/workouts.md §5).
 // Plans roll on: a missed day never creates debt, the next routine simply comes next. Below range is neutral.
 
-/// Which paint a routine wears: Push vermilion, Pull cobalt, Legs cadmium; others by their place in the cycle.
+/// Which paint a routine wears: Push vermilion, Pull cobalt, Legs cadmium; others by their place in the cycle. Its own
+/// kind decides, so a day keeps its color when it is renamed; the name only speaks for a routine with no kind.
 enum RoutinePaint: Int, CaseIterable {
     case vermilion, cobalt, cadmium, sage
 
-    static func of(_ title: String, cycle: [String]) -> RoutinePaint {
+    static func of(_ title: String, kind: RoutineKind?, cycle: [String]) -> RoutinePaint {
+        switch kind {
+        case .push: return .vermilion
+        case .pull: return .cobalt
+        case .legs: return .cadmium
+        case nil: break
+        }
         let words = title.lowercased()
         if words.contains("push") {
             return .vermilion
@@ -41,6 +48,7 @@ struct TrainedSession: Hashable {
     let workoutID: UUID
     let date: Date
     let routine: String
+    let kind: RoutineKind?
     let volume: Double
 }
 
@@ -79,22 +87,25 @@ struct PlanWeek: Equatable {
     /// "missed"). `todayWorkoutID` is a workout already set up for today, so tapping today resumes it.
     @MainActor
     static func from(_ days: [WeekDay], cycle: [String], perWeek: Int?, todayWorkoutID: UUID?,
-                     routine: (WorkoutSummary) -> String) -> PlanWeek
+                     store: ObjectStore) -> PlanWeek
     {
         let mapped = days.map { day -> Day in
             switch day.state {
             case .done:
                 let latest = day.done.first
-                let title = latest.map(routine)
+                let title = latest.map { PlanData.routine(of: $0.workout, store: store) }
+                let kind = latest.flatMap { PlanData.kind(of: $0.workout, store: store) }
                 return Day(date: day.day, state: .done, routine: title,
-                           paint: title.map { RoutinePaint.of($0, cycle: cycle) }, workoutID: latest?.workout.id)
+                           paint: title.map { RoutinePaint.of($0, kind: kind, cycle: cycle) },
+                           workoutID: latest?.workout.id)
             case .today, .upcoming:
                 guard let planned = day.planned else {
                     return Day(date: day.day, state: .open, routine: nil, paint: nil, workoutID: nil)
                 }
                 let isToday = day.state == .today
+                let kind = PlanData.kind(ofRoutine: planned, store: store)
                 return Day(date: day.day, state: isToday ? .today : .planned, routine: planned.title,
-                           paint: RoutinePaint.of(planned.title, cycle: cycle),
+                           paint: RoutinePaint.of(planned.title, kind: kind, cycle: cycle),
                            workoutID: isToday ? todayWorkoutID : nil)
             case .past:
                 return Day(date: day.day, state: .open, routine: nil, paint: nil, workoutID: nil)
@@ -212,7 +223,8 @@ struct PlanMonth: Equatable {
             cells.append(Cell(
                 id: index + 1, day: index + 1, date: day.day, isToday: day.day == today, isFuture: day.day > today,
                 weight: trained ? min(max(day.relative / 1.5, 0.15), 1) : nil,
-                paint: session.map { RoutinePaint.of($0.routine, cycle: cycle) } ?? (trained ? .vermilion : nil),
+                paint: session.map { RoutinePaint.of($0.routine, kind: $0.kind, cycle: cycle) }
+                    ?? (trained ? .vermilion : nil),
                 workoutID: session?.workoutID
             ))
         }

@@ -128,7 +128,7 @@ struct ExerciseAndPlansTests {
     // MARK: Week
 
     private func session(_ day: Int, _ routine: String) -> TrainedSession {
-        TrainedSession(workoutID: UUID(), date: october(day), routine: routine, volume: 5000)
+        TrainedSession(workoutID: UUID(), date: october(day), routine: routine, kind: nil, volume: 5000)
     }
 
     @Test func weekComesFromCoreAndRollsOnFromToday() throws {
@@ -167,6 +167,40 @@ struct ExerciseAndPlansTests {
             #expect(next.state == .planned && next.routine == "Pull A")
         }
         #expect(week.done == 1)
+    }
+
+    /// Tess may rename Legs B to "Squats first": its color stays legs', ahead and
+    /// once done, in the week and the month. By its place in the plan it would be Pull's.
+    @Test func aRenamedDayKeepsItsColor() throws {
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 19, hour: 12)))
+        let plan = try #require(model.plan)
+        let legs = try #require(model.store.linkedObjects("routines", of: plan).first { $0.title == "Legs B" })
+        try model.engine.perform(RenameObject(object: legs.id, title: "Squats first"), by: .user)
+        let ahead = PlanData(model: model, plan: nil, now: now).week(now: now)
+        #expect(ahead.days.first { $0.routine == "Squats first" }?.paint == .cadmium)
+
+        let workout = try model.store.create(#require(model.classDef(.workout)), title: "Squats first")
+        try model.store.setLinks("routine", on: workout, to: [legs])
+        try model.store.set("startedAt", to: .date(now.addingTimeInterval(-7200)), on: workout)
+        try model.store.set("endedAt", to: .date(now.addingTimeInterval(-3600)), on: workout)
+        // The week counts a workout once it has a set.
+        let entry = try model.store.create(#require(model.classDef(.exerciseEntry)), parent: workout)
+        try model.store.setClassLink("exercise", on: entry, to: #require(model.classDef(.benchPress)))
+        let set = try model.store.create(#require(model.classDef(.set)), parent: entry)
+        try model.store.set("weight", to: .mass(60), on: set)
+        try model.store.set("reps", to: .number(8), on: set)
+        let data = PlanData(model: model, plan: nil, now: now)
+        #expect(data.week(now: now).days.first { $0.workoutID == workout.id }?.paint == .cadmium)
+        #expect(data.month(model.ledger, now: now).cells.first { $0.workoutID == workout.id }?.paint == .cadmium)
+    }
+
+    @Test func aKindDecidesTheColorAndTheNameOnlyWithoutOne() {
+        let cycle = ["Rows first", "Bench day", "Press day"]
+        #expect(RoutinePaint.of("Press day", kind: .push, cycle: cycle) == .vermilion)
+        #expect(RoutinePaint.of("Legs A", kind: .pull, cycle: cycle) == .cobalt, "his own choice beats the name")
+        #expect(RoutinePaint.of("Legs A", kind: nil, cycle: cycle) == .cadmium)
+        #expect(RoutinePaint.of("Bench day", kind: nil, cycle: cycle) == .cobalt, "by its place in the plan")
     }
 
     @Test func rhythmAndMuscleCounts() {

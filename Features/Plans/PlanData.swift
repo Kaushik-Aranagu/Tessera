@@ -24,6 +24,7 @@ struct PlanData {
         sessions = model.objects(of: .workout).compactMap { workout in
             guard let ended = store.value("endedAt", of: workout)?.dateValue else { return nil }
             return TrainedSession(workoutID: workout.id, date: ended, routine: Self.routine(of: workout, store: store),
+                                  kind: Self.kind(of: workout, store: store),
                                   volume: Self.volume(of: workout, ledger: ledger))
         }
 
@@ -44,10 +45,7 @@ struct PlanData {
 
     func week(now: Date, calendar: Calendar = .current) -> PlanWeek {
         PlanWeek.from(ledger.week(containing: now, plan: plan, now: now, calendar: calendar), cycle: cycleTitles,
-                      perWeek: perWeek, todayWorkoutID: today?.id)
-        { summary in
-            Self.routine(of: summary.workout, store: ledger.store)
-        }
+                      perWeek: perWeek, todayWorkoutID: today?.id, store: ledger.store)
     }
 
     func month(_ ledger: TrainingLedger, now: Date, calendar: Calendar = .current) -> PlanMonth {
@@ -76,7 +74,9 @@ struct PlanData {
         let week = TesseraDay(calendar: calendar).week(containing: now)
         let store = model.store
         var weights: [UUID: [String: Double]] = [:]
+        var kinds: [String: RoutineKind] = [:]
         for session in sessions where week.contains(session.date) {
+            kinds[session.routine] = session.kind
             guard let workout = store.object(id: session.workoutID) else { continue }
             for entry in workout.orderedChildren {
                 guard let exercise = store.linkedClass("exercise", of: entry) else { continue }
@@ -92,7 +92,9 @@ struct PlanData {
             }
         }
         return weights.compactMapValues { byRoutine in
-            byRoutine.max { $0.value < $1.value }.map { RoutinePaint.of($0.key, cycle: cycleTitles) }
+            byRoutine.max { $0.value < $1.value }.map {
+                RoutinePaint.of($0.key, kind: kinds[$0.key], cycle: cycleTitles)
+            }
         }
     }
 
@@ -102,6 +104,17 @@ struct PlanData {
     /// draws or speaks it masks it there with `ObjectPrivacy.routineTitle` (G274, hunt 22).
     static func routine(of workout: ObjectRecord, store: ObjectStore) -> String {
         store.linkedObjects("routine", of: workout).first?.title ?? workout.title
+    }
+
+    /// What kind of day the workout's routine is; nil for a workout with no routine.
+    static func kind(of workout: ObjectRecord, store: ObjectStore) -> RoutineKind? {
+        store.linkedObjects("routine", of: workout).first.flatMap { kind(ofRoutine: $0, store: store) }
+    }
+
+    /// The routine's own kind; a private one keeps it to itself, so its color says nothing about what it works.
+    static func kind(ofRoutine routine: ObjectRecord, store: ObjectStore) -> RoutineKind? {
+        ObjectPrivacy.routineTitle(routine.title, in: store) == ObjectPrivacy.routineLabel
+            ? nil : RoutineKind.of(routine, in: store)
     }
 
     static func volume(of workout: ObjectRecord, ledger: TrainingLedger) -> Double {
