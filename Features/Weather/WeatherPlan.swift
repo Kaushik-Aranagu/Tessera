@@ -135,10 +135,28 @@ extension WeatherWords {
         HouseTime.clock(toFiveMinutes(date), calendar: calendar)
     }
 
-    /// How long until then, to five minutes: "45 min", "1 hr 20 min" (sheet 416: near times are how long; a
-    /// forecast keeps to five even in the last minutes).
-    private static func soon(_ date: Date, now: Date) -> String {
-        HouseTime.minutes(max(Int((date.timeIntervalSince(now) / 300).rounded()), 1) * 5)
+    /// How long until then, "in 45 min" (sheet 416). A forecast keeps to five minutes even in the last fifteen.
+    private static func soon(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let steps = max((date.timeIntervalSince(now) / 300).rounded(), 1)
+        // The second keeps a whole number of minutes from being counted one short.
+        return HouseTime.near(now.addingTimeInterval(steps * 300 + 1), now: now, calendar: calendar).words
+    }
+
+    /// Whether the line under the glass can't wait behind the hint on how to touch it: a warning, rain on its way, bad
+    /// air, an old forecast, or a sample that has to say it is one.
+    static func captionIsUrgent(_ snapshot: WeatherSnapshot) -> Bool {
+        if snapshot.isSample || snapshot.now.timeIntervalSince(snapshot.fetchedAt) > 90 * 60 {
+            return true
+        }
+        guard let plan = snapshot.plan else { return false }
+        if plan.alert != nil || plan.badAir != nil {
+            return true
+        }
+        return switch plan.rain {
+        case .starts: true
+        case .stops: LookoutNight.falls(snapshot.kind)
+        default: false
+        }
     }
 
     /// The Lookout's one line under the glass: what the glass doesn't show. Nil says nothing is worth it.
@@ -153,9 +171,9 @@ extension WeatherWords {
         let falls = LookoutNight.isSnow(snapshot.kind) ? "Snow" : "Rain"
         switch plan.rain {
         case let .starts(date):
-            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts in \(soon(date, now: snapshot.now))"]
+            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts \(soon(date, now: snapshot.now, calendar: calendar))"]
         case let .stops(date) where LookoutNight.falls(snapshot.kind):
-            return ["\(falls) stops in \(soon(date, now: snapshot.now))"]
+            return ["\(falls) stops \(soon(date, now: snapshot.now, calendar: calendar))"]
         default: break
         }
         if let air = plan.badAir {

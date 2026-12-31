@@ -176,6 +176,19 @@ struct WeatherPlanTests {
         #expect(notice.title == "Rain around 11:45 am" && notice.at == at(11, 15))
     }
 
+    @Test func aWarningAndRainNeverWaitBehindTheHint() throws {
+        var report = report { hour, _ in hour.condition = .clear }
+        #expect(try !WeatherWords.captionIsUrgent(snapshot(report)))
+        #expect(WeatherWords.captionIsUrgent(WeatherSample.make(now: now, fahrenheit: true)), "a sample says it is one")
+        report.alerts = [OfficialAlert(id: "a", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(18))]
+        #expect(try WeatherWords.captionIsUrgent(snapshot(report)))
+        report.alerts = nil
+        report.quarters = [0, 0, 0, 0.5, 0.5].enumerated().map {
+            .init(start: at(10, 0).addingTimeInterval(Double($0) * 900), mm: $1)
+        }
+        #expect(try WeatherWords.captionIsUrgent(snapshot(report)))
+    }
+
     @Test func theNextRainIsOneWordAndOneTime() throws {
         var report = report { hour, at in hour.condition = at >= 13 ? .rain : .clear }
         #expect(try #require(snapshot(report).nextFall).from == at(13))
