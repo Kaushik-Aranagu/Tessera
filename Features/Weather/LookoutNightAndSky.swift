@@ -171,10 +171,8 @@ extension WeatherWords {
 
     /// "6:08" and "pm".
     static func clock(_ date: Date, calendar: Calendar = .current) -> (time: String, half: String) {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        let hour = parts.hour ?? 0
-        return ("\(hour % 12 == 0 ? 12 : hour % 12):" + String(format: "%02d", parts.minute ?? 0),
-                hour < 12 ? "am" : "pm")
+        let parts = HouseTime.clock(date, calendar: calendar).split(separator: " ")
+        return (String(parts[0]), String(parts[1]))
     }
 
     /// The Tonight door's line: "Rain until 12 am", "Rain from 7 pm", "Dry and clear", "Dry tonight".

@@ -14,7 +14,7 @@ struct WeatherPlan: Equatable {
     }
 
     enum Moved: Equatable {
-        case rainAdded(Date), rainGone, rain(to: Date, hoursSooner: Int)
+        case rainAdded, rainGone, rain(hoursSooner: Int)
         /// Degrees in his unit; positive is warmer.
         case degrees(Int)
     }
@@ -33,8 +33,17 @@ struct WeatherPlan: Equatable {
     /// Why no hour is left today, when the weather is the reason.
     var inside: OutsideWindow.Flaw?
     var moved: Moved?
-    /// The first hour today that something falls, and the coldest it feels until 10 pm.
+    /// Air he shouldn't be out in: how bad, and when it clears today.
+    struct BadAir: Equatable {
+        var index: Int
+        var clears: Date?
+    }
+
+    var badAir: BadAir?
+    /// When something next falls today, to the quarter hour when it is near, and whether it is snow.
     var wetToday: Date?
+    var wetIsSnow = false
+    /// The coldest it feels until 10 pm.
     var coldest: Int
 
     init(_ report: WeatherReport, now: Date, fahrenheit: Bool, calendar: Calendar) {
@@ -45,14 +54,26 @@ struct WeatherPlan: Equatable {
             Int((fahrenheit ? celsius * 9 / 5 : celsius).rounded())
         }
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        let soon = report.rainSoon(at: now)
+        let out = report.alerts?.first { $0.holds(at: now) }
+        // A severe warning keeps him in until it ends.
+        let from = out.flatMap { $0.severity >= .severe ? $0.ends ?? tomorrow : nil } ?? now
+        func today(_ outing: Outing) -> OutsideWindow? {
+            guard let window = report.outside(outing, from: from, calendar: calendar),
+                  calendar.isDate(from, inSameDayAs: now) else { return nil }
+            // The quarter hours can bring the rain into the hour the window ends with.
+            guard case let .starts(rain) = soon, rain < window.end else { return window }
+            guard rain > max(window.start, now) else { return nil }
+            return OutsideWindow(start: window.start, end: rain, feelsC: window.feelsC, flaws: window.flaws)
+        }
         func window(_ outing: Outing) -> Window? {
-            let today = report.outside(outing, from: now, calendar: calendar)
+            let today = today(outing)
             return (today ?? report.outside(outing, from: tomorrow, calendar: calendar)).map {
                 Window(start: $0.start, end: $0.end, feels: degrees($0.feelsC), flaws: $0.flaws, isToday: today != nil)
             }
         }
-        rain = report.rainSoon(at: now)
-        alert = report.alerts?.first { $0.holds(at: now) }
+        rain = soon
+        alert = out
         if let change = report.againstYesterday(at: now, calendar: calendar) {
             sinceYesterday = change.nowC.map(difference)
             highSinceYesterday = difference(change.highC)
@@ -64,14 +85,22 @@ struct WeatherPlan: Equatable {
         inside = report.whyInside(from: now, calendar: calendar)
         moved = report.change(at: now).map {
             switch $0 {
-            case let .rainAdded(date): .rainAdded(date)
+            case .rainAdded: .rainAdded
             case .rainGone: .rainGone
-            case let .rainMoved(date, hours): .rain(to: date, hoursSooner: hours)
+            case let .rainMoved(_, hours): .rain(hoursSooner: hours)
             case let .temperature(celsius): .degrees(difference(celsius))
             }
         }
         let left = report.hourly.filter { $0.time > now && calendar.isDate($0.time, inSameDayAs: now) }
-        wetToday = left.first { $0.condition.isPrecipitation }?.time
+        let wet = left.first { $0.condition.isPrecipitation }
+        wetToday = wet?.time
+        wetIsSnow = wet?.condition.scene == .snow
+        if case let .starts(date) = soon {
+            wetToday = min(date, wet?.time ?? date)
+        }
+        if let index = report.airIndex(at: now), index > 100 {
+            badAir = BadAir(index: index, clears: left.first { (report.airIndex(at: $0.time) ?? 0) <= 100 }?.time)
+        }
         coldest = degrees(left.filter { calendar.component(.hour, from: $0.time) <= 22 }.map(\.apparentC).min()
             ?? report.now.apparentC)
     }
@@ -82,9 +111,13 @@ struct WeatherPlan: Equatable {
 extension WeatherWords {
     /// To the nearest five minutes, "3:45 pm": a quarter-hour forecast is no better than that.
     static func about(_ date: Date, calendar: Calendar = .current) -> String {
-        let at = clock(Date(timeIntervalSinceReferenceDate:
+        HouseTime.clock(Date(timeIntervalSinceReferenceDate:
             (date.timeIntervalSinceReferenceDate / 300).rounded() * 300), calendar: calendar)
-        return "\(at.time) \(at.half)"
+    }
+
+    /// How long until then, to five minutes: "45 min", "1 hr 20 min" (sheet 416: near times are how long).
+    private static func soon(_ date: Date, now: Date) -> String {
+        HouseTime.minutes(max(Int((date.timeIntervalSince(now) / 300).rounded()), 1) * 5)
     }
 
     /// The Lookout's one line under the glass: what the glass doesn't show. Nil says nothing is worth it.
@@ -99,14 +132,20 @@ extension WeatherWords {
         let falls = LookoutNight.isSnow(snapshot.kind) ? "Snow" : "Rain"
         switch plan.rain {
         case let .starts(date):
-            let next = snapshot.hours.first { LookoutNight.falls($0.kind) }
-            let what = next.map { LookoutNight.isSnow($0.kind) } == true ? "Snow" : "Rain"
-            return ["\(what) starts around \(about(date, calendar: calendar))"]
+            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts in about \(soon(date, now: snapshot.now))"]
         case let .stops(date) where LookoutNight.falls(snapshot.kind):
-            return ["\(falls) stops around \(about(date, calendar: calendar))"]
+            return ["\(falls) stops in about \(soon(date, now: snapshot.now))"]
         default: break
         }
-        return movedLine(plan, calendar: calendar).map { [$0] } ?? yesterdayLine(plan).map { [$0] }
+        if let air = plan.badAir {
+            let word = air.index > 150 ? "Bad air" : "Hazy air"
+            return [
+                air.clears
+                    .map { "\(word), better from \(hour($0, calendar: calendar))" } ?? "\(word) for the rest of today",
+                word,
+            ]
+        }
+        return movedLine(plan).map { [$0] } ?? yesterdayLine(plan).map { [$0] }
     }
 
     /// "11° warmer than this time yesterday", "About the same as yesterday"; nil without a yesterday.
@@ -118,12 +157,12 @@ extension WeatherWords {
     }
 
     /// What moved since yesterday's forecast; nil when nothing did.
-    static func movedLine(_ plan: WeatherPlan, calendar: Calendar = .current) -> String? {
+    static func movedLine(_ plan: WeatherPlan) -> String? {
         switch plan.moved {
-        case let .rainAdded(date): "Rain at \(hour(date, calendar: calendar)), not forecast yesterday"
+        case .rainAdded: "Rain that wasn’t in yesterday’s forecast"
         case .rainGone: "Yesterday’s forecast had rain, now it stays dry"
-        case let .rain(date, hours):
-            "Rain at \(hour(date, calendar: calendar)), \(abs(hours)) hours \(hours > 0 ? "sooner" : "later") than forecast"
+        case let .rain(hours):
+            "Rain \(abs(hours)) hours \(hours > 0 ? "sooner" : "later") than forecast yesterday"
         case let .degrees(change):
             "\(degrees(abs(change))) \(change > 0 ? "warmer" : "colder") than forecast yesterday"
         case nil: nil
@@ -142,14 +181,16 @@ extension WeatherWords {
                 "Take the umbrella"
             }
         } else if let wet = plan.wetToday {
-            "Umbrella by \(hour(wet, calendar: calendar))"
+            "\(plan.wetIsSnow ? "Boots" : "Umbrella") by \(about(wet, calendar: calendar))"
         } else {
             snapshot.night ? "No umbrella tonight" : "No umbrella today"
         }
         func warm(_ fahrenheit: Int, _ celsius: Int) -> Int {
             snapshot.fahrenheit ? fahrenheit : celsius
         }
-        let second = if snapshot.feelsLike >= warm(95, 35) {
+        let second = if let air = plan.badAir {
+            air.index > 150 ? "Bad air, stay in" : "Hazy air"
+        } else if snapshot.feelsLike >= warm(95, 35) {
             "Keep to the shade"
         } else if plan.coldest <= warm(32, 0) {
             "Wrap up warm"
@@ -163,7 +204,8 @@ extension WeatherWords {
         } else if plan.mugginess == .muggy {
             "Muggy out"
         } else {
-            snapshot.night ? "Mild night out" : "Good for a walk"
+            snapshot.night ? "Mild night out" : plan.walk.map { $0.isToday && $0.start <= snapshot.now } == true
+                ? "Good for a walk" : "Mild out"
         }
         return [first, second]
     }
@@ -198,10 +240,16 @@ extension WeatherWords {
         }
     }
 
+    /// Why there is no good hour: a severe warning first, then the weather.
+    private static func stayIn(_ plan: WeatherPlan, calendar _: Calendar) -> String {
+        guard let alert = plan.alert, alert.severity >= .severe else { return insideWord(plan.inside) }
+        return alert.name
+    }
+
     /// The door's line, which the dial shows too.
     static func outsideLine(_ snapshot: WeatherSnapshot, _ plan: WeatherPlan, calendar: Calendar = .current) -> String {
-        guard let walk = plan.walk else { return insideWord(plan.inside) }
-        let end = hour(walk.end, calendar: calendar)
+        guard let walk = plan.walk else { return stayIn(plan, calendar: calendar) }
+        let end = about(walk.end, calendar: calendar)
         guard walk.isToday else { return "Best tomorrow, \(hour(walk.start, calendar: calendar)) to \(end)" }
         return walk.start <= snapshot.now ? "Good now, until \(end)"
             : "Best \(hour(walk.start, calendar: calendar)) to \(end)"
@@ -215,24 +263,26 @@ extension WeatherWords {
             rows.append(LevelRow(id: "outside.\(rows.count)", title: title, value: value, unit: unit, sub: sub))
         }
         func time(_ title: String, _ date: Date, _ sub: String) {
-            let parts = hour(date, calendar: calendar).split(separator: " ")
+            let parts = about(date, calendar: calendar).split(separator: " ")
             date <= snapshot.now ? add(title, "Now", "", sub) : add(title, String(parts[0]), String(parts[1]), sub)
         }
         for (title, window) in [("Walk", plan.walk), ("Run", plan.run)] {
             guard let window else {
-                add(title, "Stay in", "", insideWord(plan.inside))
+                add(title, "Stay in", "", stayIn(plan, calendar: calendar))
                 continue
             }
             let day = window.isToday ? "Until" : "Tomorrow, until"
-            let notes = window.flaws.prefix(1).map { ", \(flaw($0))" }.joined()
+            let warned = plan.alert?.holds(at: window.start) == true
+            let notes = warned ? ", warning out" : window.flaws.first.map { ", \(flaw($0))" } ?? ""
             time(title, window.start,
-                 "\(day) \(hour(window.end, calendar: calendar)), feels \(degrees(window.feels))\(notes)")
+                 "\(day) \(about(window.end, calendar: calendar)), feels \(degrees(window.feels))\(notes)")
         }
         if let wet = plan.wetToday, !LookoutNight.falls(snapshot.kind) {
-            time("Umbrella", wet, "Dry before that")
+            time(plan.wetIsSnow ? "Boots" : "Umbrella", wet, "Dry before that")
         } else {
-            let falls = LookoutNight.falls(snapshot.kind)
-            add("Umbrella", falls ? "Now" : "No", "", falls ? "It is coming down" : "Dry for the rest of the day")
+            let (falls, snow) = (LookoutNight.falls(snapshot.kind), LookoutNight.isSnow(snapshot.kind))
+            add(snow ? "Boots" : "Umbrella", falls ? "Now" : "No", "",
+                falls ? (snow ? "Snow is falling" : "It is raining") : "Dry for the rest of the day")
         }
         if let sun = plan.sun {
             time("Sunscreen", sun.start, "Until \(hour(sun.end, calendar: calendar))")
@@ -244,7 +294,7 @@ extension WeatherWords {
             add("Yesterday", same ? "Same" : "\(abs(change))", same ? "" : "\u{00B0}",
                 same ? "About what it was" : "\(change > 0 ? "Warmer" : "Colder") now than it was")
         }
-        if let moved = movedLine(plan, calendar: calendar) {
+        if let moved = movedLine(plan) {
             add("Forecast", "Changed", "", moved)
         }
         return rows
@@ -266,14 +316,15 @@ extension WeatherWords {
     /// The widget's card for the best hours; nil when there is none today.
     static func outsideCard(_ snapshot: WeatherSnapshot, calendar: Calendar) -> LookoutCard? {
         guard let walk = snapshot.plan?.walk, walk.isToday else { return nil }
-        let note = walk.flaws.first.map { ", \(flaw($0))" } ?? ", dry"
+        let warned = snapshot.plan?.alert?.holds(at: walk.start) == true
+        let note = warned ? ", warning out" : walk.flaws.first.map { ", \(flaw($0))" } ?? ", dry"
         return LookoutCard(
             id: "outside",
             header: "Best outside",
             big: from(walk, now: snapshot.now, calendar: calendar),
             bigIsNumber: false,
             unit: nil,
-            middle: "until \(hour(walk.end, calendar: calendar))",
+            middle: "until \(about(walk.end, calendar: calendar))",
             small: "Feels \(degrees(walk.feels))\(note)",
             opens: .outside,
             wet: false

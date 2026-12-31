@@ -68,16 +68,21 @@ public final class OpenMeteoSource: WeatherSource, @unchecked Sendable {
             .init(name: "longitude", value: String(format: "%.1f", rounded(longitude))),
             .init(
                 name: "current",
-                value: "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,pressure_msl"
+                value: "temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_gusts_10m," +
+                    "wind_direction_10m,relative_humidity_2m,pressure_msl"
             ),
             .init(
                 name: "hourly",
-                value: "temperature_2m,apparent_temperature,precipitation_probability,weather_code,is_day,wind_speed_10m,wind_gusts_10m,uv_index,relative_humidity_2m,pressure_msl,dew_point_2m,precipitation"
+                value: "temperature_2m,apparent_temperature,precipitation_probability,weather_code,is_day," +
+                    "wind_speed_10m,wind_gusts_10m,uv_index,relative_humidity_2m,pressure_msl,dew_point_2m," +
+                    "precipitation"
             ),
             .init(name: "minutely_15", value: "precipitation"),
             .init(
                 name: "daily",
-                value: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset,precipitation_sum"
+                value: "weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max," +
+                    "precipitation_probability_max,wind_gusts_10m_max,uv_index_max,sunrise,sunset," +
+                    "precipitation_sum"
             ),
             .init(name: "forecast_days", value: "7"),
             .init(name: "forecast_hours", value: "48"),

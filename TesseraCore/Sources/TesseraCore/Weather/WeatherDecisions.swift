@@ -63,6 +63,13 @@ public struct OutsideWindow: Equatable, Sendable {
     public enum Flaw: Equatable, Sendable {
         case rain, hot, cold, wind, sun, air, dark
     }
+
+    public init(start: Date, end: Date, feelsC: Double, flaws: [Flaw]) {
+        self.start = start
+        self.end = end
+        self.feelsC = feelsC
+        self.flaws = flaws
+    }
 }
 
 /// How the next hours differ from what was forecast for them a day earlier.

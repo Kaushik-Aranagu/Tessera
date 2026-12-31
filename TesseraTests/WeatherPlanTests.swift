@@ -98,11 +98,44 @@ struct WeatherPlanTests {
         report.quarters = [0, 0, 0, 0.5, 0.5].enumerated().map {
             .init(start: at(10, 0).addingTimeInterval(Double($0) * 900), mm: $1)
         }
-        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts around 10:45 am")
+        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts in about 35 min")
         report.alerts = [OfficialAlert(id: "a", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(18))]
         #expect(try WeatherWords.brief(snapshot(report)).lead == "Wind advisory until 6 pm")
         report.alerts = [OfficialAlert(id: "a", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(9))]
-        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts around 10:45 am", "it is over")
+        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts in about 35 min", "it is over")
+    }
+
+    @Test func everyLineAgreesWhenTheRainStarts() throws {
+        // By the hour it rains from 1 pm; by the quarter hour, from 12:30.
+        var report = report { hour, at in hour.condition = at >= 13 ? .rain : .clear }
+        report.quarters = (0 ..< 13).map {
+            .init(start: at(10).addingTimeInterval(Double($0) * 900), mm: $0 >= 10 ? 1 : 0)
+        }
+        let facts = try LookoutRoomContent.Facts(snapshot: snapshot(report))
+        #expect(facts.caption.first == "Rain starts in about 2 hr 20 min")
+        #expect(facts.needs(0)[0] == "Umbrella by 12:30 pm")
+        #expect(facts.widget[0].middle == "from 12:30 pm")
+        let rows = facts.rows(.outside)
+        #expect(rows[2].value == "12:30" && rows[2].unit == "pm")
+        #expect(try #require(facts.snapshot.plan?.walk).end <= at(12, 30))
+    }
+
+    @Test func aSevereWarningKeepsHimInAndAMilderOneIsNamed() throws {
+        var report = report()
+        report.alerts = [OfficialAlert(id: "a", name: "Tornado warning", severity: .extreme, starts: nil, ends: at(15))]
+        #expect(try #require(snapshot(report).plan?.walk).start >= at(15))
+        report.alerts = [OfficialAlert(id: "a", name: "Blizzard warning", severity: .severe, starts: nil,
+                                       ends: at(23).addingTimeInterval(86400))]
+        #expect(try snapshot(report).plan?.walk?.isToday != true)
+        report.alerts = [OfficialAlert(id: "a", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(18))]
+        #expect(try LookoutRoomContent.Facts(snapshot: snapshot(report)).rows(.outside)[0].sub.hasSuffix("warning out"))
+    }
+
+    @Test func badAirIsSaidAndNeverCalledGoodForAWalk() throws {
+        var report = report { hour, _ in hour.uvIndex = 1 }
+        report.air?.usAQI = 165
+        #expect(try WeatherWords.careNudges(snapshot(report))[1] == "Bad air, stay in")
+        #expect(try WeatherWords.brief(snapshot(report)).lead == "Bad air for the rest of today")
     }
 
     @Test func whatToTakeFollowsTheDay() throws {
@@ -129,7 +162,7 @@ struct WeatherPlanTests {
             .init(time: $0.time, temperatureC: 21, precipitationMm: $0.time >= at(18) ? 1 : 0)
         }
         let facts = try LookoutRoomContent.Facts(snapshot: snapshot(report))
-        #expect(facts.rows(.outside).last?.sub == "Rain at 3 pm, 3 hours sooner than forecast")
+        #expect(facts.rows(.outside).last?.sub == "Rain 3 hours sooner than forecast yesterday")
     }
 
     @Test func theRainNoticeUsesTheQuarterHour() throws {

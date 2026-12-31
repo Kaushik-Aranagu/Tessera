@@ -266,9 +266,7 @@ enum WeatherWords {
 
     /// "4 pm", "12 am": the house hour.
     static func hour(_ date: Date, calendar: Calendar = .current) -> String {
-        let hour = calendar.component(.hour, from: date)
-        let shown = hour % 12 == 0 ? 12 : hour % 12
-        return "\(shown) \(hour < 12 ? "am" : "pm")"
+        HouseTime.clock(minuteOfDay: calendar.component(.hour, from: date) * 60)
     }
 
     static func degrees(_ value: Int) -> String {
@@ -381,7 +379,7 @@ extension WeatherWords {
         if let plan = snapshot.plan {
             guard let walk = plan.walk else { return insideWord(plan.inside) }
             let start = walk.start <= snapshot.now ? "now" : hour(walk.start, calendar: calendar)
-            return "Best walk \(walk.isToday ? "" : "tomorrow ")\(start) to \(hour(walk.end, calendar: calendar)), "
+            return "Best walk \(walk.isToday ? "" : "tomorrow ")\(start) to \(about(walk.end, calendar: calendar)), "
                 + "feels \(degrees(walk.feels))"
         }
         let comfortable = snapshot.fahrenheit ? 65 : 18
@@ -568,9 +566,12 @@ extension WeatherWords {
         let outside = outsideCard(snapshot, calendar: calendar)
         let wetHour = isWet(snapshot.kind) ? nil : snapshot.hours.first { isWet($0.kind) }
         if let wetHour {
-            cards.append(LookoutCard(id: "coming", header: "Coming", big: name(wetHour.kind, night: false),
-                                     bigIsNumber: false, unit: nil,
-                                     middle: "from \(hour(wetHour.date, calendar: calendar))",
+            cards.append(LookoutCard(id: "coming",
+                                     header: "Coming",
+                                     big: name(wetHour.kind, night: false),
+                                     bigIsNumber: false,
+                                     unit: nil,
+                                     middle: "from \(about(snapshot.plan?.wetToday ?? wetHour.date, calendar: calendar))",
                                      small: alertOn ? "Rain alert is on" : "Rain alert is off",
                                      opens: .hours, wet: true))
         } else if let change = change(snapshot, calendar: calendar) {
