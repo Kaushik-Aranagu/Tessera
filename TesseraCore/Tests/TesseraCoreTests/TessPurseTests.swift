@@ -47,6 +47,15 @@ struct TessPurseTests {
         #expect(early.records.count == 1 && early.line == "Rent, paid")
     }
 
+    @Test func aDayHeNamesIsKeptAnywhere() throws {
+        let capture = TessCaptureEngine(engine: engine)
+        let result = try #require(capture.grammarCapture("paid rent yesterday", context: context))
+        #expect(result.records.count == 1 && result.line == "Rent, paid")
+        let plan = MoneyPlan(store: store, classes: engine.classes, now: context.now)
+        let paid = try #require(plan.bills().first.flatMap { plan.payments(toward: $0.id).first })
+        #expect(paid.at < context.now.addingTimeInterval(-12 * 3600))
+    }
+
     @Test func theRouterSendsItToMoney() {
         let router = WriteRouter(engine: engine)
         for said in ["got paid 2150", "paid rent", "paid rent 1475", "netflix is 15.99 on the 12th"] {

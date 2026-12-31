@@ -11,11 +11,12 @@ public enum PurseSaid: Equatable, Sendable {
     case bill(name: String, MoneyAmount, day: Int)
     /// A bill he has, with a new amount or day.
     case billChange(UUID, amount: MoneyAmount?, day: Int?)
-    case billPaid(UUID, amount: MoneyAmount?, due: Date?)
+    /// `at` is the day he says it went out, nil for now.
+    case billPaid(UUID, amount: MoneyAmount?, due: Date?, at: Date?)
     case billStops(UUID)
     case debt(name: String, MoneyAmount, monthly: MoneyAmount?, day: Int?, ends: Date?)
     case debtChange(UUID, balance: MoneyAmount, monthly: MoneyAmount?, day: Int?, ends: Date?)
-    case debtPaid(UUID, amount: MoneyAmount?)
+    case debtPaid(UUID, amount: MoneyAmount?, at: Date?)
     case saving(name: String, MoneyAmount, by: Date?, monthly: MoneyAmount?, day: Int?)
     case savingChange(UUID, MoneyAmount, by: Date?, monthly: MoneyAmount?, day: Int?)
     case follow(name: String, words: [String])
@@ -104,10 +105,9 @@ public struct PurseReader {
         return .bill(name: Self.lead(name), amount, day: day)
     }
 
-    /// "paid rent", "rent is paid", "paid the phone bill 49", "paid 320 on the car loan".
+    /// "paid rent", "rent is paid", "paid the phone bill 49", "paid 320 on the car loan", "paid rent on Friday".
     private func paid(_ text: String) -> PurseSaid? {
         let (body, day) = pastDay(text)
-        guard day == nil || inPurse else { return nil }
         var name: String?
         var amount: MoneyAmount?
         if let match = body.wholeMatch(of: /(?i)(?:the |my )?(.+?)(?: is| was| got|'s)?(?: all)? paid(?: off)?/) {
@@ -126,33 +126,39 @@ public struct PurseReader {
         }
         guard let name = name.flatMap(Self.name) else { return nil }
         if let bill = bill(named: name) {
-            if let again = alreadyPaid(bill.id) {
+            if let again = alreadyPaid(bill.id, on: day) {
                 return again
             }
-            return .billPaid(bill.id, amount: amount, due: lateDay(of: bill))
+            return .billPaid(bill.id, amount: amount, due: lateDay(of: bill, on: day ?? plan.now), at: day)
         }
         guard let debt = debt(named: name) else { return nil }
         // An amount he says may be extra, so it always goes through.
-        if amount == nil, let again = alreadyPaid(debt.id) {
+        if amount == nil, let again = alreadyPaid(debt.id, on: day) {
             return again
         }
-        return .debtPaid(debt.id, amount: amount)
+        return .debtPaid(debt.id, amount: amount, at: day)
     }
 
     /// "Rent is paid", said again within a day of paying it, is that payment said twice: she says so and names the next
     /// day owed, and nothing changes. The next month has its own words (`paidEarly`). No name: a private one is never
     /// said back.
-    private func alreadyPaid(_ id: UUID) -> PurseSaid? {
-        guard let paid = plan.payments(toward: id).first?.at else { return nil }
-        let when = plan.tessera.isSameDay(paid, plan.now) ? "today" : "yesterday"
+    ///
+    /// With a day he names, a payment already there within a day of it is the same one, however long ago.
+    private func alreadyPaid(_ id: UUID, on day: Date?) -> PurseSaid? {
+        let payments = plan.payments(toward: id)
+        let same = day.flatMap { day in payments.first { abs($0.at.timeIntervalSince(day)) < 86400 } }
+        guard let paid = (same ?? payments.first)?.at else { return nil }
+        let when = plan.tessera.isSameDay(paid, plan.now) ? "today"
+            : plan.tessera.isSameDay(paid, plan.now.addingTimeInterval(-86400)) ? "yesterday" : "on \(shownDay(paid))"
         guard let due = plan.bills().first(where: { $0.id == id }) else {
             // Its last payment is in and nothing is owed on any day.
-            guard paid > plan.now.addingTimeInterval(-86400) else { return nil }
+            guard same != nil || paid > plan.now.addingTimeInterval(-86400) else { return nil }
             return .ask("Already paid \(when), nothing is left to pay")
         }
-        guard plan.wasJustPaid(due) else { return nil }
-        let day = monthDay(due.due)
-        return .ask("Already paid \(when), the next one is \(day). To pay that too, say pay \(day) early")
+        guard same != nil || plan.wasJustPaid(due) else { return nil }
+        let next = shownDay(due.due)
+        guard plan.wasJustPaid(due) else { return .ask("Already paid \(when), the next one is \(next)") }
+        return .ask("Already paid \(when), the next one is \(next). To pay that too, say pay \(next) early")
     }
 
     /// "Pay Jan 31 early", with or without the bill's name: only for one paid within the last day, whose next day that
@@ -164,20 +170,20 @@ public struct PurseReader {
         let named = match.1.map(String.init).flatMap(Self.name)
         guard match.1 == nil || named != nil else { return nil }
         let found = plan.bills().filter { due in
-            let words = monthDay(due.due, "MMMM d").lowercased().split(separator: " ")
+            let words = shownDay(due.due, "MMMM d").lowercased().split(separator: " ")
             return plan.wasJustPaid(due) && Int(words[1]) == day && (words[0] == month || words[0].prefix(3) == month)
                 && (named.map { bill(named: $0)?.id == due.id || debt(named: $0)?.id == due.id } ?? true)
         }
         guard let due = found.first else { return nil }
         guard found.count == 1 else { return .ask("More than one is due then. Say its name too") }
         switch due.kind {
-        case .bill: return .billPaid(due.id, amount: nil, due: due.due)
-        case .debt: return .debtPaid(due.id, amount: nil)
+        case .bill: return .billPaid(due.id, amount: nil, due: due.due, at: nil)
+        case .debt: return .debtPaid(due.id, amount: nil, at: nil)
         }
     }
 
     /// "Jan 31".
-    private func monthDay(_ date: Date, _ pattern: String = "MMM d") -> String {
+    private func shownDay(_ date: Date, _ pattern: String = "MMM d") -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = plan.calendar
@@ -186,8 +192,11 @@ public struct PurseReader {
         return formatter.string(from: date)
     }
 
-    /// The late day a payment now is for: when it is nearer than the bill's next one. Nil pays the next.
-    private func lateDay(of bill: ObjectRecord) -> Date? {
+    /// The late day a payment made on `day` is for: when it is nearer than the bill's next one. Nil pays the next. Both
+    /// as they stood that day: rent paid on the 26th was never late for the 28th.
+    private func lateDay(of bill: ObjectRecord, on day: Date) -> Date? {
+        let plan = MoneyPlan(store: self.plan.store, classes: self.plan.classes, now: day,
+                             calendar: self.plan.calendar)
         guard let late = plan.late().first(where: { $0.id == bill.id })?.due else { return nil }
         guard let next = plan.nextDrops().first(where: { $0.id == bill.id })?.due else { return late }
         return plan.now.timeIntervalSince(late) <= next.timeIntervalSince(plan.now) ? late : nil
@@ -394,8 +403,11 @@ extension PurseReader {
         return plan.calendar.date(from: parts)
     }
 
-    /// "today", "yesterday", "on the 1st": noon on the most recent such day.
+    /// "today", "yesterday", "on the 1st", "on Friday", "last Friday", "Dec 28": noon on the most recent such day.
     func pastDay(_ text: String) -> (String, Date?) {
+        if let named = weekday(text) ?? monthDay(text) {
+            return named
+        }
         guard let match = text.firstMatch(of: /(?i),? (today|yesterday|(?:on )?the (\d{1,2})(?:st|nd|rd|th))$/)
         else { return (text, nil) }
         let body = String(text[..<match.range.lowerBound])
@@ -420,6 +432,50 @@ extension PurseReader {
     }
 }
 
+private extension PurseReader {
+    /// "on Friday", "last fri": today when it is that day, "last" always one gone by.
+    func weekday(_ text: String) -> (String, Date?)? {
+        // swiftlint:disable:next line_length
+        let shape = /(?i),? (?:on )?(last )?(mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)$/
+        guard let match = text.firstMatch(of: shape),
+              let named = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+              .firstIndex(of: String(match.2.lowercased().prefix(3)))
+        else { return nil }
+        let today = plan.calendar.startOfDay(for: plan.now)
+        let back = (plan.calendar.component(.weekday, from: today) - 1 - named + 7) % 7
+        let body = String(text[..<match.range.lowerBound])
+        guard back > 0 || match.1 != nil else { return (body, nil) }
+        return (body, noon(plan.calendar.date(byAdding: .day, value: -(back == 0 ? 7 : back), to: today)))
+    }
+
+    /// "Dec 28", "on December 28th": this year's, or last year's when that is still to come.
+    func monthDay(_ text: String) -> (String, Date?)? {
+        // swiftlint:disable:next line_length
+        let shape = /(?i),? (?:on )?(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?) (\d{1,2})(?:st|nd|rd|th)?$/
+        let names = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        guard let match = text.firstMatch(of: shape), let day = Int(match.2),
+              let month = names.firstIndex(of: String(match.1.lowercased().prefix(3))) else { return nil }
+        let calendar = plan.calendar, today = plan.calendar.startOfDay(for: plan.now)
+        let body = String(text[..<match.range.lowerBound])
+        for back in 0 ... 1 {
+            let parts = DateComponents(year: calendar.component(.year, from: today) - back, month: month + 1, day: day)
+            // The 31st of a shorter month rolls over: no such day.
+            guard let found = calendar.date(from: parts), calendar.component(.day, from: found) == day else { continue }
+            if found == today {
+                return (body, nil)
+            }
+            if found < today {
+                return (body, noon(found))
+            }
+        }
+        return nil
+    }
+
+    func noon(_ day: Date?) -> Date? {
+        day.flatMap { plan.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: $0) }
+    }
+}
+
 // MARK: - Doing it
 
 public extension PurseSaid {
@@ -439,8 +495,8 @@ public extension PurseSaid {
         case let .billChange(id, amount, day):
             return try engine.perform(EditBill(bill: id, amount: digits(amount), day: day), by: actor,
                                       pending: pending).record
-        case let .billPaid(id, amount, due):
-            return try engine.perform(PayBill(bill: id, amount: digits(amount), due: due), by: actor,
+        case let .billPaid(id, amount, due, at):
+            return try engine.perform(PayBill(bill: id, amount: digits(amount), at: at, due: due), by: actor,
                                       pending: pending).record
         case let .billStops(id):
             return try engine.perform(StopBill(bill: id), by: actor, pending: pending).record
@@ -451,11 +507,13 @@ public extension PurseSaid {
         case let .debtChange(id, balance, monthly, day, ends):
             return try engine.perform(EditDebt(debt: id, balance: "\(balance.amount)", monthly: digits(monthly),
                                                day: day, endsOn: ends), by: actor, pending: pending).record
-        case let .debtPaid(id, amount):
-            // No amount is the monthly payment, for the day owed next; an amount may be extra, and moves no day.
-            let due = amount != nil ? nil : MoneyPlan(store: engine.store, classes: engine.classes, now: engine.now())
+        case let .debtPaid(id, amount, at):
+            // No amount is the monthly payment, for the day owed next as of the day he paid; an amount may be extra,
+            // and moves no day.
+            let due = amount != nil ? nil : MoneyPlan(store: engine.store, classes: engine.classes,
+                                                      now: at ?? engine.now(), calendar: engine.calendar())
                 .bills().first { $0.id == id }?.due
-            return try engine.perform(PayDebt(debt: id, amount: digits(amount), due: due), by: actor,
+            return try engine.perform(PayDebt(debt: id, amount: digits(amount), at: at, due: due), by: actor,
                                       pending: pending).record
         case let .saving(name, amount, until, monthly, day):
             return try engine.perform(StartSaving(name: name, target: "\(amount.amount)", by: until,
