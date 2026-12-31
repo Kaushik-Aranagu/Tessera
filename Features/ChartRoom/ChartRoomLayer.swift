@@ -87,13 +87,8 @@ struct ChartRoomLayer: View {
                 // that turns keeps its own touches: a tap on a card picks the widget from the shell (`touched`), and
                 // the Line is picked from the two lines beside its word, since a tap on the word turns it.
                 if model.pending == nil {
-                    ForEach([Place.title, .switcher, .keystone, .caption, .widget].filter { place in
-                        committed[place] != nil && !(place == .widget && DocumentRoom.turns(.widget, in: model.nodes))
-                    },
-                            id: \.self)
-                    { place in
-                        let beside = place == .switcher && DocumentRoom.turns(.switcher, in: model.nodes)
-                        let rect = frame(beside ? .needs : place, scale: scale, dx: dx)
+                    ForEach(pickable(committed), id: \.self) { place in
+                        let rect = frame(touchPlace(place), scale: scale, dx: dx)
                         Color.clear
                             .frame(width: rect.width, height: rect.height)
                             .contentShape(Rectangle())
@@ -212,6 +207,18 @@ struct ChartRoomLayer: View {
         guard model.listener != nil else { return false }
         let widget = model.shown.parts(in: .widget)
         return widget.isEmpty || model.data.reading(model.shown) != nil
+    }
+
+    /// The filled places a tap on this layer picks.
+    private func pickable(_ filled: [Place: [PartNode]]) -> [Place] {
+        [Place.title, .switcher, .keystone, .caption, .widget].filter { place in
+            filled[place] != nil && !(place == .widget && DocumentRoom.turns(.widget, in: model.nodes))
+        }
+    }
+
+    /// Where that tap lands: the place itself, or the lines beside a word that turns.
+    private func touchPlace(_ place: Place) -> Place {
+        place == .switcher && DocumentRoom.turns(.switcher, in: model.nodes) ? .needs : place
     }
 
     private func outlineName(_ entry: (place: Place, name: String), asks: Bool) -> String {
