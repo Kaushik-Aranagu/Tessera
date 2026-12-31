@@ -38,8 +38,8 @@ final class SampleLife {
     // MARK: Training
 
     /// Eight weeks of the starter plan's own six routines, six workouts a week, ending yesterday on the
-    /// sixth so the first is next. Each was done in the last week but the fifth, which has waited a month: one that needs care among
-    /// five that don't.
+    /// sixth so the first is next. Each was done in the last week but the fifth, which has waited a month: one
+    /// that needs care among five that don't.
     func seedTraining() {
         nameDays()
         let week: [(key: String, back: Int)] = [("pushA", 7), ("pullA", 5), ("legsA", 4), ("pushB", 3), ("pullB", 2),
