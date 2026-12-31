@@ -101,6 +101,28 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         }
     }
 
+    /// The Log's third note has a name with a shorter form beside it, which once trapped the app as it came in.
+    func testTheLogTurnsToANoteWithALongNameAndBack() {
+        let app = launch(["-shellWalk", "log"])
+        waitFor(app, route: "log/0")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        // One swipe on the word under the title turns "For today" to "Newest", the only window here with three notes.
+        sleep(2)
+        origin.withOffset(CGVector(dx: 190, dy: 108))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 40, dy: 108)))
+        sleep(2)
+        for (step, shown) in [(-150.0, 1), (-150.0, 2), (150.0, 1), (-150.0, 2)] {
+            let start = origin.withOffset(CGVector(dx: 200, dy: 484))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: step, dy: 0)))
+            let turned = XCTNSPredicateExpectation(
+                predicate: NSPredicate(format: "label CONTAINS %@", "widget \(shown),"), object: probe(app)
+            )
+            XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: 5), .completed,
+                           "item \(shown) after a swipe; it is \(probe(app).label)")
+        }
+        XCTAssertEqual(app.state, .runningForeground)
+    }
+
     /// Swipe right is Done and swipe left is Not now, each with Tess's Undo.
     func testARowSwipesRightForDoneAndLeftForNotNow() throws {
         let app = launch(["-shellWalk", "watch", "-shellDoor", "today"])

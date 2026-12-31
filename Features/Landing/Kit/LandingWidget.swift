@@ -194,12 +194,11 @@ struct LandingWidget<Glyph: View>: View {
     /// larger than the line under it.
     private func name(_ item: WidgetItem) -> some View {
         let forms = item.bigForms
-        let sizes: [CGFloat] = [1, 0.85, 0.7]
+        // One flat list: ViewThatFits traps when two candidates share an ID, as a size inside each form's own loop did.
+        let tries = forms.flatMap { form in [1, 0.85, 0.7].map { (form: form, scale: CGFloat($0)) } }
         return ViewThatFits(in: .horizontal) {
-            ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
-                ForEach(sizes, id: \.self) { size in
-                    set(form, face: item.face, scale: size).fixedSize(horizontal: true, vertical: false)
-                }
+            ForEach(Array(tries.enumerated()), id: \.offset) { _, one in
+                set(one.form, face: item.face, scale: one.scale).fixedSize(horizontal: true, vertical: false)
             }
             set(forms.last ?? item.big, face: item.face, scale: 0.7).minimumScaleFactor(0.6)
         }
