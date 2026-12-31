@@ -4,7 +4,7 @@ import XCTest
 /// on the middle row opens the app, a tap on a side row brings it to the middle.
 @MainActor
 final class AppsListTapUITests: SimulatorOnlyTestCase {
-    private static let names = ["Training", "Kitchen", "Routines", "Tasks", "Notes", "Lists", "Money"]
+    private static let names = ["Deck", "Galley", "Watch", "Log", "Lookout", "Purse", "Settings"]
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
@@ -25,7 +25,9 @@ final class AppsListTapUITests: SimulatorOnlyTestCase {
     /// The row buttons of the apps list on screen, top to bottom: three, the middle one second.
     private func rows(_ app: XCUIApplication) -> [XCUIElement] {
         XCTAssertTrue(rowQuery(app).firstMatch.waitForExistence(timeout: 10), "The apps list is on Home")
-        return rowQuery(app).allElementsBoundByIndex.filter { $0.exists && $0.isHittable }
+        // Only the list itself, in the lower half: "Settings" is also a word at the top of Home.
+        let half = app.frame.midY
+        return rowQuery(app).allElementsBoundByIndex.filter { $0.exists && $0.isHittable && $0.frame.minY > half }
             .sorted { $0.frame.minY < $1.frame.minY }
     }
 

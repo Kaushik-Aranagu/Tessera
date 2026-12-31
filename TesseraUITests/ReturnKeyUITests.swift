@@ -11,9 +11,10 @@ final class ReturnKeyUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(soul.waitForExistence(timeout: 15))
         sleep(2)
         soul.tap()
-        let write = app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "Write")).firstMatch
-        XCTAssertTrue(write.waitForExistence(timeout: 8))
-        write.tap()
+        // Her layer: one line to type to her.
+        let entry = app.descendants(matching: .any)["Type to Tess"].firstMatch
+        XCTAssertTrue(entry.waitForExistence(timeout: 8))
+        entry.tap()
         sleep(1)
         app.typeText("Call the bank at 4")
         app.typeText("\n")

@@ -32,7 +32,7 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
         assertNoKeyTail(in: app)
 
         app.buttons["REMOVE"].tap()
-        app.buttons["Remove the Claude key"].tap()
+        app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Remove the Claude key")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Claude key removed. Everything stays on this phone"]
             .waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["UNDO"].exists, "Remove is final: no UNDO")
@@ -64,12 +64,19 @@ final class ClaudeSettingsUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 15))
         app.swipeUp()
         sleep(1)
+        // Either way round: the switch is kept from the last run, so it may start on or off.
+        let off = app.staticTexts["Tess stays on this phone"]
+        let on = app.staticTexts["Tess asks Claude when she's unsure, and for Plan my day"]
         toggle.tap()
-        XCTAssertTrue(app.staticTexts["Tess stays on this phone"].waitForExistence(timeout: 3))
         sleep(2)
+        let turnedOff = off.exists
+        XCTAssertTrue(turnedOff || on.exists, "She answers the switch")
         toggle.tap()
-        XCTAssertTrue(app.staticTexts["Tess asks Claude when she's unsure, and for Plan my day"]
-            .waitForExistence(timeout: 3))
+        XCTAssertTrue((turnedOff ? on : off).waitForExistence(timeout: 3), "And answers it back")
+        if !turnedOff {
+            toggle.tap()
+            XCTAssertTrue(on.waitForExistence(timeout: 3), "Left on")
+        }
         sleep(2)
         app.buttons["$0.00"].tap()
         let back = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Settings")).firstMatch

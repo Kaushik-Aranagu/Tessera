@@ -32,7 +32,7 @@ final class NotesLandingUITests: SimulatorOnlyTestCase {
     func testTappingAWallWordOpensItsNote() {
         let app = launch()
         XCTAssertTrue(app.staticTexts["Log"].waitForExistence(timeout: 30))
-        let word = app.buttons.matching(NSPredicate(format: "label == 'Sleep' OR label == 'Ideas'")).firstMatch
+        let word = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sleep' OR label BEGINSWITH 'Ideas'")).firstMatch
         XCTAssertTrue(word.waitForExistence(timeout: 10), "A note word is on the wall")
         word.tap()
         XCTAssertFalse(writeWord(app).waitForExistence(timeout: 3), "The landing was left for the note")

@@ -19,11 +19,11 @@ final class WeatherLandingUITests: SimulatorOnlyTestCase {
             app.descendants(matching: .any)["Alert, Rain"].firstMatch.exists,
             "The foot action, verb over object"
         )
-        let week = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Week'")).firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 5), "Week is a neighbour of Hours")
-        week.tap()
-        let selected = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Week' AND selected == true"))
-        XCTAssertTrue(selected.firstMatch.waitForExistence(timeout: 3), "The dial turned to Week")
+        let outside = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Outside'")).firstMatch
+        XCTAssertTrue(outside.waitForExistence(timeout: 5), "Outside is a neighbour of Hours")
+        outside.tap()
+        let selected = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Outside' AND selected == true"))
+        XCTAssertTrue(selected.firstMatch.waitForExistence(timeout: 3), "The dial turned to Outside")
     }
 
     func testConditionWordOpensTheHours() {

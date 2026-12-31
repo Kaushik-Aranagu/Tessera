@@ -79,7 +79,7 @@ final class RoomLandingsUITests: SimulatorOnlyTestCase {
             .compactMap { Range($0.range, in: tree).map { String(tree[$0]) } } ?? []
         XCTAssertTrue(hits.isEmpty, "counters on Bridge: \(hits)")
         XCTAssertTrue(
-            tree.contains("Deck") || tree.contains("Galley") || tree.contains("Purse"),
+            ["Deck", "Galley", "Purse", "Watch", "Log", "Lookout", "Settings"].contains { tree.contains($0) },
             "ship names on the dial"
         )
     }
