@@ -248,7 +248,7 @@ final class LeaningWall: KeystonePiece {
 struct LeaningWallKeystone: View {
     let wall: LeaningWall
     let words: [WallWord]
-    var open: (String) -> Void
+    var open: @MainActor (String) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
