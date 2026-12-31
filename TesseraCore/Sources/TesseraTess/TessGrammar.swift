@@ -268,7 +268,7 @@ public struct TessGrammar {
         // "is" and "are" phrases ask (Product, 2026-10-15). "do laundry thu" stays a capture: "do" only asks with a
         // subject after it. "show" only asks as "show me / my / all".
         let leads: Set = ["what", "whats", "what's", "when", "how", "did", "anything", "everything", "is", "are",
-                          "who", "who's", "whos", "where", "where's", "when's", "whens", "which"]
+                          "who", "who's", "whos", "where", "where's", "when's", "whens", "which", "why"]
         return leads.contains(first) || text.hasPrefix("am i ") || text.hasSuffix("?")
             || text.firstMatch(of: /^(do|does|can|could|should|have) (i|we|you)\b/) != nil
             || text.firstMatch(of: /^show (me|my|all)\b/) != nil
@@ -710,14 +710,14 @@ enum TessDates {
             } else if time.hour <= 6 {
                 hour = time.hour + 12
             } else if hourToday, let morning = calendar.date(
-                bySettingHour: time.hour,
-                minute: minute,
-                second: 0,
-                of: base
-            ),
-                morning <= now,
-                let evening = calendar.date(bySettingHour: time.hour + 12, minute: minute, second: 0, of: base),
-                evening > now
+                          bySettingHour: time.hour,
+                          minute: minute,
+                          second: 0,
+                          of: base
+                      ),
+                      morning <= now,
+                      let evening = calendar.date(bySettingHour: time.hour + 12, minute: minute, second: 0, of: base),
+                      evening > now
             {
                 hour = time.hour + 12 // 7 to 11: the next one today (both passed: tomorrow morning)
             }

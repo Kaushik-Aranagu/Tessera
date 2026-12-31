@@ -403,9 +403,17 @@ final class AppModel {
             let answer = await live.ask(RoomAddress(expert: nil, text: phrase), frame: map?.frame)
             result = TessCapture(records: answer.records, line: answer.line, source: .claude)
             facts.take(answer)
-            if answer.failed, answer.records.isEmpty, !answer.wasStopped, answer.failure != .refused {
-                // She couldn't be reached: his words are kept, and the line under it says why.
-                result = unanswered(phrase, line: answer.line)
+            if answer.failed, answer.records.isEmpty, !answer.wasStopped {
+                if let failure = answer.failure {
+                    // She couldn't be reached: his words are kept, and the line under it says why. A refusal is her
+                    // answer.
+                    if failure != .refused {
+                        result = unanswered(phrase, line: answer.line)
+                    }
+                } else {
+                    // She was reached and couldn't do it: her line says so, and his words stay in the box.
+                    result.keepsWords = !looksLikeClaudeKey(phrase)
+                }
             }
             tessScreen.answer(answer.shell, on: map)
         }

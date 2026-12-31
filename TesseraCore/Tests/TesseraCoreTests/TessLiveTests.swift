@@ -188,6 +188,39 @@ struct TessLiveTests {
         #expect(!held.keptToSort && held.keepsWords && held.records.isEmpty && held.line == "Try again")
     }
 
+    @Test func aPastedKeyNeverGoesBackIntoTheBox() {
+        let key = "sk-ant-api03-not-a-real-key-0000000000"
+        let held = appCapture().unanswered(key, line: "Try again", context: TessContext())
+        #expect(!held.keepsWords && !held.keptToSort && held.records.isEmpty && held.line == "Try again")
+    }
+
+    /// The phone's own model, which makes a task of whatever it is given.
+    final class TaskMaker: TessModelCapturing {
+        var asked: [String] = []
+        let isAvailable = true
+
+        func capture(_ phrase: String, context _: TessContext, engine: ActionEngine) async -> TessCapture {
+            asked.append(phrase)
+            let made = try? engine.perform(CreateTask(title: phrase), by: .tess, pending: true)
+            return TessCapture(records: made.map { [$0.record] } ?? [], line: "Added", source: .model)
+        }
+    }
+
+    @Test func aQuestionGoesPastThePhonesModelToTess() async {
+        let maker = TaskMaker()
+        let capture = appCapture()
+        capture.model = maker
+        for ask in ["Should I train today", "why am I tired", "Bench before squats?"] {
+            let left = await capture.capture(ask, context: TessContext())
+            #expect(left.source == .none && left.records.isEmpty, "\(ask): \(left.line)")
+        }
+        #expect(maker.asked.isEmpty)
+        // Anything else is still the phone's to try first, and so is every question with no Tess behind it.
+        _ = await capture.capture("the blue folder thing for sam", context: TessContext())
+        _ = await capture.capture("why am I tired", context: TessContext(commitImmediately: true))
+        #expect(maker.asked == ["the blue folder thing for sam", "why am I tired"])
+    }
+
     @Test func aQuestionSheAnswersIsNoMissAndOneSheCantIs() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
