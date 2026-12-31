@@ -35,7 +35,7 @@ enum BackupKeeper {
             || path.contains("/.trashes/")
     }
 
-    static var localFolder: URL {
+    nonisolated static var localFolder: URL {
         URL.documentsDirectory.appendingPathComponent("Backups", isDirectory: true)
     }
 

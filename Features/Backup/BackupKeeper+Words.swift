@@ -9,8 +9,14 @@ extension BackupKeeper {
         let createdAt: Date
     }
 
+    /// `lastLine` for the copies on this phone. Each copy is opened and checked whole, so it is done off the main
+    /// thread: Settings must not stand still for it.
+    static func readLastLine(now: Date) async -> String {
+        await Task.detached(priority: .utility) { lastLine(copies: localCopies(), now: now) }.value
+    }
+
     /// The daily copies on this phone, newest first, at most 7.
-    static func localCopies() -> [LocalCopy] {
+    nonisolated static func localCopies() -> [LocalCopy] {
         let files = (try? FileManager.default.contentsOfDirectory(at: localFolder, includingPropertiesForKeys: nil))
             ?? []
         let copies = files.filter { $0.pathExtension == TesseraBackup.fileExtension }
@@ -22,7 +28,7 @@ extension BackupKeeper {
     }
 
     /// "Last backup tonight, 9:14 pm. 4,210 things." The count is the whole copy, money counted and never listed.
-    static func lastLine(copies: [LocalCopy], now: Date) -> String {
+    nonisolated static func lastLine(copies: [LocalCopy], now: Date) -> String {
         guard let latest = copies.first else { return BackupWords.lastLine(createdAt: nil, things: nil, now: now) }
         return BackupWords.lastLine(createdAt: latest.createdAt, things: BackupWords.thingCount(at: latest.url),
                                     now: now)

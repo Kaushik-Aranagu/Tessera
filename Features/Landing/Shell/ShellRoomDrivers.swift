@@ -614,7 +614,7 @@ final class SettingsRoomDriver: ShellRoomDriver {
             askedBackups = true
             Task { @MainActor in
                 // Read once, from the copies' own files; nothing is written.
-                self.backupLine = BackupKeeper.lastLine(copies: BackupKeeper.localCopies(), now: AppClock.now)
+                self.backupLine = await BackupKeeper.readLastLine(now: AppClock.now)
             }
         }
         _ = opened

@@ -116,8 +116,8 @@ struct SettingsRoomContent: RoomContent {
     }
 }
 
+@MainActor
 extension SettingsRoomContent.Facts {
-    @MainActor
     static func load(model: AppModel, scheme: ColorScheme, realModel: AppModel? = nil,
                      backupLine: String? = nil) -> Self
     {
@@ -151,7 +151,7 @@ struct SettingsShellHost: View {
             }
             .task {
                 // Read once, from the copies' own files; nothing is written.
-                backupLine = BackupKeeper.lastLine(copies: BackupKeeper.localCopies(), now: AppClock.now)
+                backupLine = await BackupKeeper.readLastLine(now: AppClock.now)
             }
         #if DEBUG
             .task { await navigator.walkForStills(room: SettingsRoomContent.room) }
