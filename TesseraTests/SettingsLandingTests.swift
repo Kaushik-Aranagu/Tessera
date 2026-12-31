@@ -83,7 +83,7 @@ struct SettingsLandingTests {
     }
 
     /// At the largest text the slot is 8 pt lower, and packing used to fill it with the same words again.
-    @Test func noAreaShowsTwiceOnTheWall() {
+    @MainActor @Test func noAreaShowsTwiceOnTheWall() {
         let now = Date()
         let opened: [[String: Date]] = [[:], ["about": now], ["everything": now, "undo": now.addingTimeInterval(-60)]]
         for seen in opened {
