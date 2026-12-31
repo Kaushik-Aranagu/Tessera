@@ -208,6 +208,13 @@ struct OneThingsNowTests {
         }
     }
 
+    @Test func theBoardDropsWhatIsNoLongerNews() throws {
+        _ = try engine.perform(CreateNote(body: "Weekend ideas"), by: .user)
+        #expect(notices(at(20)).map(\.text).contains { $0.contains("edited at") }, "better than an empty board")
+        _ = try task("Mail forms", at: at(21))
+        #expect(!notices(at(20)).map(\.text).contains { $0.contains("edited at") })
+    }
+
     @Test func theBoardLeavesOutWhatStandsUnderItUnlessItWouldRunShort() throws {
         try engine.perform(AddGroceries(lines: ["milk", "eggs"]), by: .user)
         let list = try base.store.create(#require(engine.classes[.list]), title: "Packing")

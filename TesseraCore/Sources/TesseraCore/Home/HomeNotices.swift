@@ -110,22 +110,22 @@ public enum HomeNotices {
 
     static let rainAhead: TimeInterval = 8 * 3600
 
-    /// Without what stands under the board already, and without the hour a note was last edited, which is not news, or a list with
-    /// nothing left.
-    /// The board has two rows to fill, so with fewer than two left (the sun fills one) everything stays.
+    /// Without what is not news (the hour a note was last edited, a list with nothing left, a routine's bare name) as
+    /// long as one line stays, and without what stands under the board already as long as two do.
     private static func worthSaying(_ notices: [(notice: HomeNotice, order: Int)], beside: OneThing?)
         -> [(notice: HomeNotice, order: Int)]
     {
-        var kept = notices
-        for isSpare in [{ (notice: HomeNotice) in notice.clause.app == .notes || notice.text.hasSuffix(", all done") },
-                        { notice in beside.map { says($0, notice) } ?? false }]
-        {
-            let next = kept.filter { !isSpare($0.notice) }
-            if next.count >= 2 {
-                kept = next
-            }
+        func isOldNews(_ notice: HomeNotice) -> Bool {
+            notice.clause.app == .notes || notice.text.hasSuffix(", all done")
+                || (notice.clause.app == .routines && notice.time == nil && notice.sourceWord == notice.text)
         }
-        return kept
+        var kept = notices.filter { !isOldNews($0.notice) }
+        if kept.isEmpty {
+            kept = Array(notices.sorted { $0.order < $1.order }.prefix(1))
+        }
+        guard let beside else { return kept }
+        let next = kept.filter { !says(beside, $0.notice) }
+        return next.count >= 2 ? next : kept
     }
 
     /// Whether the one thing says what a notice says: the same minute of the same room, or the same name.
@@ -178,7 +178,7 @@ public enum HomeNotices {
         var key: String?
         if !line.isPrivate, line.app != .tasks {
             let cuts = [" at ", ", ", " is due", " tonight", " today"].compactMap { text.range(of: $0)?.lowerBound }
-            let end = cuts.min() ?? text.index(before: text.endIndex)
+            let end = cuts.min() ?? text.endIndex
             let name = String(text[..<end])
             if !name.isEmpty, !(name.first?.isNumber ?? true) {
                 key = name
