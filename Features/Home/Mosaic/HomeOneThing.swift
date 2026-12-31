@@ -495,8 +495,8 @@ struct HomeOneThing: View {
         return forms.first { ($0 as NSString).size(withAttributes: [.font: font]).width <= width } ?? forms.last ?? mid
     }
 
-    /// A list of things keeps how many it leaves out ("To get: banana, lime and 2 more"); any other line is cut on
-    /// whole words.
+    /// A list of things keeps what it is a list of and how many it leaves out ("To get: banana, lime and 2 more", or
+    /// at the shortest "To get: 4 things"); any other line is cut on whole words.
     static func midForms(_ mid: String) -> [String] {
         // What fits his time (sheet 429): "Push A, then Stretch" is "Push A and one more", never "Push A, then".
         let turns = mid.components(separatedBy: ", then ")
@@ -514,7 +514,7 @@ struct HomeOneThing: View {
         let shorter = (1 ..< names.count).reversed().map { count in
             "\(names.prefix(count).joined(separator: ", ")) and \(names.count - count) more"
         }
-        return [opened(mid)] + shorter.map { "\(opened(parts[0])): \($0)" } + [opened(shorter.last ?? parts[1])]
+        return [opened(mid)] + (shorter + ["\(names.count) things"]).map { "\(opened(parts[0])): \($0)" }
     }
 
     /// The height of the Big line at `size`, for the no-overlap check.

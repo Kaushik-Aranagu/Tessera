@@ -99,6 +99,7 @@ struct RailPage<Row: Identifiable, RowView: View>: View {
                         // Label size, sentence case (131 §1: no caps).
                         .textRole(.data)
                         .foregroundStyle(Theme.Colors.inkSecondary)
+                        .backWord()
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(HandleButtonStyle())

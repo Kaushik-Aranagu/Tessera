@@ -66,7 +66,7 @@ struct BridgeWidgetTests {
         let mid = "to get: banana, red onion, avocado, lime"
         #expect(HomeOneThing.midForms(mid) == [
             "To get: banana, red onion, avocado, lime", "To get: banana, red onion, avocado and 1 more",
-            "To get: banana, red onion and 2 more", "To get: banana and 3 more", "Banana and 3 more",
+            "To get: banana, red onion and 2 more", "To get: banana and 3 more", "To get: 4 things",
         ])
         #expect(HomeOneThing.midForms("Goes out today").first == "Goes out today")
         #expect(!HomeOneThing.midForms("At 6:45 pm, 20 min, serves two").contains { $0.contains("more") })
@@ -74,6 +74,7 @@ struct BridgeWidgetTests {
             let line = HomeOneThing.midLine(mid, width: 262, typeSize: size)
             let font = HomeOneThing.midFont(HomeOneThing.midSize(size))
             #expect((line as NSString).size(withAttributes: [.font: font]).width <= 262, "\(size): \(line)")
+            #expect(line.hasPrefix("To get: "), "\(size): \(line)")
         }
     }
 }

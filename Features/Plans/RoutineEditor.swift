@@ -179,6 +179,7 @@ struct RoutineEditor: View {
                     .textRole(.label)
                     .textCase(.uppercase)
                     .foregroundStyle(from?.color ?? Theme.Colors.inkSecondary)
+                    .backWord()
                     .frame(minHeight: 44)
             }
             .buttonStyle(HandleButtonStyle())

@@ -538,6 +538,7 @@ struct ListsKindPage: View {
                     Text("‹ Lists")
                         .textRole(.data)
                         .foregroundStyle(Theme.Colors.inkSecondary)
+                        .backWord()
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(HandleButtonStyle())

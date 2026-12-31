@@ -79,6 +79,7 @@ struct LandingPage<Lead: View>: View {
                 Text("‹ \(back.title)")
                     .textRole(.data)
                     .foregroundStyle(Theme.Colors.inkSecondary)
+                    .backWord()
                     .frame(minHeight: 44)
             }
             .buttonStyle(HandleButtonStyle())

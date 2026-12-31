@@ -70,6 +70,7 @@ struct RecipePage: View {
                     Text("Recipes")
                         .textRole(.label)
                         .foregroundStyle(Theme.Colors.inkSecondary)
+                        .backWord()
                         .frame(minHeight: 32)
                 }
                 .buttonStyle(HandleButtonStyle())

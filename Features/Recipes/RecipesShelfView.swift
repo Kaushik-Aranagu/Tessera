@@ -57,6 +57,7 @@ private struct RecipesShelfPage: View {
                         .textRole(.label)
                         .textCase(.uppercase)
                         .foregroundStyle(Theme.Colors.inkSecondary)
+                        .backWord()
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(HandleButtonStyle())

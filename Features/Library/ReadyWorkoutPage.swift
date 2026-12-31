@@ -24,6 +24,7 @@ struct ReadyWorkoutPage: View {
                     Text("‹ Library")
                         .textRole(.label)
                         .foregroundStyle(Theme.Colors.inkSecondary)
+                        .backWord()
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(HandleButtonStyle())

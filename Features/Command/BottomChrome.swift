@@ -14,6 +14,9 @@ struct BottomChrome: View {
     var pageScheme: ColorScheme?
     /// What she says when she opens here (the Deck's line about today); nil asks what is on his mind.
     var opening: String?
+    /// Whether her corner says "Claude is on". Only where the page keeps the foot clear (Home and the rooms); a page
+    /// that scrolls under her would run through the words. Her open layer says it everywhere.
+    var saysClaude = false
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -311,7 +314,7 @@ struct BottomChrome: View {
                 Group {
                     if let word = model.roomTalk.followWord {
                         RoomFollowWord(word: word, talk: model.roomTalk) { model.backToTess() }
-                    } else {
+                    } else if saysClaude {
                         // The corner Tess says whether Claude is behind her (the key's presence only). It stops
                         // growing where the other words beside her do, and a longer action word has the foot alone.
                         let nears = statusFrame.minX < (voice.foot.verb?.maxX ?? 0) + FootWordsSpot.clear

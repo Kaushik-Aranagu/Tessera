@@ -1,5 +1,38 @@
 import SwiftUI
 
+/// The words of a settings line, with the value at the right. At the largest text sizes the value stands under them, so
+/// the words have the whole width, and no word is ever broken: a line with a very long one gets a little smaller.
+struct SettingsWords: View {
+    let sentence: String
+    var value: String?
+    var valueColor: Color = Theme.Colors.inkSecondary
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let stands = typeSize.isAccessibilitySize
+        let layout = stands ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Spacing.m))
+        layout {
+            Text(sentence)
+                .wordFit(sentence, points: 21, style: .body)
+                .foregroundStyle(Theme.Colors.ink)
+                .multilineTextAlignment(.leading)
+            if !stands {
+                Spacer(minLength: Theme.Spacing.s)
+            }
+            if let value {
+                Text(value)
+                    .wordFit(value, points: 21, style: .body)
+                    .foregroundStyle(valueColor)
+                    .multilineTextAlignment(stands ? .leading : .trailing)
+            }
+        }
+        .textRole(.body)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+}
+
 /// One preference as a sentence line (sheet 203): the words on the left, the value right-aligned in ink 2. A tap opens
 /// its choices in place as words; the chosen word is underlined at 1 pt, 5 pt off the baseline, with an optional ink 3
 /// "why" line under them. No card, no pill, no switch.
@@ -29,18 +62,7 @@ struct SettingsLine: View {
             Button {
                 withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) { open.toggle() }
             } label: {
-                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
-                    Text(sentence)
-                        .foregroundStyle(Theme.Colors.ink)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: Theme.Spacing.s)
-                    Text(valueName)
-                        .foregroundStyle(valueColor)
-                        .multilineTextAlignment(.trailing)
-                }
-                .textRole(.body)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+                SettingsWords(sentence: sentence, value: valueName, valueColor: valueColor)
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
@@ -57,6 +79,7 @@ struct SettingsLine: View {
                             choose(option)
                         } label: {
                             Text(option.name)
+                                .wordFit(option.name, points: 21, style: .body)
                                 .textRole(.body)
                                 .foregroundStyle(option.id == selected ? Theme.Colors.ink : Theme.Colors.inkSecondary)
                                 .overlay(alignment: .bottom) {
@@ -100,20 +123,7 @@ struct SettingsPageLine<Destination: View>: View {
         NavigationLink {
             destination()
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.m) {
-                Text(sentence)
-                    .foregroundStyle(Theme.Colors.ink)
-                    .multilineTextAlignment(.leading)
-                Spacer(minLength: Theme.Spacing.s)
-                if let value {
-                    Text(value)
-                        .foregroundStyle(valueColor)
-                        .multilineTextAlignment(.trailing)
-                }
-            }
-            .textRole(.body)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            SettingsWords(sentence: sentence, value: value, valueColor: valueColor)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)

@@ -27,6 +27,7 @@ struct RoutineStepsPage: View {
                         .textRole(.keyWord)
                         .textCase(.uppercase)
                         .foregroundStyle(from?.color ?? Theme.Colors.inkSecondary)
+                        .backWord()
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(HandleButtonStyle())

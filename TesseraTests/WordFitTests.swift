@@ -17,6 +17,17 @@ struct WordFitTests {
         }
     }
 
+    /// The Settings page at the largest text: "Swap an exercise with" broke inside "exercise".
+    @Test func aSettingsLineNeverBreaksInsideAWord() {
+        for line in ["Swap an exercise with", "Hands-free while cooking", "Undo, everything you did",
+                     "Developer mode"]
+        {
+            let fitted = WordFit.largest(fitting: line, points: 21, style: .body, from: .accessibility5)
+            let points = WordFit.points(21, at: fitted, style: .body)
+            #expect(WordFit.widestWord(line, points: points, tracking: 0) <= room, "\(line) at \(fitted)")
+        }
+    }
+
     @Test func aLongWordStepsTheTitleDown() {
         let fitted = WordFit.largest(fitting: "Groceries for the week", points: 48, from: .accessibility5)
         #expect(fitted < .accessibility5)

@@ -7,6 +7,7 @@ import TesseraCore
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var zoom
     @State private var flooding = false
     /// Low Power, read through `PowerState` only; the system's change notice just says when to ask it again.
@@ -65,13 +66,15 @@ struct RootView: View {
                 }
                 // Sheet 203: "Settings" and the knob at the top right of every page below Home (Home has its own).
                 if SettingsV2.isOn, !model.path.isEmpty {
-                    SettingsEntry { settingsOpen = true }
+                    // The word alone at the largest text sizes, so the page's back word has its room (`backWord`).
+                    SettingsEntry(showsKnob: !typeSize.isAccessibilitySize) { settingsOpen = true }
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         .padding(.trailing, Theme.Spacing.gutter - 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 }
                 // On Home, with the mosaic's own Tess layer up, she is that layer (one Tess in the corner, not two).
                 if !(model.homeTessLayerActive && model.path.isEmpty) {
-                    BottomChrome(onSoulDoubleTap: goHome)
+                    BottomChrome(onSoulDoubleTap: goHome, saysClaude: model.path.isEmpty)
                         .environment(\.zoomNamespace, zoom)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                 }

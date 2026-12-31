@@ -802,6 +802,7 @@ struct BackWord: View {
             Text("‹ \(title)")
                 .textRole(.keyWord)
                 .foregroundStyle(Theme.Colors.inkSecondary)
+                .backWord()
                 .frame(minHeight: 44)
         }
         .buttonStyle(HandleButtonStyle())

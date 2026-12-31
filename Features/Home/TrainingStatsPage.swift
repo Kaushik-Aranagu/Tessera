@@ -96,6 +96,7 @@ struct TrainingStatsPage: View {
                 Text("‹ Training")
                     .textRole(.label)
                     .foregroundStyle(Theme.Colors.inkSecondary)
+                    .backWord()
                     .frame(minHeight: 44, alignment: .leading)
             }
             .buttonStyle(HandleButtonStyle())
