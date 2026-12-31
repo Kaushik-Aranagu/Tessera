@@ -52,9 +52,20 @@ final class SpeechListener {
     /// Whether the last listen ended because no word came in the first 5 s.
     private(set) var endedInSilence = false
 
-    static let pause: Duration = .milliseconds(1200)
-    static let firstWord: Duration = .seconds(5)
-    static let limit: Duration = .seconds(60)
+    /// How long it waits: after the last word, for a first one, and in all.
+    struct Pace: Equatable {
+        var pause: Duration
+        var firstWord: Duration
+        var limit: Duration
+
+        static let talk = Pace(pause: .milliseconds(1200), firstWord: .seconds(5), limit: .seconds(60))
+        /// One set in the full-screen workout (sheet 413).
+        static let set = Pace(pause: .milliseconds(700), firstWord: .seconds(4), limit: .seconds(8))
+    }
+
+    private var pace = Pace.talk
+    /// When his last word came: the rest after a said set starts here, not when the listening ends.
+    private(set) var lastWordAt: Date?
 
     private enum ListenError: Error { case noInput }
 
@@ -86,11 +97,12 @@ final class SpeechListener {
     /// Starts listening, asking for the mic, then speech, the first time. Returns a refusal when it can't.
     /// After each system prompt it checks it wasn't cancelled meanwhile (Kitchen hunt 27, ruled): a stop during the
     /// first mic or speech prompt can never leave a live listen.
-    func start(hold: Bool) async -> Refusal? {
+    func start(hold: Bool, pace: Pace = .talk) async -> Refusal? {
         guard state == .idle else { return nil }
         // The scripted talk scenes (simulator only) use no microphone, so iOS never asks over a recording.
         guard !LaunchFlags.has("-talkWalk") else { return nil }
         holdMode = hold
+        self.pace = pace
         state = .asking
         attempt += 1
         let mine = attempt
@@ -168,10 +180,9 @@ final class SpeechListener {
 
     private func beginLive(_ streaming: TessLiveSpeech) throws {
         heard = ""
+        lastWordAt = nil
         endedInSilence = false
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let session = try ListeningAudio.begin()
         guard session.isInputAvailable else { throw ListenError.noInput }
         live = streaming
         let input = engine.inputNode
@@ -184,14 +195,14 @@ final class SpeechListener {
         engine.prepare()
         try engine.start()
         state = .listening
-        timer = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.firstWord)
+        timer = Task { @MainActor [weak self, pace] in
+            try? await Task.sleep(for: pace.firstWord)
             guard let self, !Task.isCancelled, heard.isEmpty, !self.holdMode else { return }
             endedInSilence = true
             stop(send: false)
         }
-        cap = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.limit)
+        cap = Task { @MainActor [weak self, pace] in
+            try? await Task.sleep(for: pace.limit)
             guard !Task.isCancelled else { return }
             self?.stop(send: true)
         }
@@ -199,11 +210,9 @@ final class SpeechListener {
 
     private func begin(with recognizer: SFSpeechRecognizer) throws {
         heard = ""
+        lastWordAt = nil
         endedInSilence = false
-        let session = AVAudioSession.sharedInstance()
-        // .duckOthers needs playAndRecord (QA S1: with .record it throws, and every listen read as "busy").
-        try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+        let session = try ListeningAudio.begin()
         // Touching inputNode with no input route aborts inside Core Audio (seen on the Simulator), so ask first.
         guard session.isInputAvailable else { throw ListenError.noInput }
         let request = SFSpeechAudioBufferRecognitionRequest()
@@ -236,26 +245,27 @@ final class SpeechListener {
                 }
             }
         }
-        // Nothing in the first 5 s ends it with nothing; any listen ends at 60 s and sends.
-        timer = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.firstWord)
+        // No first word in time ends it with nothing; any listen ends at its limit and sends (`Pace`).
+        timer = Task { @MainActor [weak self, pace] in
+            try? await Task.sleep(for: pace.firstWord)
             guard let self, !Task.isCancelled, heard.isEmpty, !self.holdMode else { return }
             endedInSilence = true
             stop(send: false)
         }
-        cap = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.limit)
+        cap = Task { @MainActor [weak self, pace] in
+            try? await Task.sleep(for: pace.limit)
             guard !Task.isCancelled else { return }
             self?.stop(send: true)
         }
     }
 
-    /// A 1.2 s pause after the last word ends a tap-started listen (a hold ends on release).
+    /// A pause after the last word (`Pace`) ends a tap-started listen (a hold ends on release).
     private func armPause() {
+        lastWordAt = AppClock.now
         timer?.cancel()
         guard !holdMode else { return }
-        timer = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: Self.pause)
+        timer = Task { @MainActor [weak self, pace] in
+            try? await Task.sleep(for: pace.pause)
             guard !Task.isCancelled else { return }
             self?.stop(send: true)
         }
@@ -311,7 +321,7 @@ final class SpeechListener {
                     heard = heard.isEmpty ? word : heard + " " + word
                     level = Double.random(in: 0.3 ... 0.9)
                 }
-                try? await Task.sleep(for: Self.pause)
+                try? await Task.sleep(for: self.pace.pause)
                 state = .listening
                 stop(send: true)
             }

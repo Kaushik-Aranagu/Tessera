@@ -141,6 +141,8 @@ enum HomeBoard {
         case let .room(app): .room(app)
         case .today: .today
         case .weather: .weather
+        // The note itself: its clause opens it.
+        case .note: .clause(notice.clause)
         }
         if notice.target == .weather, let source = notice.sourceWord, notice.text.hasPrefix(source) {
             let rest = String(notice.text.dropFirst(source.count)).trimmingCharacters(in: .whitespaces)

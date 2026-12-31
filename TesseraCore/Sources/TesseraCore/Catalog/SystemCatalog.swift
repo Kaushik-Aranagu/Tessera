@@ -165,6 +165,8 @@ public enum SystemCatalog {
                       FieldSpec(key: "weight", name: "Weight", kind: .mass, unit: "kg"),
                       FieldSpec(key: "reps", name: "Reps", kind: .number),
                       FieldSpec(key: "rpe", name: "RPE", kind: .number),
+                      // His answer in the live workout. A word, never an RPE: it moves no estimate and makes no best.
+                      FieldSpec(key: "felt", name: "Felt", kind: .choice, options: SetFelt.allCases.map(\.rawValue)),
                       FieldSpec(key: "isWarmup", name: "Warm-up", kind: .bool, defaultValue: .bool(false)),
                       FieldSpec(
                           key: "kind",

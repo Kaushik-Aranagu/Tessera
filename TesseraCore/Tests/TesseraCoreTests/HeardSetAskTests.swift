@@ -110,6 +110,43 @@ struct HeardSetAskTests {
         #expect(sets(entry) == ["80 x 8"])
     }
 
+    /// The screen may hold the copy its capture gave it.
+    @Test func noWorksOnTheCopyInTheCapture() async throws {
+        let entry = try entry("Bench Press", last: 80)
+        guard case let .heardSet(ask)? = await tess.capture("848", context: context(entry)).asking else {
+            Issue.record("nothing asked")
+            return
+        }
+        #expect(!tess.decline(ask).line.isEmpty && tess.pendingHeardSet == nil)
+    }
+
+    /// The full-screen workout: the question lasts as long as the rest does, whatever else he says about it.
+    @Test func inTheWorkoutTheQuestionWaits() async throws {
+        let entry = try entry("Bench Press", last: 80)
+        func screen(_ seconds: TimeInterval, _ entry: ObjectRecord) -> TessContext {
+            var context = context(entry, after: seconds)
+            context.keepsHeardSet = true
+            return context
+        }
+        _ = await tess.capture("848", context: screen(0, entry))
+        let ask = try #require(tess.pendingHeardSet)
+        _ = await tess.capture("30 more seconds", context: screen(100, entry))
+        #expect(tess.pendingHeardSet == ask && sets(entry) == ["80 x 8"])
+        let yes = await tess.capture("yes", context: screen(240, entry))
+        #expect(yes.records.count == 1 && sets(entry) == ["80 x 8", "80 x 8"] && tess.pendingHeardSet == nil)
+        // Another set said takes its place.
+        _ = await tess.capture("848", context: screen(300, entry))
+        _ = await tess.capture("85 for 6", context: screen(310, entry))
+        #expect(sets(entry).last == "85 x 6" && tess.pendingHeardSet == nil)
+        // Another lift: the question isn't about that one.
+        _ = await tess.capture("848", context: screen(400, entry))
+        let workout = try #require(entry.parent)
+        let row = try #require(tess.grammar.resolveExercise("Barbell Row"))
+        let other = try engine.perform(AddExercise(workout: workout.id, exercise: row.id), by: .user).output
+        let elsewhere = await tess.capture("yes", context: screen(410, other))
+        #expect(elsewhere.records.isEmpty && tess.pendingHeardSet == nil)
+    }
+
     /// 24 kg is a real dumbbell: both are offered, a bare yes asks again, the weight or a tap settles it.
     @Test func aRealWeightIsOfferedToo() async throws {
         let entry = try entry("Dumbbell Bench Press", last: 22)

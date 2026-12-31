@@ -2,24 +2,24 @@
 const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k,sm=k=>{k=cl(k);return k*k*(3-2*k)},rnd=n=>{const s=Math.sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
 const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),mc=(a,b,k)=>a.map((v,i)=>mix(v,b[i],k));
 const clock=(t,short)=>{const h=Math.floor(t/60),m=t%60,q=h%12||12;return q+(m||short?':'+String(m).padStart(2,'0'):'')+(short?'':h<12?' am':' pm')};
-const ROOM={training:'--training',kitchen:'--kitchen',routines:'--routines',lists:'--lists',notes:'--lists'};
+const ROOM={training:'--training',kitchen:'--kitchen',routines:'--routines',lists:'--lists',notes:'--log'};
 const HEAD={training:'Deck',groceries:'Galley',task:'To do',list:'Log',routine:'Watch',meal:'Galley',tomorrow:'Tonight'};
 let ver='after',time=1100,idx=0,shown='';
 const at=(v,t)=>DAY[v].findLast(r=>r[0]<=t)||DAY[v][0];
 const WHY={after:[
  [360,'The one thing left from Sunday','Nothing is near, so it can have the quiet morning, with a small way to start.'],
  [575,'A call at 12:30','From three hours out Home says how long you have, and how long the call takes.'],
- [765,'A free afternoon','Nothing starts for hours, so the old task gets its turn again. The board has the rain that starts at 5.'],
+ [765,'A free afternoon','Nothing starts for hours, so the old task gets its turn again. The top lines have the rain that starts at 5.'],
  [905,'Rice that goes out today','It shows up before dinner time, when you can still use it.'],
- [985,'Push A is getting close','Under three hours now, so it leads. The board has the dinner and what is still missing from 5 pm.'],
- [1105,'You’re in the workout','Home shows the set you’re on and when you started.'],
+ [985,'Push A is getting close','Under three hours now, so it leads. The top lines have the dinner and what is still missing from 5 pm.'],
+ [1110,'You’re in the workout','Home shows the set you’re on and when you started.'],
  [1135,'You stepped away','The workout waits at the top with the exact set you stopped at.'],
  [1165,'Dinner next','When to start it, and how long until then.'],
  [1225,'Read at 9:30','The last thing tonight.'],
  [1295,'The day is done','Tonight is clear, so Home names the first thing tomorrow and what you finished.']],
 before:[
  [360,'The same task, all day','A task from Sunday stays on top from morning until 6:25 pm, whatever else is coming.'],
- [765,'Still the same task','The board repeats the workout that is also waiting in the big line.'],
+ [765,'Still the same task','The top lines repeat the workout that is also waiting in the big line.'],
  [1105,'“0:00” in the middle of a workout','Home doesn’t know you’ve started. It counts down to nothing.'],
  [1165,'Dinner starts in 15 minutes','Home still shows the library books.'],
  [1225,'Evening','No tomorrow and no sign of what you got done.']]};
@@ -33,13 +33,27 @@ function card(o,dir){const num=o[1].length<=8&&/\d/.test(o[1]),big=whole(o[1]),b
   [...e.children].forEach((c,i)=>c.animate([{opacity:0,transform:`translateY(${36*dir}px)`},{opacity:1,transform:'none'}],{duration:360,delay:90+i*45,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))}}}
 function paint(dir=1){const r=at(ver,time),things=r[2];idx=Math.min(idx,things.length-1);const o=things[idx],near=/^In \d/.test(o[3])?left(o):o;
  $('#clock').textContent=clock(time,1);$('#at').textContent=clock(time);
- $('#board').innerHTML='<div style="color:var(--date)">Wed, Dec 30</div>'+r[1].map(([t,k,a])=>{const x=k&&t.startsWith(k)?k.length:0;let s=t;if(s.length>27&&s.includes(','))s=s.slice(0,s.lastIndexOf(','));return `<div>${x?`<b style="color:var(${ROOM[a]||'--ink'})">${esc(s.slice(0,x))}</b>`:''}${esc(s.slice(x))}</div>`}).join('');
+ $('#board').innerHTML='<div style="color:var(--date)">Wed, Dec 30</div>'+r[1].map(([t,k,a])=>{const x=k&&t.startsWith(k)?k.length:0;let s=t;if(s.length>27&&s.includes(','))s=s.slice(0,s.lastIndexOf(','));return `<div>${x?`<b style="color:var(${ROOM[a]||'--ink'})">${esc(s.slice(0,x))}</b>`:''}${esc(s.slice(x)).replace(/\d[\d:]*/g,'<i>$&</i>')}</div>`}).join('');
  const key=ver+near.join('|');if(key!==shown){card(near,shown.split('|')[1]===near[1]&&shown.startsWith(ver)?0:dir);shown=key}
- $('#more').textContent=things.length>1?`Swipe for ${things.length-1} more`:'';
+ fact();
  const w=WHY[ver].findLast(x=>x[0]<=time);const h=$('#why h2');if(h.textContent!==w[1]){h.textContent=w[1];$('#why p').textContent=w[2]}}
 const left=o=>o;
+const only=on=>{$('#ph').classList.toggle('only',!!on);$('#diff').setAttribute('aria-pressed',!!on);$('#diff').textContent=on?'Show all of Home':'Show only what changes'};$('#diff').onclick=()=>only(!$('#ph').classList.contains('only'));
+/* the wheel, as in the app: three 40 pt places, the middle one 26 pt in its room's color, the others 20 pt with a depth blur; it loops */
+const DOOR=[['Log','--log',0],['Lookout','--sun',-1],['Deck','--training',1],['Galley','--kitchen',2],['Watch','--routines',3],['Purse','--purse',-1],['To do','--ink',4],['Settings','--ink',-1]],N=DOOR.length,WH=$('#wheel');
+WH.innerHTML='<div id="fact"></div>'+DOOR.map(d=>`<div class="n" role="option">${d[0]}</div>`).join('');const NM=[...WH.querySelectorAll('.n')];let pos=0,aim=0,held=null,raf=0;
+const near=()=>((Math.round(pos)%N)+N)%N;let last0=-1;
+function fact(){const i=near(),k=DOOR[i][2],t=k<0?'':(x=>x.length>28?x.split(',')[0]:x)(at(ver,time)[4][k]),f=$('#fact');if(f.textContent!==t||last0!==i){f.textContent=t;if(last0!==i&&last0>=0&&!RM)f.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});last0=i}}
+function wheel(){NM.forEach((e,i)=>{let d=((i-pos)%N+N)%N;if(d>N/2)d-=N;const a=Math.min(1,Math.abs(d)),mid=a<.5;e.style.display=Math.abs(d)>2?'none':'';e.style.transform=`translateY(${d*40}px) scale(${1.3-.3*a})`;e.style.filter=RM?'none':`blur(${(1.6*a).toFixed(2)}px)`;e.style.fontWeight=mid?700:400;e.style.color=mid?`var(${DOOR[i][1]})`:'var(--ink2)';e.setAttribute('aria-selected',mid)});fact()}
+let vel=0;const roll=()=>{raf=0;if(held!==null)return;vel=(vel+(aim-pos)*.16)*.66;pos+=vel;if(Math.abs(aim-pos)<.002&&Math.abs(vel)<.002)pos=aim;wheel();if(pos!==aim)raf=requestAnimationFrame(roll)};
+const spin=k=>{aim=Math.round(aim)+k;if(RM){pos=aim;wheel()}else if(!raf)raf=requestAnimationFrame(roll);try{navigator.vibrate&&navigator.vibrate(4)}catch(e){}};
+WH.onpointerdown=e=>{held={y:e.clientY,p:pos,t:performance.now(),k:$('#slot').clientWidth/402};try{WH.setPointerCapture(e.pointerId)}catch(_){}};
+WH.onpointermove=e=>{if(held){pos=held.p-(e.clientY-held.y)/held.k/40;wheel()}};
+WH.onpointerup=e=>{if(!held)return;const h=held,d=(e.clientY-h.y)/h.k;held=null;vel=0;if(Math.abs(d)<6){const y=(e.clientY-WH.getBoundingClientRect().top)/h.k;aim=Math.round(pos);spin(y<40?-1:y>80?1:0)}else{aim=Math.round(pos);if(aim===Math.round(h.p)&&Math.abs(d)>14&&performance.now()-h.t<250)aim+=d<0?1:-1;spin(0)}};WH.onpointercancel=()=>{held=null;aim=Math.round(pos);spin(0)};
+let wt=0;WH.addEventListener('wheel',e=>{e.preventDefault();const n=performance.now();if(n-wt<130||Math.abs(e.deltaY)<4)return;wt=n;spin(e.deltaY>0?1:-1)},{passive:false});
+WH.onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();spin(e.key==='ArrowDown'?1:-1)}};
 $('#time').oninput=e=>{const d=+e.target.value>=time?1:-1;time=+e.target.value;idx=0;paint(d)};
-$('#ver').onclick=e=>{const b=e.target.closest('button');if(!b)return;ver=b.dataset.v;idx=0;document.querySelectorAll('#ver button').forEach(x=>x.setAttribute('aria-pressed',x===b));paint()};
+$('#ver').onclick=e=>{const b=e.target.closest('button');if(!b)return;ver=b.dataset.v;idx=0;document.querySelectorAll('#ver button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#diff').disabled=ver==='before';only(0);paint()};
 $('#mo').innerHTML=MO.map(([t,s])=>`<button data-t="${t}">${s}</button>`).join('');
 let run=0;$('#mo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const to=+b.dataset.t;cancelAnimationFrame(run);const step=()=>{const gap=to-time;const by=RM?gap:Math.sign(gap)*Math.max(5,Math.min(Math.abs(gap),Math.ceil(Math.abs(gap)/60)*5));time+=by;idx=0;$('#time').value=time;paint(Math.sign(gap)||1);if(time!==to)run=requestAnimationFrame(()=>run=requestAnimationFrame(step))};step()};
 const turn=d=>{const n=at(ver,time)[2].length;if(n<2)return;idx=(idx+d+n)%n;paint(d);try{navigator.vibrate&&navigator.vibrate(4)}catch(e){}};
@@ -65,5 +79,5 @@ function town(t){hv+=(time/60-hv)*(RM?1:.14);const h=hv;let i=0;while(i<KF.lengt
 const sg=$('#sign').getContext('2d');function sign(t){const r=at(ver,time)[2][idx];if(!r)return;const f=SIGN[r[0]][RM?0:Math.floor(t/.24)%10],e=$('#thing').lastElementChild?.querySelector('.b');if(!e)return;sg.clearRect(0,0,240,240);sg.fillStyle=getComputedStyle(e).color;for(let i=0;i<400;i++)if(f[i]!=='0'){sg.globalAlpha=f[i]/9;sg.fillRect(i%20*12,Math.floor(i/20)*12,10.4,10.4)}sg.globalAlpha=1}
 let seen=true,last=0;new IntersectionObserver(e=>seen=e[0].isIntersecting).observe($('#ph'));
 const frame=n=>{requestAnimationFrame(frame);if(!seen||n-last<30)return;last=n;town(RM?0:n/1000);sign(n/1000)};
-const size=()=>{const k=Math.min(1,$('#slot').clientWidth/402);$('#ph').style.transform=`scale(${k})`;$('#slot').style.height=700*k+'px'};addEventListener('resize',size);size();paint(0);requestAnimationFrame(frame);
+const size=()=>{const k=Math.min(1,$('#slot').clientWidth/402);$('#ph').style.transform=`scale(${k})`;$('#slot').style.height=874*k+'px'};addEventListener('resize',size);size();wheel();paint(0);requestAnimationFrame(frame);
 window.__set=(t,v,i=0)=>{time=t;ver=v;idx=i;hv=t/60;$('#time').value=t;paint(0)}}

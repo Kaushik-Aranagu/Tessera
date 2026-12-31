@@ -226,11 +226,16 @@ struct WeatherTests {
 
     @Test func noClaudeSenderOrToolReadsTheForecast() throws {
         // Every source file outside Weather/ (Core builds the fragments Claude is sent), not only the Claude senders.
+        // The Lookout's room facts are the one way through (his Oct 27 rule: nothing but the key is kept from Claude);
+        // they hold no coordinates or place, and strict keeps them on the phone (RoomFactsTests).
+        let allowed: Set = ["RoomFacts.swift", "RoomFacts+Rooms.swift", "TessRun.swift"]
         let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Sources")
         let files = FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }
-            .filter { $0.pathExtension == "swift" && !$0.path.contains("/TesseraCore/Weather/") } ?? []
+            .filter { $0.pathExtension == "swift" && !$0.path.contains("/TesseraCore/Weather/")
+                && !allowed.contains($0.lastPathComponent)
+            } ?? []
         #expect(files.count > 100)
         for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)

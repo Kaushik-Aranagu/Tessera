@@ -57,6 +57,8 @@ public struct TessGrammar {
         case inflow(MoneyAmount, source: String, pool: UUID?, note: String)
         /// Money pools: "moved 1000 to India, got 82650, fee 5".
         case poolMove(from: UUID, to: UUID, sent: MoneyAmount, arrived: MoneyAmount, fee: MoneyAmount?)
+        /// Pay, a bill, a debt, a goal: what fills the Purse.
+        case purse(PurseSaid)
         /// The groceries total after a shop.
         case shopTotal(MoneyAmount)
         /// "skip" while a groceries total is awaited.
@@ -131,6 +133,10 @@ public struct TessGrammar {
         // Money pools (switch On): after the secret words and the process in front, before generic money.
         if let pooled = parsePools(phrase, context: context) {
             return pooled
+        }
+        // Pay, bills, debts and goals, ahead of a plain spend: "paid rent" pays the bill he has.
+        if let purse = parsePurse(phrase, context: context) {
+            return purse
         }
         // Money (slice 4): after the relative sets above, before comma sets and lifts, so "80 x5" and
         // "bench 82.50 x 8" stay training and "6.50 cab" is a spend.
@@ -212,6 +218,9 @@ public struct TessGrammar {
     private func parseInFocus(_ phrase: String, text: String, context: TessContext, entry: ObjectRecord,
                               spokenRead: Bool = false) -> Live?
     {
+        if let planned = context.planned, let set = parseWithPlan(phrase, entry: entry, planned: planned) {
+            return Live(parse: set)
+        }
         // Number words typed or said ("a hundred, five", K885) are read as digits by the live rules first; one pass.
         let words = phrase.lowercased().split { !$0.isLetter }.map(String.init)
         if !spokenRead, words.contains(where: { TessSpoken.isNumberWord($0) || $0 == "plus" || $0 == "minus" }) {

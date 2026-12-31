@@ -13,6 +13,8 @@ public struct HomeNotice: Equatable, Sendable {
         case room(AppID)
         case today
         case weather
+        /// One of his notes.
+        case note(UUID)
     }
 
     /// The sentence. `clause.opens` is unused for notices: a tap goes to `target`, which is the one link.
@@ -74,7 +76,8 @@ public enum HomeNotices {
         // Food whose day is today.
         if let food = OneThings.goesOut(engine, now, calendar) {
             let clause = HomeSentence.Clause(
-                app: .kitchen, sentence: LandingSentence(text: "\(food.big) goes out today", key: food.big),
+                app: .kitchen, sentence: LandingSentence(text: food.id.hasPrefix("leftover-") ? "\(food.big) goes out today"
+                    : "\(food.big), use it today", key: food.big),
                 opens: .app(.kitchen)
             )
             notices.append((HomeNotice(clause: clause, time: nil, target: .room(.kitchen)), -1))
@@ -87,6 +90,16 @@ public enum HomeNotices {
             ), time: rain.from, target: .weather), 2))
         }
         notices = worthSaying(notices, beside: beside)
+        // A note on something that is on today: the thing's name only, never the note's words.
+        let ledger = TrainingLedger(store: engine.store, classes: engine.classes)
+        let training = plan.flatMap { ledger.dueToday(in: $0, now: now, calendar: calendar) }
+        if let note = NotesBack(store: engine.store, classes: engine.classes)
+            .homeLine(training: training, now: now, calendar: calendar)
+        {
+            notices.append((HomeNotice(clause: HomeSentence.Clause(
+                app: .notes, sentence: LandingSentence(text: note.text, key: nil), opens: .object(note.note)
+            ), time: nil, target: .note(note.note)), 5))
+        }
         // The next turn of the sun.
         if let sun = nextSun(facts) {
             let text = "\(sun.name) at \(HouseTime.clock(sun.time, calendar: calendar))"

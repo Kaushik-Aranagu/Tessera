@@ -104,6 +104,73 @@ struct EatFirstTests {
         #expect(rows(at: gone).isEmpty)
     }
 
+    // MARK: The last cook
+
+    @Test func theLastCookIsOneLineAndThenForgotten() throws {
+        func line(in days: Int = 0) -> String? {
+            LastCook.line(store: store, classes: classes, now: now.addingTimeInterval(Double(days) * 86400),
+                          calendar: calendar)
+        }
+        #expect(line() == nil)
+        _ = try cook(recipe("Dal", ["200 g lentils"]), days: 5)
+        _ = try cook(recipe("Tacos", ["2 tortillas"]), days: 2)
+        #expect(line() == "Last cooked tacos on Monday")
+        #expect(line(in: -1) == "Cooked tacos yesterday" && line(in: 6) == "Last cooked tacos 8 days ago")
+        #expect(line(in: 13) == nil)
+    }
+
+    // MARK: Planning a dish
+
+    @Test func aDishGoesToTheFirstFreeEvening() throws {
+        func slot(_ hour: Int, _ minute: Int = 0, _ tonight: Bool = false, _ tomorrow: Bool = false)
+            -> DinnerPlan.Slot?
+        {
+            let at = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now)!
+            return DinnerPlan.slot(now: at, tonightTaken: tonight, tomorrowTaken: tomorrow, calendar: calendar)
+        }
+        let dinner = try #require(calendar.date(bySettingHour: 18, minute: 30, second: 0, of: now))
+        let next = try #require(calendar.date(byAdding: .day, value: 1, to: dinner))
+        #expect(slot(10) == .init(isTonight: true, start: dinner))
+        // Past half six it is the next quarter of an hour, never a time gone by.
+        #expect(slot(19, 5) == .init(isTonight: true, start: dinner.addingTimeInterval(45 * 60)))
+        #expect(slot(22) == .init(isTonight: false, start: next))
+        #expect(slot(10, 0, true) == .init(isTonight: false, start: next))
+        #expect(slot(10, 0, true, true) == nil)
+        // Half past midnight is still last night, so "tomorrow" is the day he wakes up to.
+        #expect(slot(0, 30) == .init(isTonight: false, start: dinner))
+    }
+
+    // MARK: What he buys again and again
+
+    func usual(in days: Int = 0) -> [UsualBuys.Row] {
+        UsualBuys.rows(store: store, classes: classes, now: now.addingTimeInterval(Double(days) * 86400),
+                       calendar: calendar)
+    }
+
+    @Test func aRegularBuyIsDueOnceItsGapHasPassedAndThenForgotten() throws {
+        try buy(["oat milk", "rice"], days: 27)
+        try buy(["oat milk"], days: 18)
+        #expect(usual().isEmpty)
+        try buy(["oat milk", "rice"], days: 9)
+        let milk = try ingredient("oat milk").id
+        #expect(usual().map(\.id) == [milk])
+        #expect(usual().first?.every == 9 && usual().first?.line == "You buy it about every 9 days")
+        // A day early it is not due; long after, he has stopped buying it.
+        #expect(usual(in: -1).isEmpty && usual(in: 9).count == 1 && usual(in: 10).isEmpty)
+    }
+
+    @Test func whatIsOnTheListOrInThePantryIsNotDue() throws {
+        for days in [27, 18, 9] {
+            try buy(["eggs", "oat milk", "password"], days: days)
+        }
+        let eggs = try ingredient("eggs").id, milk = try ingredient("oat milk").id
+        #expect(Set(usual().map(\.id)) == [eggs, milk])
+        try engine.perform(AddGroceries(lines: ["eggs"]), by: .user)
+        #expect(usual().map(\.id) == [milk])
+        try engine.perform(SetIngredientStock(item: milk, level: .in), by: .user)
+        #expect(usual().isEmpty)
+    }
+
     @Test func meatPastItsDaysIsOneLineToCheckThenGone() throws {
         try buy(["Salmon", "Spinach"], days: 3)
         let check = EatFirst.toCheck(store: store, classes: classes, now: now, calendar: calendar)

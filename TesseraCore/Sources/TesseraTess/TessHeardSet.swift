@@ -40,6 +40,14 @@ public struct TessHeardSetAsk: Sendable, Equatable {
     let unit: MassUnit
     let kind: SetKind
     var askedAt = Date.distantPast
+    /// Waits as long as its lift is the one in front (`TessContext.keepsHeardSet`).
+    var isKept = false
+
+    /// The same ask, whichever copy the screen holds: the one in a capture has no time on it yet.
+    func isSame(as other: TessHeardSetAsk) -> Bool {
+        focus == other.focus && line == other.line && options == other.options
+            && [askedAt, other.askedAt].contains { $0 == .distantPast || askedAt == other.askedAt }
+    }
 
     /// "80 for 8?", "Romanian Deadlift 80 for 8?" or "20 for 12, or 24 for 12?"
     public var line: String {
@@ -245,7 +253,11 @@ public extension TessCaptureEngine {
     /// been replaced does nothing.
     @discardableResult
     func decline(_ ask: TessHeardSetAsk) -> TessCapture {
-        guard heardSet == ask else { return TessCapture(records: [], line: "", source: .none) }
+        guard let waiting = heardSet, waiting.isSame(as: ask) else { return TessCapture(
+            records: [],
+            line: "",
+            source: .none
+        ) }
         heardSet = nil
         return Self.heardSetDeclined
     }
@@ -258,9 +270,10 @@ public extension TessCaptureEngine {
     internal func answerHeardSet(_ phrase: String, context: TessContext) async -> TessCapture? {
         guard let ask = heardSet else { return nil }
         heardSet = nil
-        guard ask.focus == context.entry, (0 ... TessHeardSetAsk.lifetime).contains(
-            context.now.timeIntervalSince(ask.askedAt)
-        ) else { return nil }
+        let age = context.now.timeIntervalSince(ask.askedAt)
+        guard ask.focus == context.entry, ask.isKept || (0 ... TessHeardSetAsk.lifetime).contains(age) else {
+            return nil
+        }
         switch ask.reply(to: phrase) {
         case let .log(option)?:
             heardSet = ask
@@ -280,7 +293,21 @@ public extension TessCaptureEngine {
             }
             return await capture(rest, context: context)
         case nil:
+            // Kept through the rest: only another set takes its place ("30 more seconds" doesn't).
+            if ask.isKept, !(grammar.parse(phrase, context: context)?.isSet ?? false) {
+                heardSet = ask
+            }
             return nil
+        }
+    }
+}
+
+extension TessGrammar.Parse {
+    /// A set, asked about or not.
+    var isSet: Bool {
+        switch self {
+        case .set, .sets, .lift, .askSetCount, .askHeardSet: true
+        default: false
         }
     }
 }

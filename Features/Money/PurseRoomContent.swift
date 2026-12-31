@@ -15,6 +15,10 @@ struct PurseRoomContent: RoomContent {
         var categories: [PurseCategory] = []
         var switcher: [String] = []
         var firstMonth = ""
+        /// The earlier bill the title asks about; the foot's first word settles it.
+        var asked: ShellStep?
+        /// The one small thing after days away.
+        var back: RoomBack?
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = []
         var caption = "Nothing yet"
@@ -95,7 +99,8 @@ struct PurseRoomContent: RoomContent {
             .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
                                   payload: .lines([doorCaption(id)])),
             .page: SlotContent(id: ContentID("purse.door.\(id).page"), kind: .rows,
-                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent))),
+                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
+                                                               swipes: id == "bills", swipeName: "Paid"))),
             .actionWord: doorAction(id, name),
             .tess: nil,
         ])
@@ -114,7 +119,10 @@ struct PurseRoomContent: RoomContent {
         let title = PageTitle(name: kind?.name ?? "Nothing here", line: kind?.line ?? "", previous: neighbour(-1),
                               next: neighbour(1), isItem: true)
         let doorName = facts.doors.first { $0.id == id }?.name ?? "This month"
-        let food = kind?.name.lowercased() ?? "spend"
+        let steps = kind.flatMap { $0.steps.isEmpty ? nil : $0.steps } ?? [
+            ShellStep(id: "log", verb: "Log", object: "a \(kind?.name.lowercased() ?? "new") spend"),
+            ShellStep(id: "ask", verb: "Ask", object: "Tess about \(kind?.name ?? "this")"),
+        ]
         return Screen(layout: .door, slots: [
             .title: self.title,
             .navWord: SlotContent(id: "purse.nav.door", kind: .text, payload: .navWord(doorName)),
@@ -126,20 +134,20 @@ struct PurseRoomContent: RoomContent {
             .page: kind.map {
                 SlotContent(id: ContentID("purse.item.\(itemID).page"), kind: .rows, payload: .item($0.page))
             },
-            .actionWord: SlotContent(id: "purse.action", kind: .action, payload: .action([
-                ShellStep(id: "log", verb: "Log", object: "a \(food) spend"),
-                ShellStep(id: "ask", verb: "Ask", object: "Tess about \(kind?.name ?? "this")"),
-            ], accent: accent)),
+            .actionWord: SlotContent(id: "purse.action", kind: .action, payload: .action(steps, accent: accent)),
             .tess: nil,
         ])
     }
 
-    /// Log where a door can log its thing, and Ask everywhere; Mine makes an index with Tess.
+    /// Each door's first word fills it; Ask is everywhere.
     private func doorAction(_ id: String, _ name: String) -> SlotContent {
         var steps: [ShellStep] = []
         switch id {
         case "this month", "kinds": steps.append(ShellStep(id: "log", verb: "Log", object: "a spend"))
-        case "mine": steps.append(ShellStep(id: "make", verb: "Make", object: "an index with Tess"))
+        case "bills": steps.append(ShellStep(id: "bill", verb: "Add", object: "a bill"))
+        case "saving": steps.append(ShellStep(id: "saving", verb: "Save", object: "for something"))
+        case "debts": steps.append(ShellStep(id: "debt", verb: "Add", object: "what you owe"))
+        case "mine": steps.append(ShellStep(id: "index", verb: "Follow", object: "something"))
         default: break
         }
         steps.append(ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)"))
@@ -165,14 +173,16 @@ struct PurseRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "purse.caption", kind: .text, payload: .lines([facts.caption]))
+        SlotContent(id: "purse.caption", kind: .text, payload: facts.line.hasLine
+            ? .hint(RoomHint(facts.caption, .purseSpend, .purseRead, fact: facts.wall.trend))
+            : .lines([facts.caption]))
     }
 
     private var action: SlotContent {
-        SlotContent(id: "purse.action", kind: .action, payload: .action([
-            ShellStep(id: "log", verb: "Log", object: "A spend"),
+        SlotContent(id: "purse.action", kind: .action, payload: .action((facts.asked.map { [$0] } ?? []) + [
+            ShellStep(id: "log", verb: "Log", object: facts.line.hasLine ? "A spend" : "Your pay"),
+            ShellStep(id: "bill", verb: "Add", object: "A bill"),
             ShellStep(id: "look", verb: "Look", object: "The month"),
-            ShellStep(id: "plan", verb: "Plan", object: "This month"),
         ], accent: accent))
     }
 }
@@ -189,14 +199,20 @@ extension PurseRoomContent.Facts {
         facts.firstMonth = firstMonth(model: model, now: now)
         let month = now.formatted(Date.FormatStyle().locale(Locale(identifier: "en_US")).month(.wide))
         facts.switcher = [month, "This year", "Since \(facts.firstMonth)"]
-        facts.needs = (0 ..< facts.switcher.count).map { needs(facts.wall, firstMonth: facts.firstMonth, window: $0) }
-        facts.line = PurseLineFacts(line: MoneyPlan(store: model.store, classes: model.classes, now: now,
-                                                    calendar: .current).line(), now: now)
-        facts.caption = facts.line.hasLine ? PurseLineFacts.hint : PurseLineFacts.none
-        facts.widget = widget(facts.categories, hasLine: facts.line.hasLine)
-        facts.doors = doors(facts.categories)
+        let plan = MoneyPlan(store: model.store, classes: model.classes, now: now, calendar: .current)
+        let ahead = PurseAhead(plan: plan)
+        facts.needs = (0 ..< facts.switcher.count).map { ahead.needs(window: $0, wall: facts.wall) }
+        if case let .late(due)? = ahead.next() {
+            facts.asked = ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name)
+        }
+        facts.line = PurseLineFacts(line: plan.line(), now: now)
+        facts.caption = facts.line.hasLine ? PurseLineFacts.hint : "Your line shows how the month closes"
+        facts.back = ahead.back()
+        facts.widget = ahead.widget()
+        facts.doors = doors(facts.categories, ahead: ahead, kinds: facts.wall.top)
         facts.pages = PursePages.load(model: model, now: now)
         facts.kinds = PursePages.kindPages(model: model, now: now, accent: LandingAccent.money)
+            .merging(PursePages.owedPages(plan: plan, accent: LandingAccent.money)) { kind, _ in kind }
         return facts
     }
 
@@ -228,49 +244,18 @@ extension PurseRoomContent.Facts {
     }
 
     /// The categories are the doors too (contract v2 §12): turning the dial turns the chart, and the other way round.
-    static func doors(_ categories: [PurseCategory]) -> [DialDoor] {
+    static func doors(_ categories: [PurseCategory], ahead: PurseAhead, kinds: [String]) -> [DialDoor] {
         categories.map { item in
-            DialDoor(id: item.id, name: item.name, color: item.indices.isEmpty ? Theme.Colors.ink : LandingAccent.money,
-                     label: item.indices.isEmpty ? "Not set up yet" : "Indices",
-                     lines: item.indices.isEmpty ? []
-                         : ["\(item.indices.count) \(item.indices.count == 1 ? "index" : "indices")"]
-                         + item.indices.prefix(2).map(\.name.capitalized))
+            let (label, lines) = ahead.summary(item.id, kinds: kinds)
+            return DialDoor(id: item.id, name: item.name, color: LandingAccent.money, label: label, lines: lines)
         }
     }
 
-    /// Two lines beside the switcher: the month in words, or that the longer views come next. Never a figure.
-    static func needs(_ wall: MoneyWall, firstMonth: String, window: Int) -> [String] {
-        switch window {
-        case 1: return ["The year view comes next", "Twelve months, payday to payday"]
-        case 2: return ["Since \(firstMonth) comes next", "Every month side by side"]
-        default:
-            guard wall.monthCount > 0 else { return ["Nothing yet", "Log a spend to start the line"] }
-            let last = wall.lastCategory.map { "Last on \($0)" } ?? (wall.lastIsPrivate ? "Last spend private" : "")
-            return [wall.monthCount == 1 ? "1 spend so far" : "\(wall.monthCount) spends so far", last]
-        }
-    }
-
-    /// The widget (283): still yours, spent today, spent this month. Numbers count up; no red or green; no strike.
-    static func widget(_ categories: [PurseCategory], hasLine: Bool = false) -> [WidgetItem] {
-        guard let month = categories.first?.indices.first, let spend = categories.first?.indices.dropFirst().first,
-              !month.isEmpty
-        else {
-            return [WidgetItem(id: "nothing", header: "This month", big: "Nothing yet", middle: "Log a spend",
-                               small: "It starts the line", strikeable: false)]
-        }
-        let today = (spend.solid.last ?? 0) - (spend.solid.dropLast().last ?? 0)
-        // "Still yours" needs money in to mean anything; with no inflow logged it steps aside.
-        let hasIncome = (month.solid.max() ?? 0) > 0
-        return [
-            WidgetItem(id: "yours", header: "Still yours", big: figure(month.solid.last ?? 0), bigIsNumber: true,
-                       middle: "in minus out this month", small: "Read it on the line", bigColor: LandingAccent.money,
-                       strikeable: false),
-            WidgetItem(id: "today", header: "Today", big: figure(today), bigIsNumber: true, middle: "spent today",
-                       small: "Since this morning", bigColor: LandingAccent.money, strikeable: false),
-            WidgetItem(id: "month", header: "This month", big: figure(spend.solid.last ?? 0), bigIsNumber: true,
-                       middle: "spent so far", small: "Bills are on the line", bigColor: LandingAccent.money,
-                       strikeable: false),
-        ].filter { (hasIncome && !hasLine) || $0.id != "yours" }
+    /// With no bill and no regular pay ahead: how many spends, and the last one. Never a figure.
+    static func needs(_ wall: MoneyWall) -> [String] {
+        guard wall.monthCount > 0 else { return ["Log your pay to start"] }
+        let last = wall.lastCategory.map { "Last on \($0)" } ?? (wall.lastIsPrivate ? "Last spend private" : "")
+        return [wall.monthCount == 1 ? "1 spend so far" : "\(wall.monthCount) spends so far", last]
     }
 
     /// A whole figure with grouping, no symbol and no cents: "2,125".
@@ -307,7 +292,6 @@ struct PurseShellHost: View {
             }
             .alert("Log a spend", isPresented: $adding) {
                 TextField("12.40 lunch", text: $draft)
-                    .keyboardType(.numbersAndPunctuation)
                 Button("Log") { MoneyLandingView.logSpend(draft, model: model, reduceMotion: reduceMotion) }
                 Button("Cancel", role: .cancel) {}
             }
@@ -340,8 +324,6 @@ struct PurseShellHost: View {
                     navigator.binding(\.keystonePage).wrappedValue = 0
                     navigator.binding(\.switcherIndex).wrappedValue = 0
                 }
-            case "plan":
-                TessVoice.shared.say("Plans for the month come with Bills")
             default:
                 draft = ""
                 adding = true

@@ -111,6 +111,66 @@ struct OneThingsNowTests {
         #expect(!notices(at(12, day: 24)).contains { $0.text.contains("Lexapro") })
     }
 
+    @Test func freshFoodOnItsLastDaySaysWhenHeBoughtIt() throws {
+        // Spinach keeps three days: bought Monday, last good Thursday.
+        try engine.perform(AddGroceries(lines: ["spinach"]), by: .user)
+        let store = engine.store
+        for item in Groceries(store: store, classes: engine.classes).shoppingOrder() {
+            try engine.perform(CheckListItem(item: item.id, time: at(12, day: 19)), by: .user)
+        }
+        try engine.perform(FinishShop(time: at(12, day: 19)), by: .user)
+        let thing = try #require(base.things(at(12)).first { $0.kind == .meal })
+        #expect(thing.big.lowercased() == "spinach" && thing.mid == "Use it today" && thing.small == "Bought Monday")
+        #expect(notices(at(12)).contains { $0.text.lowercased() == "spinach, use it today" })
+    }
+
+    // MARK: Back after days away
+
+    @Test func afterDaysAwayOneSmallThingLeads() throws {
+        _ = try task("Sort the garage", minutes: 120, due: at(0, day: 15))
+        _ = try task("Water the plants", minutes: 5, due: at(0, day: 18))
+        #expect(base.things(at(12), daysAway: 2).first?.mid != "One thing is enough")
+        let all = base.things(at(12), daysAway: 5)
+        #expect(all.first?.big == "Water the plants" && all.first?.mid == "One thing is enough")
+        #expect(all.first?.small == "About 5 min", "\(all.first?.small ?? "")")
+        #expect(all.count { $0.big == "Water the plants" } == 1)
+        // What starts within the hour goes first.
+        _ = try task("Meet Sam", at: at(12, 40))
+        #expect(base.things(at(12), daysAway: 5).first?.big == "Meet Sam")
+    }
+
+    @Test func afterDaysAwayWithNoSmallTaskOneLiftWillDo() throws {
+        let plan = try base.trainingPlan()
+        let all = base.things(at(12), plan: plan, daysAway: 4)
+        #expect(all.first?.big == "Just the bench" && all.first?.target == .room(.training))
+        #expect(all.count { $0.kind == .training } == 1)
+    }
+
+    @Test func afterDaysAwayWithNothingSmallItIsAFirstStepAndNeverAPrivateOne() throws {
+        _ = try task("Pay rent", minutes: 5, due: at(0, day: 18))
+        #expect(base.things(at(12), daysAway: 5).allSatisfy { $0.mid != "One thing is enough" })
+        _ = try task("Sort the garage", minutes: 120, due: at(0, day: 15))
+        let first = try #require(base.things(at(12), daysAway: 5).first)
+        #expect(first.big == "Sort the garage" && first.mid == "One thing is enough" && !first.small.isEmpty)
+    }
+
+    @Test func aWorkoutPastItsTimeOffersTheShortOne() throws {
+        let plan = try base.trainingPlan()
+        let late = try #require(base.things(at(21), plan: plan).first { $0.kind == .training })
+        #expect(late.small.hasPrefix("Or just the bench, about "), "\(late.small)")
+    }
+
+    // MARK: Notes
+
+    @Test func aNoteOnTodaysThingOpensFromTheBoardWithoutItsWords() throws {
+        let landlord = try engine.store.create(#require(engine.classes[.thing]), title: "Landlord")
+        let note = try engine.perform(CreateNote(body: "@Landlord wants photos of the leak", on: at(12, day: 12)),
+                                      by: .user).output
+        _ = try task("Call him", at: at(18), about: landlord)
+        let line = try #require(notices(at(12)).first { $0.target == .note(note.id) })
+        #expect(line.text == "Your note on Landlord")
+    }
+
     // MARK: Tasks
 
     @Test func oneLeftFromBeforeWaitsForWhatStartsSoonAndOffersAFirstStep() throws {
@@ -175,7 +235,7 @@ struct OneThingsNowTests {
         let list = try base.store.create(#require(engine.classes[.list]), title: "Packing")
         let item = try engine.perform(AddListItem(list: list.id, text: "socks"), by: .user).output
         #expect(base.things(at(12)).contains { $0.kind == .list })
-        try engine.perform(CheckListItem(item: item.id), by: .user)
+        try engine.perform(CheckListItem(item: item.id, time: at(12, day: 19)), by: .user)
         #expect(base.things(at(12)).allSatisfy { $0.kind != .list })
     }
 

@@ -1,5 +1,6 @@
 import SwiftUI
 import TesseraCore
+import TesseraTess
 
 /// The cover's content for a live workout: the whole-blackboard mode when it is on, the older live screen otherwise.
 /// On with the `workoutMode.chalk` default (the phone) or the `-workoutChalk` launch flag (the simulator); Core has no
@@ -25,7 +26,7 @@ struct WorkoutCover: View {
 
     var body: some View {
         if Self.isChalkOn, let session = model.session ?? opened {
-            WorkoutModeHost(session: session)
+            WorkoutModeHost(session: session, comesFromDeck: !from.isEmpty)
                 .modeGrow(from: from)
                 .onAppear { opened = session }
         } else {
@@ -57,14 +58,18 @@ extension AppModel {
 /// Maps the screen's moves onto the live `WorkoutSession` (every write still goes through Core's ActionEngine).
 struct WorkoutModeHost: View {
     let session: WorkoutSession
+    var comesFromDeck = false
     @Environment(AppModel.self) private var model
     @State private var state: WorkoutModeState?
+    @State private var ear = WorkoutEar.deaf
+    @State private var barLifts: [String: DeckBarLift] = [:]
 
     var body: some View {
         // Built once, on first appearance: the screen owns its state from there.
         Group {
             if let state {
-                WorkoutModeScreen(state: state, actions: actions)
+                WorkoutModeScreen(state: state, actions: actions, ear: ear, barLifts: barLifts,
+                                  comesFromDeck: comesFromDeck)
             } else {
                 Color.black.ignoresSafeArea()
             }
@@ -72,6 +77,10 @@ struct WorkoutModeHost: View {
         .onAppear {
             if state == nil {
                 let made = WorkoutModeState.make(from: session, warmUp: CoreWarmUp())
+                if let tess = model.runtime.tess as? TessCaptureEngine {
+                    ear = .phone(tess, unit: made.unit)
+                }
+                barLifts = Self.barLifts(of: session, state: made)
                 state = made
                 publish(made)
             }
@@ -95,18 +104,58 @@ struct WorkoutModeHost: View {
                 }
             },
             logged: { liftID, weight, reps in log(liftID: liftID, weight: weight, reps: reps) },
-            finished: { session.finish() },
+            finished: { withSet in session.finish(withSet: withSet) },
             undone: {
-                session.undoLastSet()
+                // The last set also finished the workout: both go back.
+                if session.finishedAt == nil {
+                    session.undoLastSet()
+                } else {
+                    session.takeBackFinish()
+                }
                 RestActivityController.shared.update(for: session)
             },
-            changed: { state in publish(state) }
+            felt: { liftID, felt in
+                guard let entry = session.entries.first(where: { $0.id.uuidString == liftID }) else { return }
+                session.sayFelt(felt.flatMap { SetFelt(rawValue: $0.rawValue) }, of: entry)
+            },
+            skipped: { liftID, sets in
+                guard let entry = UUID(uuidString: liftID) else { return }
+                if sets > 0 {
+                    session.skipSets(sets, of: entry)
+                } else {
+                    session.takeBackSkip(-sets, of: entry)
+                }
+            },
+            changed: { state in publish(state) },
+            names: { model.spokenNames() }
         )
+    }
+
+    /// The bar's facts for each lift. The Deck leaves out what is private; here, on his own screen, that lift still has
+    /// its bar, without its name.
+    private static func barLifts(of session: WorkoutSession, state: WorkoutModeState) -> [String: DeckBarLift] {
+        let known = Dictionary(session.ledger.tonightLifts(of: session.workout, unit: state.unit).map {
+            ($0.id.uuidString, DeckBarLift($0, unit: state.unit, canChange: false))
+        }) { first, _ in first }
+        return Dictionary(state.lifts.compactMap { lift in
+            guard !lift.isWarmUp, let id = UUID(uuidString: lift.id) else { return nil }
+            let set = lift.sets.first
+            return (lift.id, known[lift.id] ?? DeckBarLift(
+                id: id, exercise: id, name: "", kind: lift.equipment == .barbell ? .bar : .stack,
+                planned: set?.weight, sets: max(lift.sets.count, 1), reps: set?.reps ?? 0, unit: state.unit,
+                canChange: false
+            ))
+        }) { first, _ in first }
     }
 
     /// Tells the lock screen what the mode says now (one activity, fed through the rest controller).
     private func publish(_ state: WorkoutModeState) {
         ModeLiveBridge.current = ModeLiveContent.workout(state, at: AppClock.now)
+        if case let .rest(endsAt, total, _) = state.phase {
+            session.matchRest(endsAt: endsAt, total: total)
+        } else {
+            session.matchRest(endsAt: nil, total: 0)
+        }
         RestActivityController.shared.update(for: session)
     }
 

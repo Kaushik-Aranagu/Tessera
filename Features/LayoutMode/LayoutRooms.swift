@@ -110,8 +110,8 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
         case .purse: [
                 "Switcher": "October, This year, Since May", "Keystone": "The indices",
                 "Caption": "Across for a category, up and down for an index",
-                "Widget": "Still yours, next drop, today (no strike)",
-                "Dial": "This month, Kinds, Saving, Investing, Debts, Mine", "Action word": "Log, Look, Plan",
+                "Widget": "Before your next pay, costs more, comes every month, this week (no strike)",
+                "Dial": "This month, Bills, Kinds, Saving, Debts, Mine", "Action word": "Log, Add, Look",
             ]
         }
     }

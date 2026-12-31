@@ -196,7 +196,7 @@ struct NowPage: View {
             sessionsPerWeek: Self.sessionsPerWeek(model: model, plan: plan),
             incumbent: incumbent,
             lastAction: picker.lastAction(),
-            daysAway: picker.daysAway(at: now)
+            daysAway: DaysAway.shared.days(engine: model.engine, at: now)
         ))
     }
 

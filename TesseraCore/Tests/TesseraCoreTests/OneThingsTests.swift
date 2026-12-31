@@ -27,10 +27,10 @@ struct OneThingsTests {
 
     func things(_ now: Date, plan: ObjectRecord? = nil, routines: HomeSentence.RoutinesPart? = nil,
                 birthdays: [OneThingBirthday] = [], weather: OneThingWeather? = nil,
-                unit: MassUnit = .kilograms) -> [OneThing]
+                unit: MassUnit = .kilograms, daysAway: Int = 0) -> [OneThing]
     {
         OneThings.ranked(engine: engine, facts: facts(now), plan: plan, routines: routines, birthdays: birthdays,
-                         weather: weather, unit: unit, calendar: calendar)
+                         weather: weather, unit: unit, daysAway: daysAway, calendar: calendar)
     }
 
     func trainingPlan(lift: String = "Bench Press") throws -> ObjectRecord {

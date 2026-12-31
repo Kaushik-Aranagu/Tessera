@@ -1,67 +1,104 @@
 import SwiftUI
+import TesseraTess
 
 /// What the screen asks of its host; the host writes to the engine (the state is only the screen's own bookkeeping).
 struct WorkoutModeActions {
     var close: () -> Void = {}
     /// A set was logged: the lift's id, its weight and reps.
     var logged: (_ liftID: String, _ weight: Double, _ reps: Int) -> Void = { _, _, _ in }
-    var finished: () -> Void = {}
+    /// It is over: with its last set, or because he finished it.
+    var finished: (_ withSet: Bool) -> Void = { _ in }
     /// The last logged set was taken back (Undo, 10 s).
     var undone: () -> Void = {}
-    /// The state changed (Live Activity, resume).
+    /// He said how the last logged set of a lift felt, or took that back (nil).
+    var felt: (_ liftID: String, _ felt: WorkoutModeState.Felt?) -> Void = { _, _ in }
+    /// Planned sets of a lift were left out, or, below zero, are to do again.
+    var skipped: (_ liftID: String, _ sets: Int) -> Void = { _, _ in }
+    /// The state changed (Live Activity, resume, the rest).
     var changed: (WorkoutModeState) -> Void = { _ in }
+    /// The names he may say, asked for as he touches to talk.
+    var names: () -> VoiceLexicon = { VoiceLexicon() }
 }
 
-/// Workout mode, the whole blackboard (sheets 327 and 325): slate full bleed, everything in chalk. Top to bottom: what
-/// this is, the one big thing, the facts that serve it; the bottom third is the thumb's (verb bottom left, the lifts
-/// down the right edge). Every line is a fixed slot: one line, shrinks to fit, never wraps or pushes its neighbours.
+/// Workout mode, the whole blackboard (sheets 327, 325 and 413): slate full bleed, everything in chalk, the Deck's bar
+/// lying on it. Everything from the lift's name to the plates is one touch: he says the set there, and what is heard is
+/// written where the number is.
 ///
-/// The visuals read only `WorkoutModeState`'s derived values (`scoreboard`, `board`, `summary`, `band`), so a revision
-/// of the look slots in here without touching the words.
+/// The boards read only `WorkoutModeState`'s derived values and `WorkoutSpots`' places, so a revision of the look slots
+/// in there without touching the words or the moves.
 struct WorkoutModeScreen: View {
     @State var state: WorkoutModeState
     var actions = WorkoutModeActions()
+    var ear = WorkoutEar.deaf
+    /// The bar's own facts for each lift, by the lift's id.
+    var barLifts: [String: DeckBarLift] = [:]
+    /// Opened from the Deck: its bar comes down onto the slate.
+    var comesFromDeck = false
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var cue = HapticCue()
-    @State private var receipt: String?
-    /// What the receipt's Undo takes back, and until when (10 s).
-    @State private var undoKind: UndoKind?
-    @State private var undoDeadline = Date.distantPast
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.openURL) private var openURL
+    @State var talk = WorkoutTalk()
+    @State var bar = DeckBar(rollsIn: false)
+    @State var cue = HapticCue()
+    @State var undoPoint: UndoPoint?
+    /// The set that has just landed, still on its board: the engine has it already.
+    @State var landing: WorkoutModeState?
+    @State var landingTick = 0.0
+    @State var landed: Task<Void, Never>?
+    /// The slate has opened and the bar lies in its place.
+    @State private var isOpen = false
+    @State private var showsWords = false
     @State private var dragSteps = 0
-    @State private var dust = 0
-    @State private var finishHold = false
-    /// Sheet 336: the clip over the new-best line (0 closed, 1 open), widened over 720 ms.
-    @State private var bestReveal = 0.0
-    /// Sheet 338: the rest board as it was, wiped off by the eraser band when the rest ends.
+    @State private var dragAxis: Axis?
+    /// Sheet 338: the board as it was, wiped off by the eraser band.
     @State private var wipeImage: Image?
     @State private var wipeTime = 0.0
     @State private var wipeDirection = EraserBand.Direction.leftToRight
-    @State private var middleSize = CGSize.zero
-    /// Sheet 348: the set just logged waits for its tick until the rest ends, then it is drawn on.
-    @State private var tickLift: String?
-    @State private var tickSet = 0
-    @State private var tickValue = 1.0
-    @Environment(\.displayScale) private var displayScale
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// Slot heights follow the type they hold (the lines themselves stay one line, shrunk to fit).
-    @ScaledMetric(relativeTo: .callout) private var line = 26.0
-    @ScaledMetric(relativeTo: .title) private var title = 40.0
+    @State private var size = CGSize.zero
 
-    private enum UndoKind {
-        case set, felt
+    /// What Undo beside Tess takes back, one thing at a time.
+    struct UndoPoint {
+        enum Kind {
+            case set, felt
+            /// Something he said about the sets to come, and the sets it left out.
+            case change(before: WorkoutModeState, skipped: [(lift: String, sets: Int)])
+        }
+
+        /// "80 × 8", over the word. After Undo it says what went.
+        var line: String
+        var kind: Kind?
+        var until: Date
     }
 
-    private static let slate = Color(hex: 0x1F2524)
-    private let dragStep: CGFloat = 26
+    static let dragStep: CGFloat = 26
+    /// A finger that slides less than this has touched, however wet it is.
+    static let touchSlop: CGFloat = 14
+    /// The set's board stays this long after it landed.
+    static let landingStays = 0.5
+    static let landingStaysStill = 0.9
+    private static let opening = Animation.spring(Spring(duration: 0.76, bounce: 0.1))
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            let now = AppClock.now
-            content(now: now)
-                .onChange(of: now.timeIntervalSinceReferenceDate.rounded()) { _, _ in tick(now) }
+        GeometryReader { proxy in
+            let scale = proxy.size.height / WorkoutSpots.screen.height
+            ZStack(alignment: .topLeading) {
+                WorkoutTalkFeed(talk: talk) { bar.lean($0) }
+                slateBar(scale: scale)
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let now = AppClock.now
+                    content(now: now, scale: scale)
+                        .onChange(of: now.timeIntervalSinceReferenceDate.rounded()) { _, _ in tick(now) }
+                }
+                .opacity(showsWords ? 1 : 0)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .onAppear { size = proxy.size }
+            .onChange(of: proxy.size) { _, new in size = new }
         }
-        .background(alignment: .center) { slate }
+        .ignoresSafeArea()
+        .background { BlackboardSlate(dark: true).ignoresSafeArea() }
         .tesseraFeedback(cue)
         .gesture(swipe)
         .preferredColorScheme(.dark)
@@ -69,626 +106,457 @@ struct WorkoutModeScreen: View {
         // The lines scale with Dynamic Type up to xxxLarge (AX sizes use that layout); the display numerals never
         // scale.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .onAppear(perform: open)
+        .onDisappear { talk.drop() }
+        .onChange(of: barKey) { _, _ in loadBar() }
+        #if DEBUG
+            .task { await WorkoutTalkWalk.playIfRequested(on: self) }
+        #endif
     }
 
-    private var slate: some View {
-        BlackboardSlate(dark: true).ignoresSafeArea()
+    // MARK: The bar
+
+    private struct BarKey: Equatable {
+        var lift: String
+        var weight: Double?
+    }
+
+    /// The board that is drawn: the set that just landed stays up for a moment.
+    var shown: WorkoutModeState {
+        landing ?? state
+    }
+
+    private var barKey: BarKey {
+        BarKey(lift: shown.current.id, weight: talk.soFar.weight ?? shown.currentSet?.weight)
+    }
+
+    private var hasBar: Bool {
+        barLifts[shown.current.id].map { $0.kind != .body } ?? false
+    }
+
+    func loadBar() {
+        guard !shown.isResting, let lift = barLifts[shown.current.id] else { return }
+        bar.show(DeckBarFacts(lifts: [lift]), focus: nil)
+        guard let weight = barKey.weight else { return }
+        bar.put(weight, side: lift.kind == .bar ? plates(for: weight).perSide : [])
+    }
+
+    private func plates(for weight: Double) -> PlateLoad {
+        GreedyPlateMath().load(target: weight, bar: state.inventory.bar, inventory: state.inventory)
+    }
+
+    @ViewBuilder
+    private func slateBar(scale: CGFloat) -> some View {
+        let isUp = hasBar && !shown.isResting && !shown.isDone && !isAsked
+        DeckBarOnSlate(bar: bar, size: isOpen ? 0.7 : 1)
+            .offset(y: isOpen ? WorkoutSpots.barTop * scale : DeckBarOnSlate.deckLine - DeckBarOnSlate.line)
+            .opacity(isUp ? 1 : 0)
+            .tesseraAnimation(value: isUp)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    /// The slate opens behind the bar, the bar comes down from the Deck's place to its own, and the words come after.
+    private func open() {
+        loadBar()
+        guard comesFromDeck, !reduceMotion, !isOpen else {
+            isOpen = true
+            showsWords = true
+            return
+        }
+        withTesseraAnimation(Self.opening, reduceMotion: reduceMotion) { isOpen = true }
+        withTesseraAnimation(.easeOut(duration: 0.3).delay(0.46), reduceMotion: reduceMotion) { showsWords = true }
     }
 
     // MARK: Layout
 
-    /// Sheet 327's positions on its 874 pt screen, scaled by the screen's height: the lifts list from y 640 in 26 pt
-    /// rows (hidden in a rest and when type grows), the receipt at 704, the verb's baseline at 790. The top block and
-    /// the
-    /// middle flow from the top; the middle shows as many of its secondary lines as fit above the list.
-    private enum Spot {
-        static let designHeight: CGFloat = 874
-        static let list: CGFloat = 640
-        static let receipt: CGFloat = 704
-        static let verbBaseline: CGFloat = 790
-        static let verbHeight: CGFloat = 56
-        static let row: CGFloat = 26
-        /// The title (44 pt target) and the hold-to-finish words (44 pt target) under it.
-        static let top: CGFloat = 92
-    }
-
-    private static var windowTopInset: CGFloat {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-            .first(where: \.isKeyWindow)?.safeAreaInsets.top ?? 0
-    }
-
-    private func content(now: Date) -> some View {
-        let board = state.scoreboard(at: now)
-        return GeometryReader { proxy in
-            let scale = proxy.size.height / Spot.designHeight
-            // The window's own inset covers a cover that reports none to its content.
-            let inset = max(proxy.safeAreaInsets.top, Self.windowTopInset)
-            let listTop = Spot.list * scale
-            ZStack(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 0) {
-                    top(now: now).frame(height: Spot.top)
-                    ViewThatFits(in: .vertical) {
-                        middle(board: board, now: now, level: 0)
-                        middle(board: board, now: now, level: 1)
-                        middle(board: board, now: now, level: 2)
-                        middle(board: board, now: now, level: 3)
-                    }
-                    .frame(maxHeight: max(listTop - inset - Spot.top - 8, 0), alignment: .top)
-                }
-                .padding(.top, inset)
-                if showsLifts(board) {
-                    steps()
-                        .frame(width: 190, alignment: .trailing)
-                        .offset(x: proxy.size.width - 44 - 190, y: listTop)
-                }
-                receiptRow(now: now)
-                    .offset(y: Spot.receipt * scale)
-                Button(action: { verb(now) }) {
-                    Text(verbWord(board)).font(Chalk.font(44, relativeTo: .largeTitle)).foregroundStyle(Chalk.blue)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                        .frame(height: Spot.verbHeight, alignment: .leading)
-                }
-                .accessibilityHint("Or swipe up")
-                .accessibilityIdentifier("mode.verb")
-                .offset(y: (Spot.verbBaseline + 14) * scale - Spot.verbHeight)
-                // What the sizes drop from the screen is still said: VoiceOver reads everything.
-                Text(spoken(board, now: now))
-                    .font(.system(size: 1)).opacity(0.01)
-                    .frame(width: 2, height: 2)
-                    .accessibilityLabel(spoken(board, now: now))
-                    .accessibilityIdentifier("mode.spoken")
+    private func content(now: Date, scale: CGFloat) -> some View {
+        ZStack(alignment: .topLeading) {
+            top(now: now, scale: scale)
+            touch(now: now, scale: scale)
+            board(now: now, scale: scale)
+            if let wipeImage {
+                AnimatedEraserWipe(snapshot: wipeImage, time: wipeTime, direction: wipeDirection)
+                    .frame(width: size.width, height: size.height)
             }
-            .padding(.horizontal, 22)
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-            .tesseraAnimation(value: receipt)
+            if showsLifts {
+                steps.at(WorkoutSpots.lifts, scale: scale, alignment: .topTrailing)
+            }
+            if isAsked {
+                question(scale: scale)
+            } else {
+                foot(now: now, scale: scale)
+            }
+            WorkoutTess(isListening: talk.isListening) { touchedToTalk() }
+                .at(WorkoutSpots.tess, scale: scale, alignment: .center)
+            // What the sizes drop from the screen is still said: VoiceOver reads everything.
+            Text(spoken(now: now))
+                .font(.system(size: 1)).opacity(0.01)
+                .frame(width: 2, height: 2)
+                .accessibilityIdentifier("mode.spoken")
         }
-        .ignoresSafeArea()
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
     }
 
-    /// The receipt just above the thumb zone: what was done, and Undo while it can be taken back (10 s). It is above
-    /// the
-    /// swipe surface in the stack, and Undo is a Button, so a plain tap reaches it.
-    private func receiptRow(now: Date) -> some View {
-        HStack(spacing: 14) {
-            Text(receipt ?? " ")
-                .font(Chalk.font(20, relativeTo: .callout))
-                .foregroundStyle(Chalk.quiet)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .accessibilityIdentifier("mode.receipt")
-                .accessibilityHidden(receipt == nil)
-            if let kind = undoKind, now < undoDeadline, kind != .set || state.canUndo(at: now) {
-                Button(action: { undoReceipt(now) }) {
-                    Text("Undo").font(Chalk.font(24, relativeTo: .title3)).foregroundStyle(Chalk.blue)
-                        .frame(minWidth: 64, minHeight: 44)
-                }
-                .accessibilityIdentifier("mode.undo")
-                .accessibilityHint("Takes it back")
-            }
-            Spacer(minLength: 0)
+    @ViewBuilder
+    private func board(now: Date, scale: CGFloat) -> some View {
+        let drawn = shown
+        if drawn.isDone {
+            WorkoutDoneBoard(state: drawn, scoreboard: drawn.scoreboard(at: now), scale: scale)
+        } else if drawn.isResting {
+            WorkoutRestBoard(state: drawn, now: now, scale: scale, load: load(of: drawn, now: now), line: restLine,
+                             lineColor: talk.isListening ? Chalk.white : Chalk.quiet, isAsked: isAsked,
+                             onFelt: { applyFelt($0) })
+        } else {
+            WorkoutSetBoard(state: drawn, scoreboard: drawn.scoreboard(at: now), model: drawn.board(at: now),
+                            scale: scale, load: load(of: drawn, now: now), isListening: talk.isListening,
+                            soFar: landing == nil ? talk.soFar : WorkoutEar.SoFar(), line: setLine,
+                            lineColor: setLineColor, landing: landing == nil ? nil : landingTick, isAsked: isAsked)
         }
-        .frame(height: 44, alignment: .leading)
     }
 
-    private func undoReceipt(_ now: Date) {
-        guard let kind = undoKind else { return }
-        switch kind {
-        case .set:
-            if state.undo(at: now) {
-                tickLift = nil
-                tickValue = 1
-                receipt = "Taken back"
-                actions.undone()
-            }
-        case .felt:
-            if state.undoFelt() {
-                receipt = "Felt taken back"
-            }
+    /// "Each side 25 + 5", or how the weight is held; the next set's in a rest.
+    private func load(of drawn: WorkoutModeState, now _: Date) -> String {
+        guard let target = drawn.saidTarget else { return "" }
+        let lift = drawn.lifts[target.lift]
+        guard !lift.isWarmUp else { return "" }
+        let weight = drawn.isResting ? lift.sets[target.set].weight : barKey.weight ?? lift.sets[target.set].weight
+        let line = switch barLifts[lift.id]?.kind ?? (lift.equipment == .barbell ? .bar : .stack) {
+        case .bar: plates(for: weight).line
+        case .dumbbell: "one in each hand"
+        case .stack: "pin to \(PlateLoad.number(weight))"
+        case .body: ""
         }
-        undoKind = nil
-        cue.play(.undo)
-        actions.changed(state)
+        return line.prefix(1).uppercased() + line.dropFirst()
     }
 
-    /// The lifts list shows at default type and not in a rest or Done; it is the first thing larger type drops.
-    private func showsLifts(_ board: WorkoutModeState.Scoreboard) -> Bool {
-        !board.isRest && !state.isDone && typeSize <= .large
+    /// The line under the number.
+    private var setLine: String {
+        if landing != nil {
+            return "Logged"
+        }
+        if talk.isListening {
+            return talk.words.isEmpty ? talk.waiting : talk.words
+        }
+        if let line = talk.note ?? state.unsavedNote {
+            return line
+        }
+        return talk.showsHint && !state.current.isWarmUp ? WorkoutTalk.hint : ""
+    }
+
+    private var setLineColor: Color {
+        if landing != nil || talk.isListening && talk.words.isEmpty {
+            return Chalk.blue
+        }
+        return talk.isListening ? Chalk.white : Chalk.quiet
+    }
+
+    /// What stands under "Then" in a rest; nil leaves "How did it feel" there.
+    private var restLine: String? {
+        talk.isListening ? (talk.words.isEmpty ? talk.waiting : talk.words) : talk.note
+    }
+
+    /// The lifts list shows at default type and not in a rest, a question or Done; it is the first thing larger type
+    /// drops.
+    private var showsLifts: Bool {
+        !shown.isResting && !shown.isDone && !isAsked && typeSize <= .large
     }
 
     /// Everything the screen may drop, as one line for VoiceOver.
-    private func spoken(_ board: WorkoutModeState.Scoreboard, now _: Date) -> String {
-        let lifts = state.lifts.map { "\($0.name), \($0.setsLeft) sets left" }.joined(separator: ". ")
-        let estimate = state.estimatedMax.map { "Estimated max \(PlateLoad.number($0.rounded()))" } ?? ""
-        return [board.header, board.info1, board.info2, estimate, lifts].filter { !$0.isEmpty }.joined(separator: ". ")
+    private func spoken(now: Date) -> String {
+        let board = state.scoreboard(at: now)
+        let lifts = state.lifts.map { "\($0.name), \($0.isSkipped ? "skipped" : "\($0.setsLeft) sets left")" }
+            .joined(separator: ". ")
+        return [board.header, board.info1, board.info2, lifts].filter { !$0.isEmpty }.joined(separator: ". ")
     }
 
-    private func top(now: Date) -> some View {
+    @ViewBuilder
+    private func top(now: Date, scale: CGFloat) -> some View {
         let band = state.band(at: now)
-        return HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Button(action: actions.close) {
-                    Text(state.title).font(Chalk.font(34, relativeTo: .title)).foregroundStyle(Chalk.blue)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                .accessibilityLabel("\(state.title), back")
-                .accessibilityIdentifier("mode.title")
-                HoldToFinishWords { finish(now) }
-                    .accessibilityIdentifier("mode.hold")
-            }
-            Spacer(minLength: 12)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(band.clock).font(Chalk.font(34, relativeTo: .title)).monospacedDigit().foregroundStyle(Chalk.white)
-                    .lineLimit(1).accessibilityIdentifier("mode.clock")
-                Text(band.doneAbout.lowercased()).font(Chalk.font(16)).foregroundStyle(Chalk.quiet)
-                    .lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("mode.doneAbout")
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func middle(board: WorkoutModeState.Scoreboard, now: Date, level: Int = 0) -> some View {
-        let lift = state.current
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(board.header).font(Chalk.font(18, relativeTo: .callout)).tracking(2).foregroundStyle(Chalk.quiet)
-                Spacer()
-                if let best = state.restNewBest {
-                    newBestLine(best)
-                } else {
-                    Text(board.trailing).font(Chalk.font(18, relativeTo: .callout)).tracking(1)
-                        .foregroundStyle(Chalk.quiet)
-                }
-            }
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .frame(height: line * 0.95)
-            if board.isRest {
-                restBody(board: board, now: now)
-            } else if state.isDone {
-                doneBody(board: board)
-            } else {
-                setBody(board: board, lift: lift, now: now, level: level)
-            }
-        }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { middleSize = $0 }
-        .overlay(alignment: .topLeading) {
-            if let wipeImage {
-                AnimatedEraserWipe(snapshot: wipeImage, time: wipeTime, direction: wipeDirection)
-            }
-        }
-    }
-
-    private func setBody(board: WorkoutModeState.Scoreboard, lift: WorkoutModeState.Lift, now: Date, level: Int)
-        -> some View
-    {
-        let model = state.board(at: now)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(lift.name).font(Chalk.font(34, relativeTo: .title)).foregroundStyle(Chalk.white)
-                .lineLimit(1).minimumScaleFactor(0.5).frame(height: title, alignment: .leading)
-                .accessibilityIdentifier("mode.lift")
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(board.main).font(Chalk.numerals(170)).foregroundStyle(Chalk.white)
-                    .lineLimit(1).minimumScaleFactor(0.4).monospacedDigit()
-                    .contentTransition(.numericText())
-                    .tesseraAnimation(Theme.Motion.snappy, value: board.main)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(board.unit).font(Chalk.font(48)).foregroundStyle(Chalk.blue)
-                    Text(board.multiplier).font(Chalk.font(48)).foregroundStyle(Chalk.blue)
-                }
+        Button(action: actions.close) {
+            Text(state.title).font(Chalk.font(24, relativeTo: .title2)).foregroundStyle(Chalk.blue)
                 .lineLimit(1).minimumScaleFactor(0.5)
-            }
-            .frame(height: 124, alignment: .leading)
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .contentShape(Rectangle())
-            .gesture(weightDrag)
-            .accessibilityElement(children: .ignore)
-            .accessibilityIdentifier("mode.weight")
-            .accessibilityLabel(
-                "\(board.main) \(board.unit), \(board.multiplier.replacingOccurrences(of: "×", with: "times"))"
-            )
-            .accessibilityAdjustableAction { direction in
-                state.drag(steps: direction == .increment ? 1 : -1)
-                actions.changed(state)
-            }
-            barAndPlates(model: model)
-            if level < 3 {
-                chips(model: model)
-            }
-            infoLines(board: board, level: level)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(state.title), back")
+        .accessibilityIdentifier("mode.title")
+        .at(WorkoutSpots.title, scale: scale)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(band.doneAbout.lowercased()).font(Chalk.font(16)).foregroundStyle(Chalk.quiet)
+                .accessibilityIdentifier("mode.doneAbout")
+            Text(band.clock).font(Chalk.font(20)).monospacedDigit().foregroundStyle(Chalk.white)
+                .accessibilityIdentifier("mode.clock")
+        }
+        .lineLimit(1).minimumScaleFactor(0.6)
+        .at(WorkoutSpots.clock, scale: scale, alignment: .trailing)
+        if !state.isDone {
+            HoldToFinishWords { finish(now) }
+                .accessibilityIdentifier("mode.hold")
+                .at(WorkoutSpots.hold, scale: scale, alignment: .trailing)
         }
     }
 
+    /// The word he presses, and Undo beside Tess with what it takes back over it.
     @ViewBuilder
-    private func barAndPlates(model: WorkoutModeState.Board) -> some View {
-        Group {
-            if let plates = model.plates {
-                PlateBar(load: plates, inventory: state.inventory).accessibilityIdentifier("mode.bar")
-            } else if state.current.isWarmUp {
-                Color.clear
-            } else {
-                Text("Pin on the stack").font(Chalk.font(20)).foregroundStyle(Chalk.quiet)
-                    .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-            }
+    private func foot(now: Date, scale: CGFloat) -> some View {
+        Button { verb(now) } label: {
+            Text(verbWord).font(Chalk.font(46, relativeTo: .largeTitle)).foregroundStyle(Chalk.blue)
+                .lineLimit(1).minimumScaleFactor(0.5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
         }
-        .frame(height: 76)
-        Text(model.plates.map { $0.line.prefix(1).uppercased() + $0.line.dropFirst() } ?? " ")
-            .font(Chalk.font(22, relativeTo: .callout)).foregroundStyle(Chalk.white)
-            .lineLimit(1).minimumScaleFactor(0.6).frame(height: line, alignment: .leading)
-            .accessibilityIdentifier("mode.platesLine")
-    }
-
-    private func chips(model: WorkoutModeState.Board) -> some View {
-        let rows = state.summary(at: AppClock.now).rows
-        return HStack(spacing: 14) {
-            ForEach(Array(zip(model.chips, rows)), id: \.0.id) { chip, row in
-                HStack(spacing: 4) {
-                    if chip.state == .done {
-                        // The set you just did gets its tick drawn on as the rest ends; the slot is always there.
-                        DrawnTick(progress: tickProgress(forSet: chip.id))
-                    }
-                    Text(chip.text + (row.felt.isEmpty ? "" : " \(row.felt.lowercased())"))
-                }
-                .font(Chalk.font(chip.state == .current ? 26 : 20, relativeTo: .callout))
-                .foregroundStyle(chip.state == .left ? Chalk
-                    .faint : (chip.state == .current ? Chalk.blue : Chalk.white))
+        .accessibilityHint(talk.isListening ? "" : "Or swipe up")
+        .accessibilityIdentifier("mode.verb")
+        .at(WorkoutSpots.verb, scale: scale)
+        if talk.isListening {
+            Text("listening").font(Chalk.font(17)).foregroundStyle(Chalk.quiet)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            }
-            Spacer(minLength: 0)
+                .at(WorkoutSpots.verbNote, scale: scale, alignment: .topLeading)
+                .accessibilityHidden(true)
         }
-        .frame(height: line * 1.25)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("mode.chips")
-    }
-
-    /// Last time and the estimated max, the two lines that go when space runs out: the estimate first, then last time.
-    private func infoLines(board: WorkoutModeState.Scoreboard, level: Int) -> some View {
-        let estimate = state.estimatedMax.map { "est. max \(PlateLoad.number($0.rounded()))" } ?? ""
-        return VStack(alignment: .leading, spacing: 2) {
-            if level < 2 {
-                Text(board.info2).font(Chalk.font(22, relativeTo: .callout)).foregroundStyle(Chalk.quiet)
-                    .lineLimit(1).minimumScaleFactor(0.6).frame(height: line, alignment: .leading)
-                    .accessibilityIdentifier("mode.lastTime")
-            }
-            if level < 1 {
-                Text(estimate).font(Chalk.font(22, relativeTo: .callout)).foregroundStyle(Chalk.quiet)
-                    .lineLimit(1).frame(height: line, alignment: .leading)
-                    .accessibilityIdentifier("mode.estimate")
-            }
-        }
-    }
-
-    // MARK: Rest
-
-    private func restBody(board: WorkoutModeState.Scoreboard, now: Date) -> some View {
-        let model = state.board(at: now)
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(board.main).font(Chalk.numerals(178)).foregroundStyle(Chalk.white).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.4)
-                .contentTransition(.numericText(countsDown: true))
-                .tesseraAnimation(Theme.Motion.snappy, value: board.main)
-                .frame(height: 150, alignment: .leading)
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                .accessibilityIdentifier("mode.restTime")
-            chalkStrokes(now: now).accessibilityIdentifier("mode.strokes")
-            restNextLine(board: board)
-                .font(Chalk.font(24, relativeTo: .title3))
-                .minimumScaleFactor(0.6).frame(height: line * 1.15, alignment: .leading)
-                .accessibilityIdentifier("mode.restNext")
-            Text(model.loadNext ?? " ").font(Chalk.font(22, relativeTo: .callout)).foregroundStyle(Chalk.quiet)
-                .lineLimit(1).minimumScaleFactor(0.6).frame(height: line, alignment: .leading)
-                .accessibilityIdentifier("mode.loadNext")
-            Text("How did it feel").font(Chalk.font(40, relativeTo: .title)).foregroundStyle(Chalk.blue)
-                .lineLimit(1).minimumScaleFactor(0.6).frame(height: title * 1.15, alignment: .leading)
-                .accessibilityIdentifier("mode.howFelt")
-            HStack(spacing: 10) {
-                ForEach(WorkoutModeState.Felt.allCases, id: \.self) { felt in
-                    Button { applyFelt(felt) } label: {
-                        Text(felt.word).font(Chalk.font(34, relativeTo: .title2)).foregroundStyle(Chalk.white)
+        if let undoPoint, now < undoPoint.until {
+            ZStack(alignment: .topTrailing) {
+                if undoPoint.kind != nil {
+                    // The line over the word is part of the touch.
+                    Button { takeBack(now) } label: {
+                        Text("Undo").font(Chalk.font(32, relativeTo: .title2)).foregroundStyle(Chalk.blue)
                             .lineLimit(1).minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Chalk.quiet, lineWidth: 2))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                            .contentShape(Rectangle())
                     }
-                    .accessibilityLabel(felt.word)
-                    .accessibilityIdentifier("mode.felt.\(felt.rawValue)")
-                    .accessibilityHint(hint(for: felt))
+                    .accessibilityIdentifier("mode.undo")
+                    .accessibilityHint("Takes it back")
                 }
+                Text(undoPoint.line).font(Chalk.font(22, relativeTo: .callout)).foregroundStyle(Chalk.quiet)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("mode.receipt")
             }
+            .at(WorkoutSpots.undo, scale: scale, alignment: .topTrailing)
         }
     }
 
-    /// "Next, bench press, 185 lb x 5"; once Felt changed the weight, the old number is struck and the new written
-    /// after.
-    @ViewBuilder
-    private func restNextLine(board: WorkoutModeState.Scoreboard) -> some View {
-        if let change = state.restNextChange, case let .rest(_, _, lift) = state.phase,
-           let next = state.nextUp(after: lift)
-        {
-            FeltChangeLine(
-                prefix: "Next, \(next.lift.name.lowercased()),", old: PlateLoad.number(change.old),
-                new: PlateLoad.number(change.new), suffix: "\(state.unit.symbol) \u{00D7} \(next.set.reps)"
-            )
-        } else {
-            Text(board.info1).foregroundStyle(Chalk.white).lineLimit(1)
+    private var verbWord: String {
+        if talk.isListening {
+            return "Stop"
         }
-    }
-
-    /// Twelve chalk strokes for the rest, one wiped every ten seconds (sheet 321).
-    private func chalkStrokes(now: Date) -> some View {
-        let total = max(state.restTotal, 1)
-        let left = state.restRemaining(at: now) ?? 0
-        let shown = min(12, Int((left / total * 12).rounded(.up)))
-        return HStack(spacing: 6) {
-            ForEach(0 ..< 12, id: \.self) { index in
-                Capsule().fill(index < shown ? Chalk.white : Chalk.faint.opacity(0.4)).frame(width: 3, height: 18)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(height: 22)
-        .accessibilityHidden(true)
-    }
-
-    private func hint(for felt: WorkoutModeState.Felt) -> String {
-        switch felt {
-        case .easy: "Adds \(PlateLoad.number(state.step)) \(state.unit.symbol) to the sets left"
-        case .right: "Keeps the weight"
-        case .hard: "Takes \(PlateLoad.number(state.step)) \(state.unit.symbol) off the sets left"
-        }
-    }
-
-    /// "new best, est. 216 lb" top right in accent chalk, the unit at half size. The clip widens over 720 ms; under
-    /// Reduce Motion it is simply there.
-    private func newBestLine(_ best: WorkoutModeState.NewBest) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text("new best, est.").font(Chalk.font(20, relativeTo: .callout))
-            Text(best.number).font(Chalk.font(28, relativeTo: .title3))
-            Text(state.unit.symbol).font(Chalk.font(14, relativeTo: .caption))
-        }
-        .foregroundStyle(Chalk.blue)
-        .lineLimit(1)
-        .fixedSize()
-        .mask(alignment: .leading) {
-            GeometryReader { proxy in
-                Rectangle().frame(width: proxy.size.width * (reduceMotion ? 1 : bestReveal))
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("New best, estimated \(best.number) \(state.unit.symbol)")
-        .accessibilityIdentifier("mode.newBest")
-        .onAppear { revealBest() }
-    }
-
-    private func revealBest() {
-        guard !reduceMotion else {
-            bestReveal = 1
-            return
-        }
-        bestReveal = 0
-        withAnimation(.easeOut(duration: 0.72)) { bestReveal = 1 }
-        BestBuzz.play()
-    }
-
-    private func doneBody(board: WorkoutModeState.Scoreboard) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(board.main).font(Chalk.numerals(150)).foregroundStyle(Chalk.white).lineLimit(1).minimumScaleFactor(0.4)
-                .frame(height: 124, alignment: .leading)
-            // Minutes and sets stay still; the total counts up (sheet 349).
-            Text(state.finishHead(at: AppClock.now)).font(Chalk.font(26, relativeTo: .title3))
-                .foregroundStyle(Chalk.white)
-                .lineLimit(1).minimumScaleFactor(0.6).frame(height: line * 1.3, alignment: .leading)
-            CountUpRow(final: (state.volume / 5).rounded() * 5, unit: state.unit.symbol)
-                .frame(height: 56, alignment: .leading)
-                .accessibilityIdentifier("mode.doneTotal")
-            // The session's real new bests, from the ledger's best per lift; else steady work.
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(Array(state.doneBestLines.prefix(3).enumerated()), id: \.offset) { _, bestLine in
-                    Text(bestLine).font(Chalk.font(24, relativeTo: .title3)).foregroundStyle(Chalk.blue)
-                        .lineLimit(1).minimumScaleFactor(0.6).frame(height: line * 1.15, alignment: .leading)
-                }
-            }
-            .accessibilityIdentifier("mode.doneBests")
-        }
-    }
-
-    // MARK: Thumb zone
-
-    private func verbWord(_ board: WorkoutModeState.Scoreboard) -> String {
         if state.isDone {
             return "Close"
         }
-        return board.isRest ? "Start now" : "Done"
+        return shown.isResting ? "Start now" : "Done"
     }
 
-    /// The lifts down the right edge, above Tess's corner: tap one to jump.
-    private func steps() -> some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            ForEach(Array(state.lifts.enumerated()), id: \.element.id) { index, lift in
+    // MARK: What she asks
+
+    var isAsked: Bool {
+        landing == nil && !state.isDone && (talk.prompt != nil || state.question != nil)
+    }
+
+    private func question(scale: CGFloat) -> some View {
+        let options: [String] = switch talk.prompt {
+        case .finish: ["Finish now"]
+        case let .skipWhich(picks): picks.map(\.name)
+        case nil: state.question?.options.map(\.words) ?? []
+        }
+        let lead = switch talk.prompt {
+        case .finish: state.setsLeft(skipping: 0) == 1 ? "1 set left" : "\(state.setsLeft(skipping: 0)) sets left"
+        case .skipWhich: "Skip which one"
+        case nil: state.question?.lead ?? ""
+        }
+        let isHeard = talk.isListening && !talk.words.isEmpty
+        return WorkoutAskBoard(
+            lead: isHeard ? talk.words : lead, leadColor: isHeard ? Chalk.white : Chalk.quiet, options: options,
+            scale: scale, hasYes: options.count == 1, onPick: { pick($0) }, onYes: { pick(0) }, onNo: { declined() }
+        )
+    }
+
+    // MARK: The lifts
+
+    /// Four of the lifts down the right edge, the one he is on among them: tap one to jump.
+    private var steps: some View {
+        let all = Array(state.lifts.enumerated())
+        let first = min(max(state.focus - 1, 0), max(all.count - 4, 0))
+        return VStack(alignment: .trailing, spacing: 0) {
+            ForEach(all[first ..< min(first + 4, all.count)], id: \.element.id) { index, lift in
                 Button {
                     changeLift(to: index, direction: .forTap(from: state.focus, to: index))
                 } label: {
                     HStack(spacing: 6) {
-                        if lift.isComplete {
-                            Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
+                        if lift.isComplete, !lift.isSkipped {
+                            DrawnTick(progress: 1, color: Chalk.faint)
                         }
-                        Text(lift.name)
-                        Text(lift.isComplete ? "" : "\(lift.setsLeft)").foregroundStyle(Chalk.quiet)
+                        Text(lift.name).strikethrough(lift.isSkipped, color: Chalk.quiet)
+                        if !lift.isComplete {
+                            Text("\(lift.setsLeft)").foregroundStyle(Chalk.quiet)
+                        }
                     }
                     .font(Chalk.font(index == state.focus ? 24 : 21, relativeTo: .callout))
                     .foregroundStyle(index == state.focus ? Chalk.blue : (lift.isComplete ? Chalk.faint : Chalk.white))
                     .lineLimit(1).minimumScaleFactor(0.6)
-                    .frame(height: Spot.row, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .frame(height: WorkoutSpots.liftRow)
+                    .contentShape(Rectangle())
                 }
-                .accessibilityLabel("\(lift.name), \(lift.setsLeft) sets left")
+                .accessibilityLabel("\(lift.name), \(lift.isSkipped ? "skipped" : "\(lift.setsLeft) sets left")")
                 .accessibilityIdentifier("mode.step.\(index)")
             }
         }
     }
 
-    // MARK: Gestures
+    // MARK: Touch
 
-    private var weightDrag: some Gesture {
-        DragGesture(minimumDistance: 6)
-            .onChanged { value in
-                let steps = Int((-value.translation.height / dragStep).rounded(.towardZero))
-                let delta = steps - dragSteps
-                guard delta != 0 else { return }
-                dragSteps = steps
-                if state.drag(steps: delta) {
-                    cue.play(.selection); actions.changed(state)
-                }
+    /// One touch from the lift's name to the plates (from "Rest" to the strokes in a rest). A knuckle is enough.
+    private func touch(now: Date, scale: CGFloat) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(numberDrag)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(touchLabel(now: now))
+            .accessibilityIdentifier("mode.ear")
+            .accessibilityAction { touchedToTalk() }
+            .accessibilityAdjustableAction { direction in
+                changeWeight(by: direction == .increment ? 1 : -1)
             }
-            .onEnded { _ in dragSteps = 0 }
+            .at(shown.isResting ? WorkoutSpots.restEar : WorkoutSpots.ear, scale: scale)
+            .allowsHitTesting(!state.isDone && landing == nil && !isAsked)
+            .accessibilityHidden(state.isDone)
     }
 
-    /// Swipe up anywhere does the verb; across turns to the next or previous lift.
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 40)
-            .onEnded { value in
-                let dx = value.translation.width, dy = value.translation.height
-                if abs(dy) > abs(dx), dy < -80 {
-                    verb(AppClock.now)
-                } else if abs(dx) > abs(dy), abs(dx) > 70 {
-                    changeLift(to: state.focus + (dx < 0 ? 1 : -1), direction: .forSwipe(dx: dx))
-                }
-            }
-    }
-
-    // MARK: Moves
-
-    private func verb(_ now: Date) {
-        if state.isDone {
-            actions.close(); return
+    /// "Bench press, 80 kilograms for 8, set 2 of 3. Say your set".
+    private func touchLabel(now: Date) -> String {
+        if talk.isListening {
+            return "Listening"
         }
-        if case .rest = state.phase {
-            wipeRestBoard(now)
-            drawTick()
-            withTesseraAnimation(reduceMotion: reduceMotion) { state.endRest(at: now) }
-            actions.changed(state)
-            return
+        if let left = state.restRemaining(at: now) {
+            return "Rest, \(Int(left.rounded(.up))) seconds left. Say your next set"
         }
-        let liftID = state.current.id
-        guard let index = state.current.nextIndex else { return }
-        let planned = state.current.sets[index]
-        withTesseraAnimation(reduceMotion: reduceMotion) { _ = state.logSet(at: now) }
-        tickLift = liftID
-        tickSet = index
-        tickValue = 0
-        receipt = "\(PlateLoad.number(planned.weight)) \u{00D7} \(planned.reps) logged"
-        undoKind = .set
-        undoDeadline = now.addingTimeInterval(WorkoutModeState.undoWindow)
-        if state.isDone {
-            drawTick()
-        }
-        cue.play(state.isDone ? .done : .setLogged)
-        dust += 1
-        actions.logged(liftID, planned.weight, planned.reps)
-        actions.changed(state)
-        if state.isDone {
-            actions.finished()
-        }
-    }
-
-    /// Changing lift in the lift phase wipes the board with the eraser (a swipe left sweeps right to left, a tap on a
-    /// later
-    /// lift the same, an earlier one the other way). During a rest it only queues the lift: no wipe, it turns when the
-    /// rest ends.
-    private func changeLift(to index: Int, direction: EraserBand.Direction) {
-        guard state.lifts.indices.contains(index), !state.isDone else { return }
-        if case .rest = state.phase {
-            state.select(lift: index)
-        } else {
-            guard index != state.focus else { return }
-            wipeBoard(AppClock.now, direction: direction)
-            state.select(lift: index)
-        }
-        cue.play(.selection)
-        actions.changed(state)
-    }
-
-    private func applyFelt(_ felt: WorkoutModeState.Felt) {
-        guard let result = state.apply(felt: felt) else { return }
-        cue.play(.selection)
-        receipt = result.text
-        undoKind = .felt
-        undoDeadline = AppClock.now.addingTimeInterval(WorkoutModeState.undoWindow)
-        actions.changed(state)
-    }
-
-    private func finish(_ now: Date) {
-        state.finish(at: now)
-        cue.play(.done)
-        actions.changed(state)
-        actions.finished()
-    }
-
-    /// Flattens the rest board and wipes it off with the eraser band (460 ms), revealing the next lift's board, which
-    /// is
-    /// already live behind it. Called just before the rest ends. Reduce Motion: a plain swap (nothing is made).
-    private func wipeRestBoard(_ now: Date) {
-        guard case .rest = state.phase else { return }
-        wipeBoard(now, direction: .leftToRight)
-    }
-
-    /// Wipes the board as it is now off with the eraser, in `direction`, revealing what the state changes to behind it
-    /// (called just before the change). Reduce Motion: nothing is made, the swap is plain.
-    private func wipeBoard(_ now: Date, direction: EraserBand.Direction) {
-        guard !reduceMotion, middleSize.width > 0, middleSize.height > 0 else { return }
-        wipeDirection = direction
         let board = state.scoreboard(at: now)
-        let layer = middle(board: board, now: now)
-            .frame(width: middleSize.width, height: middleSize.height, alignment: .topLeading)
+        guard let set = state.currentSet, !state.current.isWarmUp else {
+            return "\(state.current.name), \(board.main) \(board.unit)"
+        }
+        let unit = state.unit == .pounds ? "pounds" : "kilograms"
+        return "\(state.current.name), \(PlateLoad.number(set.weight)) \(unit) for \(set.reps), "
+            + "\(board.header.lowercased()). Say your set"
+    }
+
+    private var numberDrag: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let dx = value.translation.width, dy = value.translation.height
+                if dragAxis == nil, max(abs(dx), abs(dy)) >= Self.touchSlop {
+                    dragAxis = abs(dx) > abs(dy) ? .horizontal : .vertical
+                }
+                guard dragAxis == .vertical, !state.isResting else { return }
+                let steps = Int((-dy / Self.dragStep).rounded(.towardZero))
+                changeWeight(by: steps - dragSteps)
+                dragSteps = steps
+            }
+            .onEnded { value in
+                let axis = dragAxis
+                dragAxis = nil
+                dragSteps = 0
+                switch axis {
+                case nil: touchedToTalk()
+                case .horizontal: swiped(value.translation)
+                case .vertical: if state.isResting {
+                        swiped(value.translation)
+                    }
+                }
+            }
+    }
+
+    private func changeWeight(by steps: Int) {
+        guard steps != 0, !talk.isListening, state.drag(steps: steps) else { return }
+        // What he said before no longer matches what stands there.
+        if case .change = undoPoint?.kind {
+            undoPoint = nil
+        }
+        cue.play(.selection)
+        actions.changed(state)
+    }
+
+    /// Swipe up anywhere else does the verb; across turns to the next or previous lift.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 40).onEnded { swiped($0.translation) }
+    }
+
+    private func swiped(_ move: CGSize) {
+        if abs(move.height) > abs(move.width), move.height < -80 {
+            swipedUp()
+        } else if abs(move.width) > abs(move.height), abs(move.width) > 70, !isAsked, landing == nil {
+            changeLift(to: state.focus + (move.width < 0 ? 1 : -1), direction: .forSwipe(dx: move.width))
+        }
+    }
+
+    /// Yes to one set. To two it does nothing, so he can't save the wrong one by habit, and finishing needs a touch.
+    private func swipedUp() {
+        guard isAsked else { return verb(AppClock.now) }
+        if talk.prompt == nil, state.question?.options.count == 1 {
+            pick(0)
+        }
+    }
+
+    func openSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+            openURL(url)
+        }
+    }
+
+    /// Wipes the board as it is now off with the eraser (460 ms), in `direction`, revealing what the state changes to
+    /// behind it (called just before the change). Reduce Motion: nothing is made, the swap is plain.
+    func wipeBoard(_ now: Date, direction: EraserBand.Direction) {
+        guard !reduceMotion, size.width > 0, size.height > 0 else { return }
+        wipeDirection = direction
+        let layer = board(now: now, scale: size.height / WorkoutSpots.screen.height)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
             .environment(\.colorScheme, .dark)
         let renderer = ImageRenderer(content: layer)
         renderer.scale = displayScale
         guard let image = renderer.uiImage else { return }
         wipeImage = Image(uiImage: image)
         wipeTime = 0
-        withAnimation(.linear(duration: EraserBand.duration)) { wipeTime = 1 }
+        withTesseraAnimation(.linear(duration: EraserBand.duration), reduceMotion: reduceMotion) { wipeTime = 1 }
         Task {
             try? await Task.sleep(for: .seconds(EraserBand.duration + 0.05))
             wipeImage = nil
         }
     }
 
-    /// The drawn fraction of the tick on a done set: 1 for any set but the one waiting for its tick.
-    private func tickProgress(forSet index: Int) -> Double {
-        tickLift == state.current.id && tickSet == index ? tickValue : 1
-    }
-
-    /// The rest ended: 380 ms on, the waiting tick is drawn over 260 ms (the eraser passes as it lands). Reduce Motion:
-    /// it appears without being drawn.
-    private func drawTick() {
-        guard tickLift != nil, tickValue < 1 else { return }
-        guard !reduceMotion else {
-            tickValue = 1
-            return
-        }
-        Task {
-            try? await Task.sleep(for: .seconds(TickDraw.delay))
-            withAnimation(.linear(duration: TickDraw.duration)) { tickValue = 1 }
-        }
-    }
-
     private func tick(_ now: Date) {
-        if case let .rest(endsAt, _, _) = state.phase, endsAt <= now {
-            wipeRestBoard(now)
-            drawTick()
-        }
-        let before = state.phase
+        guard landing == nil, state.isResting else { return }
+        // He is saying something: the rest is over when he has finished, so his words land where he said them.
+        guard !talk.isListening, let left = state.restRemaining(at: now), left <= 0 else { return }
+        wipeBoard(now, direction: .leftToRight)
         state.tick(at: now)
-        if before != state.phase {
-            cue.play(.timeUp)
-            receipt = nil
-            actions.changed(state)
-        }
+        cue.play(.timeUp)
+        talk.quiet()
+        loadBar()
+        actions.changed(state)
     }
 }
 
-extension WorkoutModeState {
-    /// The rest's length, for the chalk strokes.
-    var restTotal: TimeInterval {
-        if case let .rest(_, total, _) = phase {
-            total
-        } else {
-            0
+/// Tess in her corner of the slate. She only looks: up from her corner while she listens. A touch is the
+/// same as touching the number.
+struct WorkoutTess: View {
+    let isListening: Bool
+    let onTouch: () -> Void
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button(action: onTouch) {
+            TessSoul(mode: isListening ? .listening : .idle, hostScale: 0.72, eyes: model.tessHasEyes,
+                     gaze: isListening ? .atHim : .ahead)
+                .scaleEffect(0.72)
+                .frame(width: 46, height: 40)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
+        .environment(\.onWorkoutGround, true)
+        .accessibilityLabel("Tess")
+        .accessibilityHint("Listens to your set")
+        .accessibilityIdentifier("mode.tess")
     }
 }

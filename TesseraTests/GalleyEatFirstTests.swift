@@ -74,6 +74,16 @@ struct GalleyEatFirstTests {
         #expect(GalleyEatFirst(ideas: [ideas[0]]).quickDish == nil)
     }
 
+    @Test func groceriesNamesWhatIsDueAgain() {
+        func words(_ name: String) -> GalleyEatFirst {
+            .init(usual: [.init(id: UUID(), name: name, every: 9, daysSince: 9, line: "")])
+        }
+        #expect(words("Milk").groceriesLine(toGet: 0) == "Nothing to get, milk is about due")
+        #expect(words("Eggs").groceriesLine(toGet: 9) == "9 to get, eggs are about due")
+        #expect(GalleyEatFirst().groceriesLine(toGet: 0) == "Nothing to get")
+        #expect(GalleyEatFirst().groceriesLine(toGet: 2) == "2 to get on the way")
+    }
+
     @Test func meatToCheckIsOneRow() {
         let words = GalleyEatFirst(toCheck: [Self.food("Chicken", days: -2), Self.food("Salmon", days: -3)])
         #expect(words.checkRow?.title == "Chicken" && GalleyEatFirst().checkRow == nil)
