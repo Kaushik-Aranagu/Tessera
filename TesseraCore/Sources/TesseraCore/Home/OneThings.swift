@@ -231,8 +231,8 @@ public enum OneThings {
             small = name.1 || gap.isEmpty ? small : gap
         } else if let start {
             urgency = now.timeIntervalSince(start) < 2 * 3600 ? Matters.usualPassed : Matters.usualLongPassed
-            // His time went by: the ten-minute version is still open.
-            if !name.1, let short = stats.ledger.shortWorkout(plan: plan, now: now, calendar: calendar),
+            // Half an hour past his time: the ten-minute version is still open.
+            if !name.1, now.timeIntervalSince(start) >= 1800, let short = stats.ledger.shortWorkout(plan: plan, now: now, calendar: calendar),
                !TrackedKind.saysMoneyOrBody(short.name)
             {
                 small = "Or \(short.name.prefix(1).lowercased() + short.name.dropFirst()), "
