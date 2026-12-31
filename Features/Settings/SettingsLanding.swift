@@ -107,7 +107,7 @@ enum SettingsArea: String, CaseIterable, Identifiable, Hashable {
         case .backups: "Backups"
         case .about: "About"
         case .restDay: "Rest day"
-        case .colours: "Colours"
+        case .colours: "Colors"
         case .aboutMe: "About me"
         case .undo: "Undo"
         case .everything: "Everything"
@@ -144,7 +144,7 @@ enum SettingsArea: String, CaseIterable, Identifiable, Hashable {
         case .backups: BackupView()
         case .about: AboutPage()
         case .restDay: HubPage(title: "Rest day") { RestDaySentence() }
-        case .colours: HubPage(title: "Colours") { LookSentence() }
+        case .colours: HubPage(title: "Colors") { LookSentence() }
         case .aboutMe: MePage()
         case .undo: RecentChangesPage()
         case .everything: SettingsHub(cameFrom: "Settings")
@@ -166,11 +166,11 @@ struct SettingsLandingFacts: Equatable {
 }
 
 /// The landing's words, pure so tests can read them.
+@MainActor
 extension SettingsLandingFacts {
     /// The landing's facts from the store (one source for the scaffold and the shell). The privacy sentences come
     /// from his own store even while Sample data is on, counts only, as the Privacy page. Nothing reads the Claude
     /// key: only whether Tess asks Claude.
-    @MainActor
     static func read(model: AppModel, realModel: AppModel?, backupLine: String?) -> Self {
         let memory = TessMemoryStore(engine: model.engine, forgetLogURL: model.forgetLogURL)
         let units = UnitsCopy.kinds.map { model.displayUnits.unit(for: $0) ?? UnitsCopy.standard($0) }
@@ -211,7 +211,7 @@ enum SettingsLandingWords {
         ]
     }
 
-    /// The wall: every area, weighted by when he last opened it (the newest first), then by its base weight.
+    /// The wall: every area once, weighted by when he last opened it (the newest first), then by its base weight.
     static func wall(opened: [String: Date]) -> [WallWord] {
         let ranked = opened.sorted { $0.value > $1.value }.map(\.key)
         return SettingsArea.allCases.map { area in
@@ -219,7 +219,7 @@ enum SettingsLandingWords {
             if let rank = ranked.firstIndex(of: area.rawValue) {
                 weight += 0.4 * (1 - Double(rank) / Double(max(ranked.count, 1)))
             }
-            return WallWord(id: area.rawValue, text: area.title, weight: min(weight, 1))
+            return WallWord(id: area.rawValue, text: area.title, weight: min(weight, 1), once: true)
         }
     }
 

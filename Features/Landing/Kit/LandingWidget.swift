@@ -51,6 +51,12 @@ struct WidgetItem: Identifiable, Equatable {
         return forms
     }
 
+    /// The header's forms, longest first: whole, else what stands before its first comma ("For today").
+    var headerForms: [String] {
+        let short = header.prefix { $0 != "," }
+        return short.count < header.count && !short.isEmpty ? [header, String(short)] : [header]
+    }
+
     /// A line opens with a capital, whatever he typed ("family in India"). A name with its own capitals ("iPhone")
     /// keeps
     /// them.
@@ -129,11 +135,8 @@ struct LandingWidget<Glyph: View>: View {
     private func card(_ item: WidgetItem) -> some View {
         let done = struck.contains(item.id)
         return ZStack(alignment: .topLeading) {
-            Text(item.header.uppercased())
-                .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.semibold))
-                .tracking(13 * 0.12)
-                .foregroundStyle(Theme.Colors.inkSecondary)
-                .lineLimit(1)
+            header(item)
+                .frame(width: Self.size.width, alignment: .leading)
                 .offset(y: 17)
             bigLine(item, done: done).offset(y: 32)
             FitLine(forms: FitLine.cuts(item.middle), size: 20, color: Theme.Colors.ink, weight: .medium,
@@ -154,6 +157,23 @@ struct LandingWidget<Glyph: View>: View {
             guard carry?.ownsTouch != true else { return }
             open(item)
         }
+    }
+
+    /// Whole when it fits, else its shorter form; the last one gets smaller before it would ever be cut.
+    private func header(_ item: WidgetItem) -> some View {
+        let forms = item.headerForms.map { form in
+            Text(form.uppercased())
+                .font(.custom("Figtree", size: 13, relativeTo: .caption).weight(.semibold))
+                .tracking(13 * 0.12)
+                .foregroundStyle(Theme.Colors.inkSecondary)
+        }
+        return ViewThatFits(in: .horizontal) {
+            ForEach(forms.indices, id: \.self) { index in
+                forms[index].fixedSize(horizontal: true, vertical: false)
+            }
+            forms[forms.count - 1].lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .accessibilityLabel(item.header)
     }
 
     @ViewBuilder

@@ -82,6 +82,23 @@ struct SettingsLandingTests {
         #expect((about?.weight ?? 0) > (tess?.weight ?? 1))
     }
 
+    /// At the largest text the slot is 8 pt lower, and packing used to fill it with the same words again.
+    @Test func noAreaShowsTwiceOnTheWall() {
+        let now = Date()
+        let opened: [[String: Date]] = [[:], ["about": now], ["everything": now, "undo": now.addingTimeInterval(-60)]]
+        for seen in opened {
+            for height in [LandingKeystone<EmptyView>.size.height, LandingKeystone<EmptyView>.size.height - 8] {
+                let bricks = WordWallMemo.pack(SettingsLandingWords.wall(opened: seen),
+                                               size: CGSize(
+                                                   width: LandingKeystone<EmptyView>.size.width,
+                                                   height: height
+                                               ))
+                #expect(bricks.count >= 9)
+                #expect(Set(bricks.map(\.wordID)).count == bricks.count, "\(bricks.map(\.text))")
+            }
+        }
+    }
+
     @Test func openedAreasStayOnThisPhone() throws {
         let defaults = try #require(UserDefaults(suiteName: "SettingsLandingTests-\(UUID().uuidString)"))
         let when = Date(timeIntervalSince1970: 1_000_000)

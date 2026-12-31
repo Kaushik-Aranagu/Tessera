@@ -27,4 +27,12 @@ struct LandingWidgetTests {
         #expect(item.bigForms.count > 1, "the case that trapped: a shorter form beside the whole name")
         try await lay([item], at: 0)
     }
+
+    @Test func aLongHeaderGetsShorterAndIsNeverCut() {
+        func forms(_ header: String) -> [String] {
+            WidgetItem(id: "a", header: header, big: "Read").headerForms
+        }
+        #expect(forms("For today, from yesterday") == ["For today, from yesterday", "For today"])
+        #expect(forms("Newest") == ["Newest"])
+    }
 }

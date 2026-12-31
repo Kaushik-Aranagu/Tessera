@@ -43,8 +43,8 @@ struct SettingsHub: View {
                     SettingsPageLine(sentence: "Rest day", hint: "Which day you rest") {
                         HubPage(title: "Rest day") { RestDaySentence() }
                     }
-                    SettingsPageLine(sentence: "Colours by day and night") {
-                        HubPage(title: "Colours") { LookSentence() }
+                    SettingsPageLine(sentence: "Colors by day and night") {
+                        HubPage(title: "Colors") { LookSentence() }
                     }
                 }
                 group("Time") {
