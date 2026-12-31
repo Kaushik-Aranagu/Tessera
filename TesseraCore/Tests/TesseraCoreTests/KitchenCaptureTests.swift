@@ -29,6 +29,29 @@ struct KitchenCaptureTests {
         #expect(ProcessTable(engine: engine).running()?.subject?.id == workout.id)
     }
 
+    /// A cook with a day and no time is dinner; a time he says, and a morning, stay as said.
+    @Test func aCookWithNoTimeIsDinner() async throws {
+        let store = ObjectStore.open(inMemory: true)
+        let engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+        let tess = TessCaptureEngine(engine: engine)
+        _ = try engine.perform(CreateRecipe(text: RecipeParserTests.carbonara), by: .user)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let wednesday = Date(timeIntervalSince1970: 1_791_986_400) // Wed 14 Oct 2026, 14:00 GMT
+        func said(_ phrase: String, hours: Double = 0) async -> String {
+            let context = TessContext(now: wednesday.addingTimeInterval(hours * 3600), calendar: calendar)
+            return await tess.capture(phrase, context: context).line
+        }
+        #expect(await said("cook carbonara friday") == "Spaghetti carbonara, Friday 6:30 pm")
+        #expect(await said("cook carbonara tonight").hasSuffix(" 6:30 pm"))
+        #expect(await said("cook carbonara friday 7pm") == "Spaghetti carbonara, Friday 7 pm")
+        #expect(await said("cook carbonara friday morning").contains("9 am"))
+        // Half past six has gone: the hour ahead, never one in the past.
+        #expect(await !said("cook carbonara tonight", hours: 5).contains("6:30"))
+        // Anything that isn't a cook keeps 9 am.
+        #expect(await said("call mum friday").contains("9 am"))
+    }
+
     @Test func kitchenPhrasesFromTheBar() async throws {
         let store = ObjectStore.open(inMemory: true)
         let classes = try store.prepareCatalog()
@@ -52,7 +75,7 @@ struct KitchenCaptureTests {
         #expect(groceries.shoppingOrder().map(\.text) == ["lemons", "bread", "milk", "eggs"])
 
         let planned = await tess.capture("cook carbonara thu", context: context)
-        #expect(planned.line == "Spaghetti carbonara, tomorrow 9 am")
+        #expect(planned.line == "Spaghetti carbonara, tomorrow 6:30 pm")
         let task = try #require(TaskList(store: store, classes: classes).all().first)
         #expect(store.linkedObjects("about", of: task.task).map(\.id) == [recipe.id])
         let bare = await tess.capture("carbonara friday 7pm", context: context)

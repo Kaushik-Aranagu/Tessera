@@ -138,6 +138,7 @@ enum DemoData {
     /// Sample recipes, a week's plan, To get and last Saturday's shop, so the Kitchen has something to show.
     static func seedKitchen(_ model: AppModel) {
         let now = AppClock.now
+        seedEarlierShops(model, now: now)
         var recipes: [ObjectRecord] = []
         for text in SampleText.recipes {
             if let recipe = try? model.engine.perform(CreateRecipe(text: text), by: .system).output {
@@ -189,6 +190,21 @@ enum DemoData {
                                                                    section: home.section), by: .system)
                     }
                 }
+            }
+            _ = try? model.engine.perform(ClearDoneItems(list: list.id), by: .system)
+        }
+    }
+
+    /// The shops before last Saturday's: milk about every 9 days, and coffee beans too, which are due again now.
+    private static func seedEarlierShops(_ model: AppModel, now: Date) {
+        let groceries = Groceries(store: model.store, classes: model.classes)
+        for (daysAgo, words) in SampleText.earlierShops {
+            _ = try? model.engine.perform(AddGroceries(lines: words), by: .system)
+            guard let list = groceries.list else { return }
+            for item in groceries.aisles().flatMap(\.items) {
+                _ = try? model.engine.perform(
+                    CheckListItem(item: item.id, time: now.addingTimeInterval(-Double(daysAgo) * 86400)), by: .system
+                )
             }
             _ = try? model.engine.perform(ClearDoneItems(list: list.id), by: .system)
         }

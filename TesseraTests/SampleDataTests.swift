@@ -122,6 +122,21 @@ struct SampleDataTests {
         #expect(tacos?.minutes == 20 && tacos?.shorts == ["avocado", "lime"])
     }
 
+    @Test func theSampleHasShopsToBuyAgainFrom() {
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite())
+        DemoData.prepareSample(sample)
+        let groceries = Groceries(store: sample.store, classes: sample.classes)
+        func daysAgo(_ name: String) -> [Int] {
+            groceries.shopClears().filter { $0.ingredient.title.lowercased() == name }
+                .map { Int((AppClock.now.timeIntervalSince($0.at) / 86400).rounded()) }.sorted()
+        }
+        #expect(daysAgo("milk") == [4, 13, 22] && daysAgo("coffee beans") == [13, 22, 31])
+        // Neither waits on the list, which would hide it from what to buy again.
+        let waiting = groceries.aisles().flatMap(\.items).map { $0.text.lowercased() }
+        #expect(!waiting.contains { $0.contains("milk") || $0.contains("coffee") })
+    }
+
     @Test func backupsAndCopiesRefuseTheSample() async throws {
         let real = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
                             launchDefaults: .testSuite())
