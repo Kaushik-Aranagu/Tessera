@@ -179,7 +179,15 @@ extension FitLine {
         let tokens = tokens(text)
         guard tokens.count > 1 else { return [text] }
         var forms = [text]
+        // Where a sentence ends inside the line: past the first end, a cut stops only at one ("Maybe the grip", never
+        // "Maybe the grip. Try").
+        let ends = Set(tokens.indices.dropLast().filter {
+            ".!?".contains(tokens[$0].last ?? " ") && tokens[$0 + 1].first?.isUppercase == true
+        }.map { $0 + 1 })
         for count in stride(from: tokens.count - 1, through: 1, by: -1) {
+            if let first = ends.min(), count > first, !ends.contains(count) {
+                continue
+            }
             var kept = Array(tokens.prefix(count))
             while kept.count > 1 {
                 let last = kept[kept.count - 1]

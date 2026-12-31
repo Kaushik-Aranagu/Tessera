@@ -232,7 +232,7 @@ enum SettingsLandingWords {
                                 count: count.flatMap { Int($0) == nil ? nil : $0 }, color: colors.gold,
                                 label: "Tess remembers",
                                 lines: [facts.remembers.capitalizedFirst,
-                                        facts.asksClaude ? "Claude only with your key" : "All on this phone"])
+                                        facts.asksClaude ? "Asks Claude with your key" : "All on this phone"])
             case .privacy:
                 return DialDoor(id: area.rawValue, name: area.title, color: colors.slate,
                                 label: "Kept on this phone", lines: Array(facts.privacyLines.prefix(2)))
@@ -285,7 +285,7 @@ enum SettingsLandingWords {
             return ["Every setting", "Tap the title for all"]
         case 2:
             let kept = stateLine(facts).last ?? ""
-            return [kept, facts.asksClaude ? "Claude only with your key" : "Nothing leaves the phone"]
+            return [kept, facts.asksClaude ? "Asks Claude with your key" : "Nothing leaves the phone"]
         default:
             let last = opened.max { $0.value < $1.value }.flatMap { SettingsArea(rawValue: $0.key) }
             let backup = brief(facts.backupLine)

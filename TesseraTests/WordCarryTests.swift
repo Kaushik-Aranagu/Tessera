@@ -59,7 +59,9 @@ struct WordCarryTests {
         carry.move(to: CGPoint(x: 200, y: 600))
         carry.letGo(reduceMotion: false)
         #expect(carry.stage == .home)
-        try await Task.sleep(for: .seconds(0.6))
+        for _ in 0 ..< 250 where carry.stage != .rest {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         #expect(carry.stage == .rest && carry.page == nil && took == 0)
         carry.press(word, at: .zero)
         carry.move(to: CGPoint(x: 330, y: 800))

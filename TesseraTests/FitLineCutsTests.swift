@@ -65,6 +65,16 @@ struct FitLineCutsTests {
         #expect(FitLine.tokens("Opens at 82.5 kg") == ["Opens", "at", "82.5 kg"])
     }
 
+    @Test func aCutNeverRunsIntoTheNextSentence() {
+        let forms = FitLine.cuts("Maybe the grip. Try a touch narrower on Thursday")
+        #expect(forms == ["Maybe the grip. Try a touch narrower on Thursday", "Maybe the grip", "Maybe"])
+        #expect(FitLine.cuts("One. Two is here. Three more").contains("One. Two is here"))
+    }
+
+    @Test func aShortenedClaudeLineIsStillTrue() {
+        #expect(FitLine.cuts("Asks Claude with your key").dropFirst().first == "Asks Claude")
+    }
+
     @Test func singleWordsStayWhole() {
         #expect(FitLine.cuts("Today") == ["Today"])
         #expect(FitLine.cuts("cook at 6:45 pm").first == "Cook at 6:45 pm")
