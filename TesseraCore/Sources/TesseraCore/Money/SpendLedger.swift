@@ -74,9 +74,8 @@ public struct SpendLedger {
     }
 
     /// What went out in a month, as he would say it: "About 2,143 spent so far in December. That includes about
-    /// 1,450 on rent and about 400 on family". A month with one kind says it in one breath; another currency is said beside the
-    /// first, never added to it; a private kind counts in the sum and is not named. "Nothing logged yet in October" for
-    /// an empty month.
+    /// 1,450 on rent and about 400 on family". A month with one kind says it in one breath. Another currency is said
+    /// beside the first, never added to it. A private kind counts in the sum and is not named.
     public func monthLine(for date: Date, calendar: Calendar = .current) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
