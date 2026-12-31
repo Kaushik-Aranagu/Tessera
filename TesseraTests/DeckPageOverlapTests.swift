@@ -5,15 +5,15 @@ import SwiftUI
 import Testing
 
 /// Design sheets 288 and 291: no text crosses another element's frame, in any look or Dynamic Type size. Every Deck
-/// door page (Today, This week, Library, Bests, Plan) keeps its rows above the action word at every screen height the
-/// shell scales to and at default, large and accessibility sizes.
+/// door page (Today, This week, Muscles, Library, Bests, Plan) keeps its rows above the action word at every screen
+/// height the shell scales to and at default, large and accessibility sizes.
 @MainActor
 struct DeckPageOverlapTests {
     private static let sizes: [DynamicTypeSize] = [
         .xSmall, .large, .xxxLarge, .accessibility1, .accessibility2, .accessibility3, .accessibility5,
     ]
     private static let scales: [CGFloat] = [0.86, 0.93, 1, 1.1]
-    nonisolated static let doors = ["today", "week", "library", "bests", "plan"]
+    nonisolated static let doors = ["today", "week", "muscles", "library", "bests", "plan"]
 
     @Test(arguments: doors) func pageStaysAboveTheActionWord(door: String) {
         let content = DeckRoomContent(facts: DeckRoomContentTests.facts())
