@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The town as the app icon (sheet 433): five pictures, each light, dark and tinted, 1024 px, into the asset catalog.
 
-A port of `icon.town` in the r66 board. She is the sun, half in the lake, or the moon. Run from the repo's top folder:
+A port of `icon.town` in the r66 board. The sun stands half in the lake; by night it is the moon.
+Tess is not in it until her new shape is drawn. Run from the repo's top folder:
     python3 docs/design/icon/town/make.py
 """
 import json
@@ -13,7 +14,7 @@ from PIL import Image, ImageDraw
 SIZE, SCALE, N = 1024, 2, 22
 HORIZON = 15
 OUT = "Resources/Assets.xcassets"
-# sky top, middle, horizon; the gap between tiles; her first and second color; the houses
+# sky top, middle, horizon; the gap between tiles; the first and second color of the sun or moon; the houses
 LOOKS = {
     "day": ("#2E74C0", "#79B4E4", "#D6E9EE", "#1E4470", (255, 206, 74), (255, 150, 40), (30, 52, 84)),
     "eve": ("#4B3F9A", "#D65C86", "#FFA24E", "#3A2550", (255, 200, 68), (255, 92, 46), (44, 26, 74)),
@@ -41,7 +42,7 @@ def smooth(k):
 
 
 def town(scene, around=1.0):
-    """`around` dims everything but her and what shines, for the dark and the tinted versions."""
+    """`around` dims everything but the sun or moon and what shines, for the dark and the tinted versions."""
     look = LOOKS[scene]
     top, middle, low = (hexed(v) for v in look[:3])
     evening, day = scene == "eve", scene == "day"
@@ -106,10 +107,6 @@ def town(scene, around=1.0):
             pad = side * 0.055
             box = (x * side + pad, y * side + pad, (x + 1) * side - pad, (y + 1) * side - pad)
             draw.rounded_rectangle(box, side * 0.14, fill=tuple(round(v) for v in tone))
-    eye = cy - (2.7 if evening else 0.9)
-    for across in (-1.9, 1.9):
-        draw.ellipse(((cx + across - 0.62) * side, (eye - 1.05) * side, (cx + across + 0.62) * side,
-                      (eye + 1.05) * side), fill="#2A2338" if dark else "#3A1420")
     return image.resize((SIZE, SIZE), Image.LANCZOS)
 
 
