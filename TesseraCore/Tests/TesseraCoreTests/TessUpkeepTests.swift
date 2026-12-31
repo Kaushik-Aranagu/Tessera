@@ -116,6 +116,39 @@ struct TessUpkeepTests {
         #expect(next.count == 2 && next[0].contains("/time/2026/10/05") && next[1].contains("/time/2026/10/02"))
     }
 
+    @Test func withNoKeyNothingIsAskedOrMarkedFailed() async throws {
+        let (r, haiku) = try dated()
+        let kept = try folder()
+        let first = upkeep(r, in: kept)
+        first.hasKey = { false }
+        await first.ran(end, in: r.run)
+        #expect(haiku.streamCount == 0)
+        // With a key the next day, the newest days are still first in line.
+        let tomorrow = PyramidRouterTests().date(2026, 10, 24, 10)
+        r.run.now = { tomorrow }
+        await upkeep(r, in: kept).ran(end, in: r.run)
+        let asked = haiku.requestsSeen.map { String(describing: $0.messages) }
+        #expect(asked.count == 2 && asked[0].contains("/time/2026/10/22"))
+    }
+
+    @Test func aGistThatTimesOutWaitsAndStopsTheDay() async throws {
+        let haiku = ScriptedBrain(.haiku, rounds: [[.failed(.timeout)]])
+        let r = try helper.rig([.haiku: haiku])
+        let now = PyramidRouterTests().date(2026, 10, 23, 10)
+        let pyramid = PyramidRouterTests().makePyramid()
+        r.run.now = { now }
+        r.run.calendar = EvalWorld.calendar
+        r.run.pyramidSource = { pyramid }
+        let kept = try folder()
+        await upkeep(r, in: kept).ran(end, in: r.run)
+        #expect(haiku.streamCount == 1)
+        let tomorrow = PyramidRouterTests().date(2026, 10, 24, 10)
+        r.run.now = { tomorrow }
+        await upkeep(r, in: kept).ran(end, in: r.run)
+        let next = haiku.requestsSeen.dropFirst().map { String(describing: $0.messages) }
+        #expect(next.count == 2 && !next.contains { $0.contains("/time/2026/10/22") })
+    }
+
     @Test func aFileThatCantBeReadIsLeftAloneAndNothingIsPaidTwice() async throws {
         let (r, haiku) = try dated()
         let kept = try folder()

@@ -96,6 +96,7 @@ public final class TessLive {
         upkeep = TessUpkeep(engine: engine, trace: trace, folder: kept)
         // Summaries of his past cost a little, so only for his own store: Sample data would pay again every launch.
         upkeep.gistsPerDay = kept == nil ? 0 : TessUpkeep.gistsADay
+        upkeep.hasKey = { keys.read() != nil }
         upkeep.attach(to: run)
     }
 

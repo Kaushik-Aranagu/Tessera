@@ -50,6 +50,8 @@ public final class TessUpkeep {
     private var locked: Set<String> = []
     /// The most gists written on one day.
     public var gistsPerDay = 0
+    /// Whether a Claude key is saved (presence only). With none, no gist is asked for and none is marked failed.
+    var hasKey: () -> Bool = { true }
 
     private let engine: ActionEngine
     private let trace: RunTrace
@@ -186,7 +188,7 @@ public final class TessUpkeep {
     }
 
     private func writeGists(_ pyramid: MemoryPyramid, run: TessRun) async {
-        guard gistsPerDay > 0 else { return }
+        guard gistsPerDay > 0, hasKey() else { return }
         let now = run.now()
         let distiller = PyramidDistiller(door: run.door)
         let policy = run.door.policy()
@@ -209,8 +211,14 @@ public final class TessUpkeep {
                 failures[path] = now
                 log.gistFailures = failures
                 saveLog()
+            case .failure(.noReply(.timeout)):
+                // It may have been paid for: it waits, so it isn't first again tomorrow. Nothing more today.
+                failures[path] = now
+                log.gistFailures = failures
+                saveLog()
+                return
             case .failure(.noReply):
-                // No network, no key, the cap: nothing about this node, and the next would fare no better.
+                // No network, a bad key, the cap: nothing about this node, and the next would fare no better.
                 return
             }
         }
