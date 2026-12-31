@@ -94,6 +94,8 @@ struct TrainingWallFacts: Equatable {
     /// The lifts of the workout he can still do today, in his unit: the one place the bar, the doors, the opening line
     /// and the pages read tonight's weights from. Empty on any other day, and for a private workout.
     var tonight: [TonightLift] = []
+    /// This week by muscle, for the Muscles door and its page.
+    var muscles = MuscleWeek()
 
     /// The weight a lift opens at tonight, in kilograms; nil when it isn't on tonight or has nothing to load.
     func opening(_ exercise: UUID) -> Double? {
@@ -107,7 +109,8 @@ struct TrainingWallFacts: Equatable {
     }
 
     var stateLine: [String] {
-        Self.stateForms(day)
+        // Nothing lifted yet and nothing planned: the first thing to do, not what is missing.
+        day == .nothing && words.isEmpty ? ["Log your first set"] : Self.stateForms(day)
     }
 
     // MARK: Words
@@ -220,15 +223,34 @@ extension TrainingWallFacts {
         }
 
         let tonight = tonight(model, day: day, now: now)
-        let (doors, todayLiftIDs) = doors(model, day: day, lifts: lifts, routines: routines, shown: shown, now: now,
-                                          calendar: calendar, dark: dark, tonight: tonight)
+        let perWeek = NowPage.sessionsPerWeek(model: model, plan: plan) ?? 0
+        let muscles = model.ledger.muscleWeek(plan: plan, now: now, sessionsPerWeek: perWeek > 0 ? perWeek : nil,
+                                              calendar: calendar)
+        let (listed, todayLiftIDs) = Self.doors(model, day: day, lifts: lifts, routines: routines, shown: shown,
+                                                now: now, calendar: calendar, dark: dark, tonight: tonight)
+        let doors = Self.adding(musclesDoor(muscles), after: "week", to: listed)
         let brief = brief(model, day: day, lifts: lifts, tonight: tonight)
         var restOption: String?
         if case let .rest(next, _) = day, let next {
             restOption = next
         }
         return TrainingWallFacts(day: day, words: words, doors: doors, brief: brief, action: actionWord(day),
-                                 restOption: restOption, todayLiftIDs: todayLiftIDs, tonight: tonight)
+                                 restOption: restOption, todayLiftIDs: todayLiftIDs, tonight: tonight,
+                                 muscles: muscles)
+    }
+
+    private static func adding(_ door: DialDoor?, after id: String, to doors: [DialDoor]) -> [DialDoor] {
+        guard let door, let place = doors.firstIndex(where: { $0.id == id }) else { return doors }
+        return Array(doors[...place]) + [door] + Array(doors[(place + 1)...])
+    }
+
+    /// The Muscles door: the ones this week has room for, or that it covers them all. None before there is anything to
+    /// say. A muscle's name only: no body data.
+    static func musclesDoor(_ week: MuscleWeek) -> DialDoor? {
+        guard !week.rows.isEmpty else { return nil }
+        let short = week.short.prefix(3).map { $0.id.prefix(1).uppercased() + $0.id.dropFirst() }
+        return DialDoor(id: "muscles", name: "Muscles", color: Theme.Colors.Accent.training,
+                        label: short.isEmpty ? "All covered this week" : "Room for more", lines: Array(short))
     }
 
     @MainActor
