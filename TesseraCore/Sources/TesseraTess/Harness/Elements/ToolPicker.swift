@@ -67,7 +67,8 @@ public enum ToolPicker {
         let aboutThing = bindable.filter { entry in entry.call.inputs.contains { $0.source == .referent } }
         let single: (place: ElementPlace, call: ElementCall)? = bindable.count == 1 ? bindable.first
             : pointed && aboutThing.count == 1 ? aboutThing.first : nil
-        if let entry = single, words.count <= boundWords,
+        // A question never runs one: "am I done" is not "done".
+        if let entry = single, words.count <= boundWords, !isQuestion(ask),
            let bound = bind(entry.call, at: entry.place, frame: frame, pointed: pointed)
         {
             let plan = onPhone(entry.call) ? device(entry.call.name) : forced(entry.call.name)
@@ -185,6 +186,15 @@ public enum ToolPicker {
         }
         let own: ElementItem? = frame.element(place)?.focused
         return own ?? frame.referent()?.item
+    }
+
+    /// Whether he asks something, so a call's word in it is what he asks about and not a command: "how did bench go"
+    /// has "did" in it, and "how is my back squat" has "back". "Can you log a set", "show me my squats", "did it" and
+    /// "did 3 sets" are commands or things done.
+    static func isQuestion(_ ask: String) -> Bool {
+        let text = TessGrammar.normalize(TessGrammar.withoutWakeWord(ask))
+        guard TessGrammar.isQuestion(text) else { return false }
+        return text.firstMatch(of: /^(show|everything|(can|could) (you|we|i)|did (?!(i|we|you|my)\b))\b/) == nil
     }
 
     /// Whether `phrase` appears in `words` as whole words, in order.
