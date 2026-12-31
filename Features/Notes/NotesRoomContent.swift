@@ -14,6 +14,8 @@ struct NotesRoomContent: RoomContent {
         /// The needs' first line (the subtitle sentence) and the open notes' dates, for the switcher's windows.
         var sentence = "Write the first thing down"
         var openDates: [Date] = []
+        /// When the oldest note was written; nil with fewer than two.
+        var firstWritten: Date?
         /// When each list last changed, counted beside the notes.
         var listDates: [Date] = []
         var widget: [WidgetItem] = []
@@ -238,7 +240,10 @@ struct NotesRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "log.caption", kind: .text, payload: .lines(["Tap a word to open its note"]))
+        SlotContent(id: "log.caption", kind: .text, payload: .hint(RoomHint(
+            "Slide to lean the wall, tap a word to open it", .wallLean, .wallOpen,
+            fact: facts.firstWritten.map { "Your first note is from \(LogPages.day($0, now: facts.now))" }
+        )))
     }
 
     private var action: SlotContent {
@@ -300,6 +305,9 @@ extension NotesRoomContent.Facts {
             : top.first.map { "Mostly \($0)" }
             ?? NotesLandingWords.subtitle(hasNotes: lists.hasNotes, topThings: top).text
         facts.openDates = shown.map(\.updatedAt)
+        let written = NoteList(store: store, classes: classes).recent(limit: .max)
+            .filter { !landing.isPrivate($0) }.map(\.createdAt)
+        facts.firstWritten = written.count > 1 ? written.min() : nil
         facts.listDates = ListContents(store: model.store, classes: model.classes).lists()
             .filter { !$0.isDeleted && $0.id != Groceries.listID }.map(\.updatedAt)
         facts.widget = open.prefix(4).enumerated().map { index, note in
@@ -426,6 +434,10 @@ final class NotesRoomDriver: ShellRoomDriver {
         return NotesRoomContent(facts: facts)
     }
 
+    func comingBack(model _: AppModel) -> RoomBack? {
+        LogWindow.leftOff(in: facts.pages)
+    }
+
     func handle(_ intent: ShellIntent, navigator: ShellNavigator) -> Bool {
         switch intent {
         case let .done(id):
@@ -476,6 +488,10 @@ final class NotesRoomDriver: ShellRoomDriver {
     private func step(_ id: String, navigator: ShellNavigator) {
         let page = navigator.route.item.flatMap { facts.pages.items[$0] }
         switch (id, page?.kind) {
+        case (LogWindow.openBack, _):
+            if let back = LogWindow.leftOff(in: facts.pages) {
+                open(back.id, navigator: navigator)
+            }
         case ("speak", _): TessVoice.shared.say("Say \"note: ...\" and I'll keep it")
         case ("ask", _): TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
         case let ("edit", .note(note, _)): opened = OpenNote(id: note)

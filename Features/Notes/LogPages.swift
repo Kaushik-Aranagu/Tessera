@@ -59,6 +59,17 @@ struct LogPages: Equatable {
         return formatter.string(from: date)
     }
 
+    /// "Oct 19", with its year when it isn't this one; "today" on the day itself.
+    static func day(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
+        guard !calendar.isDate(date, inSameDayAs: now) else { return "today" }
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMM d" : "MMM d, yyyy"
+        return formatter.string(from: date)
+    }
+
     static func count(_ number: Int, _ noun: String) -> String {
         "\(number) \(noun)\(number == 1 ? "" : "s")"
     }
