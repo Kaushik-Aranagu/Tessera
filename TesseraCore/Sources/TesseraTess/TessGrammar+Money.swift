@@ -16,21 +16,6 @@ extension TessGrammar {
         "hour", "minute", "day", "week", "month", "year", "time", "mile", "set", "rep", "item", "person",
     ]
 
-    /// "how much this month", "how much did I spend this month": the month line, from the log.
-    func parseMonthQuestion(_ text: String, context: TessContext) -> Parse? {
-        let asked = text.firstMatch(of: /^(?:how much|what)\b.*\b(?:this month|so far)\b/) != nil
-            || text.firstMatch(of: /^(?:how much|what).*\b(?:spend|spent|logged)\b.*\bmonth\b/) != nil
-        guard asked, text.contains("month") else { return nil }
-        // Only a money question: a money word, or the bare "how much this month". "how much did I lift this month"
-        // is not one.
-        let moneyWord = text.firstMatch(of: /\b(?:spend|spent|spending|logged|money|paid|pay|cost|costs|expenses?)\b/)
-            != nil
-        let bare = ["how much this month", "how much so far this month", "how much so far"].contains(text)
-        guard moneyWord || bare else { return nil }
-        let ledger = SpendLedger(store: store, classes: classes)
-        return .ask(ledger.monthLine(for: context.now, calendar: context.calendar))
-    }
-
     /// A spend, a groceries total, or a skip. Nil when the phrase is not money.
     func parseMoney(_ phrase: String, text: String, context: TessContext, entry: ObjectRecord?) -> Parse? {
         let trimmed = phrase.trimmingCharacters(in: .whitespacesAndNewlines)

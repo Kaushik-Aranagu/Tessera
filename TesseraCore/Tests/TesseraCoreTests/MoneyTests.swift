@@ -102,7 +102,7 @@ struct MoneyTests {
             )
         }
         let ledger = SpendLedger(store: store, classes: engine.classes)
-        #expect(ledger.monthLine(for: at(20, 12), calendar: calendar) == "October, logged: 2 spends · coffee 0.30")
+        #expect(ledger.monthLine(for: at(20, 12), calendar: calendar) == "About 0.30 spent on coffee so far in October")
     }
 
     @Test func aMixedMonthHasOneLinePerCurrencyAndNeverSumsAcross() throws {
@@ -115,13 +115,27 @@ struct MoneyTests {
                                by: .user)
         }
         let line = SpendLedger(store: store, classes: engine.classes).monthLine(for: at(20, 12), calendar: calendar)
-        #expect(line == "October, logged: 3 spends · groceries 312.40 · lunch 86.10\n€ 60.00 in 3 spends")
+        #expect(line == "About 404 and €60 spent so far in October. "
+            + "That includes about 312 on groceries and about 86 on lunch")
+    }
+
+    /// Unmarked and dollars are one sum, and a private kind is counted without its name.
+    @Test func theMonthNeverNamesAPrivateKind() throws {
+        let engine = try engine()
+        for (amount, currency, note) in [(1450.0, nil, "rent"), (120, "USD", "lexapro"), (20, "USD", "lunch")]
+            as [(Double, String?, String)]
+        {
+            try engine.perform(LogSpend(amount: amount, typed: "\(Int(amount))", currency: currency, note: note,
+                                        spentAt: at(3, 10)), by: .user)
+        }
+        #expect(SpendLedger(store: store, classes: engine.classes).monthLine(for: at(20, 12), calendar: calendar)
+            == "About 1,590 spent so far in October. That includes about 1,450 on rent and about 20 on lunch")
     }
 
     @Test func anEmptyMonthAndTheMonthsEdges() throws {
         let engine = try engine()
         let ledger = SpendLedger(store: store, classes: engine.classes)
-        #expect(ledger.monthLine(for: at(20, 12), calendar: calendar) == "October: nothing logged yet")
+        #expect(ledger.monthLine(for: at(20, 12), calendar: calendar) == "Nothing logged yet in October")
         // 00:30 on 1 November is still October (the day turns at 4 am).
         let late = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1, hour: 0, minute: 30)))
         try engine.perform(LogSpend(amount: 9, typed: "9.00", note: "cab", spentAt: late), by: .user)
