@@ -183,7 +183,7 @@ extension LogPages {
         // As many as the page holds; past that, a longer ask finds it sooner than a longer page.
         let line = rows.isEmpty ? "Nothing says \(query)"
             : matches.count > rows.count ? "The \(rows.count) closest to \(query)" : "\(rows.count) for \(query)"
-        pages.doors[foundDoor] = Door(line: line, rows: rows)
+        pages.doors[foundDoor] = Door(line: line, rows: rows.map { $0.shortened(by: LogWindow.shortName) })
         return pages
     }
 

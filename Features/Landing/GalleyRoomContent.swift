@@ -103,9 +103,13 @@ struct GalleyRoomContent: RoomContent {
             .keystone: keystone,
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("galley.door.\(id).page"), kind: .rows,
-                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
-                                                               moreID: GalleyPages.moreID(id),
-                                                               swipes: id == "groceries", swipeName: "In the bag"))),
+                               payload: .ranked(RankedPageData(
+                                   rows: (page?.rows ?? []).map { $0.shortened(by: GalleyEatFirst.shortName) },
+                                   accent: accent,
+                                   moreID: GalleyPages.moreID(id),
+                                   swipes: id == "groceries",
+                                   swipeName: "In the bag"
+                               ))),
             .actionWord: doorFoot(id, name: door?.name ?? "Tonight"),
             .tess: nil,
         ])

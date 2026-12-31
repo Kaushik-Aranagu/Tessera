@@ -58,11 +58,21 @@ struct LevelRow: Identifiable, Equatable, Sendable {
     var isPrivate = false
     /// Money reads "about" small before the value.
     var about = false
+    /// A shorter true name, for a title that doesn't fit its one line.
+    var short: String?
 
     /// What the open row says under its name: the sub line, unless it only says the title or the value again.
     var more: String {
         let said = [title, value, "\(value) \(unit)"].map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         return said.contains(sub.trimmingCharacters(in: .whitespaces).lowercased()) ? "" : sub
+    }
+
+    /// The row with the shorter name its room has for it. A private one keeps its words.
+    func shortened(by name: (String) -> String?) -> LevelRow {
+        guard !isPrivate, short == nil else { return self }
+        var row = self
+        row.short = name(title)
+        return row
     }
 }
 
@@ -103,9 +113,12 @@ struct LevelRowLayout: Equatable, Sendable {
     var subSize: CGFloat
     var showsSub: Bool
 
+    /// The largest text sizes: a name may take a second line.
+    var wraps = false
+
+    /// A name is one line (his rule of October 23), except at the largest text sizes.
     var titleLines: Int {
-        // Two lines wherever two 17 pt lines fit, so a long name wraps before it goes tiny.
-        rect.height - (showsSub ? subSize * 1.4 : 0) >= min(titleSize * 2.3, 44) ? 2 : 1
+        wraps && rect.height - (showsSub ? subSize * 1.4 : 0) >= min(titleSize * 2.3, 44) ? 2 : 1
     }
 }
 
@@ -130,6 +143,10 @@ enum RankedLayout {
     static let unitFloor: CGFloat = 10
     /// Gap between a title and its value.
     static let gap: CGFloat = 12
+    /// A name goes down to this before its shorter one stands in.
+    static let nameFloor: CGFloat = 17
+    /// From here on (the accessibility sizes) a name may wrap.
+    static let wrapsFrom: CGFloat = 1.3
 
     /// The rows the Page draws: all of them up to `most`; past that, the first ones and a last row that stands for the
     /// rest, so nothing is lost.
@@ -194,7 +211,7 @@ enum RankedLayout {
                 let title = min(base * min(scale, isOpen ? 1 : grows) * step, height * 0.62)
                 let layout = LevelRowLayout(rect: CGRect(x: frame.minX, y: y, width: frame.width, height: height),
                                             titleSize: title, valueSize: title, unitSize: max(unitFloor, title / 2),
-                                            subSize: sub, showsSub: isOpen && !dropSubs)
+                                            subSize: sub, showsSub: isOpen && !dropSubs, wraps: scale >= wrapsFrom)
                 y += height
                 return layout
             }
@@ -468,15 +485,14 @@ private struct LevelRowView: View {
             // The value sits on the name's line, not between the name and its second line.
             HStack(alignment: .firstTextBaseline, spacing: RankedLayout.gap) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(row.title)
+                    Text(name)
                         .modifier(RowWords(size: layout.titleSize,
                                            font: { .custom("Figtree", fixedSize: $0).weight(.semibold) },
                                            tracking: -0.01))
                         .foregroundStyle(RankedLayout.color(for: row, isOpen: isOpen, accent: accent))
-                        // A long name takes a second line where the row is tall enough for it.
                         .lineLimit(layout.titleLines)
                         // Down to 17 pt before a name is ever cut.
-                        .minimumScaleFactor(min(1, 17 / layout.titleSize))
+                        .minimumScaleFactor(min(1, RankedLayout.nameFloor / layout.titleSize))
                     if layout.showsSub, !row.more.isEmpty {
                         WholeWordLine(text: row.more, size: layout.subSize)
                             .transition(.opacity)
@@ -496,6 +512,18 @@ private struct LevelRowView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, open)
         .accessibilityIdentifier("shell.row.\(row.id)")
+    }
+
+    /// The whole name, unless it can't stand on its one line and the room has a shorter true one.
+    private var name: String {
+        guard let short = row.short, layout.titleLines == 1 else { return row.title }
+        var room = layout.rect.width
+        if !row.value.isEmpty {
+            let value = row.about ? "about \(row.value)" : row.value
+            room -= RankedLayout.gap + DoorText.width(value, size: layout.valueSize, bold: false)
+            room -= row.unit.isEmpty ? 0 : 3 + DoorText.width(row.unit, size: layout.unitSize, bold: false)
+        }
+        return DoorText.width(row.title, size: RankedLayout.nameFloor, bold: true) <= room ? row.title : short
     }
 
     private var value: some View {

@@ -78,6 +78,14 @@ struct RankedPageTests {
         #expect(LevelRow(id: "a", title: "Salsa", value: "1", sub: "Open since Sunday").more == "Open since Sunday")
     }
 
+    @Test func aNameIsOneLineUntilTheLargestText() {
+        #expect(RankedLayout.rows(count: 4, in: block, scale: 1.21).allSatisfy { $0.titleLines == 1 })
+        #expect(RankedLayout.rows(count: 4, in: block, scale: 1.32)[0].titleLines == 2)
+        let row = LevelRow(id: "a", title: "Black bean tacos").shortened { _ in "Bean tacos" }
+        #expect(row.short == "Bean tacos" && row.title == "Black bean tacos")
+        #expect(LevelRow(id: "b", title: "Private", isPrivate: true).shortened { _ in "Secret" }.short == nil)
+    }
+
     @Test func moreThanSevenRowsKeepSixAndAMoreRow() {
         let rows = (0 ..< 12).map { LevelRow(id: "r\($0)", title: "Lift \($0)") }
         let shown = RankedLayout.shown(rows, moreID: "more:library")

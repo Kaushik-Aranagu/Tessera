@@ -269,7 +269,10 @@ extension NotesRoomContent.Facts {
         var facts = Self()
         facts.now = now
         let slate = scheme == .dark ? Color(hex: 0xA7BCD6) : Color(hex: 0x34506F)
-        let pages = LogPages.load(model: model, now: now)
+        var pages = LogPages.load(model: model, now: now)
+        for id in pages.doors.keys {
+            pages.doors[id]?.rows = pages.doors[id]?.rows.map { $0.shortened(by: LogWindow.shortName) } ?? []
+        }
         facts.words = wall(open, pages: pages, model: model)
         // The count and lines are the All notes page's own, so the dial and the page agree.
         let all = pages.doors["all"]?.rows ?? []
