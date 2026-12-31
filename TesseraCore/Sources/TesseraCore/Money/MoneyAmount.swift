@@ -17,6 +17,43 @@ public struct MoneyAmount: Equatable, Sendable {
     /// The leading amount of `text`: a symbol and digits, or digits and an optional currency word. Nil when no
     /// number opens it.
     public static func parse(_ text: String) -> MoneyAmount? {
+        plain(text) ?? read(text)
+    }
+
+    /// The way nearly every kept amount is written: digits, one sign before them at most, nothing after ("12.40",
+    /// "$1200", "€8,50"). The Purse reads each spend's digits on every opening, and `read` is slow for that. Nil for
+    /// anything else, which `read` then reads; where both can, they agree.
+    static func plain(_ text: String) -> MoneyAmount? {
+        var rest = text[...]
+        let code = rest.first.flatMap { symbols[$0] }
+        if code != nil {
+            rest.removeFirst()
+        }
+        var value: Int64 = 0
+        var digits = 0
+        var cents: Int?
+        for byte in rest.utf8 {
+            switch byte {
+            case UInt8(ascii: "0") ... UInt8(ascii: "9"):
+                digits += 1
+                value = value * 10 + Int64(byte - UInt8(ascii: "0"))
+                cents = cents.map { $0 + 1 }
+                guard digits <= 15, cents ?? 0 <= 2 else { return nil }
+            case UInt8(ascii: "."), UInt8(ascii: ","):
+                guard digits > 0, cents == nil else { return nil }
+                cents = 0
+            default: return nil
+            }
+        }
+        guard digits > 0, cents != 0 else { return nil }
+        var amount = Decimal(value)
+        if let cents {
+            amount /= cents == 1 ? 10 : 100
+        }
+        return MoneyAmount(amount: amount, typed: text, currency: code)
+    }
+
+    static func read(_ text: String) -> MoneyAmount? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         // "1,000" and "1,234.50" read as thousands: a comma followed by exactly three digits groups; "12,40" is a
         // decimal comma.
@@ -54,6 +91,14 @@ public struct MoneyAmount: Equatable, Sendable {
         var copy = value
         NSDecimalRound(&rounded, &copy, 2, .plain)
         let number = NSDecimalNumber(decimal: rounded)
+        return (grouped ? groupedFormatter : plainFormatter).string(from: number) ?? number.stringValue
+    }
+
+    /// Set up once and only read after that, which `NumberFormatter` allows from any thread.
+    private nonisolated(unsafe) static let plainFormatter = formatter(grouped: false)
+    private nonisolated(unsafe) static let groupedFormatter = formatter(grouped: true)
+
+    private static func formatter(grouped: Bool) -> NumberFormatter {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.minimumFractionDigits = 2
@@ -61,6 +106,6 @@ public struct MoneyAmount: Equatable, Sendable {
         formatter.usesGroupingSeparator = grouped
         formatter.groupingSeparator = ","
         formatter.groupingSize = 3
-        return formatter.string(from: number) ?? number.stringValue
+        return formatter
     }
 }

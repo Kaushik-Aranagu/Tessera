@@ -22,11 +22,19 @@ public struct SpendLedger {
     }
 
     public func entries(inMonthOf date: Date, calendar: Calendar = .current) -> [Entry] {
-        guard let spendClass = classes[.spend] else { return [] }
         let month = TesseraDay(calendar: calendar).month(containing: date)
-        return store.objects(of: spendClass).compactMap { object -> Entry? in
-            guard !object.isDeleted, let at = store.value("spentAt", of: object)?.dateValue, at >= month.start,
-                  at < month.end else { return nil }
+        return entries().filter { $0.spentAt >= month.start && $0.spentAt < month.end }
+    }
+
+    /// Every spend with a time, newest first. Kept in memory until anything of his changes, a write past the store
+    /// included: one opening of the Purse asks for a month about ten times.
+    private func entries() -> [Entry] {
+        guard let spendClass = classes[.spend] else { return [] }
+        if let kept = store.cache.derived.spendEntries, kept.revision == store.context.revision {
+            return kept.entries
+        }
+        let entries = store.objects(of: spendClass).compactMap { object -> Entry? in
+            guard !object.isDeleted, let at = store.value("spentAt", of: object)?.dateValue else { return nil }
             // The typed digits, not the Double: exact cents.
             let typed = store.value("typed", of: object)?.stringValue ?? ""
             let digits = MoneyAmount.parse(typed)?.amount
@@ -35,6 +43,8 @@ public struct SpendLedger {
             return Entry(object: object, amount: digits, currency: currency,
                          category: store.value("category", of: object)?.stringValue ?? "", spentAt: at)
         }.sorted { $0.spentAt > $1.spentAt }
+        store.cache.derived.spendEntries = (store.context.revision, entries)
+        return entries
     }
 
     static let symbols = ["EUR": "€", "GBP": "£", "USD": "$", "INR": "₹"]
