@@ -53,25 +53,35 @@ struct StepsBodyView: View {
 
     @State private var current = 0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let scale = RankedLayout.typeScale(typeSize)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if data.steps.isEmpty {
-                    Text(data.empty)
-                        .font(.custom("Figtree", size: 17).weight(.medium))
-                        .foregroundStyle(Theme.Colors.inkSecondary)
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if data.steps.isEmpty {
+                        Text(data.empty)
+                            .font(.custom("Figtree", size: 17).weight(.medium))
+                            .foregroundStyle(Theme.Colors.inkSecondary)
+                    }
+                    ForEach(Array(data.steps.enumerated()), id: \.offset) { index, step in
+                        row(index, step, scale: scale)
+                            .modifier(FadesAtEdges())
+                            .endsAboveTess()
+                            .id(index)
+                    }
                 }
-                ForEach(Array(data.steps.enumerated()), id: \.offset) { index, step in
-                    row(index, step, scale: scale).endsAboveTess()
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .sensoryFeedback(.selection, trigger: current)
+            // A step he taps while it is half past the edge comes in whole.
+            .onChange(of: current) { _, step in
+                withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) { scroller.scrollTo(step) }
+            }
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        .sensoryFeedback(.selection, trigger: current)
     }
 
     private func row(_ index: Int, _ step: String, scale: CGFloat) -> some View {
@@ -101,5 +111,26 @@ struct StepsBodyView: View {
         .accessibilityLabel("Step \(index + 1), \(step)")
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .accessibilityIdentifier("shell.step.\(index + 1)")
+    }
+}
+
+/// A step that runs past the edge fades out before it, so it reads as "there is more" and never as a line cut in half
+/// above the action word (seen at the largest text size). Only the fade: no tilt or blur on words he is reading, and
+/// it holds under Reduce Motion too, since nothing moves.
+private struct FadesAtEdges: ViewModifier {
+    @State private var stops: [EdgeRoll.FadeStop]?
+
+    func body(content: Content) -> some View {
+        let shown = stops ?? [.init(location: 0, opacity: 1), .init(location: 1, opacity: 1)]
+        content
+            .mask {
+                LinearGradient(stops: shown.map { .init(color: .black.opacity($0.opacity), location: $0.location) },
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .onGeometryChange(for: [EdgeRoll.FadeStop]?.self) { proxy in
+                // The scroll view's bounds come back in the step's own space, so the step runs from 0 to its height.
+                guard let clip = proxy.bounds(of: .scrollView) else { return nil }
+                return EdgeRoll.fade(childMin: 0, childMax: proxy.size.height, clipMin: clip.minY, clipMax: clip.maxY)
+            } action: { stops = $0 }
     }
 }
