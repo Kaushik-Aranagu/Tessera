@@ -24,14 +24,7 @@ public extension OneThings {
         return store.objects(of: taskClass).compactMap { task in
             guard !task.isDeleted, store.value("isDone", of: task) != .bool(true),
                   let start = store.value("startsAt", of: task)?.dateValue, start > now else { return nil }
-            var name = AppSummaryLines.shown(task.title, in: store, classes: classes, of: task)
-            // A cook says its dish in its title, so a private dish hides the cook too.
-            for recipe in store.linkedObjects("about", of: task) where recipe.classDef?.id == classes[.recipe]?.id {
-                let dish = AppSummaryLines.shown(recipe.title, in: store, classes: classes, of: recipe)
-                if dish.isPrivate {
-                    name = dish
-                }
-            }
+            let name = taskName(task, engine: engine)
             let day = TesseraDay(calendar: calendar).isSameDay(start, now) ? "Today" : "Tomorrow"
             var thing = OneThing(id: "task-\(task.id)", kind: .task, big: name.text,
                                  mid: "\(day) at \(HouseTime.clock(start, calendar: calendar))", midKeyword: nil,
