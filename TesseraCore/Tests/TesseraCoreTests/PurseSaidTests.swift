@@ -192,6 +192,26 @@ struct PurseSaidTests {
         #expect(read("rent is paid").contains("the next one is Jan 28"))
     }
 
+    /// Everything through December is paid. A day he names then pays nothing further on, for the bill and the loan.
+    @Test func aDayAlreadyPaidForNeverPaysAMonthFarAhead() throws {
+        for (said, owner) in [("rent", rent), ("the car", car)] {
+            try say("paid \(said)")
+            try say("pay \(said) Nov 28 early")
+            try say("pay \(said) Dec 28 early")
+            #expect(payments(owner) == 3)
+            for day in ["yesterday", "on October 2nd", "Oct 20"] {
+                try? say("paid \(said) \(day)")
+                #expect(payments(owner) == 3, "\(said) \(day)")
+            }
+        }
+    }
+
+    /// The loan was added this month: a day last year is no payment on it, and may be one still to come.
+    @Test func aDayBeforeHeHadTheLoanPaysNothing() throws {
+        #expect(throws: (any Error).self) { try say("the car is paid off Dec 28") }
+        #expect(payments(car) == 0)
+    }
+
     @Test func aDebtPaidOffIsNotPaidAgain() throws {
         let bike = try engine.perform(AddDebt(name: "Bike", balance: "100", monthly: "100", day: 28), by: .user).output
         let later = engine.now().addingTimeInterval(3600)
@@ -210,7 +230,8 @@ struct PurseSaidTests {
         ("paid rent Oct 25", nil),
     ] as [(String, String?)])
     func aPaymentGetsTheDayHeSays(_ row: (String, String?)) throws {
-        for inPurse in [true, false] {
+        // "Is paid" with a day it names is a payment only in the Purse.
+        for inPurse in row.0.contains("is paid") ? [true] : [true, false] {
             #expect(read(row.0, inPurse: inPurse) == "paid Rent - -" + (row.1.map { " on 2026-\($0)" } ?? ""))
         }
         try say(row.0)

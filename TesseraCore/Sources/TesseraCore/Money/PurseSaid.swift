@@ -108,6 +108,9 @@ public struct PurseReader {
     /// "paid rent", "rent is paid", "paid the phone bill 49", "paid 320 on the car loan", "paid rent on Friday".
     private func paid(_ text: String) -> PurseSaid? {
         let (body, day) = pastDay(text)
+        // "Rent is paid on the 1st" tells when it is due as well as it tells of a payment: only the Purse takes it so.
+        let mayBeRule = /(?i)(?: is|'s)(?: all)? paid(?: off)? (?!off\b|today\b|yesterday\b)/
+        guard day == nil || inPurse || text.firstMatch(of: mayBeRule) == nil else { return nil }
         var name: String?
         var amount: MoneyAmount?
         if let match = body.wholeMatch(of: /(?i)(?:the |my )?(.+?)(?: is| was| got|'s)?(?: all)? paid(?: off)?/) {
@@ -510,9 +513,18 @@ public extension PurseSaid {
         case let .debtPaid(id, amount, at):
             // No amount is the monthly payment, for the day owed next as of the day he paid; an amount may be extra,
             // and moves no day.
-            let due = amount != nil ? nil : MoneyPlan(store: engine.store, classes: engine.classes,
-                                                      now: at ?? engine.now(), calendar: engine.calendar())
-                .bills().first { $0.id == id }?.due
+            let plan = MoneyPlan(store: engine.store, classes: engine.classes, now: at ?? engine.now(),
+                                 calendar: engine.calendar())
+            let due = amount != nil ? nil : plan.bills().first { $0.id == id }?.due
+            // As with a bill, a day he names pays that month or the next, never one further on or before he had it.
+            if let at, amount == nil,
+               engine.store.object(id: id).flatMap({ engine.store.value("monthlyTyped", of: $0) }) != nil
+            {
+                let end = plan.tessera.month(containing: plan.month(after: at)).end
+                guard let due, due < end else {
+                    throw MoneyPlanRules.refused(PayDebt.descriptor, "that payment isn't owed then")
+                }
+            }
             return try engine.perform(PayDebt(debt: id, amount: digits(amount), at: at, due: due), by: actor,
                                       pending: pending).record
         case let .saving(name, amount, until, monthly, day):

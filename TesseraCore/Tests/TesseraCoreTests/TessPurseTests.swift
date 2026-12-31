@@ -53,7 +53,20 @@ struct TessPurseTests {
         #expect(result.records.count == 1 && result.line == "Rent, paid")
         let plan = MoneyPlan(store: store, classes: engine.classes, now: context.now)
         let paid = try #require(plan.bills().first.flatMap { plan.payments(toward: $0.id).first })
-        #expect(paid.at < context.now.addingTimeInterval(-12 * 3600))
+        #expect(Calendar.current.isDate(paid.at, inSameDayAs: context.now.addingTimeInterval(-86400)))
+    }
+
+    /// "Is paid" with a day can say when it is due, and most sentences with "paid" in them are a task or a note.
+    @Test(arguments: [
+        "rent is paid on the 1st", "rent is paid on Monday", "rent is paid Friday", "Rent’s paid on the 28th",
+        "rent is always paid on the 1st", "get rent paid Friday", "make sure rent is paid on Friday",
+        "note rent was paid on Friday", "Sam paid rent Friday", "rent isn't paid Friday", "has rent been paid Friday",
+        "paid parking Friday", "paid leave Friday", "paid rent by Friday", "pay rent on Friday", "rent will be paid Friday",
+    ])
+    func anOrdinarySentenceIsNoPayment(_ said: String) throws {
+        _ = TessCaptureEngine(engine: engine).grammarCapture(said, context: context)
+        let plan = MoneyPlan(store: store, classes: engine.classes, now: context.now)
+        #expect(!plan.spends().contains { $0.bill != nil }, "\(said)")
     }
 
     @Test func theRouterSendsItToMoney() {
