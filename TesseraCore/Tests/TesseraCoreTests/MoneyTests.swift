@@ -129,6 +129,42 @@ struct MoneyTests {
         #expect(ledger.entries(inMonthOf: late.addingTimeInterval(6 * 3600), calendar: calendar).isEmpty)
     }
 
+    /// The quick way and the full one read the same amount, the same words and the same currency.
+    @Test func plainDigitsReadTheSameTheQuickWay() {
+        let numbers = ["0", "5", "007", "12.40", "12,40", "12.4", "12,4", "1200", "1450.05", "999999999999999", "0.10",
+                       "1,000", "1,234.50", "12.345", "12.", ".5", "1.2.3", "9999999999999999", "", " 8 ", "٣"]
+        var quick = 0
+        for sign in ["", "$", "€", "£", "₹", "¥", "$$", "€ "] {
+            for text in numbers.flatMap({ [sign + $0, sign + $0 + " eur", sign + $0 + "\u{301}"] }) {
+                guard let plain = MoneyAmount.plain(text) else { continue }
+                quick += 1
+                #expect(plain == MoneyAmount.read(text), "\(text)")
+                #expect(MoneyAmount.read(text).map { "\($0.amount)" } == "\(plain.amount)", "\(text)")
+            }
+        }
+        #expect(quick == 55)
+    }
+
+    /// The month's amounts are kept between reads, and never past a change: a new spend, a new figure, an Undo, a
+    /// delete, or a write that didn't go through the store.
+    @Test func aChangedSpendIsReadAgain() throws {
+        let engine = try engine()
+        let ledger = SpendLedger(store: store, classes: engine.classes)
+        func amounts() -> [Decimal] {
+            ledger.entries(inMonthOf: at(20, 12), calendar: calendar).map(\.amount)
+        }
+        #expect(amounts().isEmpty)
+        let lunch = try engine.perform(LogSpend(amount: 12, typed: "12", note: "lunch", spentAt: at(15, 13)), by: .user)
+        let tea = try engine.perform(LogSpend(amount: 3, typed: "3", note: "tea", spentAt: at(16, 13)), by: .user)
+        #expect(amounts() == [3, 12] && amounts() == [3, 12])
+        try store.set("typed", to: .text("14.50"), on: lunch.output)
+        #expect(amounts() == [3, Decimal(string: "14.5")])
+        engine.undo(tea.record)
+        #expect(amounts() == [Decimal(string: "14.5")])
+        lunch.output.deletedAt = at(17, 9)
+        #expect(amounts().isEmpty)
+    }
+
     // MARK: The groceries total
 
     func finishedShop(_ engine: ActionEngine, at finish: Date) throws {
