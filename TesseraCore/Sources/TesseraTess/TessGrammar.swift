@@ -212,6 +212,9 @@ public struct TessGrammar {
     private func parseInFocus(_ phrase: String, text: String, context: TessContext, entry: ObjectRecord,
                               spokenRead: Bool = false) -> Live?
     {
+        if let planned = context.planned, let set = parseWithPlan(phrase, entry: entry, planned: planned) {
+            return Live(parse: set)
+        }
         // Number words typed or said ("a hundred, five", K885) are read as digits by the live rules first; one pass.
         let words = phrase.lowercased().split { !$0.isLetter }.map(String.init)
         if !spokenRead, words.contains(where: { TessSpoken.isNumberWord($0) || $0 == "plus" || $0 == "minus" }) {

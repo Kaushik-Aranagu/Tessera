@@ -6,12 +6,18 @@ import XCTest
 final class WorkoutModeUITests: SimulatorOnlyTestCase {
     /// `direct` opens the first routine's workout at launch (`-openWorkout`, in pounds); otherwise the app opens on
     /// the Deck, for the hold on Start.
-    private func launch(look: String = "Porcelain", type: String? = nil, direct: Bool = true) -> XCUIApplication {
+    /// `scene` plays one of sheet 413's (`WorkoutTalkWalk`), with made-up words.
+    private func launch(look: String = "Porcelain", type: String? = nil, direct: Bool = true,
+                        scene: String? = nil) -> XCUIApplication
+    {
         let app = XCUIApplication()
         var arguments = ["-demoTime", "18:10", "-workoutChalk", "-theme", look]
         arguments += direct ? ["-openWorkout", "-massUnit", "lb"] : ["-trainingLanding", "-demo", "-resetDemo"]
         if let type {
             arguments += ["-UIPreferredContentSizeCategoryName", type]
+        }
+        if let scene {
+            arguments += ["-talkWalk", scene, "-demo", "-resetDemo"]
         }
         app.launchArguments = arguments
         app.launch()
@@ -66,12 +72,12 @@ final class WorkoutModeUITests: SimulatorOnlyTestCase {
     }
 
     private static let setSlots = [
-        "mode.title", "mode.hold", "mode.clock", "mode.doneAbout", "mode.lift", "mode.weight", "mode.bar",
-        "mode.platesLine", "mode.chips", "mode.lastTime", "mode.estimate", "mode.verb",
+        "mode.title", "mode.hold", "mode.clock", "mode.doneAbout", "mode.ear", "mode.chips",
+        "mode.lastTime", "mode.estimate", "mode.verb", "mode.tess",
     ]
     private static let restSlots = [
-        "mode.title", "mode.hold", "mode.clock", "mode.doneAbout", "mode.restTime", "mode.restNext", "mode.loadNext",
-        "mode.howFelt", "mode.felt.easy", "mode.felt.right", "mode.felt.hard", "mode.verb",
+        "mode.title", "mode.hold", "mode.clock", "mode.doneAbout", "mode.ear", "mode.restNext", "mode.loadNext",
+        "mode.howFelt", "mode.felt.easy", "mode.felt.right", "mode.felt.hard", "mode.verb", "mode.tess",
     ]
 
     /// Holding Start on the Deck opens the mode (when the demo offers Start).
@@ -139,7 +145,7 @@ final class WorkoutModeUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 3), "The receipt offers Undo")
         XCTAssertTrue(undo.isHittable, "Undo can be tapped: nothing sits above it")
         undo.tap()
-        XCTAssertTrue(element(app, "mode.lift").waitForExistence(timeout: 5), "Back on the set")
+        XCTAssertTrue(element(app, "mode.lastTime").waitForExistence(timeout: 5), "Back on the set")
         XCTAssertFalse(element(app, "mode.howFelt").exists, "The rest is gone")
         XCTAssertEqual(element(app, "mode.verb").label, "Done", "The set is to do again")
         XCTAssertEqual(element(app, "mode.receipt").label, "Taken back")
@@ -159,6 +165,47 @@ final class WorkoutModeUITests: SimulatorOnlyTestCase {
         undo.tap()
         XCTAssertEqual(element(app, "mode.receipt").label, "Felt taken back")
         XCTAssertEqual(element(app, "mode.restNext").label, before, "The next weight is back")
+    }
+
+    // MARK: Talking (sheet 413)
+
+    /// "80 for 8" is logged with its Undo in reach, and the scene's Undo takes it back.
+    func testASaidSetIsLoggedAndTakenBack() {
+        let app = launch(scene: "workoutset")
+        let receipt = element(app, "mode.receipt")
+        expect(receipt, label: "80 \u{00D7} 8", within: 25)
+        XCTAssertTrue(element(app, "mode.undo").exists, "One Undo")
+        expect(receipt, label: "Taken back", within: 12)
+    }
+
+    /// "848" is asked about on the rest, nothing overlaps, and Yes logs it.
+    func testAHeardSetIsAskedAbout() {
+        let app = launch(scene: "workoutasked")
+        let yes = element(app, "mode.yes")
+        XCTAssertTrue(yes.waitForExistence(timeout: 30), "She asks")
+        assertNoOverlap(app, ["mode.title", "mode.hold", "mode.clock", "mode.doneAbout", "mode.ear", "mode.ask",
+                              "mode.option.0", "mode.yes", "mode.no", "mode.verb", "mode.tess"])
+        XCTAssertTrue(yes.isHittable && element(app, "mode.no").isHittable, "Yes and No take a plain tap")
+        yes.tap()
+        expect(element(app, "mode.receipt"), label: "80 \u{00D7} 8", within: 5)
+    }
+
+    /// A whole lift left out has one Undo.
+    func testASkippedLiftComesBack() {
+        let app = launch(scene: "workoutskip")
+        let receipt = element(app, "mode.receipt")
+        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label ENDSWITH 'skipped'"),
+                                                object: receipt)
+        XCTAssertEqual(XCTWaiter.wait(for: [skipped], timeout: 35), .completed, "The receipt says what was left out")
+        expect(receipt, label: "Taken back", within: 12)
+    }
+
+    private func expect(_ element: XCUIElement, label: String, within seconds: TimeInterval,
+                        file: StaticString = #filePath, line: UInt = #line)
+    {
+        let says = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [says], timeout: seconds), .completed, "\(element) never said \(label)",
+                       file: file, line: line)
     }
 
     private func attach(_ app: XCUIApplication, _ name: String) {
