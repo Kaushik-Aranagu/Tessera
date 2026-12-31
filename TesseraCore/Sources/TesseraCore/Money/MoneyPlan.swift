@@ -81,6 +81,10 @@ public struct MoneyPlan {
 
     /// The currency the pages show: the most used by this month's and last month's spends, dollars on a tie or none.
     public func mainCurrency() -> String {
+        kept(\.currency) { workOutCurrency() }
+    }
+
+    private func workOutCurrency() -> String {
         let since = tessera.month(containing: month(before: now)).start
         let counts = Dictionary(grouping: spends().filter { $0.at >= since && $0.at <= now }, by: \.currency)
             .mapValues(\.count)
@@ -113,6 +117,10 @@ public struct MoneyPlan {
     /// spend was marked as paying that due day, or when he logged a spend that month in the bill's own words ("rent").
     public func dues(monthOf date: Date) -> [Due] {
         let month = tessera.month(containing: date)
+        return kept(\.dues, for: month.start) { workOutDues(in: month) }
+    }
+
+    private func workOutDues(in month: DateInterval) -> [Due] {
         let rows = spends()
         let inMonth = rows.filter { $0.at >= month.start && $0.at < month.end }
         var found: [Due] = []
@@ -179,6 +187,10 @@ public struct MoneyPlan {
     /// Nil until money in is logged this month: with none, what is still his isn't known.
     public func closing(currency picked: String? = nil) -> Closing? {
         let currency = picked ?? mainCurrency()
+        return kept(\.closing, for: currency) { workOutClosing(currency) }
+    }
+
+    private func workOutClosing(_ currency: String) -> Closing? {
         let month = tessera.month(containing: now)
         let income = moneyIn(from: month.start, to: now, currency: currency)
         guard income > 0 else { return nil }
@@ -454,13 +466,7 @@ public struct MoneyPlan {
     }
 
     func inflows(from start: Date, to end: Date, currency: String) -> [(at: Date, amount: Decimal)] {
-        guard let inflowClass = classes[.inflow] else { return [] }
-        return store.objects(of: inflowClass).compactMap { inflow in
-            guard !inflow.isDeleted, let at = store.value("at", of: inflow)?.dateValue, at >= start, at <= end,
-                  PoolRules.code(of: store.linkedObjects("pool", of: inflow).first, in: store) == currency
-            else { return nil }
-            return (at, decimal("amountTyped", of: inflow))
-        }
+        inflowRows().filter { $0.at >= start && $0.at <= end && $0.currency == currency }.map { ($0.at, $0.amount) }
     }
 
     func allBills() -> [ObjectRecord] {

@@ -19,6 +19,10 @@ public extension MoneyPlan {
 
     /// A debt's payment isn't tied to its due day, so only bills carry over.
     private func carriedOver() -> [Due] {
+        kept(\.carriedOver) { workOutCarriedOver() }
+    }
+
+    private func workOutCarriedOver() -> [Due] {
         let today = tessera.start(of: now)
         let current = dues(monthOf: now)
         return dues(monthOf: month(before: now)).filter { old in
@@ -104,8 +108,11 @@ public extension MoneyPlan {
     }
 
     /// The next pay, within the next five weeks.
-    func nextPay(currency: String? = nil) -> Pay? {
-        pays(until: now.addingTimeInterval(35 * 86400), currency: currency).first
+    func nextPay(currency picked: String? = nil) -> Pay? {
+        let currency = picked ?? mainCurrency()
+        return kept(\.nextPay, for: currency) {
+            pays(until: now.addingTimeInterval(35 * 86400), currency: currency).first
+        }
     }
 
     /// Whether what is his now reaches his next pay.
@@ -122,7 +129,12 @@ public extension MoneyPlan {
 
     /// Nil without a line this month or without regular pay.
     func untilPay(currency picked: String? = nil) -> UntilPay? {
-        guard let closing = closing(currency: picked), let pay = nextPay(currency: closing.currency) else { return nil }
+        let currency = picked ?? mainCurrency()
+        return kept(\.untilPay, for: currency) { workOutUntilPay(currency) }
+    }
+
+    private func workOutUntilPay(_ currency: String) -> UntilPay? {
+        guard let closing = closing(currency: currency), let pay = nextPay(currency: currency) else { return nil }
         let today = tessera.start(of: now)
         let bills = (owing() + dues(monthOf: month(after: now))).filter {
             !$0.isPaid && $0.currency == closing.currency && $0.due < max(pay.day, today.addingTimeInterval(1))
@@ -240,17 +252,16 @@ private extension MoneyPlan {
 
     /// Paychecks of the last four months, one a day, oldest first. Gifts, refunds and sales aren't pay.
     func paychecks(currency: String) -> [Paycheck] {
-        guard let inflowClass = classes[.inflow] else { return [] }
+        kept(\.paychecks, for: currency) { workOutPaychecks(currency) }
+    }
+
+    func workOutPaychecks(_ currency: String) -> [Paycheck] {
         let since = tessera.month(containing: month(back: 4)).start
         var byDay: [Date: Decimal] = [:]
-        for inflow in store.objects(of: inflowClass) where !inflow.isDeleted {
-            guard let at = store.value("at", of: inflow)?.dateValue, at >= since, at <= now,
-                  store.value("source", of: inflow)?.stringValue == "paycheck",
-                  PoolRules.code(of: store.linkedObjects("pool", of: inflow).first, in: store) == currency
-            else { continue }
-            byDay[tessera.start(of: at), default: 0] += PoolBook.decimal(
-                store.value("amountTyped", of: inflow)?.stringValue
-            )
+        for inflow in inflowRows() where inflow.at >= since && inflow.at <= now
+            && inflow.source == "paycheck" && inflow.currency == currency
+        {
+            byDay[tessera.start(of: inflow.at), default: 0] += inflow.amount
         }
         return byDay.map { ($0.key, $0.value) }.sorted { $0.0 < $1.0 }
     }
