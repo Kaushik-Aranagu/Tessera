@@ -113,6 +113,8 @@ struct SettingsKnob: View {
 
 /// "Settings" at the top right of a page, in ink 2, beside the knob (sheet 203). A 44 pt target each.
 struct SettingsEntry: View {
+    /// False leaves the word alone, where a large word needs the knob's room; both open the same page.
+    var showsKnob = true
     var open: () -> Void
 
     var body: some View {
@@ -127,8 +129,10 @@ struct SettingsEntry: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens Settings")
-            SettingsKnob(open: open)
-                .padding(.leading, Theme.Spacing.xs)
+            if showsKnob {
+                SettingsKnob(open: open)
+                    .padding(.leading, Theme.Spacing.xs)
+            }
         }
     }
 }
