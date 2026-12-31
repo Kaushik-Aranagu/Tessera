@@ -7,7 +7,7 @@ import UIKit
 @Suite(.serialized) @MainActor
 struct FootWordsTests {
     @MainActor @Observable
-    private final class Foot {
+    fileprivate final class Foot {
         var text: String?
         var canUndo = false
     }
