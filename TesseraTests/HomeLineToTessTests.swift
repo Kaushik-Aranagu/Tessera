@@ -27,7 +27,7 @@ struct HomeLineToTessTests {
         model.tessLive = TessLive(engine: model.engine, keys: keys, asksClaude: { true },
                                   router: BrainRouter(hedgeAfter: .seconds(1), sleep: { _ in
                                       try? await Task.sleep(for: .seconds(3600))
-                                  }) { $0 == .haiku ? brain : nil })
+                                  }) { [.haiku, .sonnet].contains($0) ? brain : nil })
         let stage = BridgeStage()
         stage.model = model
         return (model, stage)
