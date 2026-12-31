@@ -69,6 +69,16 @@ struct PurseLineFacts: Equatable {
         return values[index] + (values[min(index + 1, values.count - 1)] - values[index]) * part
     }
 
+    /// The least and the most money the drawing's height holds. The big figure stands over the later days, so a line
+    /// that stays high there, or climbs on a pay day still to come, is drawn low enough to pass under it.
+    func scale(rise: Double, underFigure room: Double, from share: Double) -> (low: Double, high: Double) {
+        let low = min(values.min() ?? 0, 0)
+        let most = max(values.max() ?? 0, 1) * 1.03
+        let later = values.enumerated().filter { Double($0.offset + 1) > share * Double(values.count - 1) }
+        let under = low + ((later.map(\.element).max() ?? 0) - low) * rise / room
+        return (low, max(most, under))
+    }
+
     /// The one bill that gets a word on the line: the next unpaid one, never a private one.
     var next: Bill? {
         bills.first { !$0.isPaid && !$0.name.isEmpty && $0.day >= today }
