@@ -76,6 +76,26 @@ extension LogWindow {
         ])
     }
 
+    /// The one small thing after days away (sheet 417): the list he was in the middle of and what is next on it, else
+    /// the last thing he wrote. It never says when that was.
+    static func leftOff(in pages: LogPages) -> RoomBack? {
+        let rows = (pages.doors["all"]?.rows ?? []).filter { !$0.isPrivate && $0.title != RecipeStock.privateItem }
+        for row in rows {
+            guard case let .list(_, lines)? = pages.items[row.id]?.kind, lines.contains(where: \.done),
+                  let next = lines.first(where: { !$0.done && $0.text != RecipeStock.privateItem }) else { continue }
+            return RoomBack(id: row.id, header: "Where you left it", big: row.title, middle: "Next, \(next.text)",
+                            step: ShellStep(id: openBack, verb: "Open", object: "the list"))
+        }
+        let note = rows.first { row in
+            guard let page = pages.items[row.id], case .note = page.kind else { return false }
+            return page.isDone != true
+        }
+        return note.map { RoomBack(id: $0.id, header: "Where you left it", big: $0.title, middle: "Your last note",
+                                   step: ShellStep(id: openBack, verb: "Open", object: "the note")) }
+    }
+
+    static let openBack = "openBack"
+
     /// What a list says on the wall while his thumb is on it: "8 left, socks and t-shirts".
     static func leftLine(_ lines: [ChecksBody.Line]) -> String {
         let open = lines.filter { !$0.done }

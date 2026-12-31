@@ -82,7 +82,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .log: [
                 "Switcher": "Newest, Due, Pinned, From Tess; up and down: Today, This week, Earlier",
-                "Keystone": "The word wall", "Caption": "Tap a word to open its note",
+                "Keystone": "The word wall", "Caption": "Slide to lean the wall, tap a word to open it",
                 "Widget": "Four notes, glyphs by kind",
                 "Dial": "The doors: All notes, Ideas, From Tess, Voice, Private", "Action word": "Write, Speak, List",
             ]

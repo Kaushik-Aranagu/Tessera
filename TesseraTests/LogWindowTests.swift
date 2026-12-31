@@ -79,6 +79,22 @@ struct LogWindowTests {
         #expect(window.items.map(\.id) == [LogWindow.sayItem] && window.items.first?.strikeable == false)
     }
 
+    @Test func afterDaysAwayTheListHeWasInComesFirst() throws {
+        var all = pages([("list:new", "New", 3, 0), ("list:trip", "Trip", 2, 1)])
+        let list = try #require(LogWindow.leftOff(in: all))
+        #expect(list.id == "list:trip" && list.big == "Trip" && list.middle == "Next, Thing 0")
+
+        all = pages([("list:new", "New", 3, 0), ("list:x", RecipeStock.privateItem, 2, 1)])
+        #expect(LogWindow.leftOff(in: all) == nil, "nothing started, nothing written")
+        for (id, title, isDone) in [("note:a", "Sleep is training too", nil), ("note:b", "Post the form", true)]
+            as [(String, String, Bool?)]
+        {
+            all.doors["all"]?.rows.insert(LevelRow(id: id, title: title), at: 0)
+            all.items[id] = .init(kind: .note(UUID(), text: title), title: title, line: "", facts: [], isDone: isDone)
+        }
+        #expect(LogWindow.leftOff(in: all)?.id == "note:a", "a done note is not where he left off")
+    }
+
     @Test func aPrivateListIsLeftOut() {
         #expect(LogWindow.left(in: pages([("list:x", RecipeStock.privateItem, 2, 0)])) == nil)
         let lines = ["Private item", "Socks", "T-shirts"].map { ChecksBody.Line(id: UUID(), text: $0, done: false) }
