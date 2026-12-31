@@ -70,6 +70,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.kaushikaranagu.tessera
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The town on other days (sheet 433), changed by DayIconKeeper.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "IconDay IconNight IconSnow IconYear IconTess"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait

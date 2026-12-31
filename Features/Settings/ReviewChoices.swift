@@ -416,7 +416,7 @@ final class ReviewChoices {
         Choice(id: "caloriesBurned", name: "Calories burned", values: ["Off", "On"], defaultValue: "Off",
                says: ["Off": "No calorie line", "On": "A finished workout shows the calories burned"],
                readiness: .arrivesWith("calories burned")),
-    ] + MosaicFaceChoices.all
+    ] + MosaicFaceChoices.all + [DayIconKeeper.choice]
 
     /// Review's tabs by facet, named in PeekTabs (Design sheets 100 and 108), six rows at most.
     nonisolated static let facets: [(word: String, ids: [String])] = [
@@ -445,7 +445,10 @@ final class ReviewChoices {
         // Kitchen is full at six, so Pantry levels and the shop run get their own page.
         ("Kitchen v2", ["kitchenRoomsV2", "pantryLevelsV2", "shopV2", "linkFetch", "galleyCookMode", "galleyShopMode"]),
         ("Safe keeping", ["walledPageV2", "backupsV2", "undoLogV2"]),
-        ("Home mosaic", ["homeMosaicMoods", "homeMosaicMoments", "homeFace.evening", "homeAppsList"]),
+        (
+            "Home mosaic",
+            ["homeMosaicMoods", "homeMosaicMoments", "homeFace.evening", "homeAppsList", DayIconKeeper.choiceID]
+        ),
         (
             "Home faces",
             ["homeFace.now", "homeFace.gallery", "homeFace.weather", "homeFace.workout", "homeFaceTurn", "routineMode"]
@@ -543,6 +546,11 @@ final class ReviewChoices {
             SurfacesV2.mirrorFlag(SurfacesV2.isOn(value: value))
         }
         guard writes else { return }
+        defer {
+            if choice.id == DayIconKeeper.choiceID {
+                DayIconKeeper.shared.picked()
+            }
+        }
         if usesFlags, FeatureFlagStore.isFlag(choice.id) {
             FeatureFlagStore.set(choice.id, on: value == "On", defaults: defaults)
             return

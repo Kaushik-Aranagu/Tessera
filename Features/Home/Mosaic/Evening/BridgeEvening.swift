@@ -22,6 +22,9 @@ final class BridgeEvening {
     private(set) var named: String?
 
     @ObservationIgnored let sky = DoneSky()
+    /// What hardly ever happens there (sheet 437).
+    @ObservationIgnored let life = LakeLife()
+    @ObservationIgnored private var isCalm = false
     @ObservationIgnored private var naming: Task<Void, Never>?
     @ObservationIgnored private(set) var art: EveningArt?
     @ObservationIgnored private(set) var hour = KeystoneSpring(0, stiffness: 60, damping: 15)
@@ -48,6 +51,7 @@ final class BridgeEvening {
         facts = next
         art = next.map(EveningArt.init)
         art?.sky = sky
+        art?.life = life
         guard let next else {
             goBack()
             return
@@ -101,7 +105,11 @@ final class BridgeEvening {
 
     /// A tap in the picture, in its own tiles. True when it was on a star, whose name then shows.
     func tapped(column: Double, row: Double) -> Bool {
-        guard index == 0, let star = sky.star(at: column, row) else { return false }
+        guard index == 0 else { return false }
+        if surprises(column: column, row: row) {
+            return true
+        }
+        guard let star = sky.star(at: column, row) else { return false }
         named = star.thing.line
         cue.play(.selection)
         naming?.cancel()
@@ -110,6 +118,29 @@ final class BridgeEvening {
             guard !Task.isCancelled else { return }
             self?.named = nil
         }
+        return true
+    }
+
+    // MARK: What hardly ever happens
+
+    /// The turn of the year, while he looks at the town.
+    func celebrate(_ now: Date) {
+        life.celebrate(calm: isCalm)
+        LakeDays.celebrated(now)
+    }
+
+    /// A tap in the water brings a fish; one in the sky, during the fireworks, one of his own. Nothing jumps with
+    /// Reduce Motion, so there the tap does what it does anywhere else.
+    private func surprises(column: Double, row: Double) -> Bool {
+        guard !isCalm else { return false }
+        if row >= Double(EveningArt.horizon + 2) {
+            life.splash(at: column, isLarge: LakeDays.isLarge(AppClock.now, roll: .random(in: 0 ..< 1)))
+        } else if life.isCelebrating {
+            life.launch(at: column)
+        } else {
+            return false
+        }
+        cue.play(.selection)
         return true
     }
 
@@ -214,10 +245,12 @@ final class BridgeEvening {
         }
         art?.offset = hour.value
         sky.step(seconds, calm: calm)
+        isCalm = calm
+        life.step(seconds, calm: calm)
     }
 
     /// It needs the display's own rate.
     var isMoving: Bool {
-        from != nil || !hour.isResting(within: 0) || sky.isMoving
+        from != nil || !hour.isResting(within: 0) || sky.isMoving || life.isMoving
     }
 }

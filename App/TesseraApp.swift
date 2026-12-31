@@ -159,6 +159,9 @@ struct TesseraApp: App {
                     // Siri or the Lock Screen may have taken a set back while we were away.
                     model.session?.refreshAfterExternalWrite()
                 }
+                if phase == .active {
+                    DayIconKeeper.shared.opened(isBusy: { model.isWorkoutPresented || model.session != nil })
+                }
                 if phase == .active, !didWarmUp {
                     didWarmUp = true
                     Task { await model.ledger.warmUp() }

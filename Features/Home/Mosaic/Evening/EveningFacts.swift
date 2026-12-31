@@ -68,6 +68,27 @@ struct EveningFacts: Equatable {
         night?.rain(at: offset) ?? 0
     }
 
+    /// How hard it snows at an hour, 0 to 1: what falls there and isn't rain.
+    func snow(at offset: Double) -> Double {
+        guard let night else { return 0 }
+        return max(night.fall(at: offset) - night.rain(at: offset), 0)
+    }
+
+    /// How much of it lies on the roofs, 0 to 1. Snow falling now has been falling a while; after it stops it goes
+    /// slowly.
+    func snowCover(at offset: Double) -> Double {
+        guard night != nil else { return 0 }
+        var cover = snow(at: 0) > 0.02 ? 0.75 : 0
+        var hour = 0.0
+        while hour < offset {
+            let step = min(offset - hour, 0.5)
+            let falling = snow(at: hour + step / 2)
+            cover = falling > 0.02 ? min(cover + step * (0.3 + falling * 0.4), 1) : max(cover - step * 0.12, 0)
+            hour += step
+        }
+        return cover
+    }
+
     // MARK: What is ahead
 
     /// Where tonight ends: his day turns over at 4 am.
