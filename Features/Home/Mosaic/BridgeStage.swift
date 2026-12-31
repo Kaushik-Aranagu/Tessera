@@ -292,8 +292,10 @@ final class BridgeStage {
         return true
     }
 
-    /// A tap goes to the thing's own target: its object, its app's room, Today, or the weather.
+    /// A tap goes to the thing's own target: its object, its app's room, Today, or the weather. A workout under way or
+    /// set aside goes straight back to its set.
     func openThing(_ thing: HomeThing) {
+        guard !pickUpWorkout(thing) else { return }
         switch thing.target {
         case let .object(id):
             model?.path.append(Route.object(id))
@@ -305,6 +307,21 @@ final class BridgeStage {
         case .today, .weather:
             present(.today)
         }
+    }
+
+    /// Whether the thing was a workout he is in or set aside, now open at its set.
+    private func pickUpWorkout(_ thing: HomeThing) -> Bool {
+        guard let model, thing.kind == .training else { return false }
+        if let running = model.processes.running(), let subject = running.subject, thing.id == "going-\(subject.id)" {
+            guard model.session?.workout.id == subject.id else { return false }
+            model.isWorkoutPresented = true
+            return true
+        }
+        guard let aside = model.processes.ledger(now: AppClock.now).first(where: { thing.id == "aside-\($0.id)" })
+        else { return false }
+        // Another workout running refuses this one; Tess has said so, and he stays here.
+        model.resume(aside)
+        return true
     }
 
     // MARK: Opening rooms
