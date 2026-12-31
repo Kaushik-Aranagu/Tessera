@@ -566,6 +566,8 @@ struct BottomChrome: View {
             return
         }
         guard !text.trimmingCharacters(in: .whitespaces).isEmpty, !isBusy, ghost == nil else { return }
+        // "Undo" is as quick as the tap: nothing dries.
+        guard !takesBack(text) else { return }
         ghost = text
         drying = 0
         model.soul.handle(.sent)
@@ -606,6 +608,7 @@ extension BottomChrome {
             refuseKey()
             return
         }
+        guard !takesBack(text) else { return }
         isBusy = true
         // Only what the phone can answer itself stays here (his best lift, a PR, a secret word). Any other question
         // goes
@@ -674,6 +677,28 @@ extension BottomChrome {
         } else if !answer.isEmpty { // Empty: the room he is in took it and answers there.
             say(answer, capture: isQuestion ? nil : model.pendingCapture?.id)
         }
+    }
+
+    /// "Undo", said or typed, is the tap on Undo: the one that stands, or the last thing that can still be taken back.
+    @discardableResult
+    private func takesBack(_ text: String) -> Bool {
+        guard SpokenPhrase.isUndo(text) else { return false }
+        model.restRoomTalk()
+        let done = model.takeBackSaid(voice: voice)
+        if done.isBack {
+            undos += 1
+        }
+        if !done.line.isEmpty, voice.note?.text != done.line {
+            say(done.line)
+        }
+        // Her surface goes last, once the line has its place.
+        ghost = nil
+        voiceGhost = nil
+        drying = 0
+        focused = false
+        model.commandDraft = ""
+        close()
+        return true
     }
 
     /// He is saying something else by now, or it is still drying.
@@ -921,14 +946,7 @@ extension BottomChrome {
         }
         if SpokenPhrase.isUndo(heard) {
             model.roomTalk.close()
-            close()
-            if canUndo {
-                undo()
-            } else if let waiting = voice.waiting?.note {
-                voice.undo(waiting, in: model, reduceMotion: reduceMotion)
-            } else {
-                say("Nothing to undo")
-            }
+            takesBack(heard)
             return
         }
         // Spoken numbers become digits only for a set in a workout; elsewhere the words keep their case ("Call Mum

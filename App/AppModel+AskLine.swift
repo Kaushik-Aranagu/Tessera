@@ -67,6 +67,11 @@ extension AppModel {
         // Who and what he means is what it was when he said it, however long it waits.
         let to = named ?? addressee(said)
         let map = tessScreen.read?()
+        // It never waits its turn, and it is no room's to answer.
+        if SaidUndo.isSaid(said) {
+            onTurn()
+            return await Asked(line: ask(said, to: nil, map: map, at: nil, into: AskFacts()))
+        }
         guard let live = tessLive else {
             onTurn()
             let facts = AskFacts()

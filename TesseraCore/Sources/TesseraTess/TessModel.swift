@@ -105,6 +105,10 @@ public struct TessRouter {
         if looksLikeClaudeKey(request.text) {
             return TessCapture(records: [], line: TessRouter.keyLine, source: .none)
         }
+        // "Undo" is never a note. The app has done it by now; Siri has only this.
+        if request.use == .capture, let line = takesBack(request) {
+            return TessCapture(records: [], line: line, source: .grammar)
+        }
         // "It's paid" with nothing open: which one, never half a sentence kept as a note or a task. With the live Tess
         // next it is hers: she sees the screen. In a set, a shop or a cook the words belong to that.
         if request.use == .capture, !tessIsNext || request.context.commitImmediately, let line = whichOne(request) {
@@ -205,6 +209,11 @@ public struct TessRouter {
         // A pasted key never goes back into the box.
         held.keepsWords = !looksLikeClaudeKey(request.text)
         return held
+    }
+
+    private func takesBack(_ request: TessRequest) -> String? {
+        guard SaidUndo.isSaid(request.text) else { return nil }
+        return SaidUndo.takeBack(engine: engine)?.line ?? SaidUndo.nothing
     }
 
     private func whichOne(_ request: TessRequest) -> String? {

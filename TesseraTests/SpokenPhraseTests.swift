@@ -8,6 +8,7 @@ struct SpokenPhraseTests {
         #expect(SpokenPhrase.clean("I'd like to stretch") == "I'd like to stretch")
         #expect(SpokenPhrase.isUndo("Undo"))
         #expect(SpokenPhrase.isUndo("take that back"))
+        #expect(SpokenPhrase.isUndo("Um, undo that please"))
         #expect(!SpokenPhrase.isUndo("undo the bench set"))
     }
 

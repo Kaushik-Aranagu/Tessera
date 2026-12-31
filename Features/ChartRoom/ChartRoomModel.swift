@@ -908,6 +908,9 @@ final class ChartRoomModel {
             stopTelling()
             return true
         }
+        if SaidUndo.isSaid(words) {
+            return takeBackSaid()
+        }
         if hear(words) {
             return true
         }
@@ -945,6 +948,28 @@ final class ChartRoomModel {
             stopReading()
             heard = ""
             land(answer, sentence: words)
+        }
+        return true
+    }
+
+    /// "Undo": what a tap would take back now. False when nothing of the room's stands, so it goes the usual way.
+    private func takeBackSaid() -> Bool {
+        if isThinking {
+            stopTelling()
+        } else if unDrying {
+            return true
+        } else if pending != nil {
+            cancelPending()
+        } else if receipt != nil {
+            undoReceipt()
+        } else {
+            // The log may take back something this room shows: it is read again right after.
+            Task { [weak self] in
+                guard let self, engine != nil, !loaded, pending == nil, !isThinking else { return }
+                document = storedDocument() ?? storedDocument(home) ?? ChartDoc(name: home)
+                syncPhase()
+            }
+            return false
         }
         return true
     }
