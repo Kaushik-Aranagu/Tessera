@@ -170,7 +170,7 @@ public struct TessGrammar {
         }
         // "bench 80x8 at 7": a set now, or a plan for 7 pm? Never a task called "Bench 80x8" (A184): the model reads
         // it.
-        if let timed = text.firstMatch(of: /^(.+) at \d{1,2}(?::\d{2})? ?(?:am|pm)?$/),
+        if let timed = text.firstMatch(of: /^(.+) at \d{1,2}(?::\d{2})? ?(?:am|pm|a\.m|p\.m)?$/),
            parseLift(String(timed.1), entry: nil) != nil
         {
             return nil
@@ -591,7 +591,14 @@ public struct TessGrammar {
         return .privateNote(body: body.prefix(1).uppercased() + body.dropFirst(), remembered: remembered)
     }
 
+    /// A title that would stop at one of these lost what the time meant.
+    private static let leadsToTime: Set = [
+        "until", "till", "til", "before", "after", "around", "about", "between", "from", "to", "and", "or",
+    ]
+
     func parseTask(_ phrase: String, context: TessContext) -> Parse? {
+        // "Meeting 3-4 PM tomorrow" has an end too, which a task here can't keep. Claude reads it, as "3 to 4 PM".
+        guard !TessDates.saysRange(phrase) else { return nil }
         var words = phrase.split(separator: " ").map(String.init)
         var explicit = false
         if let first = words.first?.lowercased().trimmingCharacters(in: .punctuationCharacters),
@@ -618,8 +625,9 @@ public struct TessGrammar {
         guard !title.isEmpty, explicit || found.date != nil else { return nil }
         // "Hold the mail until Friday": the day is when it ends, not when to do it, and the title would stop at
         // "until". Claude reads it.
+        // The same for "call mom before 5 PM" and "meeting 3 to 4 PM", and for two times in one ask.
         if !explicit, let last = title.split(separator: " ").last?.lowercased(),
-           ["until", "till", "til"].contains(last)
+           Self.leadsToTime.contains(last) || TessDates.clocksSaid(in: words) > 1
         {
             return nil
         }
@@ -801,6 +809,11 @@ enum TessDates {
                 joined.append(word)
             }
         }
+    }
+
+    /// How many times of day were said with am or pm.
+    static func clocksSaid(in words: [String]) -> Int {
+        joinedClocks(words).count { $0.contains(where: \.isLetter) && clock($0.lowercased()) != nil }
     }
 
     /// A past day for a log: "sat" is the last Saturday (today if it's Saturday), "yesterday", "today", "last night".
