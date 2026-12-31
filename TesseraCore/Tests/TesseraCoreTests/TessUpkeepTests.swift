@@ -59,6 +59,28 @@ struct TessUpkeepTests {
         #expect(PyramidRouter.load(from: file) == upkeep.router)
     }
 
+    @Test func theDaysUpkeepWritesAtMostItsGistsAndKeepsThem() async throws {
+        let dated = PyramidRouterTests()
+        let pyramid = dated.makePyramid()
+        let haiku = ScriptedBrain(.haiku, rounds: [])
+        let r = try helper.rig([.haiku: haiku])
+        let now = dated.now
+        r.run.now = { now }
+        r.run.calendar = EvalWorld.calendar
+        r.run.pyramidSource = { pyramid }
+        let kept = try folder()
+        let upkeep = TessUpkeep(engine: r.engine, trace: r.run.trace, folder: kept)
+        upkeep.gistsPerDay = 2
+        let end = TessRunEnd(runID: UUID(), ask: "hello", reading: .unknown, answered: true)
+        await upkeep.ran(end, in: r.run)
+        #expect(haiku.streamCount == 2)
+        // The same day asks nothing more, also after a relaunch.
+        let again = TessUpkeep(engine: r.engine, trace: r.run.trace, folder: kept)
+        again.gistsPerDay = 2
+        await again.ran(end, in: r.run)
+        #expect(haiku.streamCount == 2)
+    }
+
     @Test func gistsSurviveARoundTripAndAStaleOneIsDropped() throws {
         let pyramid = PyramidRouterTests().makePyramid()
         let month = "/time/2026/08"

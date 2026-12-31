@@ -92,7 +92,10 @@ public final class TessLive {
                           : folder?.appendingPathComponent("tess-waiting.json")))
         // A store held only in memory (Sample data, a store that couldn't open) is not his: nothing learned from it is
         // written beside his.
-        upkeep = TessUpkeep(engine: engine, trace: trace, folder: store.context.url == nil ? nil : folder)
+        let kept = store.context.url == nil ? nil : folder
+        upkeep = TessUpkeep(engine: engine, trace: trace, folder: kept)
+        // Summaries of his past cost a little, so only for his own store: Sample data would pay again every launch.
+        upkeep.gistsPerDay = kept == nil ? 0 : TessUpkeep.gistsADay
         upkeep.attach(to: run)
     }
 
