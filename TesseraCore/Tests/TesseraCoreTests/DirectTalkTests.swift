@@ -84,12 +84,14 @@ struct DirectTalkTests {
         let shown = ElementLooksTests().deckFrame()
         for ask in ["how did bench go last week", "what should I lift after that", "how is my back squat",
                     "how many sets did I do", "how long should I rest", "what was my best bench",
-                    "did I finish my squats"]
+                    "did I finish my squats", "can I rest today", "can I skip today", "could we rest today",
+                    "and how did squats go", "so was bench better than the last sets"]
         {
             #expect(desk.run.address(ask, frame: shown).expert?.name == "Training", "\(ask)")
         }
         for said in ["open this", "log 80 for 8", "I did 3 sets", "did 3 sets of squats", "did it",
-                     "can you log a set", "start", "show me the doors", "how do I start a workout"]
+                     "can you log a set", "ok did 3 sets", "can I open the doors", "start", "show me the doors",
+                     "how do I start a workout"]
         {
             #expect(desk.run.address(said, frame: shown).expert == nil, "\(said)")
         }

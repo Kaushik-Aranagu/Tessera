@@ -168,12 +168,19 @@ public enum ToolPicker {
     }
 
     /// Whether he asks something, so a call's word in it is what he asks about and not a command: "how did bench go"
-    /// has "did" in it, and "how is my back squat" has "back". "Can you log a set", "show me my squats", "did it" and
-    /// "did 3 sets" are commands or things done.
+    /// has "did" in it, and "can I rest today" has "rest". "Can you log a set", "can I see my squats", "show me my
+    /// squats", "did it" and "did 3 sets" are commands or things done. Wider than the grammar's own reading: "so am I
+    /// done", "was that done" and "has this been done" ask too.
     static func isQuestion(_ ask: String) -> Bool {
         let text = TessGrammar.normalize(TessGrammar.withoutWakeWord(ask))
+            .replacing(/^(?:(?:so|and|but|ok|okay)\s+)+/, with: "")
+        if text.firstMatch(of: /^(was|were|has|(had|could) (i|we|it|he|she|they|the|my|that|this))\b/) != nil {
+            return text.firstMatch(of: /^could (i|we) (see|open)\b/) == nil
+        }
         guard TessGrammar.isQuestion(text) else { return false }
-        return text.firstMatch(of: /^(show|everything|(can|could) (you|we|i)|did (?!(i|we|you|my)\b))\b/) == nil
+        return text.firstMatch(
+            of: /^(show|everything|(can|could) you|can (i|we) (see|open)|did (?!(i|we|you|my)\b))\b/
+        ) == nil
     }
 
     /// Whether `phrase` appears in `words` as whole words, in order.
