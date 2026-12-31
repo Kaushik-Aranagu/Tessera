@@ -86,14 +86,49 @@ extension LogWindow {
             guard case let .list(_, lines)? = pages.items[row.id]?.kind, lines.contains(where: \.done),
                   let next = lines.first(where: { !$0.done && $0.text != RecipeStock.privateItem }) else { continue }
             return RoomBack(id: row.id, header: "Where you left it", big: row.title, middle: "Next, \(next.text)",
-                            step: ShellStep(id: openBack, verb: "Open", object: "the list"))
+                            small: progress(lines), step: ShellStep(id: openBack, verb: "Open", object: "the list"))
         }
         let note = rows.first { row in
             guard case .note? = pages.items[row.id]?.kind else { return false }
             return true
         }
         return note.map { RoomBack(id: $0.id, header: "Where you left it", big: $0.title, middle: "Your last note",
+                                   small: more(on: $0, in: pages),
                                    step: ShellStep(id: openBack, verb: "Open", object: "the note")) }
+    }
+
+    /// The longest third line of that widget.
+    static let smallLimit = 30
+
+    /// How far a list he has started is, in words and only when it is true. The next thing is already on the widget.
+    static func progress(_ lines: [ChecksBody.Line]) -> String {
+        let done = lines.count(where: \.done)
+        let left = lines.count - done
+        if left == 1 {
+            return "The last thing on it"
+        }
+        return done == left ? "Half of it is done" : done > left ? "More than half is done" : "Already started"
+    }
+
+    /// A note's next line when it is short enough to show whole, else what it is about, else how long it is.
+    private static func more(on row: LevelRow, in pages: LogPages) -> String {
+        guard case let .note(_, text)? = pages.items[row.id]?.kind else { return "" }
+        let first = text.split(whereSeparator: \.isNewline).lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+        let next = NotesRoomContent.unstopped(first)
+        if !next.isEmpty, next.count <= smallLimit, !repeats(next, row.title) {
+            return next
+        }
+        if row.sub.hasPrefix("About "), row.sub.count <= smallLimit {
+            return row.sub
+        }
+        let words = text.split(whereSeparator: \.isWhitespace).count
+        return words == 1 ? "One word" : "\(words) words long"
+    }
+
+    /// Whether a line starts with the title or is a part of it. One that only mentions it still says something new.
+    static func repeats(_ line: String, _ title: String) -> Bool {
+        line.lowercased().hasPrefix(title.lowercased()) || title.localizedCaseInsensitiveContains(line)
     }
 
     static let openBack = "openBack"
