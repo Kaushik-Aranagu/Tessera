@@ -31,7 +31,7 @@ struct WatchRoomContentTests {
         facts.lead = lead?.id
         facts.entries = WatchPages.entries(items, now: now)
         facts.doors = WatchRoomContent.Facts.doors(woodland, items: items, now: now, scheme: .light)
-        facts.widget = WatchPages.widget(items, lead: lead, accent: .red)
+        facts.widget = WatchPages.widget(items, lead: lead, accent: .red, now: now)
         facts.pages = ["today": WatchPages.page("today", items: items, now: now)]
         return facts
     }
