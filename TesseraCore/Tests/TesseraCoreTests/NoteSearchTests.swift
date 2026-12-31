@@ -36,6 +36,12 @@ struct NoteSearchTests {
         #expect(found("", ["Anything"]).isEmpty && found("zebra", ["Anything"]).isEmpty)
     }
 
+    @Test func aMatchSaysWhetherEveryWordWasFound() {
+        let texts = texts(["The boiler is loud"])
+        #expect(NoteSearch.find("my boiler", in: texts).map(\.isWhole) == [true])
+        #expect(NoteSearch.find("boiler repair", in: texts).map(\.isWhole) == [false])
+    }
+
     @Test func theLineThatSaysItComesWithIt() {
         let match = NoteSearch.find("chalk", in: texts(["Garage gym\nRubber floor\nChalk that stays put"])).first
         #expect(match?.line == "Chalk that stays put")

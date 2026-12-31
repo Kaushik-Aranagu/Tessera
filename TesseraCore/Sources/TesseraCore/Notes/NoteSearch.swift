@@ -22,6 +22,8 @@ public enum NoteSearch {
         public let id: UUID
         /// The line that says it, when that isn't the title.
         public let line: String?
+        /// Every word asked for was found, not only most of them.
+        public let isWhole: Bool
     }
 
     /// Words that say how he is asking, not what for.
@@ -49,7 +51,10 @@ public enum NoteSearch {
                 ($0.titled, $0.text.changed, $0.text.id.uuidString)
                     > ($1.titled, $1.text.changed, $1.text.id.uuidString)
             }
-            .map { Match(id: $0.text.id, line: $0.titled == most ? nil : line(of: wanted, in: $0.text)) }
+            .map {
+                Match(id: $0.text.id, line: $0.titled == most ? nil : line(of: wanted, in: $0.text),
+                      isWhole: most == wanted.count)
+            }
     }
 
     private static func line(of wanted: Set<String>, in text: Text) -> String? {
