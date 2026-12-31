@@ -23,6 +23,25 @@ struct LookoutRoomContentTests {
         #expect(plan[.page] == .enter)
     }
 
+    @Test func withoutAForecastOnlyTheSkyOneLineAndOneWordAreThere() {
+        func landing(_ missing: WeatherSnapshot.Missing) -> Screen {
+            LookoutRoomContent(facts: .init(snapshot: .empty(missing, now: Date(), fahrenheit: true)))
+                .screen(for: .landing("lookout"), state: RoomState())
+        }
+        #expect(Set(landing(.place).slots.keys) == [.title, .navWord, .switcher, .keystone, .actionWord])
+        #expect(Set(landing(.loading).slots.keys) == [.title, .navWord, .switcher, .keystone])
+        #expect(Set(landing(.waiting).slots.keys) == [.title, .navWord, .keystone])
+        guard case let .action(steps, _)? = landing(.place)[.actionWord]?.payload else {
+            Issue.record("no foot")
+            return
+        }
+        #expect(steps.map(\.id) == [LookoutActions.allowID])
+        // A page he had open when the forecast ran out: it never crashes on doors that are gone.
+        let door = LookoutRoomContent(facts: .init(snapshot: .empty(.forecast, now: Date(), fahrenheit: true)))
+            .screen(for: .item("lookout", "hours", "hours.2"), state: RoomState())
+        #expect(door.layout == .door && door[.page] == nil)
+    }
+
     @Test func theLandingFillsItsPlaces() {
         let landing = content.screen(for: .landing("lookout"), state: RoomState())
         for place in [Place.title, .navWord, .switcher, .needs, .keystone, .caption, .widget, .glyph, .dial,

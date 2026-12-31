@@ -59,7 +59,8 @@ struct WeatherPlanTests {
         #expect(rows[2].value == "3" && rows[2].unit == "pm" && rows[2].sub == "Dry before that")
         #expect(rows[3].value == "11" && rows[3].unit == "am" && rows[3].sub == "Until 2 pm")
         #expect(facts.line(.outside) == "Good now, until 11 am")
-        #expect(facts.widget.map(\.id) == ["coming", "outside", "tonight", "day"])
+        #expect(facts.widget.map(\.id) == ["outside", "tonight", "day"])
+        #expect(facts.widget[0].big == "Now until 11 am" && facts.widget[0].middle == "Feels 70°, dry")
         #expect(facts.door(forItem: "outside") == .outside)
     }
 
@@ -98,11 +99,11 @@ struct WeatherPlanTests {
         report.quarters = [0, 0, 0, 0.5, 0.5].enumerated().map {
             .init(start: at(10, 0).addingTimeInterval(Double($0) * 900), mm: $1)
         }
-        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts in about 35 min")
+        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts in 35 min")
         report.alerts = [OfficialAlert(id: "a", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(18))]
         #expect(try WeatherWords.brief(snapshot(report)).lead == "Wind advisory until 6 pm")
         report.alerts = [OfficialAlert(id: "a", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(9))]
-        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts in about 35 min", "it is over")
+        #expect(try WeatherWords.brief(snapshot(report)).lead == "Rain starts in 35 min", "it is over")
     }
 
     @Test func everyLineAgreesWhenTheRainStarts() throws {
@@ -112,9 +113,10 @@ struct WeatherPlanTests {
             .init(start: at(10).addingTimeInterval(Double($0) * 900), mm: $0 >= 10 ? 1 : 0)
         }
         let facts = try LookoutRoomContent.Facts(snapshot: snapshot(report))
-        #expect(facts.caption.first == "Rain starts in about 2 hr 20 min")
+        #expect(facts.caption.first == "Rain starts in 2 hr 20 min")
         #expect(facts.needs(0)[0] == "Umbrella by 12:30 pm")
-        #expect(facts.widget[0].middle == "from 12:30 pm")
+        #expect(facts.widget[0].header == "Best outside" && facts.widget.allSatisfy { !$0.middle.contains("12:30") },
+                "the rain is said once, under the title")
         let rows = facts.rows(.outside)
         #expect(rows[2].value == "12:30" && rows[2].unit == "pm")
         #expect(try #require(facts.snapshot.plan?.walk).end <= at(12, 30))
@@ -172,6 +174,36 @@ struct WeatherPlanTests {
         }
         let notice = try #require(RainAlert.notice(for: report, now: now))
         #expect(notice.title == "Rain around 11:45 am" && notice.at == at(11, 15))
+    }
+
+    @Test func theNextRainIsOneWordAndOneTime() throws {
+        var report = report { hour, at in hour.condition = at >= 13 ? .rain : .clear }
+        #expect(try #require(snapshot(report).nextFall).from == at(13))
+        report.quarters = (0 ..< 13).map {
+            .init(start: at(10).addingTimeInterval(Double($0) * 900), mm: $0 >= 10 ? 1 : 0)
+        }
+        let next = try #require(snapshot(report).nextFall)
+        #expect(next.word == "Rain" && next.from == at(12, 30), "the quarter hours know better")
+        #expect(try snapshot(self.report { hour, _ in hour.condition = .clear }).nextFall == nil)
+        #expect(try #require(snapshot(self.report { hour, at in hour.condition = at >= 14 ? .snow : .clear }).nextFall)
+            .word == "Snow")
+    }
+
+    @Test func withoutAForecastNothingIsSaid() {
+        for missing in [WeatherSnapshot.Missing.place, .forecast, .waiting, .loading] {
+            let facts = LookoutRoomContent.Facts(snapshot: .empty(missing, now: now, fahrenheit: true))
+            #expect(facts.isEmpty && facts.night.points.isEmpty)
+            #expect(facts.widget.isEmpty && facts.doors.isEmpty && facts.caption.isEmpty && facts.needs(0).isEmpty)
+            #expect(facts.snapshot.nextFall == nil)
+            #expect(LookoutNight(facts.snapshot) == LookoutNight())
+        }
+        let place = LookoutRoomContent.Facts(snapshot: .empty(.place, now: now, fahrenheit: true))
+        #expect(place.steps.map(\.verb) == ["Allow"] && place.steps[0].object == "location")
+        let none = LookoutRoomContent.Facts(snapshot: .empty(.forecast, now: now, fahrenheit: true))
+        #expect(none.steps.map(\.verb) == ["Try again"])
+        #expect(WeatherWords.missingLine(.place) == "Your sky needs a place")
+        #expect(WeatherWords.missingLine(.forecast) == "No forecast yet")
+        #expect(WeatherWords.missingLine(.waiting) == nil)
     }
 
     @Test func everyHourOfTheSampleReadsWhole() {

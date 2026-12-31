@@ -106,16 +106,37 @@ struct WeatherPlan: Equatable {
     }
 }
 
+extension WeatherSnapshot {
+    /// The next rain or snow in the hours ahead: its word and when it starts, to five minutes. Nil when nothing comes,
+    /// when it already falls, and without a forecast. Home's one line reads it too.
+    var nextFall: (word: String, from: Date)? {
+        guard missing == nil, !LookoutNight.falls(kind) else { return nil }
+        let hour = (ahead.isEmpty ? hours : ahead).first { LookoutNight.falls($0.kind) }
+        var from = hour?.date
+        var snow = hour.map { LookoutNight.isSnow($0.kind) } ?? false
+        // Near by, the quarter hours know better than the hour.
+        if let plan, case let .starts(date) = plan.rain, date > now {
+            from = min(date, from ?? date)
+            snow = plan.wetToday == nil ? snow : plan.wetIsSnow
+        }
+        return from.map { (snow ? "Snow" : "Rain", WeatherWords.toFiveMinutes($0)) }
+    }
+}
+
 // MARK: - Words
 
 extension WeatherWords {
-    /// To the nearest five minutes, "3:45 pm": a quarter-hour forecast is no better than that.
-    static func about(_ date: Date, calendar: Calendar = .current) -> String {
-        HouseTime.clock(Date(timeIntervalSinceReferenceDate:
-            (date.timeIntervalSinceReferenceDate / 300).rounded() * 300), calendar: calendar)
+    static func toFiveMinutes(_ date: Date) -> Date {
+        Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 300).rounded() * 300)
     }
 
-    /// How long until then, to five minutes: "45 min", "1 hr 20 min" (sheet 416: near times are how long).
+    /// To the nearest five minutes, "3:45 pm": a quarter-hour forecast is no better than that.
+    static func about(_ date: Date, calendar: Calendar = .current) -> String {
+        HouseTime.clock(toFiveMinutes(date), calendar: calendar)
+    }
+
+    /// How long until then, to five minutes: "45 min", "1 hr 20 min" (sheet 416: near times are how long; a
+    /// forecast keeps to five even in the last minutes).
     private static func soon(_ date: Date, now: Date) -> String {
         HouseTime.minutes(max(Int((date.timeIntervalSince(now) / 300).rounded()), 1) * 5)
     }
@@ -132,9 +153,9 @@ extension WeatherWords {
         let falls = LookoutNight.isSnow(snapshot.kind) ? "Snow" : "Rain"
         switch plan.rain {
         case let .starts(date):
-            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts in about \(soon(date, now: snapshot.now))"]
+            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts in \(soon(date, now: snapshot.now))"]
         case let .stops(date) where LookoutNight.falls(snapshot.kind):
-            return ["\(falls) stops in about \(soon(date, now: snapshot.now))"]
+            return ["\(falls) stops in \(soon(date, now: snapshot.now))"]
         default: break
         }
         if let air = plan.badAir {
@@ -215,6 +236,15 @@ extension WeatherWords {
     /// "4 pm", or "now" in the hour he is in.
     private static func from(_ window: WeatherPlan.Window, now: Date, calendar: Calendar) -> String {
         window.start <= now ? "Now" : hour(window.start, calendar: calendar)
+    }
+
+    /// "Now until 1 pm", "4 to 6:30 pm", "11 am to 1 pm".
+    private static func span(_ window: WeatherPlan.Window, now: Date, calendar: Calendar) -> String {
+        let end = about(window.end, calendar: calendar)
+        guard window.start > now else { return "Now until \(end)" }
+        let start = hour(window.start, calendar: calendar)
+        let sameHalf = start.suffix(2) == end.suffix(2) && calendar.isDate(window.start, inSameDayAs: window.end)
+        return "\(sameHalf ? String(start.dropLast(3)) : start) to \(end)"
     }
 
     private static func flaw(_ flaw: OutsideWindow.Flaw) -> String {
@@ -321,11 +351,10 @@ extension WeatherWords {
         return LookoutCard(
             id: "outside",
             header: "Best outside",
-            big: from(walk, now: snapshot.now, calendar: calendar),
+            big: span(walk, now: snapshot.now, calendar: calendar),
             bigIsNumber: false,
             unit: nil,
-            middle: "until \(about(walk.end, calendar: calendar))",
-            small: "Feels \(degrees(walk.feels))\(note)",
+            middle: "Feels \(degrees(walk.feels))\(note)",
             opens: .outside,
             wet: false
         )

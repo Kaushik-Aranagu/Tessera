@@ -94,25 +94,54 @@ struct LiveWeatherTests {
         #expect(try #require(snapshot.extras?.night).lowAt < #require(sky.sunrise))
     }
 
-    @Test func aFetchTurnsTheSampleIntoTheForecast() async {
+    @Test func aFetchFillsTheEmptySky() async {
         let weather = live(report())
-        #expect(weather.snapshot(now: now).isSample)
+        #expect(weather.snapshot(now: now).missing == .waiting)
+        #expect(weather.mosaic(now: now) == nil, "Home never shows a made-up temperature as his")
         await weather.refresh(mayAsk: true, now: now)
         #expect(weather.state == .live)
-        #expect(!weather.snapshot(now: now).isSample)
+        #expect(weather.snapshot(now: now).missing == nil && !weather.snapshot(now: now).isSample)
         #expect(weather.mosaic(now: now)?.isSample == false)
-        #expect(weather.snapshot(now: now.addingTimeInterval(LiveWeather.longest + 60)).isSample, "too old to show")
+        #expect(weather.snapshot(now: now.addingTimeInterval(LiveWeather.longest + 60)).missing == .forecast,
+                "too old to show")
     }
 
-    @Test func theSampleSaysWhyItShows() async {
+    @Test func theSampleShowsOnlyWhereNothingIsLive() {
+        let demo = LiveWeather(source: Source(report: nil), locate: { _ in throw RoughLocation.Refused() },
+                               allowed: { false })
+        #expect(demo.snapshot(now: now).isSample && demo.snapshot(now: now).missing == nil)
+        #expect(demo.mosaic(now: now)?.isSample == true)
+    }
+
+    @Test func aSlowForecastSaysSoOnlyAfterAMoment() async throws {
+        let gate = AsyncStream<Void>.makeStream()
+        let weather = LiveWeather(source: Source(report: report()), locate: { _ in
+            for await _ in gate.stream {
+                break
+            }
+            return CLLocationCoordinate2D(latitude: 10, longitude: 20)
+        }, allowed: { true })
+        let fetch = Task { await weather.refresh(mayAsk: false, now: now) }
+        try await Task.sleep(for: .seconds(0.1))
+        #expect(weather.snapshot(now: now).missing == .waiting, "nothing flashes")
+        for _ in 0 ..< 100 where weather.state != .loading {
+            try await Task.sleep(for: .seconds(0.05))
+        }
+        #expect(weather.snapshot(now: now).missing == .loading)
+        gate.continuation.yield()
+        await fetch.value
+        #expect(weather.snapshot(now: now).missing == nil)
+    }
+
+    @Test func theEmptySkySaysWhatItNeeds() async {
         let refused = live(report(), refused: true)
         await refused.refresh(mayAsk: true, now: now)
         #expect(refused.state == .noLocation)
-        #expect(WeatherWords.brief(refused.snapshot(now: now)).rest == ", location is off for Tessera")
+        #expect(refused.snapshot(now: now).missing == .place)
         let offline = live(nil)
         await offline.refresh(mayAsk: true, now: now)
         #expect(offline.state == .failed)
-        #expect(WeatherWords.brief(offline.snapshot(now: now)).rest == ", the forecast didn’t load")
+        #expect(offline.snapshot(now: now).missing == .forecast)
     }
 
     @Test func anOldForecastSaysWhenItIsFrom() async {
@@ -122,6 +151,8 @@ struct LiveWeatherTests {
         #expect(!later.isSample)
         #expect(WeatherWords.brief(later).lead == "Forecast from 5 pm")
         #expect(later.hours.allSatisfy { $0.date > later.now }, "hours gone by are dropped")
+        let nextDay = weather.snapshot(now: now.addingTimeInterval(20 * 3600))
+        #expect(WeatherWords.brief(nextDay).lead == "Forecast from 5 pm yesterday")
     }
 
     @Test func theRainNoticeComesHalfAnHourBefore() throws {

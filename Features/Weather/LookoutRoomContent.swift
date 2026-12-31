@@ -12,14 +12,24 @@ struct LookoutRoomContent: RoomContent {
         var snapshot: WeatherSnapshot
         var alertOn = false
 
+        /// Without a forecast nothing here says anything: no card, no door, no caption.
+        var isEmpty: Bool {
+            snapshot.missing != nil
+        }
+
+        /// What the glass draws: nothing without a forecast.
+        var night: LookoutNight {
+            isEmpty ? LookoutNight() : LookoutNight(snapshot)
+        }
+
         var cards: [LookoutCard] {
-            WeatherWords.cards(snapshot, alertOn: alertOn)
+            isEmpty ? [] : WeatherWords.cards(snapshot, alertOn: alertOn)
         }
 
         var widget: [WidgetItem] {
             cards.map { card in
                 WidgetItem(id: card.id, header: card.header, big: card.big, bigIsNumber: card.bigIsNumber,
-                           unit: card.unit, middle: card.middle, small: card.small,
+                           unit: card.unit, middle: card.middle,
                            bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false)
             }
         }
@@ -38,7 +48,7 @@ struct LookoutRoomContent: RoomContent {
 
         /// The doors the snapshot can answer: Tonight and Sky need the forecast's night, sun and moon.
         var available: [WeatherDoor] {
-            WeatherDoor.allCases.filter { door in
+            isEmpty ? [] : WeatherDoor.allCases.filter { door in
                 switch door {
                 case .outside: snapshot.plan != nil
                 case .tonight: snapshot.extras?.night != nil
@@ -84,16 +94,22 @@ struct LookoutRoomContent: RoomContent {
         }
 
         var caption: [String] {
-            WeatherWords.briefForms(snapshot).map { $0.lead + $0.rest }
+            isEmpty ? [] : WeatherWords.briefForms(snapshot).map { $0.lead + $0.rest }
         }
 
         func needs(_ switcher: Int) -> [String] {
-            WeatherWords.needs(snapshot, switcher: switcher)
+            isEmpty ? [] : WeatherWords.needs(snapshot, switcher: switcher)
         }
 
         /// Verb over object (283 v3): Alert (rain), then Hours and Walk across.
         var steps: [ShellStep] {
-            [
+            switch snapshot.missing {
+            case .place: return [ShellStep(id: LookoutActions.allowID, verb: "Allow", object: "location")]
+            case .forecast: return [ShellStep(id: LookoutActions.allowID, verb: "Try again")]
+            case .waiting, .loading: return []
+            case nil: break
+            }
+            return [
                 ShellStep(id: "alert", verb: "Alert", object: WeatherWords.alertObject(on: alertOn)),
                 ShellStep(id: "hours", verb: "Hours", object: "Next 12 hours"),
                 ShellStep(id: "walk", verb: "Walk", object: "Best time today"),
@@ -300,6 +316,9 @@ struct LookoutRoomContent: RoomContent {
 
     func screen(for route: ShellRoute, state: RoomState) -> Screen {
         let door = WeatherDoor(rawValue: route.door ?? "hours") ?? .hours
+        if let missing = facts.snapshot.missing {
+            return empty(missing, door: route.level == 0 ? nil : door, back: route.level == 2 ? door.name : "Doors")
+        }
         return switch route.level {
         case 0: landing(state)
         case 1: self.door(door)
@@ -309,6 +328,39 @@ struct LookoutRoomContent: RoomContent {
 
     private var accent: Color {
         WeatherAccent.room
+    }
+
+    // MARK: Without a forecast
+
+    /// The hour's sky, one line and one word. A page already open when the forecast ran out keeps its name.
+    private func empty(_ missing: WeatherSnapshot.Missing, door: WeatherDoor?, back: String) -> Screen {
+        let line = WeatherWords.missingLine(missing)
+        let foot = facts.steps.isEmpty ? nil : SlotContent(id: ContentID("lookout.action.\(missing)"), kind: .action,
+                                                           payload: .action(facts.steps, accent: accent))
+        guard let door else {
+            return Screen(layout: .landing, slots: [
+                .title: title,
+                .navWord: SlotContent(id: "lookout.nav.bridge", kind: .text, payload: .navWord("Bridge")),
+                // The line runs the whole width: nothing stands beside it.
+                .switcher: line.map {
+                    SlotContent(id: ContentID("lookout.missing.\(missing)"), kind: .parts, payload: .parts(
+                        PartTree(nodes: [.line(id: "missing", text: $0)], accent: accent, width: 354)
+                    ))
+                },
+                .keystone: keystone,
+                .actionWord: foot,
+                .tess: nil,
+            ])
+        }
+        return Screen(layout: .door, slots: [
+            .title: title,
+            .navWord: SlotContent(id: ContentID("lookout.nav.\(back)"), kind: .text, payload: .navWord(back)),
+            .doorTitle: SlotContent(id: ContentID("lookout.door.\(door.rawValue).missing.\(missing)"), kind: .text,
+                                    payload: .pageTitle(PageTitle(name: door.name, line: line ?? ""))),
+            .keystone: keystone,
+            .actionWord: foot,
+            .tess: nil,
+        ])
     }
 
     // MARK: Level 0
@@ -433,6 +485,14 @@ struct LookoutRoomContent: RoomContent {
     }
 }
 
+extension LookoutRoomContent.Facts {
+    /// The sky behind the page: one for each of the glass's hours, or only this hour's by the clock.
+    func plates(dark: Bool) -> [LookoutPlate] {
+        isEmpty ? [LookoutPlate.pick(kind: snapshot.kind, at: snapshot.now, dark: dark)]
+            : LookoutPlate.night(night, dark: dark)
+    }
+}
+
 /// An item page of the Lookout (level 2): its title and line, its facts and its body.
 struct LookoutItem: Equatable {
     var title: String
@@ -482,6 +542,13 @@ struct LookoutDetailPage: View {
 /// and Tess's walk line (nothing written, no place named).
 @MainActor
 enum LookoutActions {
+    /// The foot's word when there is no forecast: "Allow" or "Try again".
+    nonisolated static let allowID = "allow"
+
+    static func allow() {
+        Task { await LiveWeather.shared.allow() }
+    }
+
     static func toggleAlert(changed: @escaping (Bool) -> Void) {
         let was = WeatherRainAlert.isOn()
         WeatherRainAlert.set(!was)
@@ -524,7 +591,7 @@ struct LookoutShellHost: View {
         let facts = LookoutRoomContent.Facts(snapshot: LiveWeather.shared.snapshot(now: Self.minute(AppClock.now)),
                                              alertOn: alertOn)
         let snapshot = facts.snapshot
-        let night = LookoutNight(snapshot)
+        let night = facts.night
         ShellView(room: LookoutRoomContent(facts: facts), navigator: navigator, accent: WeatherAccent.room,
                   act: { handle($0, facts) })
             .environment(\.shellScene) { _ in
@@ -532,7 +599,7 @@ struct LookoutShellHost: View {
             }
             .environment(\.keystoneLine) { glass.line }
             .environment(\.shellBackdrop, AnyView(LookoutNightSky(
-                glass: glass, plates: LookoutPlate.night(night, dark: scheme == .dark),
+                glass: glass, plates: facts.plates(dark: scheme == .dark),
                 fallback: AnyView(LookoutSkyView(kind: snapshot.kind, now: snapshot.now))
             )))
             .environment(\.doorSummaryStyle, .fog)
@@ -544,7 +611,12 @@ struct LookoutShellHost: View {
                     LookoutDropHandover()
                 }
             }
-            .onAppear { glass.open = { LookoutRouting.hours(navigator) } }
+            .onAppear {
+                glass.open = {
+                    guard !glass.night.points.isEmpty else { return }
+                    LookoutRouting.hours(navigator)
+                }
+            }
             .modifier(LiveWeatherLife())
             .sheet(item: $detail) { LookoutDetailPage(detail: $0) }
         #if DEBUG
@@ -581,6 +653,8 @@ struct LookoutShellHost: View {
             LookoutRouting.open(id, navigator: navigator, facts: facts)
         case .action("hours"):
             navigator.push(.door(LookoutRoomContent.room, "hours"))
+        case .action(LookoutActions.allowID):
+            LookoutActions.allow()
         case .action("walk"):
             LookoutActions.walk(facts.snapshot)
         case .action("ask"):
