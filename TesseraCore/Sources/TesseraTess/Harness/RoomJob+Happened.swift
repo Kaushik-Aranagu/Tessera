@@ -145,6 +145,29 @@ extension RoomJob {
         return call.name == cantDo ? part(from: call.input).lowercased() : String(decoding: call.input, as: UTF8.self)
     }
 
+    /// Whether he only wants to know something. Spoken requests start like questions ("can you make it calmer"), and
+    /// dictation leaves out the mark of a real one ("have the fern and the orchid been watered").
+    static func onlyAsks(_ sentence: String) -> Bool {
+        let fillers: Set<String> = ["and", "so", "well", "ok", "okay", "hey", "um", "please", "also", "just", "now", "then"]
+        let said = TessGrammar.withoutWakeWord(sentence).lowercased()
+            .split { !$0.isLetter && !$0.isNumber && $0 != "'" && $0 != "\u{2019}" }.map(String.init)
+        let words = Array(said.drop { fillers.contains($0) })
+        guard let first = words.first else { return false }
+        if ["can", "could"].contains(first), words.dropFirst().first == "you" {
+            guard let verb = words.dropFirst(2).first(where: { !fillers.contains($0) }) else { return true }
+            return ["see", "tell", "know", "hear", "explain", "guess"].contains(verb)
+        }
+        if ["have", "has", "had", "was", "were"].contains(first) {
+            // "Have Tess add it", "have it sorted": he wants it done.
+            let rest = words.dropFirst()
+            let isToDo = first == "have" && !rest.contains("been")
+                && (["tess", "it", "them"].contains(rest.first) || ["the app", "the room"].contains(rest.prefix(2).joined(separator: " ")))
+            // "Had a latte and a mocha" tells; "had the fern been watered" asks.
+            return !isToDo && (first != "had" || rest.contains("been") || TessGrammar.asks(sentence))
+        }
+        return TessGrammar.asks(sentence)
+    }
+
     /// The words before "because": what can't be done, without the why.
     static func withoutReason(_ text: String) -> String {
         let starts = [", because ", " because ", ", since ", ", as "].compactMap { text.range(of: $0)?.lowerBound }

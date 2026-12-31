@@ -379,7 +379,7 @@ public enum RoomJob {
     static func refusesPart(_ text: String, sentence: String) -> Bool {
         let lowered = text.lowercased()
         return ["can't", "can\u{2019}t", "couldn't", "couldn\u{2019}t", "cannot"].contains(where: lowered.contains)
-            && sentence.lowercased().contains(" and ") && !TessGrammar.asks(sentence)
+            && sentence.lowercased().contains(" and ") && !onlyAsks(sentence)
     }
 
     /// "The app keeps your books" when nothing here does. He would believe it and lose what he wanted kept, so it is
