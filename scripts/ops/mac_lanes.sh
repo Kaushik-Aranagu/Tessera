@@ -15,8 +15,18 @@ DEV=${MAC_LANES_DEVICE_LOCK:-/tmp/tessera-device-lock.d}
 now=$(date +%s)
 mkdir -p "$D" "$Q"
 field() { sed -n "s/^$2=//p" "$D/slot-$1/info" 2>/dev/null || true; }
-lastbeat() { b=$(cat "$D/slot-$1/beat" 2>/dev/null || true); echo "${b:-$(field "$1" start)}"; }
-drop() { rm -f "$D/slot-$1/info" "$D/slot-$1/beat" "$D/slot-$1/overdue"; rmdir "$D/slot-$1" 2>/dev/null || true; }
+changed() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || true; }
+# When a slot last beat. The file is renamed into place, so it is never half written; if it is empty or unreadable all the
+# same, it is read again, and then the file's own change time counts (the slot folder's, with no file). Never the start time:
+# that made every job older than 10 minutes look dead for the instant its beat was being written (Dec 31).
+lastbeat() {
+  for try in 1 2 3; do
+    b=$(cat "$D/slot-$1/beat" 2>/dev/null || true); case "$b" in ''|*[!0-9]*) sleep "${MAC_LANES_REREAD:-1}";; *) echo "$b"; return;; esac; done
+  b=$(changed "$D/slot-$1/beat"); [ -n "$b" ] || b=$(changed "$D/slot-$1"); echo "${b:-$(date +%s)}"
+}
+# Writes a slot's beat whole. Only for the slot's own holder: after losing it, a job must not keep the next one's hold alive.
+beat() { [ "$(field "$1" pid)" = "$$" ] && date +%s > "$D/slot-$1/.beat-$$" 2>/dev/null && mv -f "$D/slot-$1/.beat-$$" "$D/slot-$1/beat" 2>/dev/null; }
+drop() { rm -f "$D/slot-$1"/.beat-* "$D/slot-$1"/.info-* "$D/slot-$1/info" "$D/slot-$1/beat" "$D/slot-$1/overdue"; rmdir "$D/slot-$1" 2>/dev/null || true; }
 # Releases a slot only if this process still holds it (a stale hold may have been taken over by another job meanwhile).
 release() { [ "$(field "$1" pid)" = "$$" ] && drop "$1" || true; }
 # True when the Mac screen is locked (simulator UI runs stall then). Same rules as lane_lock.sh.
@@ -28,11 +38,21 @@ screen_locked() {
 }
 free_gb() { df -k "${MAC_LANES_DISK:-/System/Volumes/Data}" 2>/dev/null | awk 'NR==2 {printf "%d", $4/1048576}' || echo 999; }
 # Frees a slot whose holder is gone: its pid is dead, or it has not beaten for 10 minutes. Age alone never frees a live holder.
+# Only a job waiting for a slot does this, never a look (`status`), and the log says who freed it and why.
 sweep() {
   i=1; while [ "$i" -le "$N" ]; do
-    if [ -d "$D/slot-$i" ]; then s=$(field "$i" start); pid=$(field "$i" pid); lb=$(lastbeat "$i")
-      if [ -z "$s" ] || [ $((now - lb)) -ge $BEAT ] || ! kill -0 "$pid" 2>/dev/null; then
-        echo "$(date -u +%FT%TZ) freed stale slot $i from $(field "$i" lane) (pid $pid, held $((now - ${s:-$now}))s): $(field "$i" purpose)" >> "$LOG"; drop "$i"
+    if [ -d "$D/slot-$i" ]; then s=$(field "$i" start); pid=$(field "$i" pid); why=""
+      if [ -z "$s" ] || [ -z "$pid" ]; then
+        # Being taken right now, unless it has been like that for a minute.
+        c=$(changed "$D/slot-$i"); [ $(($(date +%s) - ${c:-$now})) -lt 60 ] || why="no holder written"
+        [ -n "$why" ] || { i=$((i + 1)); continue; }
+      elif ! kill -0 "$pid" 2>/dev/null; then why="its process is gone"
+      else lb=$(lastbeat "$i"); quiet=$(($(date +%s) - lb)); [ "$quiet" -lt $BEAT ] || why="no beat for ${quiet}s"; fi
+      if [ -n "$why" ]; then
+        # Still the same holder? Another waiting job may have freed and taken it since it was read.
+        if [ "$(field "$i" pid)" = "$pid" ]; then
+          echo "$(date -u +%FT%TZ) freed stale slot $i from $(field "$i" lane) (pid $pid, held $((now - ${s:-$now}))s): $(field "$i" purpose). Why: $why. Freed by ${lane:-?} (pid $$)" >> "$LOG"; drop "$i"
+        fi
       elif [ $((now - s)) -ge $MAX ] && [ ! -f "$D/slot-$i/overdue" ]; then
         : > "$D/slot-$i/overdue"; echo "$(date -u +%FT%TZ) slot $i from $(field "$i" lane) is overdue (held $((now - s))s, still alive): $(field "$i" purpose)" >> "$LOG"
       fi
@@ -42,7 +62,7 @@ sweep() {
 take() {
   i=1; while [ "$i" -le "$N" ]; do
     if mkdir "$D/slot-$i" 2>/dev/null; then
-      printf 'lane=%s\npid=%s\nstart=%s\nstart_iso=%s\npurpose=%s\n' "$1" "$2" "$now" "$(date -u +%FT%TZ)" "$3" > "$D/slot-$i/info"; date +%s > "$D/slot-$i/beat"; echo "$i"; return 0; fi
+      printf 'lane=%s\npid=%s\nstart=%s\nstart_iso=%s\npurpose=%s\n' "$1" "$2" "$now" "$(date -u +%FT%TZ)" "$3" > "$D/slot-$i/.info-$2"; mv -f "$D/slot-$i/.info-$2" "$D/slot-$i/info"; beat "$i"; echo "$i"; return 0; fi
     i=$((i + 1)); done
   return 1
 }
@@ -82,10 +102,16 @@ case "${1:-}" in
   if [ "$sim" = 1 ]; then LANE_SIM=$(sim_for "$slot") || { release "$slot"; exit 1; }; export LANE_SIM; fi
   echo "$(date -u +%FT%TZ) slot $slot taken by $lane: $purpose" >> "$LOG"
   job=""; hb=""
-  finish() { [ -n "$hb" ] && kill "$hb" 2>/dev/null || true; release "$slot"; [ -n "${LANE_SIM:-}" ] && xcrun simctl shutdown "$LANE_SIM" >/dev/null 2>&1 || true; }
+  finish() { [ -n "$hb" ] && kill "$hb" 2>/dev/null || true
+    # A slot that is someone else's by now keeps its simulator running.
+    [ "$(field "$slot" pid)" = "$$" ] || return 0
+    [ -n "${LANE_SIM:-}" ] && xcrun simctl shutdown "$LANE_SIM" >/dev/null 2>&1 || true; release "$slot"; }
   trap 'l=""; [ -n "$job" ] && l="$(kids "$job") $job"; [ -n "$l" ] && kill -TERM $l 2>/dev/null || true; finish; exit 130' INT TERM HUP
   "$@" & job=$!
-  ( while sleep "${MAC_LANES_BEAT:-60}"; do date +%s > "$D/slot-$slot/beat" 2>/dev/null || break; done ) & hb=$!
+  ( while sleep "${MAC_LANES_BEAT:-60}"; do
+      # One missed beat on a busy Mac is not the end; someone else in the slot, or this job gone, is.
+      kill -0 "$$" 2>/dev/null || break
+      beat "$slot" || { p=$(field "$slot" pid); [ -z "$p" ] || [ "$p" = "$$" ] || break; }; done ) & hb=$!
   rc=0; wait "$job" || rc=$?
   finish; echo "$(date -u +%FT%TZ) slot $slot released by $lane (rc $rc)" >> "$LOG"; exit $rc;;
  device) [ -n "${2:-}" ] && [ "${3:-}" = "--" ] && [ -n "${4:-}" ] || { echo "usage: device <lane> -- cmd..." >&2; exit 2; }
@@ -104,9 +130,9 @@ case "${1:-}" in
   "$@";;
  sim) [ -n "${2:-}" ] || { echo "usage: sim <slot>" >&2; exit 2; }; sim_for "$2";;
  slots) echo "$N";;
- status) sweep; i=1; busy=0
+ status) i=1; busy=0
   while [ "$i" -le "$N" ]; do
-   if [ -d "$D/slot-$i" ]; then busy=$((busy + 1)); echo "slot $i: $(field "$i" lane) pid $(field "$i" pid) held $((now - $(field "$i" start)))s: $(field "$i" purpose)"; else echo "slot $i: free"; fi
+   if [ -d "$D/slot-$i" ]; then busy=$((busy + 1)); echo "slot $i: $(field "$i" lane) pid $(field "$i" pid) held $((now - $(field "$i" start)))s: $(field "$i" purpose)$(kill -0 "$(field "$i" pid)" 2>/dev/null || echo " (its process is gone)")"; else echo "slot $i: free"; fi
    i=$((i + 1)); done
   echo "busy $busy of $N, free disk $(free_gb) GB"
   [ -d "$DEV" ] && echo "device lock: $(sed -n 's/^lane=//p' "$DEV/info" 2>/dev/null)" || echo "device lock: free";;
