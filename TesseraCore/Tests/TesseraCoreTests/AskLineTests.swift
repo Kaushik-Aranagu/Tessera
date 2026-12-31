@@ -203,6 +203,26 @@ struct AskLineTests {
         #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
+    @Test func aFileThatCantBeReadIsKeptAndOfferedOnceItCan() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")
+        let line = AskLine(url: url)
+        #expect(await line.turn(line.join("note the size", expert: nil, at: .now)))
+        _ = line.join("move the gym to six", expert: nil, at: .now)
+        let before = try Data(contentsOf: url)
+        // As on a locked phone: the file is there and can't be read.
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: url.path)
+        let again = AskLine(url: url)
+        let first = again.join("add milk", expert: nil, at: .now)
+        #expect(await again.turn(first))
+        again.leave(first)
+        #expect(again.offer == nil && FileManager.default.fileExists(atPath: url.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        #expect(try Data(contentsOf: url) == before)
+        again.dropOld()
+        #expect(again.offer?.why == .closed && again.offer?.asks.map(\.text) == ["move the gym to six"])
+        #expect(AskLine(url: url).offer?.asks.map(\.text) == ["move the gym to six"])
+    }
+
     @Test(arguments: ["Stop", "cancel that", "No, stop it", "never mind", "Nevermind.", "forget it", "please stop"])
     func aStop(_ text: String) {
         #expect(AskWords.isStop(text) && !AskWords.isCorrection(text) && AskWords.dropped(text) == nil)

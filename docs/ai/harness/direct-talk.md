@@ -40,7 +40,8 @@ Code: `Harness/Agents/RoomAddress.swift`, `Harness/Agents/TessRun+Direct.swift`,
   - A question of hers holds the line up to 20 s, so what he says next answers her.
   - If Claude can't be reached the rest isn't tried: "Again, both, with the same words".
   - What waits is kept in `tess-waiting.json` (this phone only, no key or secret word, never in a backup). After a
-    restart it is offered, never run, and it is gone the next day. Tests: `AskLineTests.swift`.
+    restart it is offered, never run, and it is gone the next day. A file that can't be read (a locked phone) is
+    left alone and read before the next save. Tests: `AskLineTests.swift`.
   - On screen (`AskMove.swift`): his words go from where he said them to where they wait in 300 ms. In a room their turn
     takes them back up to the title's place; in Tess's layer "Next," goes and the line stays. With Reduce Motion they are
     simply there. After a restart "Go on" is at Home's foot until he touches it, asks something or opens a room;
