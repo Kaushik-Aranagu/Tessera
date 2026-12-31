@@ -22,10 +22,13 @@ button.w{font:inherit;background:none;border:0;color:var(--fg2);padding:8px 0;mi
 button.w[aria-pressed="true"]{color:var(--fg);border-color:var(--acc)}
 button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .slot{width:min(402px,100%)}
+#tess2{position:absolute;right:4px;bottom:4px;width:96px;height:96px;z-index:40}.p2{display:none}#phone2{pointer-events:none}.lab{font-size:17px;line-height:24px;font-weight:700;margin:0 0 10px;min-height:24px}.lab:empty{display:none}
 /* the review: what is new, one step at a time. Everything older is folded away under it */
 .wrap{grid-template-columns:402px minmax(0,1fr);grid-template-areas:"ph rev" "ph rev2" "ph old";grid-template-rows:auto auto 1fr;column-gap:64px;row-gap:18px}
-.wrap>.pcol{grid-area:ph}#rev{grid-area:rev;min-width:0}#rev2{grid-area:rev2;min-width:0}#old{grid-area:old;min-width:0}
+.wrap>.pcol{grid-area:ph}.wrap>.p2{grid-area:p2}#rev{grid-area:rev;min-width:0}#rev2{grid-area:rev2;min-width:0}#old{grid-area:old;min-width:0}
 @media (max-width:920px){.wrap{grid-template-columns:minmax(0,1fr);grid-template-areas:"rev" "ph" "rev2" "old";grid-template-rows:auto;gap:16px}.wrap>.pcol{justify-self:center;width:min(402px,100%)}}
+@media (min-width:1180px){.two .wrap{max-width:1500px;--pw:clamp(330px,27vw,402px);grid-template-columns:var(--pw) var(--pw) minmax(0,1fr);grid-template-areas:"p2 ph rev" "p2 ph rev2" "p2 ph old";column-gap:36px}.two .p2{display:block}}
+#rev .st{font-weight:700;color:var(--fg2)}#rev .st.ok{color:var(--fg)}#rev .ab{display:flex;gap:26px;margin:0 0 4px}#rev .ab button{font:inherit;font-size:19px;font-weight:500;background:none;border:0;padding:0;min-height:44px;color:var(--fg2);cursor:pointer}#rev .ab [aria-pressed=true]{color:var(--acc);font-weight:800}
 #rev h1{font:700 30px/36px var(--sans);letter-spacing:-.015em;margin:0 0 14px}
 #rev ol{list-style:none;margin:0 0 26px;padding:0}#rev ol button{font:inherit;font-size:19px;line-height:26px;background:none;border:0;color:var(--fg2);padding:9px 0;min-height:44px;cursor:pointer;text-align:left;display:block;transition:font-weight .25s}
 #rev ol [aria-current=true]{color:var(--fg);font-weight:800}
@@ -126,7 +129,8 @@ button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);ou
 </style>
 
 <div class="wrap">
-<div class="pcol">
+<div class="pcol p2" aria-hidden="true"><p class="lab">Now, as approved</p><div class="slot" id="slot2"><div class="phone" id="phone2" data-look="paper"><div id="stage2"></div><canvas id="tess2" width="192" height="192"></canvas><div class="home-ind"></div></div></div></div>
+<div class="pcol p1"><p class="lab" id="l1"></p>
  <div class="slot" id="slot"><div class="phone" id="phone" data-look="paper">
   <div id="stage"></div>
   <canvas id="doorway" width="402" height="874"></canvas>
@@ -229,7 +233,7 @@ button.w:focus-visible,.map button:focus-visible{outline:2px solid var(--acc);ou
 const $=(s,r=document)=>r.querySelector(s);
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const phone=$('#phone'),stage=$('#stage');
-let K=1;function fit(){const s=$('#slot');K=Math.min(1,s.clientWidth/402);phone.style.transform=K<1?'scale('+K+')':'';s.style.height=(874*K)+'px'}
+let K=1;function fit(){const s=$('#slot');K=Math.min(1,s.clientWidth/402);phone.style.transform=K<1?'scale('+K+')':'';s.style.height=(874*K)+'px';const p2=$('#phone2'),s2=$('#slot2');if(p2){p2.style.transform=phone.style.transform;s2.style.height=s.style.height}}
 addEventListener('resize',fit);fit();
 const css=v=>getComputedStyle(phone).getPropertyValue(v).trim();
 const h=(tag,cls,html)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e};
@@ -4400,24 +4404,6 @@ MAP.push({app:'Talking in the workout (413)',state:'touch the number and say it'
    417 coming back after days away starts with one thing
    The centerpieces are the ones he picked (docs/design/centerpieces/board/keys.js), the Deck's in kilograms. */
 {const st=h('style');st.textContent=`
-.shr .t{position:absolute;white-space:nowrap}
-.shr .sky{position:absolute;inset:0}
-.shr canvas{position:absolute;left:0;top:176px;width:402px;height:232px;touch-action:none;cursor:grab}
-.shr .nm{left:24px;top:106px;font-size:22px;line-height:28px;font-weight:400}
-.shr .tm{left:24px;top:134px;height:40px;line-height:40px;transform-origin:0 50%;font-variant-numeric:tabular-nums;color:var(--rc)}
-.shr .tz{position:absolute;left:24px;top:102px;width:354px;height:72px;touch-action:none;cursor:ew-resize;z-index:3}
-.shr .cp{left:24px;top:388px;height:22px;font-size:15px;line-height:22px;color:var(--i2)}
-.shr .hd{left:24px;top:434px;font-size:15px;line-height:20px;font-weight:600;color:var(--i2)}
-.shr .bg{left:24px;top:458px;width:354px;white-space:normal;text-wrap:balance;font-size:36px;line-height:40px;font-weight:700;letter-spacing:-.01em;color:var(--w)}
-.shr .bg.n{font:300 58px/62px var(--num);letter-spacing:0}.shr .bg.n i{font:400 28px/1 var(--sans);font-style:normal;color:var(--i2);margin-left:5px}.shr .bg.n u{font:400 16px/1 var(--sans);text-decoration:none;color:var(--i2);margin-right:6px}
-.shr .md{left:24px;font-size:18px;line-height:24px}
-.shr .sm{left:24px;top:640px;width:186px;height:120px}
-.shr .sm div{font-size:16px;line-height:26px;white-space:nowrap;display:flex;justify-content:space-between}.shr .sm div:first-child{font-weight:700}.shr .sm b{font:300 18px/26px var(--num)}
-.shr .dr{right:24px;height:44px;line-height:44px;font-size:28px;font-weight:700;text-align:right;transform-origin:100% 50%;cursor:pointer;transition:transform .34s cubic-bezier(.2,.8,.2,1),color .2s;z-index:4;min-width:120px}
-.shr .ft{left:24px;top:782px;min-width:150px;height:66px;cursor:pointer;color:var(--rc);z-index:4}.shr .ft b{display:block;font-size:25px;line-height:34px;font-weight:600}.shr .ft small{display:block;font-size:15px;line-height:20px;color:var(--i2)}
-.shr .nv{right:24px;top:48px;height:44px;line-height:44px;font-size:15px;font-weight:500;color:var(--i2);cursor:pointer;z-index:4;min-width:60px;text-align:right}
-.shr .hit{color:var(--wine);font-weight:700}
-.shr.lg .nm{font-size:27px;line-height:32px;top:100px}.shr.lg .cp{font-size:18px;line-height:21px;white-space:normal;width:354px;height:42px}.shr.lg .hd{font-size:20px;line-height:26px;top:436px}.shr.lg .bg{top:462px}.shr.lg .md{font-size:23px;line-height:29px;white-space:normal;width:354px}.shr.lg .sm div{font-size:20px;line-height:30px}.shr.lg .sm b{font-size:22px}.shr.lg .ft small{font-size:19px;line-height:24px}.shr.lg .ft b{font-size:29px}.shr.lg .nv{font-size:20px}
 `;document.head.appendChild(st);
 
 const cl=(v,a=0,b=1)=>v<a?a:v>b?b:v, mix=(a,b,k)=>a+(b-a)*k, ez=k=>1-Math.pow(1-cl(k),3), sm=k=>{k=cl(k);return k*k*(3-2*k)};
@@ -4459,7 +4445,7 @@ KEYS.notes=(()=>{const PAL={paper:['B5452B','8A4570','2F6A8F','7A4C9A','0F766E',
   app.cap(hit>=0?W[hit].l:this.hint)}}})();
 
 /* ---------- Lookout: pull the evening across the glass ---------- */
-KEYS.weather=(()=>{const NOW=17.17;const T=[[17,54],[18,53],[19,51],[20,50],[21,49],[22,48],[23,47],[24,46],[26,45],[28,44],[30,44],[31,45],[32,48],[33,51]],R=[[17,0],[18.6,0],[19,.35],[20,.9],[21,1],[22,.7],[23,.35],[24,.12],[24.6,0],[34,0]];
+KEYS.weather=(()=>{const NOW=17.17;const T=[[17,64],[18,62],[19,60],[20,58],[21,57],[22,56],[23,55],[24,54],[26,54],[28,54],[30,54],[31,55],[32,58],[33,61]],R=[[17,0],[18.6,0],[19,.35],[20,.9],[21,1],[22,.7],[23,.35],[24,.12],[24.6,0],[34,0]];
  const at=(A,h)=>{let i=0;while(i<A.length-2&&A[i+1][0]<h)i++;const k=cl((h-A[i][0])/(A[i+1][0]-A[i][0]));return mix(A[i][1],A[i+1][1],sm(k))};
  const KF=[[17,'2E4F86','8A6A93','C98A6E'],[18,'1F3566','4B4A7C','85607F'],[19.5,'18243F','2C3B59','46566F'],[22,'121A2F','202C45','33435A'],[25,'0C1226','18223E','293657'],[29.5,'1B2850','48508A','8A6E96'],[31.5,'2F62A6','4F7DB5','7A93B4'],[33,'2A66B0','4680BE','6B95BE']].map(k=>[k[0],...k.slice(1).map(c=>hx('#'+c))]);
  const h=new Sp(NOW,90,18);let drag=false,sx=0,sh=0,fx=-99,fy=-99,hold=0,lastH=17;const beads=Array.from({length:150},(_,i)=>({x:26+rnd(i*3.3)*350,y:24+rnd(i*7.7)*172,r:2.2+rnd(i*5.1)**2.4*7.2,on:0,q:rnd(i*9.7),v:0}));let sp={};
@@ -4481,7 +4467,7 @@ KEYS.weather=(()=>{const NOW=17.17;const T=[[17,54],[18,53],[19,51],[20,50],[21,
   const deg=Math.round(at(T,H));g.fillStyle='#fff';font(g,200,96,'Outfit');g.fillText(deg,20,100);const nw=g.measureText(deg).width;font(g,200,50,'Outfit');g.fillText('°',22+nw,72);
   font(g,600,26);g.textAlign='right';g.fillText(word(H,r),376,62);font(g,400,15);g.fillStyle='rgba(255,255,255,.86)';g.fillText(H<17.4?'now':(H>=24?'tomorrow, ':'')+hour(H),376,86);g.textAlign='left';
   // the night as one line, with the rain hanging from it
-  const Y=hh=>152-(at(T,hh)-44)*1.9,ln=en(.25,.9);g.strokeStyle='rgba(255,255,255,.34)';g.lineWidth=1.2;g.beginPath();for(let hh=19;hh<24.6;hh+=.13){const q=at(R,hh);if(X(hh)>24+354*ln)break;const l=q*(26+7*Math.sin(hh*31+t*(RM?0:2)));g.moveTo(X(hh),Y(hh)+5);g.lineTo(X(hh),Y(hh)+5+l)}g.stroke();
+  const Y=hh=>152-(at(T,hh)-54)*1.9,ln=en(.25,.9);g.strokeStyle='rgba(255,255,255,.34)';g.lineWidth=1.2;g.beginPath();for(let hh=19;hh<24.6;hh+=.13){const q=at(R,hh);if(X(hh)>24+354*ln)break;const l=q*(26+7*Math.sin(hh*31+t*(RM?0:2)));g.moveTo(X(hh),Y(hh)+5);g.lineTo(X(hh),Y(hh)+5+l)}g.stroke();
   g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();for(let hh=17;hh<=17+16*ln;hh+=.2)g.lineTo(X(hh),Y(hh));g.stroke();
   const x=X(H);g.beginPath();g.moveTo(x,Y(H)-13);g.lineTo(x,Y(H)+13);g.lineWidth=2.6;g.lineCap='round';g.stroke();
   font(g,500,13);g.fillStyle='rgba(255,255,255,.86)';[[17,'now'],[20,'8'],[24,'midnight'],[31,'7 am']].forEach(([hh,s])=>{g.textAlign=hh===17?'left':'center';g.fillText(s,hh===17?24:X(hh),199)});g.textAlign='left';
@@ -4490,7 +4476,7 @@ KEYS.weather=(()=>{const NOW=17.17;const T=[[17,54],[18,53],[19,51],[20,50],[21,
   g.restore();app.cap(drag||hold>0?(r>.2?'Umbrella weather until about midnight':H<19?'Dry until 7':H<30?'Dry again after midnight':'Cold and bright, a jacket is enough'):this.hint)}}})();
 
 /* ---------- Deck: tonight's bar, already loaded ---------- */
-KEYS.training=(()=>{const LIFTS=[{n:'Bench',w:85,l:82.5,r:'for 5'},{n:'Overhead press',w:45,l:45,r:'for 6'},{n:'Barbell row',w:60,l:60,r:'for 8'},{n:'Deadlift',w:140,l:135,r:'for 3'}];
+KEYS.training=(()=>{const LIFTS=[{n:'Bench',w:85,l:82.5,r:'for 5'},{n:'Overhead press',w:45,l:45,r:'for 6'},{n:'Cable row',w:50,l:50,r:'for 10'},{n:'Deadlift',w:140,l:135,r:'for 3'}];
  const PL={25:[154,20],20:[136,17],15:[112,14],10:[82,10],5:[60,8],2.5:[46,6],1.25:[38,5]};let i=0,plates=[],num=new Sp(85,140,22),bend=new Sp(0,210,7.5),bx=new Sp(0,130,17),drag=null,wt=85,touched=0,swing=0;
  const set=w=>{let r=(w-20)/2,o=[];for(const p of [25,20,15,10,5,2.5,1.25])while(r>=p-.01){o.push(p);r-=p}return o};
  function load(w){wt=w;num.to=w;const s=set(w),live=plates.filter(p=>!p.gone);let k=0;while(k<s.length&&k<live.length&&live[k].p===s[k])k++;live.slice(k).forEach((p,j)=>{p.gone=1;p.x.to=150;p.x.s+=220});s.slice(k).forEach((p,j)=>{const x=new Sp(130+j*46,150-j*12,17);x.to=0;plates.push({p,x,gone:0})});bend.s-=(w-20)*.026+1.6;LIFTS[i].w=w}
@@ -4521,7 +4507,7 @@ KEYS.training=(()=>{const LIFTS=[{n:'Bench',w:85,l:82.5,r:'for 5'},{n:'Overhead 
   app.cap(touched?say():this.hint)}}})();
 
 /* ---------- Galley: tickets with weight ---------- */
-KEYS.kitchen=(()=>{const mk=()=>[{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'min',s:'tonight, for 2',l:['Tortillas, 8','Chicken thighs, 1 lb','Onions, 2','Limes, 3','Char the tortillas first']},{n:'GET',c:'4F6A1C',big:'11',u:'things',s:'on the way home',l:['Limes','Cilantro','Feta','Milk','8 more']},{n:'RICE',c:'9A2541',big:'1',u:'day left',s:'cooked Sunday',l:['Fried rice, 12 min','or freeze it tonight']},{n:'DISHES',c:'1E6E77',big:'7',u:'waiting',s:'since lunch',l:['The big pan first','then the rest']}].map(o=>({...o,sh:new Sp(1,130,18),a:new Sp(0,62,3.4),pull:new Sp(0,260,22),drop:null}));
+KEYS.kitchen=(()=>{const mk=()=>[{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'min',s:'tonight, for 2',l:['Tortillas, 8','Chicken thighs, 1 lb','Onions, 2','Limes, 3','Char the tortillas first']},{n:'GET',c:'4F6A1C',big:'11',u:'things',s:'on the way home',l:['Limes','Cilantro','Feta','Milk','8 more']},{n:'RICE',c:'9A2541',big:'1',u:'day left',s:'cooked Thursday',l:['Fried rice, 12 min','or freeze it tonight']},{n:'DISHES',c:'1E6E77',big:'7',u:'waiting',s:'since lunch',l:['The big pan first','then the rest']}].map(o=>({...o,sh:new Sp(1,130,18),a:new Sp(0,62,3.4),pull:new Sp(0,260,22),drop:null}));
  let T=mk(),f=0,fx=80,drag=null,vx=0,lx=0,gone=[],used=0;const arrive=t0=>T.forEach((k,i)=>{k.a.s=(i%2?1:-1)*(2.4+i*.4);k.born=t0+i*.09});
  function tear(i){const k=T[i];k.drop={y:k.pull.v,v:120,r:0,w:(rnd(i+3)-.5)*2.2,x:0};gone.push(k);T.splice(i,1);f=cl(f,0,T.length-1);T.forEach(q=>q.a.s+=(rnd(q.big*3)-.5)*3);app.tick();app.receipt(k.n[0]+k.n.slice(1).toLowerCase()+', done',()=>{k.drop=null;k.pull.v=k.pull.to=0;k.sh.v=0;k.born=app.a;k.a.s=3;gone=gone.filter(z=>z!==k);T.splice(Math.min(i,T.length),0,k)})}
  function paper(g,k,w,h,t){ // origin at the clip
@@ -4546,7 +4532,7 @@ KEYS.kitchen=(()=>{const mk=()=>[{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'m
   g.restore();app.cap(used&&T[f]?T[f].s[0].toUpperCase()+T[f].s.slice(1):this.hint)}}})();
 
 /* ---------- Watch: the meadow ---------- */
-KEYS.routines=(()=>{const mk=()=>[{n:'Walk',x:56,st:1,h:134,k:0,c:'C2577F',cd:'EE9ABB',l:'Done at 7:10 am, 212 walks in all'},{n:'Tidy',x:128,st:0,h:92,k:1,c:'C08A1E',cd:'EBC56E',l:'Next, around 6:40'},{n:'Stretch',x:201,st:0,h:122,k:2,c:'6E58B0',cd:'B9A7EE',l:'9 pm, 9 minutes'},{n:'Journal',x:274,st:-1,h:104,k:3,c:'2F6FA8',cd:'92BFEA',l:'Thirsty, last time on Friday'},{n:'Read',x:346,st:0,h:84,k:4,c:'C4583A',cd:'F2A88C',l:'10 pm, two chapters left'}].map(o=>({...o,o:new Sp(o.st>0?1:0,26,6),d:new Sp(o.st<0?1:0,18,8),b:new Sp(0,42,4.6)}));
+KEYS.routines=(()=>{const mk=()=>[{n:'Walk',x:56,st:0,h:134,k:0,c:'C2577F',cd:'EE9ABB',l:'Around 6, 20 minutes'},{n:'Tidy',x:128,st:1,h:92,k:1,c:'C08A1E',cd:'EBC56E',l:'Done this morning'},{n:'Stretch',x:201,st:0,h:122,k:2,c:'6E58B0',cd:'B9A7EE',l:'8 pm, 9 minutes'},{n:'Journal',x:274,st:-1,h:104,k:3,c:'2F6FA8',cd:'92BFEA',l:'Thirsty, last line on Wednesday'},{n:'Read',x:346,st:0,h:84,k:4,c:'C4583A',cd:'F2A88C',l:'9 pm, two chapters left'}].map(o=>({...o,o:new Sp(o.st>0?1:0,26,6),d:new Sp(o.st<0?1:0,18,8),b:new Sp(0,42,4.6)}));
  let F=mk(),px=-99,py=0,pv=0,lx=0,drag=false,sel=-1,held=0,wet=0,wx=0,drops=[],moth=new Sp(128,26,8),mothY=new Sp(70,26,8),mt=1;
  const GR={paper:['#2F5B3A','#43754A','#5F8F58','#86A968'],black:['#2C5A3C','#3F7A50','#5C9A66','#8DBE80']};
  const B=Array.from({length:520},(_,i)=>{const x=6+390*((i*.618034)%1),r=rnd(i*3.7),e=sm((x-4)/60)*sm((398-x)/60);const row=i/520;return {x,y:172+row*13,h:(30+r*44+18*Math.sin(x*.045+1)+(1-row)*24)*(.35+.65*e),c:Math.min(3,Math.floor(row*2.4+rnd(i*8.1)*1.7)),w:1.3+rnd(i*5.5)*1.7,p:rnd(i*1.9)*6,a:0,s:0,e}});
@@ -4580,16 +4566,16 @@ KEYS.routines=(()=>{const mk=()=>[{n:'Walk',x:56,st:1,h:134,k:0,c:'C2577F',cd:'E
   app.cap(sel>=0?F[sel].l:this.hint)}}})();
 
 /* ---------- Purse: pull the line ---------- */
-KEYS.money=(()=>{const D=31,TOD=14,V=[3890,3866,3790,3742,3742,3610,3560,3480,3180,3150,3020,2890,2610,2210,2125],BILL=[[17,1450,'Rent','rent on Thursday'],[19,45,'Phone','phone on Saturday'],[25,60,'Gym','gym on the 9th']],day=d=>{const m=d+15;return m>31?'Jan '+(m-31):'Dec '+m};
+KEYS.money=(()=>{const D=31,TOD=25,V=[3890,3866,3790,3742,3742,3610,3560,3480,3180,3150,3020,2890,2610,2210,2125],BILL=[[30,1450,'Rent','rent on Friday'],[26,45,'Phone','phone on Monday']],day=d=>'Oct '+Math.max(1,d);
  let sp=new Sp(0,150,11),wob=new Sp(0,320,6),drag=null,rd=-1,rx=0,kept=0,shown=new Sp(120,120,20),used=0;
- const base=d=>{if(d<=TOD){const i=Math.floor(d),k=d-i;return mix(V[i],V[Math.min(TOD,i+1)],k)}let v=V[TOD]-(d-TOD)*26.5;BILL.forEach(b=>{v-=b[1]*sm((d-b[0]+.5)/1)});return v};
- const X=d=>24+d/D*354,Y=v=>158-v/4000*128;
+ const base=d=>{const Z=V.length-1;if(d<=TOD){const q=d/TOD*Z,i=Math.floor(q),k=q-i;return mix(V[i],V[Math.min(Z,i+1)],k)}let v=V[Z]-(d-TOD)*75.2;BILL.forEach(b=>{v-=b[1]*sm((d-b[0]+.5)/1)});return v};
+ const X=d=>24+d/D*354,Y=v=>158-v/4000*92;
  const val=d=>base(d)-(d<TOD-1?0:sm((d-TOD+1)/1))*(sp.v+kept);
- return {hint:'Pull the line down to try a spend, across to read a day',enter(){sp.v=sp.to=0;kept=0;rd=-1;used=0;shown.v=shown.to=base(D)},
+ return {hint:'Pull down to try a spend, across to read a day',enter(){sp.v=sp.to=0;kept=0;rd=-1;used=0;shown.v=shown.to=base(D)},
  down(x,y){drag={x,y,ax:0}},
  move(x,y){if(!drag)return;const dx=x-drag.x,dy=y-drag.y;if(!drag.ax&&Math.hypot(dx,dy)>8)drag.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(drag.ax===2){const s=cl(Math.round(dy*4.4/10)*10,-400,600);if(s!==sp.to)app.tick();sp.to=s;sp.v=s;rd=-1;used=1}else if(drag.ax===1){const d=cl(Math.round((x-24)/354*D),0,D);if(d!==rd)app.tick();rd=d}},
  up(){if(drag&&drag.ax===2){wob.v=sp.v*.03;wob.s=0;sp.to=0}drag=null;clearTimeout(this.q);this.q=setTimeout(()=>{rd=-1;used=0},1600)},
- point(i){rd=[14,31,17,19][i];clearTimeout(this.q);this.q=setTimeout(()=>rd=-1,1800)},
+ point(i){rd=[25,31,26,30][i];clearTimeout(this.q);this.q=setTimeout(()=>rd=-1,1800)},
  act(){kept+=40;wob.s-=90;app.receipt('About 40 on lunch, kept',()=>{kept-=40;wob.s+=60})},
  draw(g,t,dt){sp.step(dt);const w=wob.step(dt),e=en(.05,1.0),end=val(D);shown.to=end;shown.step(dt);const col=C.money,c=hx(col),b0=hx(C.bg),lim=D*e;
   const yy=d=>{let y=Y(val(d));if(!RM)y+=w*Math.sin(Math.PI*cl((d-2)/(D-2)))*Math.cos(d*.9)*1.2;return y};
@@ -4600,13 +4586,13 @@ KEYS.money=(()=>{const D=31,TOD=14,V=[3890,3866,3790,3742,3742,3610,3560,3480,31
   g.lineJoin='round';g.lineCap='round';g.strokeStyle=col;g.lineWidth=2.6;g.beginPath();pts.filter(p=>p[2]<=TOD).forEach(p=>g.lineTo(p[0],p[1]));g.stroke();g.lineWidth=2;g.beginPath();pts.filter(p=>p[2]>=TOD-.3).forEach(p=>g.lineTo(p[0],p[1]));g.globalAlpha=.75*(1-app.x);g.stroke();
   // where the untouched line was
   if(Math.abs(sp.v)>12){g.globalAlpha=.4;g.strokeStyle=C.ink2;g.lineWidth=1.2;g.beginPath();for(let d=TOD;d<=D;d+=.25)g.lineTo(X(d),Y(base(d)-kept));g.stroke()}
-  g.globalAlpha=en(.5,.4);font(g,500,13);g.fillStyle=C.ink2;BILL.forEach(([d,a,n],i)=>{if(i<1){g.fillText(n,X(d)+7,yy(d)-6)}});
-  g.textAlign='left';g.fillText('Payday',24,178);g.textAlign='center';g.fillStyle=C.ink;font(g,600,13);g.fillText('today',X(TOD),178);g.textAlign='right';font(g,500,13);g.fillStyle=C.ink2;g.fillText('Jan 15',378,178);
+  g.globalAlpha=en(.5,.4);font(g,500,13);g.fillStyle=C.ink2;BILL.forEach(([d,a,n],i)=>{if(i<1){g.textAlign='right';g.fillText(n,X(d)-10,140)}});
+  g.textAlign='left';g.fillText('Oct 1',24,178);g.textAlign='center';g.fillStyle=C.ink;font(g,600,13);g.fillText('today',X(TOD),178);g.textAlign='right';font(g,500,13);g.fillStyle=C.ink2;g.fillText('31',378,178);
   // today's grip
   const ty=yy(TOD);g.strokeStyle=C.ink;g.lineWidth=2.6;g.beginPath();g.moveTo(X(TOD),ty-11-Math.abs(sp.v)*.01);g.lineTo(X(TOD),ty+11);g.stroke();
   // the answer
-  let v=shown.v,sub='left on Jan 15';if(rd>=0){v=val(rd);sub=rd===TOD?'still yours today':rd===D?'left on Jan 15':rd<TOD?'on '+day(rd):'by '+day(rd)}
-  const n=Math.round(v/5)*5,short=n<0;font(g,200,58,'Outfit');g.fillStyle=short?C.slate:C.ink;const s=Math.abs(n).toLocaleString('en-US');g.fillText(s,380,68);const sw=g.measureText(s).width;font(g,400,15);g.fillStyle=C.ink2;g.fillText(short?'short by about':'about',374-sw,68);g.fillText(short&&rd<0?'before Jan 15':sub,378,90);g.textAlign='left';
+  let v=shown.v,sub='left on Oct 31';if(rd>=0){v=val(rd);sub=rd===TOD?'still yours today':rd===D?'left on Oct 31':rd<TOD?'on '+day(rd):'by '+day(rd)}
+  const n=Math.round(v/5)*5,short=n<0;font(g,200,58,'Outfit');g.fillStyle=short?C.slate:C.ink;const s=Math.abs(n).toLocaleString('en-US');g.fillText(s,380,68);const sw=g.measureText(s).width;font(g,400,15);g.fillStyle=C.ink2;g.fillText(short?'short by about':'about',374-sw,68);g.fillText(short&&rd<0?'before Oct 31':sub,378,90);g.textAlign='left';
   if(rd>=0){const x=X(rd),y=yy(rd);g.strokeStyle=C.ink;g.lineWidth=1.4;g.beginPath();g.moveTo(x,y-4);g.lineTo(x,160);g.stroke()}
   g.globalAlpha=1;const s2=Math.round(sp.v/10)*10,b=BILL.find(q=>q[0]===rd);
   app.cap(used&&Math.abs(s2)>=10?(s2>0?'If you spend about '+s2+' today':'If about '+(-s2)+' comes in today'):b?'Includes '+b[3]+', about '+b[1].toLocaleString('en-US'):this.hint)}}})();
@@ -4616,114 +4602,103 @@ const hw=m=>{m=((m%1440)+1440)%1440;const H=Math.floor(m/60),M=m%60;return (H%12
 const len=m=>m<60?m+' min':Math.floor(m/60)+' hr'+(m%60?' '+m%60+' min':'');
 const near=(at,now)=>{const d=at-now;if(d>180)return {s:'at '+hw(at),k:0};if(d>15)return {s:'in '+len(Math.round(d/5)*5),k:1-Math.log(d/15)/Math.log(12)*.55-.45};if(d>0)return {s:'in '+d+' min',k:.55+.45*(1-d/15)};if(d>-10)return {s:'now',k:1};return {s:'when you are ready',k:.18}};
 const NOW=310+720;
-/* each room: what now / caption fact once the hint has left / something seen nowhere else / what is behind each door / next step */
-const Q={
-training:{t:'Deck',nm:'Push A',at:1110,w:['Last four weeks','11','workouts','Two more than November'],d:[['This week',['Push A','today'],['Pull A','Fri'],['Legs','Sun']],['Bests',['Bench','85'],['Row','60'],['Deadlift','140']],['Library',['For chest','14'],['For back','17']]],f:['Start','at the gym'],
- b:{h:'Where you left it',w:'Just the bench',m:'Three sets, about 10 minutes',f:['Start','just this']}},
-kitchen:{t:'Galley',nm:'Start the tacos',at:1160,fact:'Four things are on the rail',w:['Eat first','Roasted red peppers','','Open since Sunday'],d:[['This week',['Wednesday','Rice'],['Thursday','Out'],['Friday','Soup']],['Pantry',['Fridge','14'],['Freezer','6'],['Shelf','31']],['Leftovers',['Rice','Sun'],['Soup','Mon']]],f:['Cook','step by step'],
- b:{h:'Start with one thing',w:'What is in the fridge now',m:'Say what you see, Tess writes it down',f:['Say','what is there']}},
-routines:{t:'Watch',nm:'Tidy, 10 minutes',at:1120,fact:'The moth waits on the next one',w:['Most done','212','walks','The first was in May'],d:[['Today',['Stretch','9 pm'],['Read','10 pm']],['Mind',['Journal','Fri'],['Read','Mon']],['Home',['Tidy','Sun'],['Plants','Thu']]],f:['Tidy','for 10 minutes'],
- b:{h:'Start with one thing',w:'Two minutes of tidying',m:'The kitchen counter counts',f:['Tidy','for 2 minutes']}},
-money:{t:'Purse',nm:'Rent goes out',day:'on Thursday',k:.3,fact:'Three bills before payday',w:['This week','315','','Groceries took the most',1],d:[['Coming up',['Phone','45'],['Gym','60']],['Saving',['Trip','840'],['Desk','120']],['Kinds',['Food','412'],['Going out','96']]],f:['Log','lunch or anything'],
- b:{h:'Start with one thing',w:'What is in your account now',m:'One number, and the line starts there',f:['Say','the number']}},
-notes:{t:'Log',nm:'Trip packing',day:'due Friday',k:.2,fact:'Biggest is newest',w:['From Tess','Three notes mention Maya','','They could be one list'],d:[['All notes',['This week','6'],['Older','31']],['Ideas',['Gifts','4'],['House','7']],['Pinned',['Run plan',''],['Bench cue','']]],f:['Write','anything'],
- b:{h:'Where you left it',w:'Trip packing',m:'Chargers was the next one on it',f:['Open','the list']}},
-weather:{t:'Lookout',nm:'Rain starts',at:1140,fact:'Dry again by midnight',w:['Good for a walk','Before 6:30 pm','','Calm, and not cold yet'],d:[['This week',['Wednesday','51°'],['Thursday','55°'],['Friday','58°']],['Hours',['8 pm','50°'],['9 pm','49°']],['Sky',['Moonrise','9 pm'],['Sunrise','7 am']]],f:['Alert','before the rain']}};
-/* the Galley as it is in the build of December 29: the same dinner in every place */
-const WAS={nm:'<span class="hit">Black bean tacos</span>, 7:45',tm:'25 min',cp:'<span class="hit">Swipe a ticket up for its next page</span>',hd:'DINNER',bg:'<span class="hit">BLACK BEAN</span>',md:'Black bean tacos, 25 min',sm:[['Tonight',''],['<span class="hit">Tue Black bean</span>',''],['Thu Sheet-pan','']],f:['Cook','<span class="hit">Black bean tacos</span>']};
-/* 418: the line under the title turns, one thing at a time, where Now, Later and Week stood */
-const THEN={training:[['Pull A','on Friday',.05],['Legs','on Sunday',0]],kitchen:[['Rice','for Wednesday',.1],['Soup','for Friday',0]],routines:[['Stretch','at 9 pm',0],['Read','at 10 pm',0]],money:[['Phone','on Saturday',.1],['Payday','on January 15',0]],notes:[['Run plan','written this morning',0],['Garden','before the frost',0]],weather:[['The heaviest rain','at 9 pm',0],['Clear again','tomorrow, 7 am',0]]};
-const learned={};
-SCREENS.shr={title:'Every app',room:'',accent:'ink',render(el,p){el.classList.add('shr');if(p.big)el.classList.add('lg');const id=p.r||'kitchen',R=Q[id],key=KEYS[id],T=[];const S={i:p.i||0,now:p.now||NOW,uses:p.uses??learned[id]??0,away:p.away?1:0,dd:0,gone:false};
- LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const W0=id==='weather',rc=W0?'#fff':C[id];const V={'--rc':rc,'--w':W0?'#fff':C[id],'--i2':W0?'rgba(255,255,255,.9)':'var(--ink2)'};for(const k in V)el.style.setProperty(k,V[k]);if(W0)el.style.color='#fff';
- const add=(c,html,tag)=>{const e=h(tag||'div','t '+c,html);el.appendChild(e);return e};
- const sky=h('div','sky');if(W0)el.prepend(sky);const cv=h('canvas');cv.width=804;cv.height=464;cv.setAttribute('role','img');cv.setAttribute('aria-label',R.t+' centerpiece');el.appendChild(cv);const g=cv.getContext('2d');
- const tt=h('div','ttl',R.t);tt.style.color=rc;el.appendChild(tt);
- const nm=add('nm'),tm=add('tm'),cp=add('cp'),hd=add('hd'),bg=add('bg'),md=add('md'),sm=add('sm'),ft=add('ft','','button'),nv=add('nv','','button');[ft,nv].forEach(b=>{b.style.background='none';b.style.border=0;b.style.padding=0;b.style.fontFamily='inherit';b.style.textAlign=b===nv?'right':'left'});
- const pop=(es,dy=12)=>{if(!RM)es.forEach((e,i)=>e.animate([{transform:'translateY('+dy+'px)',opacity:0},{transform:'none',opacity:1}],{duration:360,delay:i*40,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))};
- const set=(e,s)=>{if(e._s!==s){e._s=s;e.innerHTML=s;return true}};
- /* 416 */
- const time=()=>{if(p.was)return;if(S.away){set(nm,'Welcome back');set(tm,'one thing is enough');tm.style.fontWeight=300;tm.style.fontSize='26px';return}
-  const TH=S.i&&THEN[id][S.i-1];set(nm,TH?TH[0]:R.nm);const n=TH?{s:TH[1],k:TH[2]}:R.at?near(R.at,S.now):{s:R.day,k:R.k},z=p.big?1.1:1;if(set(tm,n.s))tm.setAttribute('aria-label',n.s+(R.at&&!TH?', '+hw(R.at):''));tm.style.fontWeight=Math.round(300+n.k*500);tm.style.fontSize=((24+n.k*12)*z).toFixed(1)+'px'};
- /* 415: the hint, until he has done it three times */
- let capV='';const cap=s=>{if(p.was)return;if(s===key.hint){if(S.away)s='Nothing piled up while you were out';else if(S.uses>=3)s=R.fact||'Bench goes up 2.5 kg tonight'}if(s!==capV){const was=capV;capV=s;cp.innerHTML=s;if(was===key.hint)pop([cp],8)}};
- const wid=()=>{const b=S.away&&R.b,[H,B,u,m,ab]=b?[b.h,b.w,'',b.m]:R.w,num=/^[\d,]+$/.test(B);if(p.was){hd.textContent=WAS.hd;bg.innerHTML=WAS.bg;md.innerHTML=WAS.md}else{hd.textContent=H;bg.className='t bg'+(num?' n':'');bg.innerHTML=(ab?'<u>about</u>':'')+B+(u?'<i>'+u+'</i>':'');md.textContent=m}const put=()=>{md.style.top=(bg.offsetTop+bg.offsetHeight+6)+'px'};put();requestAnimationFrame(put)};
- const doors=[];const sum=()=>{const D=R.d[S.dd];sm.innerHTML=p.was?WAS.sm.map(x=>'<div>'+x[0]+'</div>').join(''):S.away?'<div>The rest</div><div>is here when you</div><div>want it</div>':D.slice(1).map(([a,b],i)=>'<div style="font-weight:'+(i?400:700)+'">'+a+'<b>'+b+'</b></div>').join('')};
- const dial=()=>doors.forEach((e,i)=>{let q=(i-S.dd+3)%3;if(q===2)q=-1;e.style.top=(678+q*42)+'px';e.style.transform='scale('+(q?.72:1)+')';e.style.color=q?'var(--i2)':'var(--rc)';e.style.fontWeight=q?500:700;e.setAttribute('aria-current',!q)});
- R.d.forEach((d,i)=>{const e=add('dr',d[0],'button');Object.assign(e.style,{background:'none',border:0,padding:0,fontFamily:'inherit'});doors.push(e);e.onclick=()=>{if(S.dd===i)return;S.dd=i;dial();sum();pop([...sm.children],8)}});
- const foot=()=>{const f=p.was?WAS.f:S.away&&R.b?R.b.f:R.f;ft.innerHTML='<b>'+f[0]+'</b><small>'+f[1]+'</small>'};
- const all=()=>{time();wid();sum();dial();foot();nv.textContent='Bridge'};
- if(p.was){nm.innerHTML=WAS.nm;tm.textContent=WAS.tm;tm.style.cssText='font-size:22px;font-weight:300';cp.innerHTML=WAS.cp}
- all();pop([nm,tm,cp,hd,bg,md,sm]);
- /* 417: doing the one thing, or going straight to a door, brings the whole room back */
- ft.onclick=()=>{if(S.away){S.away=0;capV='';all();pop([nm,tm,hd,bg,md,sm]);return}key.act&&id!=='notes'&&key.act()};
- nv.onclick=()=>stack.length>1?back():0;
- /* the board's own clock: drag across the time to let it pass */
- const tz=h('div','tz');el.appendChild(tz);let td=null;tz.onpointerdown=e=>{if(S.away||p.was)return;td={x:e.clientX,y:e.clientY,n:S.now,ax:0};tz.setPointerCapture(e.pointerId)};tz.onpointermove=e=>{if(!td)return;const dx=(e.clientX-td.x)/K,dy=(e.clientY-td.y)/K;if(!td.ax&&Math.hypot(dx,dy)>8)td.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(td.ax===2){[nm,tm].forEach(x=>x.style.transform='translateY('+cl(dy*.5,-26,26)+'px)');return}if(td.ax!==1||!R.at||S.i)return;const n=Math.round(cl(td.n+(e.clientX-td.x)/K*.9,960,R.at+40));if(n!==S.now){S.now=n;time()}};const turn=d=>{S.i=(S.i+d+3)%3;time();pop([nm,tm],d>0?20:-20)};tz.tabIndex=0;tz.setAttribute('role','button');tz.setAttribute('aria-label','What is next, swipe up for the one after');tz.onclick=null;tz.onpointerup=tz.onpointercancel=e=>{if(!td)return;const dy=(e.clientY-td.y)/K,ax=td.ax;td=null;[nm,tm].forEach(x=>x.style.transform='');if(ax===2&&Math.abs(dy)>30)turn(dy<0?1:-1);else if(!ax&&e.type==='pointerup')turn(1)};tz.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowUp')turn(1);if(e.key==='ArrowDown')turn(-1)};
- Object.assign(app,{a:RM?9:0,x:0,cap,widget(){},receipt(){},tick(){},sky(c){sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'}});
- const at=e=>{const r=phone.getBoundingClientRect();return [(e.clientX-r.left)/K,(e.clientY-r.top)/K-176]};let dn=null;
- cv.onpointerdown=e=>{const a=at(e);dn=a;cv.setPointerCapture(e.pointerId);key.down(...a);tessLook&&tessLook(null)};cv.onpointermove=e=>{if(dn)key.move(...at(e))};
- const up=e=>{if(!dn)return;const a=at(e),far=Math.hypot(a[0]-dn[0],a[1]-dn[1])>20;key.up(...a);dn=null;if(far&&!p.was){S.uses++;learned[id]=S.uses;if(S.uses===3)T.push(setTimeout(()=>{key.enter();app.a=9;capV=key.hint},1400))}};cv.onpointerup=up;cv.onpointercancel=up;
- key.enter();let raf,last=0;const fr=now=>{raf=requestAnimationFrame(fr);const lk=phone.dataset.look==='black'?'black':'paper';if(lk!==LOOK){LOOK=lk;C=L[LOOK];if(!W0){el.style.setProperty('--rc',C[id]);el.style.setProperty('--w',C[id])}tt.style.color=W0?'#fff':C[id]}const dt=Math.min(.034,(now-last)/1000||.016);last=now;app.a+=dt;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.clearRect(0,0,402,232);key.draw(g,RM?0:now/1000,dt)};raf=requestAnimationFrame(fr);
- if(p.run&&!RM){let k=0;const iv=setInterval(()=>{k++;S.now=Math.min(R.at,NOW-60+k*2);time();if(S.now>=R.at)clearInterval(iv)},90);T.push(iv)}
- window.__sh={S,near,cap:()=>capV,time,key};
- return ()=>{cancelAnimationFrame(raf);T.forEach(t=>{clearTimeout(t);clearInterval(t)})}}};
-/* 419: the page behind a door. A row says its name and one value. The row he is on opens and says one thing more;
-   the others stay short, so everything is large enough to read. Sliding down the list moves the centerpiece too. */
-const st2=h('style');st2.textContent=`
-.shr .dt{left:24px;top:100px;font-size:32px;line-height:40px;font-weight:700}.shr .dl{left:24px;top:142px;font-size:16px;line-height:24px;color:var(--i2)}
-.shr .rows{position:absolute;left:0;top:410px;width:402px;height:364px;touch-action:none;z-index:3;cursor:pointer}
-.shr .rw{position:absolute;left:24px;width:354px;top:0;transition:transform .34s cubic-bezier(.2,.85,.2,1)}
-.shr .rw>*{position:absolute;white-space:nowrap;transition:transform .34s cubic-bezier(.2,.85,.2,1),color .2s,opacity .18s}
-.shr .rn{left:0;top:0;font-size:32px;line-height:40px;font-weight:600;transform-origin:0 0;letter-spacing:-.01em}.shr .rv{right:0;top:0;font:300 32px/40px var(--num);transform-origin:100% 0}.shr .rv i{font:400 16px/1 var(--sans);font-style:normal;color:var(--i2);margin-left:4px}.shr .rv i.a{margin:0 6px 0 0}
-.shr .rs{left:0;top:42px;font-size:17px;line-height:24px;color:var(--i2);opacity:0}.shr .rw.on .rs{opacity:1}.shr .rw.on .rn{color:var(--rc)}
-.shr.lg .dl{font-size:20px}.shr.lg .rs{font-size:21px;line-height:27px}
-.shr .ob .rs{opacity:1}
-@media(prefers-reduced-motion:reduce){.shr .rw,.shr .rw>*{transition:none}}
-`;document.head.appendChild(st2);
-const PG={kitchen:{d:'Tonight',l:'Two still to get',f:['Cook','25 minutes'],r:[['Tortillas','8','','Warm them last'],['Avocado','2','','To get, with the limes'],['Limes','3','','To get'],['Black beans','1','can','Drained and rinsed'],['Salsa','½','cup','Open since Sunday'],['Cilantro','a handful','','Bought Sunday']]},
-training:{d:'Today',l:'Chest and shoulders, about 45 minutes',f:['Start','at the gym'],r:[['Bench','85','kg','4 sets of 8, up 2.5 from last time'],['Overhead press','45','kg','3 sets of 8, same as last time'],['Barbell row','60','kg','3 sets of 8, same as last time'],['Deadlift','140','kg','2 sets of 3, up 5 from last time']]},
-routines:{d:'Today',l:'Tidy is next',f:['Begin','10 minutes'],r:[['Walk','done','','212 walks in all'],['Tidy','6:40','pm','10 minutes, after dinner'],['Stretch','9','pm','9 minutes, right after Tidy most days'],['Journal','9:40','pm','Last time on Friday'],['Read','10','pm','Two chapters left']]},
-money:{d:'This month',l:'Payday is January 15',f:['Log','lunch or anything'],r:[['Still yours','2,125','','Until January 15',1],['On payday','120','','If you keep this pace',1],['Rent','1,450','','Goes out on Thursday',1],['Phone','45','','Goes out on Saturday',1],['Gym','60','','On January 9',1]]},
-notes:{d:'All notes',l:'Newest first',f:['Write','anything'],r:[['Trip packing','noon','','8 left, chargers next'],['Run plan','9:12','am','Hills on Friday'],['Garden','Mon','','Move the rosemary before the frost'],['Weekend','Sun','','Lamp, library, call Maya'],['Book club','Sat','','Dune, up to the banquet'],['Gift ideas','Fri','','A good pepper mill for Dad']]},
-weather:{d:'Hours',l:'Rain from 7 pm to midnight',f:['Alert','before the rain'],r:[['6 pm','53°','','Cloudy and calm'],['7 pm','51°','','The rain starts'],['8 pm','50°','','Light rain'],['9 pm','49°','','The heaviest hour'],['Midnight','47°','','Dry again'],['7 am','45°','','Clear, a little wind']]}};
-const OLD={kitchen:[['Black bean tacos','6:45 pm','Need avocado and lime'],['Black beans','','1 can black beans, drained'],['Corn tortillas','','6 corn tortillas'],['Avocado','','1 avocado'],['Lime','','1 lime'],['Salsa','',''],['Cilantro','','']]};
-SCREENS.shd={title:'Behind a door',room:'',accent:'ink',render(el,p){el.classList.add('shr');if(p.big)el.classList.add('lg');const id=p.r||'kitchen',P=PG[id],W0=id==='weather';LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const rc=W0?'#fff':C[id];const V={'--rc':rc,'--i2':W0?'rgba(255,255,255,.92)':'var(--ink2)'};for(const k in V)el.style.setProperty(k,V[k]);if(W0)el.style.color='#fff';
- const sky=h('div','sky');if(W0)el.prepend(sky);const cv=h('canvas');cv.width=804;cv.height=464;el.appendChild(cv);const g=cv.getContext('2d'),key=KEYS[id],tt=h('div','ttl',Q[id].t);tt.style.color=rc;el.appendChild(tt);
- const add=(c,t)=>{const e=h('div','t '+c,t);el.appendChild(e);return e};add('dt',P.d);add('dl',p.was?'Black bean tacos, 20 min':P.l);const cp=add('cp'),nv=add('nv','Doors'),ft=add('ft','<b>'+P.f[0]+'</b><small>'+P.f[1]+'</small>');
- const box=h('div','rows');el.appendChild(box);const n0=p.was?OLD[id]:P.r,n=n0.length;let on=p.on||0,T=0;
- const rows=n0.map(([a,v,u,s,ab],i)=>{const e=h('div','rw'+(p.was?' ob':''),'<div class="rn">'+a+'</div><div class="rv">'+(ab?'<i class="a">about</i>':'')+v+(u&&!p.was?'<i>'+u+'</i>':'')+'</div><div class="rs">'+(p.was?u:s)+'</div>');e.setAttribute('role','button');e.setAttribute('aria-label',[a,v,p.was?'':u,p.was?u:s].filter(Boolean).join(', '));box.appendChild(e);return e});
- const wt=[1.7,1.3,1.08,1,.94,.88,.84].slice(0,n),ws=wt.reduce((a,b)=>a+b,0);
- const lay=()=>{let y=4;const OH=p.big?94:84,cw=rows.map((_,i)=>i===on?0:1.16-i*.32/(n-1)),cs=cw.reduce((a,b)=>a+b),rest=Math.min(64,(356-OH)/cs*.999);rows.forEach((e,i)=>{const o=!p.was&&i===on;let H,f,vf;if(p.was){H=360*wt[i]/ws;f=Math.min(34,Math.max(17,H*.36));vf=f*.82}else{H=o?OH:Math.max(45,rest*cw[i]);f=o?32:(28-i*8/(n-1))*(p.big?1.1:1);vf=f}
-  e.classList.toggle('on',o);e.style.transform='translateY('+y.toFixed(1)+'px)';e.children[0].style.transform='scale('+(f/32).toFixed(3)+')';e.children[1].style.transform='scale('+(vf/32).toFixed(3)+')';if(p.was){const q=e.children[2].style;q.fontSize='13px';q.lineHeight='17px';q.top=(f*1.25)+'px'}e._y=y;e._h=H;y+=H})};lay();
- const pick=(i,q)=>{if(i===on)return;on=i;lay();if(!q&&key.point)key.point(Math.min(i,3))};
- const hit=e=>{const y=(e.clientY-phone.getBoundingClientRect().top)/K-410;let b=0;rows.forEach((r,i)=>{if(y>=r._y)b=i});return b};let dn=0;
- if(!p.was){box.onpointerdown=e=>{dn=1;tc=0;box.setPointerCapture(e.pointerId);pick(hit(e))};box.onpointermove=e=>dn&&pick(hit(e));box.onpointerup=box.onpointercancel=()=>dn=0}
- let cv0='',tc=0;const hint=key.hint;Object.assign(app,{a:RM?9:0,x:0,cap(s){if(p.was)s='Swipe a ticket up for its next page';else if(s===hint||!tc)s='';if(s!==cv0){cv0=s;cp.textContent=s}},widget(){},receipt(){},tick(){},sky(c){sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'}});
- const at=e=>{const r=phone.getBoundingClientRect();return [(e.clientX-r.left)/K,(e.clientY-r.top)/K-176]};let d2=0;cv.onpointerdown=e=>{d2=1;tc=1;cv.setPointerCapture(e.pointerId);key.down(...at(e))};cv.onpointermove=e=>d2&&key.move(...at(e));cv.onpointerup=cv.onpointercancel=e=>{if(d2)key.up(...at(e));d2=0};
- nv.onclick=()=>go('shr',{r:id,uses:3});
- key.enter();let raf,last=0;const fr=now=>{raf=requestAnimationFrame(fr);const dt=Math.min(.034,(now-last)/1000||.016);last=now;app.a+=dt;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.clearRect(0,0,402,232);key.draw(g,RM?0:now/1000,dt)};raf=requestAnimationFrame(fr);
- window.__shd={get on(){return on},rows};return ()=>cancelAnimationFrame(raf)}};
-MAP.push({app:'Shared by every app (414 to 418)',state:'one job for each place, hints that leave, time you can feel, coming back',screens:[
- ['shr','Galley as built, one dinner five times',{r:'kitchen',was:1}],['shr','Galley, each place says one thing',{r:'kitchen',uses:3}],['shr','A hint, until you have used it',{r:'training',uses:0}],['shr','Time getting closer',{r:'training',uses:3,run:1}],['shr','The one after that',{r:'training',uses:3,i:1}],['shr','Back after days away',{r:'training',away:1}],
- ['shr','Watch',{r:'routines',uses:3}],['shr','Purse',{r:'money',uses:3}],['shr','Log',{r:'notes',uses:3}],['shr','Lookout',{r:'weather',uses:3}],['shr','Back to the Purse',{r:'money',away:1}],['shr','Large text',{r:'kitchen',uses:3,big:1}]],note:'Drag across the time under the title to let it pass; tap it or swipe up for the one after. Touch the centerpieces, they are the ones you picked.'});
-MAP.push({app:'Behind a door (419)',state:'one row open, the rest short',screens:[['shd','Galley as built, seven small rows',{r:'kitchen',was:1}],['shd','Galley, tonight',{r:'kitchen',on:1}],['shd','Deck, today',{r:'training'}],['shd','Watch, today',{r:'routines',on:1}],['shd','Purse, this month',{r:'money'}],['shd','Log, all notes',{r:'notes'}],['shd','Lookout, hours',{r:'weather',on:1}],['shd','Large text',{r:'kitchen',on:1,big:1}]],note:'Slide down the list. The row under your finger opens, and the centerpiece follows.'});
+/* ================= suggestions, on the approved landing (December 30) =================
+   Kaushik: "I don't see those scroll wheels". The first drawings of 414 to 419 were a simplified page without the door
+   wheel and the switching word. These are drawn on the approved landing itself: SCREENS[room] and landingV3 render as
+   they always have, with the centerpiece he picked on December 29, and each suggestion changes one thing only.
+   'now' is what he approved, 'new' is the suggestion. */
+const kgOf=v=>v===95?45:Math.round(v*.4536/2.5)*2.5;
+const toKg=s=>s.replace(/(\d+)((?:<[^>]+>|\s)*)lb\b/g,(m,n,g)=>kgOf(+n)+g+'kg');
+const deepKg=x=>typeof x==='string'?toKg(x):Array.isArray(x)?x.map(deepKg):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,deepKg(v)])):x;
+const LVT0={doors:LV.training.doors,items:LV.training.items},LVT1={doors:deepKg(LVT0.doors),items:deepKg(LVT0.items)};
+let PK=false,PR=null;
+const pick=on=>{PK=on;Object.assign(LV.training,on?LVT1:LVT0)};
+/* one centerpiece, however many phones show it: it is drawn once and copied, so both phones always agree */
+function piece(k,el,room){const key=KEYS[room],cv=h('canvas','pk2');cv.width=804;cv.height=464;cv.setAttribute('role','img');cv.setAttribute('aria-label',SHIP[SCREENS[room].title]+' centerpiece');k.appendChild(cv);const v={cv,el,g:cv.getContext('2d')};
+ if(room==='weather'){el.style.color='#fff';[['--ink','#fff'],['--ink2','rgba(255,255,255,.86)'],['--weather','#fff'],['--slate','rgba(255,255,255,.86)']].forEach(a=>el.style.setProperty(...a));el._sky=h('div','sgsky');el.prepend(el._sky)}
+ const at=e=>{const r=cv.getBoundingClientRect(),z=r.width/402;return [(e.clientX-r.left)/z,(e.clientY-r.top)/z]};let dn=null;
+ cv.onpointerdown=e=>{dn=at(e);cv.setPointerCapture(e.pointerId);e.stopPropagation();key.down(...dn)};cv.onpointermove=e=>{if(dn)key.move(...at(e))};
+ cv.onpointerup=cv.onpointercancel=e=>{if(!dn)return;const a=at(e),far=Math.hypot(a[0]-dn[0],a[1]-dn[1])>20;key.up(...a);dn=null;if(far&&el._used)el._used(key)};
+ if(PR&&PR.room===room&&PR.views.some(x=>x.cv.isConnected)){PR.views.push(v);return null}
+ const P=PR={room,views:[v]},o=h('canvas');o.width=804;o.height=464;const g=o.getContext('2d');
+ const say=s=>P.views.forEach(x=>{const c=x.el.querySelector(':scope > .lcap'),t=x.el._cap?x.el._cap(s,s===key.hint):s;if(c&&x.cap!==t){x.cap=t;c.textContent=t;fitLine(c)}});
+ Object.assign(app,{a:RM?9:0,x:0,cap:say,widget(){},tick(){if(navigator.vibrate)try{navigator.vibrate(3)}catch(_){}},receipt(t,undo){receipt(P.views[0].el,t,undo||undefined)},sky(c){P.views.forEach(x=>{if(x.el._sky)x.el._sky.style.background='linear-gradient('+c[0]+','+c[1]+' 46%,'+c[2]+')'})}});
+ LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];key.enter();let last=0;
+ const fr=now=>{if(PR!==P)return;P.views=P.views.filter(x=>x.cv.isConnected);if(!P.views.length){PR=null;return}requestAnimationFrame(fr);
+  LOOK=phone.dataset.look==='black'?'black':'paper';C=L[LOOK];const dt=Math.min(.034,(now-last)/1000||.016);last=now;app.a+=dt;g.setTransform(2,0,0,2,0,0);g.globalAlpha=1;g.clearRect(0,0,402,232);key.draw(g,RM?0:now/1000,dt);P.views.forEach(x=>{x.g.clearRect(0,0,804,464);x.g.drawImage(o,0,0)})};requestAnimationFrame(fr);return null}
+const FACT={training:'Bench goes up 2.5 kg tonight',kitchen:'Four things are on the rail',routines:'The moth waits on the next one'};
+const NEAR={training:['Push A',1110],kitchen:['Tacos',1140],routines:['Walk',1080]};
+const BACK={training:[{hdr:'Where you left it',big:'Bench',mid:'Just this one, three sets',sml:'About 10 minutes',g:'barbell'},'Start','just the bench'],
+ routines:[{hdr:'One small thing',big:'Short walk',mid:'Ten minutes, any pace',sml:'Around the block counts',g:'bird'},'Walk','for ten minutes'],
+ notes:[{hdr:'Where you left it',big:'Trip packing',mid:'The adapter is next',sml:'Half of it is done',g:'checklist'},'Open','the list']};
+/* 414: the widget. Same facts, same place, same swipe */
+function widget414(R){return el=>{const W=R.w,box=h('div','sgw');let i=0,x0=null,y0=0;const put=d=>{const it=W[i];box.innerHTML='<div class="gh">'+it.hdr+'</div><div class="gb'+(it.num?' n':'')+'" style="color:'+(el.classList.contains('onsky')?'inherit':it.c||R.color)+'">'+it.big+(it.unit?'<i>'+it.unit+'</i>':'')+'</div><div class="gm">'+it.mid+'</div>';if(d&&!RM)[...box.children].forEach((c,j)=>c.animate([{transform:'translateX('+d*70+'px)',opacity:0},{transform:'none',opacity:1}],{duration:360,delay:j*35,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}))};put();
+ box.onpointerdown=e=>{x0=e.clientX;y0=e.clientY;box.setPointerCapture(e.pointerId);e.stopPropagation()};box.onpointerup=e=>{if(x0==null)return;const dx=e.clientX-x0,dy=e.clientY-y0,m=Math.abs(dx)>Math.abs(dy)?dx:dy;x0=null;if(Math.abs(m)<30)return;const d=m<0?1:-1;i=(i+d+W.length)%W.length;put(d)};
+ return {box,stop(){},start(){}}}}
+const LOGX=[{k:'For today',c:'var(--notes)',lines:['Bench cue','You wrote it on Friday']},{k:'Newest',lines:['Trip packing, at noon','Run plan, 9:12 am']},{k:'To do',c:'var(--wine)',lines:['Trip packing, 8 left','Lamp repair']},{k:'Pinned',c:'var(--gold)',lines:['Trip packing','Taxes, Oct 15']},{k:'From Tess',c:'var(--tessblue)',lines:['Run plan, this morning','Sleep, Tuesday']}];
+/* what the hook does to a room on its way into landingV3: the centerpiece he picked, then the one change asked for */
+let SGP=null;const lv414=landingV3;
+landingV3=function(el,R){const room=el.dataset.id;if(!PK||!KEYS[room])return lv414(el,R);const p=SGP||{},nw=p.v==='new';el._stops=[];
+ if(room==='training'){R={...R,sw:deepKg(R.sw),w:deepKg(R.w),doors:R.doors.map(d=>({...d,sum:()=>toKg(d.sum())}))};delete R.ready}
+ R={...R,sw:{...R.sw,x:R.sw.x.map(x=>({...x}))},keystone:k=>piece(k,el,room),caption:KEYS[room].hint};
+ if(p.long)R.w=[{hdr:'Tonight',big:'Black bean tacos',mid:'25 min, you have all 8 things',sml:'Char the tortillas first'},...R.w.slice(1)];
+ if(nw&&p.k==='widget')R.widget=widget414(R);
+ if(nw&&p.k==='time'){const [n,at]=NEAR[room];R.sw.x[0].lines=[n,'<b class="nr"></b>'];let m=NOW;
+  const put=()=>{const e=el.querySelector('.nr');if(!e)return;const q=near(at,m);e.textContent=q.s;e.style.fontWeight=Math.round(400+q.k*400);e.style.fontSize=(17+q.k*7).toFixed(1)+'px';e.setAttribute('aria-label',q.s+', '+hw(at))};
+  const iv=setInterval(()=>{if(p.run&&m<at)m+=RM?20:1;put()},p.run&&!RM?110:p.run?1500:300);el._stops.push(()=>clearInterval(iv));requestAnimationFrame(put);el._clock=x=>{m=x;put()}}
+ if(nw&&p.k==='hint'){let n=p.uses||0;el._cap=(s,hint)=>hint&&n>=3?FACT[room]:s;el._used=key=>{n++;if(n===3){const t=setTimeout(()=>key.enter(),1400);el._stops.push(()=>clearTimeout(t))}};el._n=()=>n}
+ if(nw&&p.k==='back'){const [w,v,o]=BACK[room];R.sw.x[0].lines=['Welcome back','One thing is enough'];R.w=[w];R.acts=[{v,o,f:()=>go('sg_'+room,{k:'back',v:'now'})}];el._cap=(s,hint)=>hint?'Nothing piled up while you were out':s}
+ if(nw&&p.k==='words')R.sw={x:LOGX};
+ const stop=lv414(el,R);return ()=>{stop&&stop();el._stops.forEach(f=>f())}};
+/* 419: the same rows, with one of them open */
+const rows0=lvRows;lvRows=function(box,rows,color,open,form){if(!box.parentNode||box.parentNode.dataset.sg!=='new')return rows0(box,rows,color,open,form);
+ box.classList.add('sgr');const n=rows.length;let on=0,dn=0,tk=0;const E=rows.map((r,i)=>{const e=h('button','rw','<span class="rn">'+r.t+'</span><span class="rv">'+ABT(r.v)+'</span><span class="rs">'+(r.s||'')+'</span>');box.appendChild(e);if(r.c)e.children[1].style.color=r.c;e.style.setProperty('--rc',r.c||(color==='inherit'?'currentColor':color));e.onclick=()=>open(r);return e});
+ const lay=()=>{const H0=84,rest=Math.min(84,(356-H0)/Math.max(1,n-1));let y=4;E.forEach((e,i)=>{const o=i===on,f=o?32:28-i*8/Math.max(1,n-1);e.classList.toggle('on',o);e.style.transform='translateY('+y.toFixed(1)+'px)';e.style.height=(o?H0:rest)+'px';e.children[0].style.transform=e.children[1].style.transform='scale('+(f/32).toFixed(3)+')';e._y=y;y+=o?H0:rest})};lay();
+ const set=i=>{if(i===on)return;on=i;lay();app.tick();const k=PR&&KEYS[PR.room];k&&k.point&&k.point(Math.min(i,3))};box._on=set;
+ box.onpointerdown=e=>{dn=1;tk=e.clientY};box.onpointermove=e=>{if(!dn||Math.abs(e.clientY-tk)<8)return;const r=box.getBoundingClientRect(),y=(e.clientY-r.top)/(r.width/354);let b=0;E.forEach((q,i)=>{if(y>=q._y)b=i});box._slid=1;set(b)};
+ box.onpointerup=box.onpointercancel=box.onpointerleave=()=>{dn=0;setTimeout(()=>box._slid=0,0)};box.addEventListener('click',e=>{if(box._slid)e.stopPropagation()},true)};
+['training','kitchen','routines','money','notes','weather'].forEach(room=>{const S=SCREENS[room];
+ SCREENS['sg_'+room]={title:S.title,accent:S.accent,tess:S.tess,render(el,p){el.dataset.id=room;el.dataset.sg=p.v||'now';el.dataset.k=p.k||'';SGP=p;let c;try{c=p.k==='door'?SCREENS['l1_'+room].render(el,{door:p.door||0}):S.render(el,{})}finally{SGP=null}return c}}});
+const st3=h('style');st3.textContent=`
+.pk2{position:absolute;left:0;top:176px;width:402px;height:232px;touch-action:none}.sgsky{position:absolute;inset:0}
+.sgw{position:absolute;left:24px;right:24px;top:428px;height:182px;z-index:6;touch-action:none;cursor:pointer}
+.sgw .gh{font-size:15px;line-height:20px;font-weight:600;color:var(--ink2)}.sgw .gb{font-size:36px;line-height:40px;font-weight:700;letter-spacing:-.02em;margin-top:8px;text-wrap:balance}
+.sgw .gb.n{font:300 58px/62px var(--num);letter-spacing:-.01em}.sgw .gb i{font:400 .5em/1 var(--sans);font-style:normal;margin-left:3px}.sgw .gm{font-size:18px;line-height:26px;margin-top:6px}
+.swn .ln:has(.nr){color:var(--ink);overflow:visible;line-height:27px;height:27px}.swn .nr{display:inline-block;transition:font-size .3s,font-weight .3s}
+.sgr{touch-action:none}.sgr .rw{position:absolute;left:0;width:354px;top:0;border:0;background:none;padding:0;text-align:left;color:inherit;cursor:pointer;transition:transform .34s cubic-bezier(.2,.85,.2,1)}
+.sgr .rw>span{position:absolute;top:0;white-space:nowrap;transition:transform .34s cubic-bezier(.2,.85,.2,1),color .2s,opacity .18s}
+.sgr .rn{left:0;font:600 32px/40px var(--sans);letter-spacing:-.01em;transform-origin:0 0}.sgr .rv{right:0;font:300 30px/40px var(--num);transform-origin:100% 0}.sgr .rv .u{font-size:.5em;margin-left:3px}.sgr .rv small{font:400 16px var(--sans);color:var(--ink2)}
+.sgr .rw .rs{top:42px;left:0;font:400 17px/24px var(--sans);color:var(--ink2);opacity:0}.sgr .on .rs{opacity:1}.sgr .on .rn{color:var(--rc)}
+@media(prefers-reduced-motion:reduce){.sgr .rw,.sgr .rw>span,.swn .nr{transition:none}}
+`;document.head.appendChild(st3);
+window.__sg={near,go2:(room,p)=>showSg(room,p),get PR(){return PR},get PK(){return PK}};
+/* the review shows a room as if he came from Bridge, and the second phone beside it on a wide screen */
+let stop2=null;const st2nd=$('#stage2'),ph2=$('#phone2'),t2=$('#tess2').getContext('2d');
+const reset1=reset;reset=function(id,params){pick(false);clear2();return reset1(id,params)};
+function clear2(){stop2&&stop2();stop2=null;st2nd.innerHTML=''}
+function showSg(room,p){pick(true);clear2();stage.innerHTML='';cleanup&&cleanup();cleanup=null;current=null;PR=null;stack=[{id:'home',params:{}}];go('sg_'+room,p);
+ if(p.v==='new'&&WIDE.matches){const {el,c}=mount('sg_'+room,{...p,v:'now'});st2nd.appendChild(el);stop2=c}}
+const WIDE=matchMedia('(min-width:1180px)');
+ph2.dataset.look=phone.dataset.look;new MutationObserver(()=>{ph2.dataset.look=phone.dataset.look;ph2.style.cssText=phone.style.cssText}).observe(phone,{attributes:true,attributeFilter:['data-look','style']});
+(function mir(){requestAnimationFrame(mir);if(!st2nd.firstChild)return;t2.clearRect(0,0,192,192);t2.drawImage($('#tess'),0,0)})();
 }
 /* ================= the review ================= */
 {const S=[
- {n:'Each place says one thing',w:'In the app, the Galley names tonight’s dinner five times on one page. Now every place has one job, and names are never cut short.',t:'Switch between before and after, then look at the other rooms.',q:'Is anything missing that you’d want to see first?',v:[['After','shr',{r:'kitchen',uses:3}],['Before','shr',{r:'kitchen',was:1}],['Deck','shr',{r:'training',uses:3}],['Watch','shr',{r:'routines',uses:3}],['Purse','shr',{r:'money',uses:3}],['Log','shr',{r:'notes',uses:3}],['Lookout','shr',{r:'weather',uses:3}]]},
- {n:'What’s next, and when',w:'The line under the title says what’s next. The time gets bigger and bolder as it comes closer, and never says “late”. It would replace the switching word, like “Tonight”.',t:'Drag sideways across the time to let it pass. Tap it for the one after.',q:'Should this replace the switching word?',v:[['Deck','shr',{r:'training',uses:3}],['Watch it get closer','shr',{r:'training',uses:3,run:1}],['The one after','shr',{r:'training',uses:3,i:1}],['Watch','shr',{r:'routines',uses:3}]]},
- {n:'Hints that leave',w:'The small line under the centerpiece teaches you the gesture. After you’ve used it three times it goes, and says something useful instead.',t:'Drag the barbell up or down three times, then wait a second.',q:'Is three times right, or should it leave sooner?',v:[['Deck','shr',{r:'training',uses:0}],['Galley','shr',{r:'kitchen',uses:0}],['Watch','shr',{r:'routines',uses:0}]]},
- {n:'Coming back after days away',w:'You get one small thing to start with, ten minutes at most. Nothing says how long you were gone or what you missed.',t:'Tap “Start” and the whole room comes back.',q:'Would this make it easier to come back?',v:[['Deck','shr',{r:'training',away:1}],['Purse','shr',{r:'money',away:1}],['Watch','shr',{r:'routines',away:1}],['Log','shr',{r:'notes',away:1}]]},
- {n:'The page behind a door',w:'In the app, up to seven rows each carry a tiny gray line. Now only the row under your finger opens and tells you more. The rest are large and short.',t:'Slide your finger down the list and watch the centerpiece follow.',q:'Is one open row enough, or do you want to see more at once?',v:[['Deck','shd',{r:'training'}],['Galley','shd',{r:'kitchen',on:1}],['Galley before','shd',{r:'kitchen',was:1}],['Watch','shd',{r:'routines',on:1}],['Purse','shd',{r:'money'}],['Log','shd',{r:'notes'}],['Lookout','shd',{r:'weather',on:1}]]},
- {n:'Talking during a workout',w:'Touch the big number and say your set. If she isn’t sure what she heard, she asks during the rest.',t:'Touch the number. This page can’t hear you, so it plays made-up words.',q:'Would you say your sets out loud at the gym?',v:[['Say a set','wt',{say:'set'}],['She isn’t sure','wt',{say:'run',auto:900}],['Talk in the rest','wt',{say:'next',rest:1,auto:900}],['Too noisy','wt',{say:'none',auto:900}]]},
- {n:'Tess and her experts',w:'See who is helping with what you asked, stop any of them, and look back at what they changed.',t:'Open “Two at work”, then “Stop one”.',q:'Do you want to see the experts, or only Tess?',v:[['Two at work','tm',{live:1}],['Stop one','tm',{live:1,stop:'Galley'}],['Everyone at rest','tm',{}],['Yesterday','tm',{i:3}]]}];
- const box=$('#rev');let i=0,v=0;
- const show=()=>{const [,id,p]=S[i].v[v];reset(id,p)};
- const draw=()=>{const s=S[i];box.innerHTML='<h1>'+(matchMedia('(max-width:920px)').matches?'For you to look at, '+(i+1)+' of '+S.length:'Seven things to look at')+'</h1><ol>'+S.map((x,k)=>'<li><button data-s="'+k+'" aria-current="'+(k===i)+'">'+(k+1)+'. '+x.n+'</button></li>').join('')+'</ol><h2>'+s.n+'</h2><p>'+s.w+'</p><p>'+s.t+'</p><div class="vw">'+s.v.map((x,k)=>'<button data-v="'+k+'" aria-pressed="'+(k===v)+'">'+x[0]+'</button>').join('')+'</div>';$('#rev2').innerHTML='<p class="ask">'+s.q+'</p><div class="mv"><button data-m="1"'+(i===S.length-1?' disabled':'')+'>Next</button><button data-m="-1"'+(i?'':' disabled')+'>Back</button><button data-l="1">'+(phone.dataset.look==='black'?'See it in light':'See it in black')+'</button></div>'};
- box.onclick=$('#rev2').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.s!=null){i=+d.s;v=0;draw();show()}else if(d.v!=null){v=+d.v;draw();show()}else if(d.m){i=Math.max(0,Math.min(S.length-1,i+ +d.m));v=0;draw();show();const m=matchMedia('(max-width:920px)').matches;if(m)box.scrollIntoView({behavior:RM?'auto':'smooth'})}else if(d.l){setLook(phone.dataset.look==='black'?'paper':'black');draw()}};
- matchMedia('(max-width:920px)').addEventListener('change',draw);
+ {n:'What you approved, unchanged',s:'Approved',w:'Your layout with the door wheel, the switching word, the door summary and Tess, plus the centerpieces you picked on December 29. Everything after this page is only a suggestion.',t:'Turn the wheel, swipe the big word, or tap a door.',q:'Does this look right to you again?',v:[['Deck','training',{}],['Galley','kitchen',{}],['Watch','routines',{}],['Log','notes',{}],['Purse','money',{}],['Lookout','weather',{}],['Behind a door','training',{k:'door'}]]},
+ {n:'The part in the middle',s:'Suggestion. Written, but not on your phone',w:'Long names stay whole. One line under the name instead of two, no small drawing at the right, no capitals, and the same lettering in every room.',t:'Look at the middle only. Nothing else changes.',q:'Keep yours, or change to this?',v:[['Galley','kitchen',{k:'widget'}],['A long name','kitchen',{k:'widget',long:1}],['Deck','training',{k:'widget'}],['Watch','routines',{k:'widget'}],['Log','notes',{k:'widget'}],['Purse','money',{k:'widget'}],['Lookout','weather',{k:'widget'}]]},
+ {n:'Time that comes closer',s:'Suggestion. Written, but not on your phone',w:'The small lines at the top right say how long until the next thing, and the time gets bigger and bolder as it comes closer. The switching word stays.',t:'Watch the top right corner.',q:'Would you rather see “in 1 hr 20 min” or “at 6:30 pm”?',v:[['Watch it get closer','training',{k:'time',run:1}],['Deck','training',{k:'time'}],['Galley','kitchen',{k:'time'}],['Watch','routines',{k:'time'}]]},
+ {n:'Hints that leave',s:'Suggestion. Written, but not on your phone',w:'The small line under the centerpiece explains the gesture. Once you’ve done it three times, it says something useful instead.',t:'Drag the barbell up or down three times, then wait a second.',q:'Should hints leave, or always stay?',v:[['Try it','training',{k:'hint'}],['After three times','training',{k:'hint',uses:3}],['Galley after','kitchen',{k:'hint',uses:3}],['Watch after','routines',{k:'hint',uses:3}]]},
+ {n:'Coming back after days away',s:'Suggestion. Written, but not on your phone',w:'After three days away you get one small thing to start with. Nothing says how long you were gone. The wheel and the word stay.',t:'Tap the word at the bottom left and the usual page comes back.',q:'Would this make it easier to come back?',v:[['Deck','training',{k:'back'}],['Watch','routines',{k:'back'}],['Log','notes',{k:'back'}]]},
+ {n:'The Log’s switching words',s:'Suggestion. Written, but not on your phone',w:'“For today” is new, and brings up a note when its thing is on today. “Due” becomes “To do”, because lists in the app don’t have dates yet.',t:'Swipe the big word sideways to go through them.',q:'Are these the right words for your notes?',v:[['Log','notes',{k:'words'}]]},
+ {n:'The page behind a door',s:'Suggestion. On hold, not in the app',w:'The same rows. Only the one under your finger shows its second line, so the others can be large.',t:'Slide your finger down the list.',q:'One line at a time, or all of them like now?',v:[['Deck','training',{k:'door'}],['Watch','routines',{k:'door'}],['Galley','kitchen',{k:'door'}],['Log','notes',{k:'door'}],['Purse','money',{k:'door'}],['Lookout','weather',{k:'door'}]]}];
+ const box=$('#rev'),wide=matchMedia('(min-width:1180px)'),slim=matchMedia('(max-width:920px)');let i=0,v=0,side='new';
+ const show=()=>{const [,room,p]=S[i].v[v];document.body.classList.toggle('two',i>0&&wide.matches);$('#l1').textContent=i&&wide.matches?'Suggested':'';fit();window.__sg.go2(room,{...p,v:i&&(wide.matches||side==='new')?'new':'now'})};
+ const draw=()=>{const s=S[i];box.innerHTML='<h1>'+(slim.matches?(i+1)+' of '+S.length:'Your layout, and six suggestions')+'</h1><ol>'+S.map((x,k)=>'<li><button data-s="'+k+'" aria-current="'+(k===i)+'">'+(k+1)+'. '+x.n+'</button></li>').join('')+'</ol><h2>'+s.n+'</h2><p class="st'+(i?'':' ok')+'">'+s.s+'</p><p>'+s.w+'</p><p>'+s.t+'</p><div class="vw">'+s.v.map((x,k)=>'<button data-v="'+k+'" aria-pressed="'+(k===v)+'">'+x[0]+'</button>').join('')+'</div>'+(i&&!wide.matches?'<div class="ab"><button data-a="now" aria-pressed="'+(side==='now')+'">Now</button><button data-a="new" aria-pressed="'+(side==='new')+'">Suggested</button></div>':'');
+  $('#rev2').innerHTML='<p class="ask">'+s.q+'</p><div class="mv"><button data-m="1"'+(i===S.length-1?' disabled':'')+'>Next</button><button data-m="-1"'+(i?'':' disabled')+'>Back</button><button data-l="1">'+(phone.dataset.look==='black'?'See it in light':'See it in black')+'</button></div>'};
+ const to=(a,b)=>{i=a;v=b;draw();show()};
+ box.onclick=$('#rev2').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.s!=null){side='new';to(+d.s,0)}else if(d.v!=null)to(i,+d.v);else if(d.a){side=d.a;to(i,v)}else if(d.m){side='new';to(Math.max(0,Math.min(S.length-1,i+ +d.m)),0);if(slim.matches)box.scrollIntoView({behavior:RM?'auto':'smooth'})}else if(d.l){setLook(phone.dataset.look==='black'?'paper':'black');to(i,v)}};
+ [wide,slim].forEach(m=>m.addEventListener('change',()=>to(i,v)));
  const old=$('#old');old.addEventListener('toggle',()=>{if(old.open&&!old._d){old._d=1;fit()}});
- window.__rev={S,go:(a,b=0)=>{i=a;v=b;draw();show()}};if(!location.hash){draw();show()}else draw()}
+ window.__rev={S,go:(a,b=0,s='new')=>{side=s;to(a,b)}};if(!location.hash)to(0,0);else draw()}
 })();
 </script>

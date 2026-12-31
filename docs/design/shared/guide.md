@@ -1,14 +1,22 @@
 # One guide for every app
 
-For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 1.
+For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 2.
 
-Try it: the board's "Shared by every app (414 to 417)", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
+Try it: the board's first page, "Your layout, and six suggestions", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
+
+## The approved landing comes first
+
+Kaushik approved this layout and it doesn't change: title, **the large switching word with two small lines at its right**, centerpiece, caption, widget, **the door wheel on the right with its blur**, the door summary at its left, the action word, Tess. Behind a door: the title that turns sideways, the ranked rows, and the wheel for a full list.
+
+- Draw and film every landing with all of it. Never a simplified page, even to explain one idea
+- Show a change beside how it looks now, one change at a time, marked as a suggestion
+- **Sheets 414 to 419 are suggestions he hasn't agreed to:** the plain widget, near times, hints that leave, coming back, one open row. Written code may stay on a branch, but nothing with these goes to his phone before he says yes. 418 is withdrawn
 
 ## Fill these five places before you draw anything
 
 | Place | Ask yourself |
 |---|---|
-| Under the title | What is next for him here, and when? |
+| The switching word and its two lines | What is next for him here, and when? What are the other views worth a word? |
 | Centerpiece | What does that look like? (already picked, all eight) |
 | Widget | What would he be glad to know, and wouldn't have looked for? |
 | Door summary | What is behind this door right now? |

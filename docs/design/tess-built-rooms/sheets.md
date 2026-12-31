@@ -798,7 +798,16 @@ The full-screen workout had no Tess, so he had to leave it to say "80 for 8". No
 
 ## Sheets 414 to 417: what every app shares (December 30)
 
-From the shared UI and UX track. Kaushik asked for each app to be worked on by itself, with the look and the touch worked on across all of them. The short version for app threads is `docs/design/shared/guide.md`; it also has the sources. Board: "Shared by every app (414 to 417)", eleven scenes. Probe: `docs/design/boards/r66/pap.js`. Everything on the board is sample data. He hasn't seen these yet.
+> **Corrected December 30, 5:20 PM PT.** Kaushik looked at the first drawings and asked where the scroll wheels were. They were a simplified page that left out the door wheel, its blur and the switching word. **Those all stay**: nothing on the approved landing changes unless he says so, and none of 414 to 419 is agreed. They are now drawn on the approved landing itself, one change at a time, beside how it looks today, on the board's first page ("Your layout, and six suggestions"). Probe: `docs/design/boards/r66/prv.js`. Don't build or ship any of these before he answers.
+>
+> - 414 is only the widget's look here. The door summary, the lines at the top right and the action word stay as approved
+> - 416 shows in the second small line at the top right, 17 to 24 pt, 400 to 800. The switching word stays large
+> - 417 uses the two small lines ("Welcome back", "One thing is enough"), the widget and the action word. The switching word, the wheel and its summary stay
+> - 418 is withdrawn. He approved the switching word on October 25 and it stays
+> - 419 changes only how the same rows are set. Turning the door title sideways and the full list's wheel stay
+> - The Log's own proposal is there too: For today, Newest, To do, Pinned, From Tess
+
+From the shared UI and UX track. Kaushik asked for each app to be worked on by itself, with the look and the touch worked on across all of them. The short version for app threads is `docs/design/shared/guide.md`; it also has the sources. Board: "Shared by every app (414 to 417)", eleven scenes. Probe: `docs/design/boards/r66/prv.js`. Everything on the board is sample data. He hasn't seen these yet.
 
 ### 414: each place says one thing
 
@@ -850,7 +859,7 @@ In the build filmed on December 29 the Galley names tonight's dinner five times 
 - The Lookout never does this. The weather has no catching up
 - Home already says "Welcome back" once per absence (`MosaicMoodPicker`, 3 days). Rooms read the same absence, so there is one rule, not two
 
-### 418: the line under the title turns (waits for Kaushik's yes)
+### 418: the line under the title turns (withdrawn December 30, the switching word stays)
 
 - Today the strip under the title holds a large word that switches (Now, Later, Week; Newest, Due, Pinned) and two small lines beside it. He approved that layout on October 25 (sheet 283), so **nobody takes it out before he says so**. The drawings of 414 to 417 leave it out
 - Drawn instead: the strip is one thing and its time, the whole width. A tap or a swipe up turns it to the one after, a swipe down goes back, three at most, one light tick per turn. The widget and the centerpiece stay as they are
@@ -860,7 +869,7 @@ In the build filmed on December 29 the Galley names tonight's dinner five times 
 
 ## Sheet 419: the page behind a door (December 30)
 
-What I saw in the films of December 29: seven rows, each with a 13 pt gray second line, and the last rows' names at 17 pt. Much of it says the same thing twice: "Corn tortillas" over "6 corn tortillas", "6:25" beside "Around 6:25 pm". Board: "Behind a door (419)", eight scenes, sample data. Probe: `docs/design/boards/r66/pbd.js`. He hasn't seen it.
+What I saw in the films of December 29: seven rows, each with a 13 pt gray second line, and the last rows' names at 17 pt. Much of it says the same thing twice: "Corn tortillas" over "6 corn tortillas", "6:25" beside "Around 6:25 pm". Board: "Behind a door (419)", eight scenes, sample data. Probe: `docs/design/boards/r66/prv.js`. He hasn't seen it.
 
 - **A row says its name and one value.** Only one row, the open one, has a second line, and that line says something new. An amount is the value ("Tortillas", "8"), never a second line
 - **The open row** is 32 pt with a 17 pt line under it, 84 pt tall, its name in the room's color. When the page opens it is the one that matters now: the next routine, tonight's first lift, the first thing still to get. Not always the first row
