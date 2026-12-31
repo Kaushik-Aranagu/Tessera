@@ -110,6 +110,39 @@ struct NotesBackTests {
         #expect(Set(found.map(\.id)).count == found.count)
     }
 
+    private func homeLine() -> NotesBack.HomeLine? {
+        NotesBack(store: store, classes: engine.classes).homeLine(training: nil, now: now, calendar: calendar)
+    }
+
+    @Test func homeSaysOnlyTheThingsName() throws {
+        #expect(homeLine() == nil)
+        let landlord = try thing("Landlord")
+        let made = try note("@Landlord wants photos of the leak", day: 12)
+        _ = try task("Call him", about: [landlord])
+        #expect(homeLine() == .init(text: "Your note on Landlord", note: made.id))
+    }
+
+    @Test func homeSaysNothingOfAPrivateMoneyOrBodyNote() throws {
+        let landlord = try thing("Landlord")
+        _ = try task("Call him", about: [landlord])
+        for body in ["@Landlord about the rent", "@Landlord\nask about the salary letter",
+                     "@Landlord my weight is 82 kg"] {
+            let made = try note(body, day: 12)
+            #expect(homeLine() == nil, "\(body)")
+            _ = try engine.perform(DeleteObject(object: made.id), by: .user)
+        }
+        try note("@Landlord my own words", day: 12, isPrivate: true)
+        #expect(homeLine() == nil)
+    }
+
+    @Test func aPrivateNoteFirstDoesNotHideAPlainOneForAnotherThing() throws {
+        let landlord = try thing("Landlord"), plumber = try thing("Plumber")
+        try note("@Landlord about the rent", day: 12)
+        let plain = try note("@Plumber comes by the back door", day: 13)
+        _ = try task("Calls", about: [landlord, plumber])
+        #expect(homeLine()?.note == plain.id)
+    }
+
     @Test func aShortWordNeedsTheLink() {
         #expect(!NotesBack.names("We sat in the last row", "Row"))
         #expect(NotesBack.names("The barbell row felt good", "Barbell Row"))

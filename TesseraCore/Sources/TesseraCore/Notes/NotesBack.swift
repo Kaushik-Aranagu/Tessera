@@ -140,3 +140,31 @@ public struct NotesBack {
             .trimmingCharacters(in: .whitespaces)
     }
 }
+
+// MARK: - For Home
+
+public extension NotesBack {
+    struct HomeLine: Equatable, Sendable {
+        /// "Your note on Bench Press": the thing's name only, never the note's own words.
+        public let text: String
+        public let note: UUID
+    }
+
+    /// The note that matters today, as Home may say it, or nil. Home's rules are stricter than the Log's: a note or a
+    /// thing with a private, money or body word anywhere in it, or that links to one, returns nothing at all.
+    func homeLine(training: ObjectRecord?, now: Date = .now, calendar: Calendar = .current) -> HomeLine? {
+        today(training: training, now: now, calendar: calendar).lazy.compactMap { back -> HomeLine? in
+            guard let note = store.object(id: back.id),
+                  isPlain(store.value("body", of: note)?.stringValue ?? note.title, of: note),
+                  isPlain(back.thingName, of: store.object(id: back.thing)),
+                  store.linkedObjects("about", of: note).allSatisfy({ isPlain($0.title, of: $0) })
+            else { return nil }
+            return HomeLine(text: "Your note on \(back.thingName)", note: back.id)
+        }.first
+    }
+
+    private func isPlain(_ text: String, of object: ObjectRecord?) -> Bool {
+        !TrackedKind.saysMoneyOrBody(text) && !(object.map(PrivateKinds.holds) ?? false)
+            && !AppSummaryLines.shown(text, in: store, classes: classes, of: object).isPrivate
+    }
+}
