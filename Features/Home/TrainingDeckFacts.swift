@@ -175,6 +175,7 @@ extension TrainingDeckFacts {
         let widget = widget(model, lifts: wall.words, now: now, calendar: calendar)
         return TrainingDeckFacts(board: board, routineWords: routineWords, needs: needs, widget: widget)
     }
+
     /// The widget looks back: tonight's workout already stands on the bar and under Today, so it is never here.
     static func widget(_ model: AppModel, lifts: [WallWord], now: Date, calendar: Calendar) -> [WidgetItem] {
         let blue = Theme.Colors.Accent.training

@@ -325,9 +325,8 @@ extension DeckPages {
     /// Muscles: this week's sets, the ones the week leaves short first, then the most worked. The value is what is
     /// done; the line under it says what the plan still brings and when.
     static func muscles(_ week: MuscleWeek, now: Date, calendar: Calendar) -> DeckDoorPage {
-        let short = week.short.count
         return DeckDoorPage(
-            line: short == 0 ? "The week covers them all" : "\(short) \(short == 1 ? "is" : "are") light this week",
+            line: week.short.isEmpty ? "The week covers them all" : "Room for more this week",
             rows: week.rows.map { row in
                 LevelRow(id: "muscle#\(row.id)", title: row.id.prefix(1).uppercased() + row.id.dropFirst(),
                          value: TrainingSentences.sets(row.done), unit: row.done == 1 ? "set" : "sets",
@@ -360,10 +359,9 @@ extension DeckPages {
         return DeckDoorPage(line: "\(rows.count) \(rows.count == 1 ? "workout" : "workouts")", rows: rows)
     }
 
-    /// How a lift is going and, when it is stuck, the one thing to try: "Same best for 5 workouts, try 72.5 kg for 8".
+    /// How a lift is going or, when it is stuck, only the one thing to try: "Try 72.5 kg for 8, then build back".
     static func going(_ progress: LiftProgress) -> String {
-        let said = TrainingSentences.progress(progress)
-        return progress.idea.map { "\(said), \(TrainingSentences.idea($0, unit: Format.unit))" } ?? said
+        progress.idea.map { TrainingSentences.idea($0, unit: Format.unit) } ?? TrainingSentences.progress(progress)
     }
 
     /// A lift's item page: facts and sets.

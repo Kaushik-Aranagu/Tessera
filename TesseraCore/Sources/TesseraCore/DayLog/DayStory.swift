@@ -101,8 +101,9 @@ public enum DayStory {
     }
 
     /// Workout actions that fold into the workout's one line.
-    static let workoutActions: Set = ["startWorkout", "startRoutine", "startShortWorkout", "logSet", "logNextSet", "logExercise",
-                                      "addExercise", "swapExercise", "finishWorkout", "finishWorkoutEarly"]
+    static let workoutActions: Set = ["startWorkout", "startRoutine", "startShortWorkout", "logSet", "logNextSet",
+                                      "logExercise", "addExercise", "swapExercise", "finishWorkout",
+                                      "finishWorkoutEarly"]
     static let ownLines: [String: String] = [
         "createRecipe": "Saved",
         "createList": "New list:",

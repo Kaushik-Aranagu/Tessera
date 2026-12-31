@@ -144,7 +144,8 @@ struct TrainingWallLandingTests {
     }
 
     @Test func weekWordsNeverCount() {
-        #expect(TrainingDeckFacts.backLine(LookBack(workouts: 11, sets: 142, more: 2)) == "Two more than the four before")
+        #expect(TrainingDeckFacts.backLine(LookBack(workouts: 11, sets: 142, more: 2))
+            == "Two more than the four before")
         #expect(TrainingDeckFacts.backLine(LookBack(workouts: 9, sets: 120, more: nil)) == "120 sets in all")
         #expect(TrainingDeckFacts.leftWords(done: 2, perWeek: 4) == "2 to go")
         #expect(TrainingDeckFacts.leftWords(done: 4, perWeek: 4) == "Week done")
