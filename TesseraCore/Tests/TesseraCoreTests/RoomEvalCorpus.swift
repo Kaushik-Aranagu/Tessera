@@ -38,6 +38,10 @@ enum RoomEvalCorpus {
         }
         var document = RoomFixture.chart
         document.parts.removeAll { item.without.contains($0.id) }
+        // Where he sees it: a room never draws what sits on its page.
+        for index in document.parts.indices where document.parts[index].id == "list" {
+            document.parts[index].place = "widget"
+        }
         if item.without.contains("water") {
             document.reach = []
         }

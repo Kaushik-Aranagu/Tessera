@@ -18,6 +18,9 @@ final class BridgeEvening {
     /// Goes up each time his finger moved the hours and let go: how the hint learns that he knows.
     private(set) var pulls = 0
 
+    /// The fireworks at the turn of the year (sheet 437).
+    @ObservationIgnored let life = LakeLife()
+    @ObservationIgnored private var isCalm = false
     @ObservationIgnored private(set) var art: EveningArt?
     @ObservationIgnored private(set) var hour = KeystoneSpring(0, stiffness: 60, damping: 15)
     @ObservationIgnored private var from: Double?
@@ -40,6 +43,7 @@ final class BridgeEvening {
         let was = facts.flatMap { $0.hours.indices.contains(index) ? $0.hours[index] : nil }
         facts = next
         art = next.map(EveningArt.init)
+        art?.life = life
         guard let next else {
             goBack()
             return
@@ -66,6 +70,12 @@ final class BridgeEvening {
     /// The one thing that hour is about; nil at rest.
     var thing: String? {
         isAway && index > 0 ? facts?.thing(at: facts?.offset(index) ?? 0) : nil
+    }
+
+    /// The turn of the year, while he looks at the town.
+    func celebrate(_ now: Date) {
+        life.celebrate(calm: isCalm)
+        LakeDays.celebrated(now)
     }
 
     // MARK: Finger
@@ -167,10 +177,12 @@ final class BridgeEvening {
             }
         }
         art?.offset = hour.value
+        isCalm = calm
+        life.step(seconds, calm: calm)
     }
 
     /// It needs the display's own rate.
     var isMoving: Bool {
-        from != nil || !hour.isResting(within: 0)
+        from != nil || !hour.isResting(within: 0) || life.isMoving
     }
 }

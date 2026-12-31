@@ -638,10 +638,19 @@ final class BridgeStage {
     /// The faces turn on the line clock, a few times a second to keep time, never under a touch.
     func tickFaces() {
         let now = AppClock.now
+        if active, link == nil, moment == nil, !tessOpen, onScreen, model?.session == nil, LakeDays.isNewYear(now) {
+            // The year turns over the town.
+            faces.goHome()
+            if faces.current?.kind == .evening {
+                faces.evening.goBack()
+                faces.evening.celebrate(now)
+            }
+        }
         faces.tick(now: now, environment: .init(
             reduceMotion: reduceMotion, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
             quiet: MosaicMomentMapping.isQuiet(now), turnsByItself: HomeMosaic.facesTurnByThemselves,
             paused: !active || link != nil || moment != nil || tessOpen || !onScreen || faces.evening.isAway
+                || faces.evening.life.isMoving
         ))
     }
 }

@@ -11,7 +11,9 @@ extension TessGrammar {
         else {
             return false
         }
-        let words = said.1.split { !$0.isLetter && !$0.isNumber && $0 != ":" }.map(String.init)
+        // "3 PM" and "3 p.m." are one word each here, as dictation splits them.
+        let words = TessDates.joinedClocks(said.1.split(separator: " ").map(String.init))
+            .flatMap { $0.split { !$0.isLetter && !$0.isNumber && $0 != ":" }.map(String.init) }
         guard let first = words.first(where: { !talkFillers.contains($0) }) else { return true }
         if planLeads.contains(first) || first.count > 4 && first.hasSuffix("ing") && !talkVerbs.contains(first) {
             return false
