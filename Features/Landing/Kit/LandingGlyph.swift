@@ -30,8 +30,27 @@ enum GlyphKind: String, CaseIterable {
         }
     }
 
-    /// The first rule that matches the item's words, or nil (the cover: the item's own words). With a `room`, only
-    /// that room's drawings are considered.
+    /// What the widget draws for an item: the rule that matches its words, else the room's plain drawing. Never the words
+    /// themselves, which stand beside it already.
+    static func drawn(header: String, big: String, middle: String, room: Room? = nil) -> GlyphKind {
+        pick(header: header, big: big, middle: middle, room: room) ?? plain(room)
+    }
+
+    /// The drawing that fits anything in the room: an open book for a note, whatever it is called.
+    static func plain(_ room: Room?) -> GlyphKind {
+        switch room {
+        case .log: .book
+        case .lookout: .sun
+        case .deck: .barbell
+        case .galley: .bowl
+        case .watch: .grove
+        case .purse: .indexLine
+        // A room made by talking holds anything.
+        case nil: .spark
+        }
+    }
+
+    /// The first rule that matches the item's words, or nil. With a `room`, only that room's drawings are considered.
     static func pick(header: String, big: String, middle: String, room: Room? = nil) -> GlyphKind? {
         let words = [header, big, middle].joined(separator: " ").lowercased()
         func has(_ needles: String...) -> Bool {
@@ -44,7 +63,7 @@ enum GlyphKind: String, CaseIterable {
             (.book, has("club", "book", "read")),
             (.checklist, has("packing", "list", "plan")),
             (.spark, has("tess")),
-            // Lookout's quiet sky (283 library: rain, moon, sun): a steady or dry spell is the sun, never the cover;
+            // Lookout's quiet sky (283 library: rain, moon, sun): a steady or dry spell is the sun;
             // "No rain" must not draw rain.
             (.sun, has("steady", "no rain", "coming dry", "staying dry", "best outside")),
             (.rain, has("rain", "storm", "shower")),
@@ -63,7 +82,7 @@ enum GlyphKind: String, CaseIterable {
             (.calendar, has("drop", "rent", "due")),
             (.coins, has("today", "spent", "spend")),
             (.indexLine, has("still yours", "pace", "month")),
-            // What the rooms say since December: each still gets one of its own drawings, never the cover.
+            // What the rooms say since December: each still gets one of its own drawings.
             (.bowl, has("use first")),
             (.basket, has("runs out", "about due")),
             (.barbell, has("going up", "best")),
@@ -294,28 +313,6 @@ struct GlyphDrawing: View {
     }
 }
 
-/// The item's own words when no drawing fits (up to three, Figtree 900 caps, set like the wall).
-struct GlyphCover: View {
-    let words: [String]
-    let color: Color
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(Array(words.prefix(3).enumerated()), id: \.offset) { _, word in
-                // Sized to the word: the largest size (18 at most) at which it fits 80 pt, so it never ends in "...".
-                Text(word.uppercased())
-                    .font(.custom("Figtree", fixedSize: min(18, 78 / max(WordWallMeasure.advance(word), 0.1)))
-                        .weight(.black))
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(width: 80, alignment: .leading)
-            }
-        }
-        .frame(width: 80, height: 80, alignment: .leading)
-    }
-}
-
 /// The widget's glyph: picked by the library rules, drawn in the item's color. It never cuts: on a change the old
 /// drawing collapses into a point (260 ms, rotating 70 degrees), a 6 pt dot pulses, and the new one forms from it
 /// (440 ms from 330 ms, overshoot 1.08). Each drawing moves once on arrival and every 7 s. Reduce Motion: no motion.
@@ -339,11 +336,8 @@ struct LandingGlyph: View {
                 // One move on arrival, then one every 7 s: a 2 s move inside each 7 s cycle.
                 let cycle = reduceMotion ? 0 : seconds.truncatingRemainder(dividingBy: 7)
                 let t = cycle < 2 ? cycle / 2 : 0
-                if let kind = GlyphKind.pick(header: item.header, big: item.big, middle: item.middle, room: room) {
-                    GlyphDrawing(kind: kind, color: color, t: t)
-                } else {
-                    GlyphCover(words: [item.big, item.middle, item.header].filter { !$0.isEmpty }, color: color)
-                }
+                GlyphDrawing(kind: .drawn(header: item.header, big: item.big, middle: item.middle, room: room),
+                             color: color, t: t)
             }
             .scaleEffect(formed ? 1 : 0.001)
             .rotationEffect(.degrees(formed ? 0 : 70))

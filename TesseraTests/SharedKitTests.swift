@@ -71,6 +71,15 @@ struct SharedKitTests {
         }
     }
 
+    /// A note can be called anything, and it still gets a drawing of the Log's own.
+    @Test func whatNoRuleKnowsGetsTheRoomsPlainDrawing() {
+        #expect(GlyphKind.drawn(header: "Newest", big: "Apartment", middle: "3 hours ago", room: .log) == .book)
+        #expect(GlyphKind.drawn(header: "Newest", big: "Packing", middle: "3 hours ago", room: .log) == .checklist)
+        for room in [GlyphKind.Room.log, .lookout, .deck, .galley, .watch, .purse] {
+            #expect(GlyphKind.plain(room).room == room)
+        }
+    }
+
     // MARK: Hints
 
     @Test func aHintLeavesAfterThreeUsesOfEveryGestureItNames() {
