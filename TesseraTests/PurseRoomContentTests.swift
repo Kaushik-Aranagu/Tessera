@@ -79,6 +79,15 @@ struct PurseRoomContentTests {
         }
     }
 
+    @Test func askedTwiceItGivesTheSameScreen() {
+        // A screen that never equals itself makes the shell redraw without end.
+        let content = PurseRoomContent(facts: Self.facts)
+        for route in [ShellRoute.landing("purse"), .door("purse", "this month"), .item("purse", "this month", "1")] {
+            #expect(content.screen(for: route, state: RoomState()) == content.screen(for: route, state: RoomState()))
+        }
+        #expect(Self.facts == Self.facts, "facts loaded again for the same state are the same")
+    }
+
     @Test func theRoomIsRegistered() {
         #expect(ShellRooms.ids.contains(PurseRoomContent.room))
     }
@@ -95,10 +104,10 @@ struct PurseRoomContentTests {
             DialDoor(id: "this month", name: "This month", color: .green, label: "Indices", lines: ["2 indices"]),
             DialDoor(id: "kinds", name: "Kinds", color: .green, label: "Indices", lines: ["1 index"]),
         ]
-        facts.pages = ["this month": .init(line: "About 40 spent so far", rows: [
+        facts.shelf = PurseShelf(doors: ["this month": .init(line: "About 40 spent so far", rows: [
             LevelRow(id: "1", title: "Lunch", value: "12"),
             LevelRow(id: "2", title: "Private spend", isPrivate: true),
-        ])]
+        ])])
         return facts
     }
 }

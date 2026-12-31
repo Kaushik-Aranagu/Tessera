@@ -5,7 +5,7 @@ import TesseraCore
 /// `MoneyLandingView` (the scaffold) reads the same `Facts`. Level 0 is the landing; level 1 a category's page (the
 /// first door, This month). Amounts show on the pages as "about"; a walled kind reads "Private spend" with none.
 /// Money stays here: nothing reaches Home, a widget or a log.
-/// Pure: no views, no store reads.
+/// No views, and no store reads but the pages', each made when it is first opened (`PurseShelf`).
 struct PurseRoomContent: RoomContent {
     static let room = "purse"
     static let sceneKey = "purse.chart"
@@ -26,9 +26,8 @@ struct PurseRoomContent: RoomContent {
         var line = PurseLineFacts()
         var widget: [WidgetItem] = []
         var doors: [DialDoor] = []
-        /// Each door's ranked page, and each kind's own.
-        var pages: [String: PursePages.Door] = [:]
-        var kinds: [String: PursePages.Kind] = [:]
+        /// Each door's ranked page, and each row's own, made when first opened.
+        var shelf = PurseShelf()
     }
 
     let facts: Facts
@@ -83,7 +82,7 @@ struct PurseRoomContent: RoomContent {
         let doors = facts.doors
         let index = doors.firstIndex { $0.id == id }
         let door = index.map { doors[$0] }
-        let page = facts.pages[id]
+        let page = facts.shelf.door(id)
         let name = door?.name ?? "This month"
         func neighbour(_ step: Int) -> ShellRoute? {
             guard let index, doors.count > 1 else { return nil }
@@ -110,9 +109,9 @@ struct PurseRoomContent: RoomContent {
     // MARK: Level 2
 
     private func item(_ itemID: String, in id: String) -> Screen {
-        let rows = (facts.pages[id]?.rows ?? []).filter { facts.kinds[$0.id] != nil }
+        let rows = (facts.shelf.door(id)?.rows ?? []).filter { facts.shelf.kind($0.id) != nil }
         let index = rows.firstIndex { $0.id == itemID }
-        let kind = facts.kinds[itemID]
+        let kind = facts.shelf.kind(itemID)
         func neighbour(_ step: Int) -> ShellRoute? {
             guard let index, rows.count > 1 else { return nil }
             return .item(Self.room, id, rows[(index + step + rows.count) % rows.count].id)
@@ -211,9 +210,7 @@ extension PurseRoomContent.Facts {
         facts.back = ahead.back()
         facts.widget = ahead.widget()
         facts.doors = doors(facts.categories, ahead: ahead, kinds: facts.wall.top)
-        facts.pages = PursePages.load(model: model, now: now)
-        facts.kinds = PursePages.kindPages(model: model, now: now, accent: LandingAccent.money)
-            .merging(PursePages.owedPages(plan: plan, accent: LandingAccent.money)) { kind, _ in kind }
+        facts.shelf = PurseShelf(plan: plan, accent: LandingAccent.money)
         return facts
     }
 

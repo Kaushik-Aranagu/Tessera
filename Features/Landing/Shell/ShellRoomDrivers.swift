@@ -548,7 +548,7 @@ final class PurseRoomDriver: ShellRoomDriver {
             }
             return
         }
-        if route.level > 0, facts?.kinds[id] != nil {
+        if route.level > 0, facts?.shelf.kind(id) != nil {
             let door = route.door ?? "kinds"
             if route.level == 1 {
                 navigator.push(.item(room, door, id))

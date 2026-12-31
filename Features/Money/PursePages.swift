@@ -33,20 +33,18 @@ enum PursePages {
         }
     }
 
-    static func kindPages(model: AppModel, now: Date, accent: Color,
-                          calendar: Calendar = .current) -> [String: Kind]
-    {
-        let plan = MoneyPlan(store: model.store, classes: model.classes, now: now, calendar: calendar)
+    static func kindPages(plan: MoneyPlan, accent: Color) -> [String: Kind] {
+        let now = plan.now, calendar = plan.calendar
         let currency = plan.mainCurrency()
-        let month = SpendLedger(store: model.store, classes: model.classes)
+        let month = SpendLedger(store: plan.store, classes: plan.classes)
             .entries(inMonthOf: now, calendar: calendar)
-            .filter { ($0.currency ?? "USD") == currency && !ObjectPrivacy.isPrivateWord($0.category, in: model.store) }
+            .filter { ($0.currency ?? "USD") == currency && !ObjectPrivacy.isPrivateWord($0.category, in: plan.store) }
         let last = calendar.range(of: .day, in: .month, for: now)?.count ?? 30
         let left = max(0, last - calendar.component(.day, from: now))
         let kinds = Dictionary(grouping: month) { $0.category.trimmingCharacters(in: .whitespacesAndNewlines) }
         return Dictionary(uniqueKeysWithValues: kinds.filter { !$0.key.isEmpty && !MoneyWall.looksLikeAmount($0.key) }
             .map { kind, entries in
-                ("kind:\(kind)", kindPage(kind, entries: entries, currency: currency,
+                (kindPrefix + kind, kindPage(kind, entries: entries, currency: currency,
                                           usual: plan.usual(kind: kind, currency: currency), daysLeft: left,
                                           now: now, accent: accent, calendar: calendar))
             })
@@ -71,24 +69,32 @@ enum PursePages {
                                        accent: accent))
     }
 
-    static func load(model: AppModel, now: Date, calendar: Calendar = .current) -> [String: Door] {
-        let plan = MoneyPlan(store: model.store, classes: model.classes, now: now, calendar: calendar)
-        let ledger = SpendLedger(store: model.store, classes: model.classes)
-        let currency = plan.mainCurrency()
-        let month = ledger.entries(inMonthOf: now, calendar: calendar)
-        let before = calendar.date(byAdding: .month, value: -1, to: now)
-            .map { ledger.entries(inMonthOf: $0, calendar: calendar) } ?? []
-        let isWalled: (String) -> Bool = { ObjectPrivacy.isPrivateWord($0, in: model.store) }
-        return [
-            "this month": thisMonth(plan: plan, month: month, before: before, currency: currency, now: now,
-                                    calendar: calendar),
-            "bills": bills(plan),
-            "kinds": kinds(month, currency: currency, now: now, calendar: calendar, isWalled: isWalled,
-                           usual: { plan.usual(kind: $0, currency: currency) }),
-            "saving": saving(plan.savings(), now: now, calendar: calendar),
-            "debts": debts(plan.debts(), calendar: calendar),
-            "mine": mine(plan.indices()),
-        ]
+    /// Every door with a page, in the dial's order.
+    nonisolated static let doors = ["this month", "bills", "kinds", "saving", "debts", "mine"]
+    /// How the id of a kind's row begins.
+    nonisolated static let kindPrefix = "kind:"
+
+    /// One door's page; nil when there is no such door.
+    static func door(_ id: String, plan: MoneyPlan) -> Door? {
+        let now = plan.now, calendar = plan.calendar
+        let ledger = SpendLedger(store: plan.store, classes: plan.classes)
+        switch id {
+        case "this month":
+            let before = calendar.date(byAdding: .month, value: -1, to: now)
+                .map { ledger.entries(inMonthOf: $0, calendar: calendar) } ?? []
+            return thisMonth(plan: plan, month: ledger.entries(inMonthOf: now, calendar: calendar), before: before,
+                             currency: plan.mainCurrency(), now: now, calendar: calendar)
+        case "bills": return bills(plan)
+        case "kinds":
+            let currency = plan.mainCurrency()
+            return kinds(ledger.entries(inMonthOf: now, calendar: calendar), currency: currency, now: now,
+                         calendar: calendar, isWalled: { ObjectPrivacy.isPrivateWord($0, in: plan.store) },
+                         usual: { plan.usual(kind: $0, currency: currency) })
+        case "saving": return saving(plan.savings(), now: now, calendar: calendar)
+        case "debts": return debts(plan.debts(), calendar: calendar)
+        case "mine": return mine(plan.indices())
+        default: return nil
+        }
     }
 
     // MARK: Doors
@@ -165,7 +171,7 @@ enum PursePages {
             .sorted { $0.value.count != $1.value.count ? $0.value.count > $1.value.count : $0.key < $1.key }
             .map { kind, entries in
                 let count = entries.count == 1 ? "1 spend" : "\(entries.count) spends"
-                return money(id: "kind:\(kind)", kind.capitalized, total(entries, currency: currency),
+                return money(id: kindPrefix + kind, kind.capitalized, total(entries, currency: currency),
                              sub: usual(kind).map { "\(count), about \(whole($0)) in a usual month" } ?? count)
             }
         if mine.count > open.count {
