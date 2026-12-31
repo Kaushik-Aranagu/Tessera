@@ -348,7 +348,7 @@ struct RoomStep2Tests {
             add("line", "line", "switcher", ["words": .array(["Thirsty", "This week", "Light"].map { .string($0) })]),
             add("need", "lines", "needs", ["windows": .array([.string("Orchid, 6 days|Monstera, 4 days")])]),
             add("next", "list", "widget", ["cards": .array([
-                .string("Thirstiest|Orchid|Last watered Wednesday|Ice cubes, not a pour|wine"),
+                .string("Thirstiest|Orchid|Ice cubes, not a pour|wine"),
             ])]),
             add("doors", "doors", "dial", ["doors": .array([
                 .string(

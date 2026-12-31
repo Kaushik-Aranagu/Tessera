@@ -327,10 +327,10 @@ struct ChartRoomTests {
 
     // MARK: Sheet 359: after a dozen sentences
 
-    @Test func twelveSentencesBuildTheSheet359Room() {
+    @Test func theSentencesBuildTheSheet359Room() {
         let room = model()
-        room.setSentences(12)
-        #expect(ChartRoomModel.canned.count == 12)
+        room.setSentences(ChartRoomModel.canned.count)
+        #expect(ChartRoomModel.canned.count == 11)
         #expect(room.document.color == "olive")
         let screen = DocumentRoom(nodes: room.nodes).screen(for: .landing("chart"), state: RoomState())
         guard case let .switcher(across, _)? = screen[.switcher]?.payload else {
@@ -352,8 +352,9 @@ struct ChartRoomTests {
             return
         }
         #expect(items.map(\.big) == ["Orchid", "Monstera", "Basil"])
-        #expect(items.first?.bigColor != nil && items.first?.middle == "Last watered Wednesday")
-        #expect(screen[.glyph]?.kind == .glyph)
+        #expect(items.first?.bigColor != nil && items.first?.middle == "Ice cubes, not a pour")
+        #expect(items.allSatisfy { !$0.middle.isEmpty && $0.small.isEmpty }, "one line under the name (sheet 414)")
+        #expect(screen[.glyph] == nil, "nothing is drawn beside the name")
         guard case let .dial(doors)? = screen[.dial]?.payload else {
             Issue.record("no doors")
             return
@@ -468,7 +469,7 @@ struct ChartRoomTests {
         let book = RoomBook(store: app.store, classes: app.classes)
         let stored = try #require(book.room(named: "Chart room").map(book.document(of:)))
         let memory = ChartRoomModel(data: DemoRoomData(), defaults: nil)
-        memory.setSentences(12)
+        memory.setSentences(ChartRoomModel.canned.count)
         #expect(ChartDoc(stored).parts.map(\.id) == memory.document.parts.map(\.id))
         #expect(stored.color == "olive" && stored.reach == ["write Plant.lastWatered"])
     }
