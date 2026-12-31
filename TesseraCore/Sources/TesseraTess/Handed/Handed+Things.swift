@@ -265,12 +265,15 @@ extension HandedThings {
         let body = store.value("body", of: object)?.stringValue ?? ""
         let line = RoomFacts.short(body.isEmpty ? object.title : body)
         let title = object.title.isEmpty ? line : object.title
-        let about = NoteList(store: store, classes: classes).mentions(in: body).filter {
-            !isPrivate($0) && !$0.title.isEmpty
+        // Things it names with an @, and notes it is linked with from either side.
+        let list = NoteList(store: store, classes: classes)
+        var seen: Set<UUID> = [object.id]
+        let about = (list.mentions(in: body) + list.joined(to: object)).filter {
+            !$0.title.isEmpty && seen.insert($0.id).inserted && !isPrivate($0)
         }
         let names = Array(about.prefix(2).map(\.title))
         return handed(title, [
-            names.isEmpty ? nil : .init("What about", names,
+            names.isEmpty ? nil : .init("What goes with it", names,
                                         small: about.count > 2 ? "And \(about.count - 2) more" : ""),
             .init("When was it", ["You wrote it", since(object.createdAt)],
                   small: days(from: object.createdAt, to: object.updatedAt) > 0
