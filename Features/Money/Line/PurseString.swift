@@ -154,6 +154,14 @@ final class PurseString: KeystonePiece {
         wake?()
     }
 
+    /// A bill's row: the line is read on the day it goes out. No tick, the row has its own.
+    func point(_ id: String?) {
+        guard let id, let day = facts.day(forRow: id), day != reading else { return }
+        reading = day
+        letGo()
+        wake?()
+    }
+
     func flush() {
         clearing?.cancel()
         reading = nil

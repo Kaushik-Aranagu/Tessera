@@ -213,6 +213,8 @@ struct RoomState: Equatable, Hashable {
     var dialFocus = 0
     var keystonePage = 0
     var scrollOffset: CGFloat = 0
+    /// The row a door page has open; nil is the one it opens on.
+    var openRow: String?
 }
 
 /// A room (or a door page) answers one question: for this route and this state, what goes in each place.

@@ -66,6 +66,10 @@ final class DeckRoomDriver: ShellRoomDriver {
         facts?.back
     }
 
+    var keystonePiece: (any KeystonePiece)? {
+        bar
+    }
+
     /// Her line about today, on the landing and on Today; every other page keeps her question.
     func tessLine(on route: ShellRoute) -> String? {
         route.level == 0 || (route.level == 1 && route.door == DeckRoomContent.firstDoor) ? facts?.tessLine : nil
@@ -186,6 +190,10 @@ final class WatchRoomDriver: ShellRoomDriver {
 
     func comingBack(model _: AppModel) -> RoomBack? {
         facts?.back
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        meadow
     }
 
     func scene(_ key: String) -> AnyView? {
@@ -397,6 +405,10 @@ final class PurseRoomDriver: ShellRoomDriver {
 
     var keystoneLine: String? {
         string.line
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        string
     }
 
     func scene(_ key: String) -> AnyView? {
@@ -655,6 +667,10 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     var keystoneLine: String? {
         glass.line
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        glass
     }
 
     var backdrop: AnyView? {

@@ -256,17 +256,20 @@ final class TicketRail: KeystonePiece {
         HintGesture.way(travel, across: .railSlide, along: travel.height > Self.tearAt ? .railPull : nil)
     }
 
-    func point(_ id: String?) {
-        guard let index = hung.firstIndex(where: { $0.id == id }) else { return }
-        pick(index)
-        wake?()
-    }
-
     func flush() {
         start = nil
         release()
         saving?.cancel()
         save()
+    }
+
+    /// A row of a door page: its ticket widens. The page says the words, so the caption stays quiet.
+    func point(_ id: String?) {
+        guard let id, let ticket = facts.ticket(forRow: id),
+              let index = hung.firstIndex(where: { $0.id == ticket }), index != focus else { return }
+        focus = index
+        aim()
+        wake?()
     }
 
     // MARK: Motion

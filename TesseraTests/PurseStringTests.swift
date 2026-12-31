@@ -19,6 +19,20 @@ struct PurseStringTests {
         return string
     }
 
+    @Test func aBillsRowReadsTheLineOnItsDay() {
+        let rent = UUID()
+        var facts = facts()
+        facts.bills = [.init(id: rent, day: 5, name: "Rent", amount: 1450, isPaid: false)]
+        let string = PurseString()
+        string.show(facts)
+        string.point(rent.uuidString)
+        #expect(string.said.words == "by \(facts.date(5))" && string.cue.count == 0)
+        string.point("closes")
+        #expect(string.said.words == "left on \(facts.date(6))")
+        string.point("kind:Food")
+        #expect(string.said.words == "left on \(facts.date(6))")
+    }
+
     @Test func pullingDownTriesASpendAndSpringsBack() {
         let string = pulled(23)
         #expect(string.line == "If you spend about 100 today")
@@ -41,7 +55,8 @@ struct PurseStringTests {
             let line = PurseLineFacts(values: values, first: 1, today: 2, end: values[values.count - 1])
             let (low, high) = line.scale(rise: rise, underFigure: room, from: 0.48)
             let height = { (value: Double) in (value - low) / (high - low) * rise }
-            #expect(height(values[values.count - 1]) <= room + 0.001 && height(values[values.count - 2]) <= room + 0.001)
+            #expect(height(values[values.count - 1]) <= room + 0.001 && height(values[values.count - 2]) <= room +
+                0.001)
             #expect(values.allSatisfy { height($0) >= 0 && height($0) <= rise })
         }
         // A line that has already fallen by then keeps the full height.

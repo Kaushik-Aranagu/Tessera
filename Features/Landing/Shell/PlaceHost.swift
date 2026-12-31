@@ -120,9 +120,9 @@ private struct PlaceRenderer: View {
         case let .pageTitle(title):
             PageTitleView(title: title, size: size, navigator: navigator)
         case let .ranked(data):
-            RankedPage(data: data, settle: style.context != .state, reduceMotion: reduceMotion,
-                       start: style.context == .route ? 0.2 : 0, merging: style.context == .merge,
-                       open: { act(.openItem($0)) }, notNow: { act(.notNow($0)) })
+            RankedPage(data: data, chosen: navigator.binding(\.openRow), settle: style.context != .state,
+                       reduceMotion: reduceMotion, start: style.context == .route ? 0.2 : 0,
+                       merging: style.context == .merge, open: { act(.openItem($0)) }, notNow: { act(.notNow($0)) })
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .item(data):
             ItemPage(data: data, settle: style.context != .state, reduceMotion: reduceMotion,

@@ -43,6 +43,10 @@ final class GalleyRoomDriver: ShellRoomDriver {
         rail.line
     }
 
+    var keystonePiece: (any KeystonePiece)? {
+        rail
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key == GalleyRoomContent.sceneKey, let facts else { return nil }
         rail.tear = { [weak self] in self?.tear($0) ?? false }

@@ -123,6 +123,27 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// Sheet 419: a slide down a door's page opens the row under the finger, and letting go is not a tap.
+    func testASlideDownADoorsPageOpensTheRowUnderTheFinger() throws {
+        let app = launch(["-shellWalk", "deck", "-shellDoor", "today"])
+        waitFor(app, route: "deck/1/today")
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'shell.row.'"))
+        guard rows.firstMatch.waitForExistence(timeout: 10), rows.count > 3 else {
+            throw XCTSkip("Fewer than four rows on this page")
+        }
+        sleep(1)
+        let third = app.descendants(matching: .any)[rows.element(boundBy: 2).identifier].firstMatch
+        let closed = third.frame.height
+        let start = rows.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        let end = third.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        sleep(1)
+        XCTAssertGreaterThan(third.frame.height, closed + 10, "the third row is open")
+        XCTAssertTrue(probe(app).label.hasPrefix("route deck/1/today"), "still on the page: \(probe(app).label)")
+        third.tap()
+        waitFor(app, route: "deck/2")
+    }
+
     /// Swipe right is Done and swipe left is Not now, each with Tess's Undo.
     func testARowSwipesRightForDoneAndLeftForNotNow() throws {
         let app = launch(["-shellWalk", "watch", "-shellDoor", "today"])

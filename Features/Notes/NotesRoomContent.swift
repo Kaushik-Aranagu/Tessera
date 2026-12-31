@@ -414,6 +414,10 @@ final class NotesRoomDriver: ShellRoomDriver {
     var keystoneLine: String? {
         wall.line
     }
+
+    var keystonePiece: (any KeystonePiece)? {
+        wall
+    }
     @ObservationIgnored weak var model: AppModel?
     @ObservationIgnored private weak var navigator: ShellNavigator?
     @ObservationIgnored private var facts = NotesRoomContent.Facts()

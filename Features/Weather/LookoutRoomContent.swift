@@ -697,7 +697,12 @@ enum LookoutRouting {
 
     /// The hour whose page is open, by its place on the glass, where the first is now.
     static func focus(_ route: ShellRoute?) -> Int? {
-        guard let parts = route?.item?.split(separator: "."), parts.count == 2, parts[0] == "hours",
+        hour(route?.item)
+    }
+
+    /// The same for an hour's row, by its id.
+    static func hour(_ id: String?) -> Int? {
+        guard let parts = id?.split(separator: "."), parts.count == 2, parts[0] == "hours",
               let index = Int(parts[1]) else { return nil }
         return index + 1
     }
