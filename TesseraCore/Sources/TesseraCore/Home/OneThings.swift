@@ -282,6 +282,19 @@ public enum OneThings {
         )
     }
 
+    /// A task's name as Home may say it. Money and body words count on their own here, with no amount beside them ("Pay
+    /// rent"), and so does what it is about: its title often says the name of a bill, a private dish or a private
+    /// thing.
+    static func taskName(_ task: ObjectRecord, engine: ActionEngine) -> (text: String, isPrivate: Bool) {
+        let store = engine.store, classes = engine.classes
+        let isWalled = TrackedKind.saysMoneyOrBody(task.title)
+            || store.linkedObjects("about", of: task).contains { about in
+                PrivateKinds.holds(about)
+                    || AppSummaryLines.shown(about.title, in: store, classes: classes, of: about).isPrivate
+            }
+        return isWalled ? ("Private", true) : AppSummaryLines.shown(task.title, in: store, classes: classes, of: task)
+    }
+
     private static func task(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
         let store = engine.store, classes = engine.classes
         guard let taskClass = classes[.task] else { return nil }
@@ -297,7 +310,7 @@ public enum OneThings {
             return (task, when)
         }
         guard let top = candidates.min(by: { $0.1 < $1.1 }) else { return nil }
-        let name = AppSummaryLines.shown(top.0.title, in: store, classes: classes, of: top.0)
+        let name = taskName(top.0, engine: engine)
         let weekday = TesseraDay.weekdayName(of: top.1, calendar: calendar)
         let mid = day.isSameDay(top.1, now) ? "Today at \(HouseTime.clock(top.1, calendar: calendar))"
             : "Since \(weekday)"
