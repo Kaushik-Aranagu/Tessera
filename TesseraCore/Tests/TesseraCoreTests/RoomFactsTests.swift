@@ -89,6 +89,13 @@ struct RoomFactsTests {
             "\(said)"
         )
         #expect(said.hasSuffix("tomorrow starts with Haircut at 10 am"), "\(said)")
+        // Home's own first thing leads, so Tess and Home give one answer to "what should I do now?".
+        let home = OneThings.ranked(
+            engine: engine, facts: MosaicFacts.make(engine: engine, now: now, calendar: calendar),
+            plan: store.activePlan(classes: classes),
+            routines: HomeSentence.RoutinesPart.make(engine: engine, now: now, calendar: calendar), calendar: calendar
+        )
+        #expect(try said.hasPrefix("first on Home: \(#require(home.first).big)"), "\(said)")
     }
 
     @Test func theForecastIsSaidWithItsNextRain() {
