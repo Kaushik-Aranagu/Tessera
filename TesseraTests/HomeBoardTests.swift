@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 @testable import Tessera
+import TesseraCore
 import Testing
 
 @MainActor
@@ -14,21 +15,37 @@ struct HomeBoardTests {
         #expect(!HomeBoard.fits(line("Free 2 hr 19 min, then Stretch & mobility")))
     }
 
-    @Test func aLongLineIsCutAtAWordEdgeAndKeepsAWord() {
-        let cut = HomeBoard.cut(line("Free 2 hr 19 min, then Stretch and mobility"))
-        #expect(HomeBoard.fits(cut))
-        #expect(cut.segments.map(\.text).joined(separator: " ").hasPrefix("Free"))
-        #expect(HomeBoard.cut(line("Supercalifragilisticexpialidocious")).segments.first?.text.isEmpty == false)
+    private func shown(_ text: String, key: String, width: CGFloat) -> String {
+        let clause = HomeSentence.Clause(app: .training, sentence: LandingSentence(text: text, key: key),
+                                         opens: .app(.training))
+        let line = HomeBoard.notices(from: [HomeNotice(clause: clause, time: nil, target: .room(.training))],
+                                     width: width)[0]
+        #expect(HomeBoard.fits(line, width: width))
+        return line.segments.map(\.text).joined(separator: " ")
     }
 
-    @Test func theFirstDrawCutsForTheNarrowestBoardSoNothingClips() {
-        let cut = HomeBoard.cut(line("Stretch & mobility at 12:05 pm"), width: HomeBoard.firstDrawWidth)
-        #expect(HomeBoard.fits(cut, width: HomeBoard.firstDrawWidth))
+    @Test func aNameIsShownWholeOrNotAtAll() {
+        let text = "Stretch & mobility at 6:30 pm", key = "Stretch & mobility"
+        #expect(shown(text, key: key, width: 600).hasPrefix("Stretch & mobility at 6:30"))
+        func measure(_ word: String) -> CGFloat {
+            CellMetrics.lineWidth([DepartureSegment(text: word, kind: .app(.training))])
+        }
+        #expect(shown(text, key: key, width: measure(key) + 1) == "Stretch & mobility")
+        #expect(shown(text, key: key, width: measure(key) - 1).hasPrefix("Workout at"))
+        #expect(shown(text, key: key, width: measure("Workout") + 1) == "Workout")
+    }
+
+    @Test func theFirstDrawFitsTheNarrowestBoardSoNothingClips() {
+        _ = shown(
+            "Chest and arms at 6:25 pm, bench press first",
+            key: "Chest and arms",
+            width: HomeBoard.firstDrawWidth
+        )
     }
 
     @Test func aCutNeverEndsOnAStopWord() {
-        let cut = HomeBoard.cut(line("Stretch and mobility at the climbing gym tonight"), width: 270)
-        #expect(!HomeBoard.endsOnStopWord(cut.segments.map(\.text).joined(separator: " ")))
+        #expect(HomeBoard.endsOnStopWord("Stretch &") && HomeBoard.endsOnStopWord("Chest and,"))
+        #expect(TodayRoomView.forms(of: "Stretch & mobility") == ["Stretch & mobility", "Stretch"])
         #expect(TodayRoomView.forms(of: "Lunch with Sam")
             .allSatisfy { $0 == "Lunch with Sam" || !HomeBoard.endsOnStopWord($0) })
     }

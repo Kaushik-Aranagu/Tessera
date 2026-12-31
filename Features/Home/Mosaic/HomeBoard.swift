@@ -72,9 +72,12 @@ enum HomeBoard {
     /// Core's ranked notices as board lines. A notice goes to its own `target` (never `clause.opens`, which Core marks
     /// unused); the app word opens its room, and "Sunset" is painted with the sky and goes to the weather.
     static func notices(from list: [HomeNotice], width: CGFloat = defaultWidth) -> [BoardLine] {
-        // Every notice stays: it shows its longest form that fits its row (its short form drops trailing words), never
+        // Every notice stays: it shows its longest form that fits its row, with its name whole or not at all, never
         // shrunk and never an ellipsis.
-        list.prefix(maxNotices).map(line(of:)).map { cut($0, width: width) }
+        list.prefix(maxNotices).map { notice in
+            let forms = notice.forms.map { line(of: notice, saying: $0) }
+            return forms.first { fits($0, width: width) } ?? forms[forms.count - 1]
+        }
     }
 
     /// Whether the line, measured in its faces (bold keywords at 1.12x included), fits its row.
@@ -92,38 +95,13 @@ enum HomeBoard {
     }
 
     /// Words a cut never ends on: "Stretch at" reads as broken.
-    static let stopWords: Set<String> = ["at", "to", "for", "with", "about", "and", "of"]
+    static let stopWords: Set<String> = ["at", "to", "for", "with", "about", "and", "of", "&", "+", "or", "in", "on"]
 
     /// Whether `text` ends on a stop word (trailing punctuation ignored).
     static func endsOnStopWord(_ text: String) -> Bool {
         guard let last = text.split(separator: " ").last else { return false }
-        return stopWords.contains(last.lowercased().trimmingCharacters(in: .punctuationCharacters))
-    }
-
-    /// Drops words from the end until the line fits (at least one word stays), then any stop word the cut left at the
-    /// end.
-    static func cut(_ line: BoardLine, width: CGFloat = defaultWidth) -> BoardLine {
-        var line = line
-        var cutAny = false
-        func dropLastWord() {
-            var last = line.segments.removeLast()
-            var words = last.text.split(separator: " ").map(String.init)
-            if words.count > 1 {
-                words.removeLast()
-                last.text = trimTail(words.joined(separator: " "))
-                line.segments.append(last)
-            }
-        }
-        while !fits(line, width: width), DepartureSteps.flat(line.segments).contains(" ") {
-            dropLastWord()
-            cutAny = true
-        }
-        while cutAny, let last = line.segments.last, endsOnStopWord(last.text),
-              DepartureSteps.flat(line.segments).contains(" ")
-        {
-            dropLastWord()
-        }
-        return line
+        // "&" is a word here, not punctuation.
+        return stopWords.contains(last.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ",;:.!?-–—")))
     }
 
     /// No full stop on a shown line (Kaushik, Oct 26). The board flips letter by letter, so a trailing "." would arrive
@@ -136,7 +114,7 @@ enum HomeBoard {
         }
     }
 
-    private static func line(of notice: HomeNotice) -> BoardLine {
+    private static func line(of notice: HomeNotice, saying clause: HomeSentence.Clause) -> BoardLine {
         let target: BoardTarget = switch notice.target {
         case let .room(app): .room(app)
         case .today: .today
@@ -158,7 +136,7 @@ enum HomeBoard {
             }
             return BoardLine(segments: unstopped(segments), target: target)
         }
-        return BoardLine(segments: unstopped(DepartureLines.segments(of: notice.clause)), target: target)
+        return BoardLine(segments: unstopped(DepartureLines.segments(of: clause)), target: target)
     }
 
     /// The three lines at `rotation`: the date; the notice at `rotation` and the one after it (wrapping). A moment's

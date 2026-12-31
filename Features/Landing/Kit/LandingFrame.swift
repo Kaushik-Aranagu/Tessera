@@ -131,7 +131,7 @@ extension FitLine {
     /// Words a cut never ends on: a line that stops on "opens", "around" or "this" says nothing (AX5 QA).
     private nonisolated static let weak: Set<String> = [
         "opens", "open", "is", "are", "was", "were", "around", "about", "this", "next", "from", "until", "since",
-        "than", "starts", "start", "last", "then", "so", "but", "your", "my", "his", "her",
+        "than", "starts", "start", "last", "then", "so", "but", "your", "my", "his", "her", "usually",
     ]
 
     /// A bare number ("5", "12", "6:10", "82.5", "+10"), which never stands alone at the end of a cut.
