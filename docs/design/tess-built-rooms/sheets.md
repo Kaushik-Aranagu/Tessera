@@ -816,7 +816,7 @@ In the build filmed on December 29 the Galley names tonight's dinner five times 
 - The line under the title and the centerpiece may share one name, since one says when and the other shows it. After that a fact is used up
 - The widget's big line is always Figtree 700 at 36 on 40, in every room. Numbers are Outfit 300 at 58. This replaces the Deck's Barlow capitals and the Galley's Plex capitals in the widget. Those faces stay inside the centerpieces, tickets and the workout board
 - **Whole names.** One line, or two balanced lines, then the size steps down to 28. A name is never cut in a way that changes it. If it still doesn't fit, the app gives a shorter true name ("Tacos", not "Black bean")
-- One line under the big line, 18 pt, ink. The second gray line and the small line drawing at the right go
+- One line under the big line, 18 pt, ink. The second gray line and the small line drawing at the right go. **Home keeps its pixel sign**: he picked it
 - The small header is sentence case, 15 pt, 600, gray. No tracked capitals
 - Nothing outside a centerpiece is under 14 pt
 
@@ -836,7 +836,9 @@ In the build filmed on December 29 the Galley names tonight's dinner five times 
 - It changes when the minute does, with no motion of its own. One soft tick at "now", only if the page is open
 - Reduce Motion: the same. Large text: up to 40 pt, still one line. VoiceOver says both: "in 1 hour 20 minutes, 6:30 pm"
 - Home may use it for its first thing. The live modes keep their own clocks
-- **For Core:** one function beside `HouseTime`, `near(_ date:, now:)`, giving the words, the spoken words and a closeness from 0 to 1. `near` in the board's code has the exact numbers. The app already has `HouseTime.clock`, but the chart room, Tess's words and the Lookout each format times their own way; they move to it at the same time
+- **Written by Home:** `HouseTime.near(date, now:)` in `TesseraCore/Format/NearTime.swift` (ac15529b on `claude/project-thread-jpv8il`, tested on Linux) gives the words, the spoken words and a closeness from 0 to 1. Beyond six days it says the date
+- A forecast stays at the nearest 5 minutes to the end; minute by minute would claim more than it knows
+- The app already has `HouseTime.clock`, but the chart room, Tess's words and the Lookout each format times their own way; they move to it at the same time
 
 ### 417: coming back starts with one thing
 

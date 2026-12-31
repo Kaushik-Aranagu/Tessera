@@ -41,6 +41,7 @@ If two answers share a fact, one of them is wrong. Send me the five answers for 
 | One thing's own page | `ItemPage`, `ItemBodies` |
 | Action word, Undo | `LandingActionWord`, `UndoLine` |
 | A clock time or a length | `HouseTime` |
+| When something is, near or far | `HouseTime.near` (Home's branch, ac15529b) |
 | Motion, touch, ticks | `MotionPolicy`, `GestureKit`, `Haptics` |
 | Fitting words | `WordFit`, `FitLine` |
 
