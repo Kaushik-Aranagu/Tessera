@@ -104,6 +104,21 @@ struct EatFirstTests {
         #expect(rows(at: gone).isEmpty)
     }
 
+    // MARK: The last cook
+
+    @Test func theLastCookIsOneLineAndThenForgotten() throws {
+        func line(in days: Int = 0) -> String? {
+            LastCook.line(store: store, classes: classes, now: now.addingTimeInterval(Double(days) * 86400),
+                          calendar: calendar)
+        }
+        #expect(line() == nil)
+        _ = try cook(recipe("Dal", ["200 g lentils"]), days: 5)
+        _ = try cook(recipe("Tacos", ["2 tortillas"]), days: 2)
+        #expect(line() == "Last cooked tacos on Monday")
+        #expect(line(in: -1) == "Cooked tacos yesterday" && line(in: 6) == "Last cooked tacos 8 days ago")
+        #expect(line(in: 13) == nil)
+    }
+
     // MARK: Planning a dish
 
     @Test func aDishGoesToTheFirstFreeEvening() throws {
