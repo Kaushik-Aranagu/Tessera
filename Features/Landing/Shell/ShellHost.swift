@@ -568,10 +568,10 @@ struct FieldFlip: ViewModifier, Animatable {
                     let height = rect.height / CGFloat(TileFlipTransition.rows)
                     for row in 0 ..< TileFlipTransition.rows {
                         for column in 0 ..< TileFlipTransition.columns {
-                            let p = TileFlipTransition.progress(column: column, row: row,
+                            let turned = TileFlipTransition.progress(column: column, row: row,
                                                                 flip: flip, time: time, entering: entering)
                             // Leaving, the tile turns away; coming back, the page's tile over it turns away.
-                            let open = entering ? sin(.pi / 2 * p) : cos(.pi / 2 * p)
+                            let open = entering ? sin(.pi / 2 * turned) : cos(.pi / 2 * turned)
                             let tile = height * open
                             context.fill(Path(CGRect(x: rect.minX + CGFloat(column) * width,
                                                      y: rect.minY + CGFloat(row) * height + (height - tile) / 2,

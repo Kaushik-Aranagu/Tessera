@@ -43,7 +43,7 @@ struct TicketRailTests {
                                     ingredients: ["Secret"])
         #expect(hidden.lines.isEmpty)
         #expect(!hidden.tears)
-        #expect(RailFacts.lines(["1", "2", "3", "4", "5", "6"]) == ["1", "2", "3", "4", "3 more"])
+        #expect(RailFacts.lines(["1", "2", "3", "4", "5", "6"]) == ["1", "2", "3", "4", "2 more"])
     }
 
     @Test func aTapWidensANarrowTicketAndOpensAWideOne() {
