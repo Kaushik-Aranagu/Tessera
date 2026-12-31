@@ -40,6 +40,9 @@ extension BridgeStage {
         slideRests?.cancel()
         let from = freeStep.map { $0 + by } ?? TimeSlide.start
         say(min(max(from, 0), FreeTime.steps.count - 1), showsTime: false)
+        if let spoken = freeThing?.spoken {
+            AccessibilityNotification.Announcement(spoken).post()
+        }
     }
 
     /// He said it ("I have 20 minutes"): the longest step inside it.

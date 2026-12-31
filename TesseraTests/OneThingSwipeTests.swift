@@ -46,6 +46,11 @@ struct OneThingSwipeTests {
         #expect(FreeTime.steps[TimeSlide.index(from: start, travel: -900)] == 60)
     }
 
+    @MainActor @Test func aMiddleLineTooLongForItsPlaceNeverEndsOnThen() {
+        #expect(HomeOneThing.midForms("Push A, then Stretch") == ["Push A, then Stretch", "Push A and one more"])
+        #expect(HomeOneThing.midForms("Then Stretch, then Tidy") == ["Then Stretch, then Tidy", "Then two more"])
+    }
+
     @Test func theTimeIsTheBigWordUntilHisFingerHasLifted() {
         let rest = FreeTime(minutes: 5, first: nil, big: "Rest", mid: "Nothing that short is waiting", small: "",
                             names: "Rest")
