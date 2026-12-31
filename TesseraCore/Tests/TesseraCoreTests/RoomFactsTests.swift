@@ -67,7 +67,7 @@ struct RoomFactsTests {
 
     @Test func anEmptyPhoneSaysWhatIsNotKnown() {
         #expect(text(.today) == "nothing on today's list")
-        #expect(text(.notes) == "no notes yet\nno list is part done")
+        #expect(text(.notes) == "no list is part done\nno notes yet")
         #expect(text(.watch).contains("routines") && !text(.watch).contains("next:"), "\(text(.watch))")
         #expect(text(.lookout).contains("isn't known"))
         #expect(text(.body) == "no sleep is known")
@@ -106,6 +106,59 @@ struct RoomFactsTests {
         let lines = said.split(separator: "\n").map(String.init)
         #expect(lines.first == "past due and not marked paid: Rent $1,450.00 last Monday", "\(said)")
         #expect(lines.dropFirst().first?.hasPrefix("due next: Phone $40.00 today") == true, "\(said)")
+    }
+
+    @Test func theMonthIsSplitByTheWordsHeWrote() throws {
+        for (typed, kind) in [("12", "lunch"), ("78", "groceries"), ("9", "lunch")] {
+            try make(.spend, kind, ["typed": .text(typed), "category": .text(kind), "note": .text(kind),
+                                    "currency": .text("USD"), "spentAt": .date(at(12, day: 20))])
+        }
+        #expect(text(.money).contains("groceries $78.00, lunch $21.00"), "\(text(.money))")
+        #expect(text(.money).contains("when the next pay comes isn't known"))
+    }
+
+    @Test func todaysLiftsSayTheirNextWeightAndHowTheyAreGoing() throws {
+        let gym = try TrainingProgressTests()
+        for days in [30.0, 24, 18, 12, 6] {
+            try gym.train(daysAgo: days, [(80, 5)])
+        }
+        // The day the plan opens with bench press.
+        let day = try #require((0 ..< 7).map { gym.now.addingTimeInterval(Double($0) * 86400) }.first { day in
+            gym.ledger.dueToday(in: gym.plan, now: day, calendar: gym.calendar)?.orderedChildren
+                .contains { gym.store.linkedClass("exercise", of: $0)?.name == "Bench Press" } ?? false
+        })
+        let said = RoomFacts(engine: gym.engine, now: day, calendar: gym.calendar).lines(for: .training).map(\.text)
+        #expect(said.first?.hasPrefix("today's workout is ") == true)
+        #expect(said.dropFirst().first?.hasPrefix("with ten minutes: just the ") == true, "\(said)")
+        #expect(said.contains { $0.hasPrefix("today's lifts: ") && $0.contains("(holding near its best)") }, "\(said)")
+        #expect(said.contains { $0.hasPrefix("an idea, not a rule: Bench Press: try ") }, "\(said)")
+        #expect(!said.joined().contains("miss"))
+    }
+
+    @Test func theKitchenSaysWhatGoesFirstAndWhatItIsGoodFor() throws {
+        let home = try EatFirstTests()
+        try home.buy(["spinach", "eggs"], days: 2)
+        _ = try home.recipe("Omelette", ["2 eggs", "100 g spinach"])
+        let said = RoomFacts(engine: home.engine, now: home.now, calendar: home.calendar).lines(for: .kitchen)
+            .map(\.text)
+        #expect(said.first == "nothing is planned to cook today")
+        #expect(said.dropFirst().first?.lowercased().hasPrefix("goes first: spinach (bought ") == true, "\(said)")
+        #expect(said.contains { $0.hasPrefix("could be cooked tonight: Omelette (uses the spinach") }, "\(said)")
+    }
+
+    @Test func aNoteToDoAndTheRainByTheQuarterHour() throws {
+        try make(.note, "Call the landlord", ["body": .text("Call the landlord")])
+        #expect(text(.notes).contains("notes still to do: Call the landlord"), "\(text(.notes))")
+        var report = report()
+        report.quarters = (0 ..< 8).map {
+            WeatherReport.Quarter(start: now.addingTimeInterval(Double($0) * 900), mm: $0 >= 3 ? 1 : 0)
+        }
+        #expect(text(.lookout, report).contains("rain or snow from about 3:45 pm"), "\(text(.lookout, report))")
+        #expect(text(.lookout, report).contains("best left today for a walk"), "\(text(.lookout, report))")
+        report.alerts = [OfficialAlert(id: "1", name: "Wind advisory", severity: .moderate, starts: nil, ends: at(20))]
+        #expect(facts(report).lines(for: .lookout).first?.text == "official: wind advisory until 8 pm")
+        #expect(text(.lookout, self.report(fetched: now.addingTimeInterval(-3 * 3600)))
+            .contains("(a forecast from 12 pm today)"))
     }
 
     @Test func sleepFromAnEarlierNightIsNotCalledLastNight() throws {

@@ -12,7 +12,7 @@ import TesseraCore
 @MainActor
 public struct RoomFacts {
     /// The most lines one room gives.
-    public static let maxLines = 6
+    public static let maxLines = 8
     /// How many of them go along for a room he isn't in.
     public static let elsewhere = 2
     /// The most names one line lists.

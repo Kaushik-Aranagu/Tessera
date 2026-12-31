@@ -77,6 +77,8 @@ final class WorkoutSession {
     var lastSeated: Seated?
     /// The last logged set, undoable until the next set is logged. Shares the op log with the Lock Screen.
     var undoable: Undoable?
+    /// What he said about how a set felt, in this session, so taking it back leaves no trace of it.
+    var feltRecords: [(set: UUID, record: OpRecord)] = []
     /// LOG … AND FINISH: the finish and the set it came with, taken back together for 10 s ("Push A, back on.").
     private(set) var finishedWithSet: (finish: OpRecord, set: Undoable, at: Date)?
 
@@ -570,6 +572,7 @@ extension WorkoutSession {
     func undoLastSet() {
         guard canUndo, let undoable else { return }
         endEditing()
+        takeBackFelt(of: undoable.setID)
         model.engine.undo(undoable.record)
         if let index = entries.firstIndex(where: { $0.id == undoable.entryID }) {
             currentIndex = index

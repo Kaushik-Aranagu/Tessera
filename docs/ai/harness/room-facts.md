@@ -18,7 +18,7 @@ Code: `TesseraTess/Harness/RoomFacts/`. Tests: `RoomFactsTests.swift`.
 
 | Reader | Lines |
 |---|---|
-| Tess | The room on screen whole (6 lines at most), the first 2 of every other room |
+| Tess | The room on screen whole (8 lines at most), the first 2 of every other room |
 | A room's expert, asked by Tess | Its own room |
 | A room's expert he talks to | Its own room, sent again only when something in it changed |
 | The phone's own model | The room on screen only |
@@ -30,7 +30,7 @@ Code: `TesseraTess/Harness/RoomFacts/`. Tests: `RoomFactsTests.swift`.
 3. Say what isn't known ("no income logged, so what is left isn't known"), so nobody guesses.
 4. Money, body, the forecast (it hints at where he is) and private things are `.deviceOnly`. They go to Claude under
    lab, which ships On (his Oct 27 rule), and never under strict.
-5. No streaks and no misses.
+5. No streaks and no misses. Something to try is an idea, never a rule, and food is never called safe.
 
 These lines are for Tess. They are not text for a screen, a widget or a notice.
 

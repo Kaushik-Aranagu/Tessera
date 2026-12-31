@@ -10,6 +10,8 @@ struct WorkoutModeActions {
     var finished: (_ withSet: Bool) -> Void = { _ in }
     /// The last logged set was taken back (Undo, 10 s).
     var undone: () -> Void = {}
+    /// He said how the last logged set of a lift felt, or took that back (nil).
+    var felt: (_ liftID: String, _ felt: WorkoutModeState.Felt?) -> Void = { _, _ in }
     /// Planned sets of a lift were left out, or, below zero, are to do again.
     var skipped: (_ liftID: String, _ sets: Int) -> Void = { _, _ in }
     /// The state changed (Live Activity, resume, the rest).

@@ -118,6 +118,28 @@ struct AppModelTests {
         }
     }
 
+    /// Easy, Right or Hard stays on the set, is there again when the workout is reopened, and goes with Undo.
+    @Test func howASetFeltIsKeptAndTakenBack() throws {
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        DemoData.prepare(model)
+        try model.startWorkout(#require(model.tonightWorkout()))
+        let session = try #require(model.session)
+        let bench = try #require(session.currentEntry)
+        session.logSet()
+        let set = try #require(session.setRows(of: bench).last?.id)
+        session.sayFelt(.easy, of: bench)
+        session.sayFelt(.hard, of: bench)
+        #expect(session.felt(set) == .hard)
+        let state = WorkoutModeState.make(from: WorkoutSession(workout: session.workout, model: model),
+                                          warmUp: NoWarmUp())
+        #expect(state.restingLift?.sets.first?.done?.felt == .hard)
+        session.sayFelt(nil, of: bench)
+        #expect(session.felt(set) == nil && session.setRows(of: bench).count == 1)
+        session.sayFelt(.easy, of: bench)
+        session.undoLastSet()
+        #expect(session.setRows(of: bench).isEmpty && session.feltRecords.isEmpty)
+    }
+
     @Test func commandInterpreterLogsAndAnswers() {
         let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         DemoData.prepare(model)

@@ -94,7 +94,7 @@ extension WorkoutModeState {
                            done: Done(
                                weight: unit.fromKilograms($0.weight),
                                reps: Int($0.reps),
-                               felt: nil,
+                               felt: session.felt($0.id).flatMap { Felt(rawValue: $0.rawValue) },
                                at: session.startedAt
                            ))
             }
@@ -112,6 +112,10 @@ extension WorkoutModeState {
         // Left and opened again in the middle of a rest: the same rest goes on.
         if let end = session.restEndsAt, let entry = session.restingEntry {
             state.resumeRest(endsAt: end, total: session.restTotal, liftID: entry.id.uuidString, at: AppClock.now)
+            // His answer still changes the sets left, as it did before he left.
+            if let felt = state.restingLift?.sets.last(where: { $0.done != nil })?.done?.felt {
+                state.apply(felt: felt)
+            }
         }
         return state
     }

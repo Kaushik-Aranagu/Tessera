@@ -348,6 +348,12 @@ struct WorkoutModeState: Equatable {
         return abs(new - baseline[next]) < 0.001 ? nil : (baseline[next], new)
     }
 
+    /// The lift the rest follows.
+    var restingLift: Lift? {
+        guard case let .rest(_, _, lift) = phase else { return nil }
+        return lifts[lift]
+    }
+
     /// Felt, asked during the rest: the word goes beside the set you just logged; Easy puts the sets left a step above
     /// their weight at the start of the rest, Hard a step below, Right back at it. Never cumulative.
     @discardableResult

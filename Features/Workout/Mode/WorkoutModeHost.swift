@@ -114,6 +114,10 @@ struct WorkoutModeHost: View {
                 }
                 RestActivityController.shared.update(for: session)
             },
+            felt: { liftID, felt in
+                guard let entry = session.entries.first(where: { $0.id.uuidString == liftID }) else { return }
+                session.sayFelt(felt.flatMap { SetFelt(rawValue: $0.rawValue) }, of: entry)
+            },
             skipped: { liftID, sets in
                 guard let entry = UUID(uuidString: liftID) else { return }
                 if sets > 0 {

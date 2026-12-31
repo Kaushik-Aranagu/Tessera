@@ -44,7 +44,9 @@ extension WorkoutModeScreen {
         let lift = state.lifts[target.lift]
         actions.logged(lift.id, done.weight, done.reps)
         if let felt {
+            // Kept with the workout's last set too, which has no rest and no sets left to change.
             state.apply(felt: felt)
+            actions.felt(lift.id, felt)
         }
         undoPoint = UndoPoint(
             line: lift.isWarmUp ? "Warm up" : "\(PlateLoad.number(done.weight)) \u{00D7} \(done.reps)",
@@ -81,6 +83,9 @@ extension WorkoutModeScreen {
                     actions.undone()
                 }
             case .felt:
+                if let lift = state.restingLift {
+                    actions.felt(lift.id, nil)
+                }
                 state.undoFelt()
                 line = "Felt taken back"
             case let .change(before, skipped):
@@ -115,7 +120,8 @@ extension WorkoutModeScreen {
     }
 
     func applyFelt(_ felt: WorkoutModeState.Felt) {
-        guard let result = state.apply(felt: felt) else { return }
+        guard let lift = state.restingLift, let result = state.apply(felt: felt) else { return }
+        actions.felt(lift.id, felt)
         cue.play(.selection)
         let step = "\(PlateLoad.number(state.step)) \(state.unit.symbol)"
         let line = result.setsChanged == 0 ? "\(felt.word), stays"
