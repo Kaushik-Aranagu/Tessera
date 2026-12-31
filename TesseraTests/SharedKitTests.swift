@@ -3,7 +3,8 @@ import SwiftUI
 @testable import Tessera
 import Testing
 
-/// What every room's landing shares (sheets 415 and 417): hints that leave once he knows, and one thing after days away.
+/// What every room's landing shares (the widget, sheets 415 and 417): one-line names, hints that leave once he knows,
+/// and one thing after days away.
 @MainActor
 struct SharedKitTests {
     private func defaults() -> UserDefaults {
@@ -11,6 +12,54 @@ struct SharedKitTests {
         let store = UserDefaults(suiteName: name) ?? .standard
         store.removePersistentDomain(forName: name)
         return store
+    }
+
+    // MARK: The widget's name
+
+    private func forms(_ name: String, short: String? = nil) -> [String] {
+        WidgetItem(id: "a", header: "", big: name, bigShort: short).bigForms
+    }
+
+    @Test func aLongNameGivesWayToAShorterTrueOne() {
+        #expect(forms("Black bean tacos", short: "Tacos") == ["Black bean tacos", "Tacos"])
+        #expect(forms("Tacos", short: "Tacos") == ["Tacos"])
+        #expect(forms("Slow roasted tomatoes with white beans and garlic bread")
+            == ["Slow roasted tomatoes with white beans and garlic bread", "Slow roasted tomatoes"])
+        #expect(forms("Eggs, milk and bread") == ["Eggs, milk and bread", "Eggs"])
+    }
+
+    @Test func aNameIsNeverCutWhereItWouldSaySomethingElse() {
+        #expect(forms("Mac and cheese") == ["Mac and cheese"])
+        #expect(forms("Overhead cable triceps extension") == ["Overhead cable triceps extension"])
+    }
+
+    @Test func voiceOverSaysTheWholeName() {
+        #expect(WidgetItem(id: "a", header: "", big: "Black bean tacos", bigShort: "Tacos")
+            .spokenBig == "Black bean tacos")
+        #expect(WidgetItem(id: "b", header: "", big: "$315", bigIsNumber: true, isAbout: true)
+            .spokenBig == "about $315")
+    }
+
+    /// The small picture changes with the widget, so what a room says now has one of its own drawings.
+    @Test func everyKindOfItemHasADrawing() {
+        let items: [(header: String, big: String, middle: String, room: GlyphKind.Room, kind: GlyphKind)] = [
+            ("Best outside", "2 to 5 pm", "It may rain later", .lookout, .sun),
+            ("Friday", "20", "Cloudy", .lookout, .sun),
+            ("Use first", "Spinach", "Bought Monday", .galley, .bowl),
+            ("About due", "Coffee", "Every 2 weeks", .galley, .basket),
+            ("Last four weeks", "12", "Two more than the four before", .deck, .ticks),
+            ("Going up", "Bench press", "Up 5 kg", .deck, .barbell),
+            ("Goes together", "Read", "Most times after Tea", .watch, .grove),
+            ("Before your next pay", "Covered", "Every bill until Friday", .purse, .calendar),
+            ("This week", "315", "Food took the most", .purse, .coins),
+        ]
+        for item in items {
+            #expect(GlyphKind.pick(header: item.header, big: item.big, middle: item.middle, room: item.room) == item.kind,
+                    "\(item.header)")
+        }
+        for room in [GlyphKind.Room.log, .deck, .galley, .watch, .purse] {
+            #expect(GlyphKind.pick(header: "Try saying", big: "", middle: "Tess writes it down", room: room) != nil)
+        }
     }
 
     // MARK: Hints

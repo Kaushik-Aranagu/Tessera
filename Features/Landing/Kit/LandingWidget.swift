@@ -24,6 +24,38 @@ struct WidgetItem: Identifiable, Equatable {
     /// The room's own short Middle and Small lines, shown at accessibility sizes (contract §8); nil keeps the cuts.
     var middleShort: String?
     var smallShort: String?
+    /// A shorter true name for one too long for the line ("Tacos" for black bean tacos, never "Black bean").
+    var bigShort: String?
+    /// "about" before the number.
+    var isAbout = false
+
+    /// The Big line's forms, longest first: the whole name, the shorter one the room wrote, else the name without what
+    /// follows "with", "for" or a comma. "and" never cuts: mac and cheese isn't mac.
+    var bigForms: [String] {
+        if let bigShort, !bigShort.isEmpty {
+            return bigShort == big ? [big] : [big, bigShort]
+        }
+        var forms = [big]
+        let words = big.split(separator: " ").map(String.init)
+        for count in stride(from: words.count - 1, to: 0, by: -1) {
+            let next = words[count].lowercased()
+            let ends = words[count - 1].last.map { ",:;".contains($0) } == true
+            // "Look at the sky" isn't "Look": a place word needs a name of two words before it.
+            guard ends || next.hasPrefix("(") || Self.joins.contains(next) || (count > 1 && Self.places.contains(next))
+            else { continue }
+            let kept = words.prefix(count).joined(separator: " ")
+            forms.append(kept.trimmingCharacters(in: CharacterSet(charactersIn: ",:; ")))
+        }
+        return forms
+    }
+
+    private static let joins: Set<String> = ["with", "for"]
+    private static let places: Set<String> = ["from", "in", "on", "at"]
+
+    /// The Big line as VoiceOver says it: always the whole name.
+    var spokenBig: String {
+        [isAbout ? "about" : nil, big, unit].compactMap(\.self).joined(separator: " ")
+    }
 
     enum BigFace { case figtree, deck, galley }
 }
@@ -105,27 +137,11 @@ struct LandingWidget<Glyph: View>: View {
     @ViewBuilder
     private func bigLine(_ item: WidgetItem, done: Bool) -> some View {
         let color = item.bigColor ?? Theme.Colors.ink
-        HStack(alignment: .firstTextBaseline, spacing: 2) {
+        Group {
             if item.bigIsNumber {
-                Text(item.big).font(.custom("Outfit", size: 56, relativeTo: .largeTitle).weight(.light))
-                if let unit = item.unit {
-                    Text(unit).font(.custom("Figtree", size: 28, relativeTo: .title2).weight(.regular))
-                        .foregroundStyle(Theme.Colors.inkSecondary)
-                }
+                number(item)
             } else {
-                switch item.face {
-                case .figtree:
-                    Text(item.big).font(.custom("Figtree", size: 38, relativeTo: .largeTitle).weight(.bold))
-                case .deck:
-                    Text(item.big.uppercased()).font(.custom(
-                        "BarlowCondensed-SemiBold",
-                        size: 50,
-                        relativeTo: .largeTitle
-                    ))
-                case .galley:
-                    Text(item.big.uppercased()).font(.custom("IBMPlexSansCond-Bold", size: 40, relativeTo: .largeTitle))
-                        .tracking(40 * 0.04)
-                }
+                name(item)
             }
         }
         .foregroundStyle(done ? Theme.Colors.inkSecondary : color)
@@ -140,10 +156,56 @@ struct LandingWidget<Glyph: View>: View {
             cue.play(.done)
             strike(item)
         }
-        .accessibilityAction(named: item.strikeable ? "Done" : "") {
-            if item.strikeable {
-                strike(item)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(item.spokenBig)
+        .accessibilityActions {
+            if item.strikeable, !done {
+                Button("Done") { strike(item) }
             }
+        }
+    }
+
+    private func number(_ item: WidgetItem) -> some View {
+        // "°" sits on its number; a word keeps a small gap.
+        HStack(alignment: .firstTextBaseline, spacing: (item.unit?.count ?? 0) > 1 ? 6 : 2) {
+            if item.isAbout {
+                Text("about").font(.custom("Figtree", size: 16, relativeTo: .body))
+                    .foregroundStyle(Theme.Colors.inkSecondary)
+            }
+            Text(item.big).font(.custom("Outfit", size: 56, relativeTo: .largeTitle).weight(.light))
+            if let unit = item.unit {
+                Text(unit).font(.custom("Figtree", size: 28, relativeTo: .title2).weight(.regular))
+                    .foregroundStyle(Theme.Colors.inkSecondary)
+            }
+        }
+    }
+
+    /// One line, never wrapped: each form at full size, then a step smaller, before a shorter one is used. It stays
+    /// larger than the line under it.
+    private func name(_ item: WidgetItem) -> some View {
+        let forms = item.bigForms
+        let sizes: [CGFloat] = [1, 0.85, 0.7]
+        return ViewThatFits(in: .horizontal) {
+            ForEach(Array(forms.enumerated()), id: \.offset) { _, form in
+                ForEach(sizes, id: \.self) { size in
+                    set(form, face: item.face, scale: size).fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            set(forms.last ?? item.big, face: item.face, scale: 0.7).minimumScaleFactor(0.6)
+        }
+    }
+
+    private func set(_ name: String, face: WidgetItem.BigFace, scale: CGFloat) -> Text {
+        switch face {
+        case .figtree:
+            Text(name).font(.custom("Figtree", size: 38 * scale, relativeTo: .largeTitle).weight(.bold))
+        case .deck:
+            Text(name.uppercased())
+                .font(.custom("BarlowCondensed-SemiBold", size: 50 * scale, relativeTo: .largeTitle))
+        case .galley:
+            Text(name.uppercased())
+                .font(.custom("IBMPlexSansCond-Bold", size: 40 * scale, relativeTo: .largeTitle))
+                .tracking(40 * scale * 0.04)
         }
     }
 
