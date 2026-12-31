@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftUI
+import TesseraCore
 
 /// The Galley's centerpiece (sheet 407): tickets with weight on a rail. The touched one takes the room, sliding swings
 /// them, and pulling one down tears it off, which marks it done.
@@ -146,17 +147,17 @@ final class TicketRail: KeystonePiece {
         guard let start, !hung.isEmpty, !spent else { return }
         let across = point.x - start.x, down = point.y - start.y
         if axis == nil, hypot(across, down) > 8 {
-            axis = abs(across) > abs(down) ? .across : .down
+            axis = abs(across) > abs(down) ? .horizontal : .vertical
         }
         switch axis {
-        case .across:
+        case .horizontal:
             let step = point.x - lastX
             lastX = point.x
             for index in hung.indices {
                 hung[index].swing.speed -= step * 0.045
             }
             pick(index(at: point.x))
-        case .down:
+        case .vertical:
             guard hung.indices.contains(focus) else { return }
             hung[focus].pull.hold(at: down > 0 ? down * 0.55 : down * 0.1)
             hung[focus].swing.target = min(max(across * 0.002, -0.12), 0.12)
