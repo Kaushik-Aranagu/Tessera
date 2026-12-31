@@ -50,6 +50,37 @@ struct GalleyEatFirst: Equatable {
         minutes.map { $0 == 1 ? "1 minute" : $0 < 60 ? "\($0) minutes" : HouseTime.minutes($0) } ?? title
     }
 
+    /// A shorter true name for a dish or a food of three words or more: what it is, without what it is made with, so
+    /// "Black bean tacos" is "Bean tacos" and never "Black bean". Nil when no shorter name would be true.
+    static func shortName(_ title: String) -> String? {
+        let words = title.split(separator: " ").map(String.init)
+        guard words.count > 2 else { return nil }
+        // What follows one of these is what it is made or served with.
+        let ends: Set<String> = ["with", "for", "in", "on"]
+        let head = words.prefix { !ends.contains($0.lowercased()) && !$0.hasPrefix("(") }
+        guard !head.isEmpty else { return nil }
+        let cut = head.count < words.count ? head.joined(separator: " ") : nil
+        // A joining word means the rest is one name ("Mac and cheese", "Pasta al limone").
+        let joins: Set<String> = ["and", "&", "of", "a", "al", "alla", "au", "aux", "con", "de", "di", "e", "la", "le"]
+        let last = head.suffix(2)
+        guard head.count > 2, !head.contains(where: { joins.contains($0.lowercased()) }),
+              last.allSatisfy({ $0.last?.isLetter == true }) else { return cut }
+        return GalleyPages.capitalized(last.joined(separator: " "))
+    }
+
+    /// The widget's smaller line for a food: the dish it goes in, or where a tap leads.
+    func goesIn(_ food: String) -> String {
+        guard let title = ideas.first(where: { $0.uses.contains(food) })?.title else { return "Tap for Recipes" }
+        // A long dish goes by its short name, so the line is never cut to a food it isn't about.
+        let name = title.count > 22 ? Self.shortName(title) ?? title : title
+        return "Goes in \(name.lowercased())"
+    }
+
+    /// The widget's smaller line for a thing due again.
+    static func lastBought(_ days: Int) -> String {
+        days == 1 ? "Last bought yesterday" : "Last bought \(days) days ago"
+    }
+
     /// Meat past its days, as the Pantry door's one plain row.
     var checkRow: LevelRow? {
         toCheck.first.map {
