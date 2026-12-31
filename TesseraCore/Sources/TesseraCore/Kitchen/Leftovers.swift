@@ -90,15 +90,30 @@ public enum Leftovers {
         }
     }
 
-    /// The Leftovers door's line: "Eat the rice today", else "Eat the dal by Friday"; nil with nothing kept (the door
-    /// then says "Nothing here yet").
+    /// The last good day for food cooked on `cookedOn`, offered when he keeps some (he sees the day and can undo it).
+    public static func usualDay(cookedOn: Date, calendar: Calendar = .current) -> Date {
+        let day = calendar.startOfDay(for: cookedOn)
+        return calendar.date(byAdding: .day, value: FoodKeeping.leftoverDays, to: day) ?? day
+    }
+
+    /// What he kept from this cook and has not finished, if anything.
+    @MainActor
+    public static func kept(from cook: UUID, store: ObjectStore, now: Date, calendar: Calendar = .current) -> Row? {
+        rows(store: store, now: now, calendar: calendar).first { $0.source == cook }
+    }
+
+    /// The Leftovers door's line: "Eat the rice today", else "Eat the dal by Friday", else "The soup went out Monday"
+    /// (food past its day is never something to eat); nil with nothing kept (the door then says "Nothing here yet").
     @MainActor
     public static func line(store: ObjectStore, now: Date, calendar: Calendar = .current) -> String? {
         let rows = rows(store: store, now: now, calendar: calendar)
-        if let first = rows.first(where: { $0.state == .today || $0.state == .overdue }) {
+        if let first = rows.first(where: { $0.state == .today }) {
             return "Eat the \(first.what.lowercased()) today"
         }
-        guard let next = rows.first(where: { $0.state == .later }), let out = next.goesOutOn else { return nil }
+        guard let next = rows.first(where: { $0.state == .later }), let out = next.goesOutOn else {
+            return rows.first { $0.state == .overdue }
+                .map { "The \($0.what.lowercased()) \($0.sub.prefix(1).lowercased() + $0.sub.dropFirst())" }
+        }
         return "Eat the \(next.what.lowercased()) by \(weekday(out, calendar))"
     }
 
@@ -107,7 +122,7 @@ public enum Leftovers {
     public static func tonight(store: ObjectStore, now: Date, calendar: Calendar = .current)
         -> (what: String, sub: String, value: String)?
     {
-        rows(store: store, now: now, calendar: calendar).first { $0.state == .today || $0.state == .overdue }
+        rows(store: store, now: now, calendar: calendar).first { $0.state == .today }
             .map { ($0.what, "Leftover, goes out today", "side") }
     }
 

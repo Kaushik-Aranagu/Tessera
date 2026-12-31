@@ -19,24 +19,14 @@ public extension OneThings {
     }
 
     private static func tasks(_ engine: ActionEngine, now: Date, calendar: Calendar) -> [OneThing] {
-        let store = engine.store, classes = engine.classes
-        guard let taskClass = classes[.task] else { return [] }
-        return store.objects(of: taskClass).compactMap { task in
-            guard !task.isDeleted, store.value("isDone", of: task) != .bool(true),
-                  let start = store.value("startsAt", of: task)?.dateValue, start > now else { return nil }
-            var name = AppSummaryLines.shown(task.title, in: store, classes: classes, of: task)
-            // A cook says its dish in its title, so a private dish hides the cook too.
-            for recipe in store.linkedObjects("about", of: task) where recipe.classDef?.id == classes[.recipe]?.id {
-                let dish = AppSummaryLines.shown(recipe.title, in: store, classes: classes, of: recipe)
-                if dish.isPrivate {
-                    name = dish
-                }
-            }
+        timedTasks(engine).filter { $0.start > now }.map { task, start in
+            let name = taskName(task, engine: engine)
             let day = TesseraDay(calendar: calendar).isSameDay(start, now) ? "Today" : "Tomorrow"
+            let length = engine.store.number("length", of: task).map { Int($0 / 60) }
             var thing = OneThing(id: "task-\(task.id)", kind: .task, big: name.text,
                                  mid: "\(day) at \(HouseTime.clock(start, calendar: calendar))", midKeyword: nil,
-                                 small: "", accent: .ink, done: .task(task.id), isPrivate: name.isPrivate,
-                                 target: .object(task.id),
+                                 small: gapLine(from: now, to: start, minutes: length), accent: .ink,
+                                 done: .task(task.id), isPrivate: name.isPrivate, target: .object(task.id),
                                  urgency: max(0, Int(start.timeIntervalSince(now) / 60)))
             thing.startsAt = start
             return thing

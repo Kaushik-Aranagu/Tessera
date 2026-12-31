@@ -3,7 +3,7 @@ import Foundation
 @testable import TesseraTess
 import Testing
 
-/// The Chart room's 20-sentence eval. Offline: every golden answer is valid and has the shape the sentence calls for,
+/// The Chart room's 18-sentence eval. Offline: every golden answer is valid and has the shape the sentence calls for,
 /// so the corpus itself is sound. Live (`scripts/ai/room-eval.sh`, paid, `RoomLiveEvalTests`): each sentence goes to
 /// Claude through the room job and the Door, and must pass the validator and match its shape.
 @MainActor
@@ -16,8 +16,8 @@ struct RoomEvalTests {
         try RoomSample.seedPlants(store: store, classes: classes)
     }
 
-    @Test func twentySentencesWithGoldensThatPassTheValidatorAndHaveTheirShape() {
-        #expect(RoomEvalCorpus.cases.count == 20)
+    @Test func theSentencesWithGoldensThatPassTheValidatorAndHaveTheirShape() {
+        #expect(RoomEvalCorpus.cases.count == 18)
         let validator = RoomPatchValidator(store: store, classes: classes)
         for item in RoomEvalCorpus.cases {
             let start = RoomEvalCorpus.start(item)

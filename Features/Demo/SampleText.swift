@@ -11,6 +11,18 @@ enum SampleText {
 
     static let recipes = [
         """
+        Spinach and mushroom omelette
+        Serves 1
+        Total time: 10 min
+        3 eggs
+        2 cups spinach
+        1 cup mushrooms, sliced
+
+        Cook the mushrooms in a hot pan until brown.
+        Add the spinach until it wilts.
+        Pour in the beaten eggs and fold when just set.
+        """,
+        """
         French toast
         Serves 2
         Total time: 15 min
@@ -57,7 +69,7 @@ enum SampleText {
         """,
     ]
 
-    static let groceries = ["milk", "eggs", "bananas", "sourdough", "paper towels"]
+    static let groceries = ["milk", "eggs", "bananas", "sourdough", "paper towels", "spinach", "mushrooms"]
 
     /// What each shop before last Saturday's bought, and how many days ago. With last Saturday's 4 days ago, milk is
     /// bought about every 9 days; the coffee beans were last bought 13 days ago, so they are due again.

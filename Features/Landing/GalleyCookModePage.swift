@@ -117,7 +117,7 @@ struct GalleyCookModePage: View {
                 .allowsHitTesting(!spiked)
             }
             if let eat {
-                eatSummary(eat)
+                eatSummary(eat, session: session)
                     .mask {
                         GeometryReader { proxy in
                             Rectangle()
@@ -130,7 +130,7 @@ struct GalleyCookModePage: View {
     }
 
     /// The Eat summary: the dish and how long it took, printed down out of the rail.
-    private func eatSummary(_ eat: GalleyCookEat) -> some View {
+    private func eatSummary(_ eat: GalleyCookEat, session: CookClockSession) -> some View {
         GalleyModeScreen(room: "Galley", topRight: "Served", back: { dismiss() }, verb: { dismiss() }) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(eat.title)
@@ -148,9 +148,58 @@ struct GalleyCookModePage: View {
         } thumb: {
             VStack(alignment: .leading, spacing: 0) {
                 GalleyModeReceipt()
+                if canKeep(session) {
+                    keepWord(session)
+                        .transition(.opacity)
+                }
                 GalleyModeVerb(word: "Done") { dismiss() }
             }
         }
+    }
+
+    /// Keep sits above Done and well under its size: Done is the one big thing here (UI/UX ruling, Dec 30).
+    private func keepWord(_ session: CookClockSession) -> some View {
+        let object = "some \(GalleyEatFirst.keepUntil(cookedOn: AppClock.now))"
+        return Button { keep(session) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Keep")
+                    .font(GalleyPaper.plex(.bold, 25))
+                    .foregroundStyle(GalleyPaper.ink)
+                Text(object)
+                    .font(GalleyPaper.plex(.regular, 15))
+                    .foregroundStyle(GalleyPaper.inkSecondary)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Keep \(object)")
+    }
+
+    /// Keep shows until some of this cook is kept; Undo brings it back. A private dish is never kept by name.
+    private func canKeep(_ session: CookClockSession) -> Bool {
+        let _ = model.revision
+        return !session.isPrivate
+            && Leftovers.kept(from: session.cookID, store: model.store, now: AppClock.now) == nil
+    }
+
+    /// The leftovers go on the rail with their last good day, in one tap and one Undo.
+    private func keep(_ session: CookClockSession) {
+        let last = Leftovers.usualDay(cookedOn: AppClock.now)
+        let action = AddLeftover(what: session.recipeName, cookedOn: AppClock.now, goesOutOn: last,
+                                 cook: session.cookID)
+        guard let result = try? model.engine.perform(action, by: .user) else {
+            TessVoice.shared.say("Didn't keep that. Try again")
+            return
+        }
+        cue.play(.selection)
+        withTesseraAnimation(Theme.Motion.house, reduceMotion: reduceMotion) {
+            model.touch()
+        }
+        TessVoice.shared.say("\(session.recipeName), kept \(GalleyEatFirst.keepUntil(cookedOn: AppClock.now))",
+                             undo: result.record, holds: .seconds(10))
     }
 
     /// The last Serve: the cook is written (one Undo), the ticket is pulled up into the clip with one short buzz, and

@@ -3,7 +3,7 @@ import Foundation
 @testable import TesseraTess
 import Testing
 
-/// The live run of the Chart room's 20-sentence eval (`RoomEvalCorpus`). It does nothing unless `TESSERA_ROOM_EVAL=1`;
+/// The live run of the Chart room's 18-sentence eval (`RoomEvalCorpus`). It does nothing unless `TESSERA_ROOM_EVAL=1`;
 /// run it with `scripts/ai/room-eval.sh`, which sets the rest. With `TESSERA_ROOM_DRY=1` a scripted brain answers each
 /// sentence with its golden patch and nothing leaves the Mac.
 ///
