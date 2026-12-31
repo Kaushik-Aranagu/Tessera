@@ -302,9 +302,6 @@ public enum SystemCatalog {
             // A phrase Tess couldn't read, kept to sort later (Product ruling, Oct 19): the inbox shows "To sort".
             // Added without a version bump: seeding adds a missing field to a class seeded earlier.
             FieldSpec(key: "toSort", name: "To sort", kind: .bool),
-            // A note that is something to do, ticked off (`FinishNote`).
-            FieldSpec(key: "isDone", name: "Done", kind: .bool),
-            FieldSpec(key: "doneAt", name: "Done at", kind: .date),
             // Pinned to the Log's Pinned window, newest pin first.
             FieldSpec(key: "pinned", name: "Pinned", kind: .bool, defaultValue: .bool(false)),
             FieldSpec(key: "pinnedAt", name: "Pinned at", kind: .date),

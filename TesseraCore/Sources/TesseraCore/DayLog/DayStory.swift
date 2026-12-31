@@ -112,8 +112,7 @@ public enum DayStory {
     ]
     /// Edits, reorders, plumbing: never a line (day-log-first.md, the 26 drops).
     static let dropped: Set = [
-        "editSet", "editRecipe", "editNote", "finishNote", "renameObject", "renameListSection", "moveListItem",
-        "clearDoneItems",
+        "editSet", "editRecipe", "editNote", "renameObject", "renameListSection", "moveListItem", "clearDoneItems",
         "setListReusable", "resetList", "startListRun", "finishListRun", "putAwayListRun", "setListPickOne",
         "acceptPick",
         "addSlot", "moveSlot", "editSlot", "removeSlot", "swapSlotExercise", "deleteObject",
