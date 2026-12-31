@@ -204,8 +204,8 @@ struct WriteRouterTests {
         }
         #expect(candidate.app == .money && candidate.action == "logInflow" && candidate.isWalled)
         #expect(candidate.receipt == "Money in, logged" && candidate.receipt.allSatisfy { !$0.isNumber })
-        // Off, the same words are only a private note: nothing logs money.
-        let readOff = one("got 3200 paycheck")
-        #expect(readOff?.action == "createNote")
+        // Off, pay still counts (the Purse's line starts with it); a move between pools is only a private note.
+        #expect(one("got 3200 paycheck")?.action == "logInflow")
+        #expect(one("moved 1000 dollars to India, got 82650")?.action == "createNote")
     }
 }

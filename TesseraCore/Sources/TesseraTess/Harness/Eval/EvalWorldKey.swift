@@ -274,7 +274,7 @@ public struct EvalWorldKey: Sendable {
     static let moneyActions = ["addBill", "addDebt", "archivePool", "createPool", "editBill", "editDebt",
                                "editIndex", "editSpend", "logInflow", "logMove", "logShopTotal", "logSpend",
                                "makeIndex", "payBill", "payDebt", "reassignSpend", "recordRate", "setSavingGoal",
-                               "skipShopTotal", "stopBill"]
+                               "skipShopTotal", "startSaving", "stopBill"]
 
     func actions() -> [WorldQuestion] {
         let logs = ClaudeSees.moneyWrites

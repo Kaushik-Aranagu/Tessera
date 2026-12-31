@@ -1,0 +1,62 @@
+import Foundation
+@testable import TesseraCore
+@testable import TesseraTess
+import Testing
+
+/// Pay, bills and debts said to Tess anywhere: one reading, one record, one Undo, and no figure said back.
+@MainActor
+struct TessPurseTests {
+    let store = ObjectStore.open(inMemory: true)
+    let engine: ActionEngine
+    let context: TessContext
+
+    init() throws {
+        engine = try ActionEngine(store: store, classes: store.prepareCatalog())
+        let now = Date(timeIntervalSince1970: 1_792_911_600)
+        engine.now = { now }
+        context = TessContext(now: now)
+        try engine.perform(AddBill(name: "Rent", amount: "1450", day: 28), by: .user)
+    }
+
+    @Test func sheHearsMoneyAndSaysNoFigure() throws {
+        let capture = TessCaptureEngine(engine: engine)
+        for (said, line) in [("got paid 2150", "Pay, logged"), ("paid rent", "Rent, paid"),
+                             ("netflix is 15.99 on the 12th", "Netflix, added"), ("rent is 1500 now", "Rent, changed"),
+                             ("I owe 7480 on the car loan, 320 a month on the 28th", "Car loan, added"),
+                             ("save 4200 for Japan by May", "Japan, goal set")]
+        {
+            let result = try #require(capture.grammarCapture(said, context: context), "\(said)")
+            #expect(result.line == line && result.records.count == 1, "\(said): \(result.line)")
+            #expect(!result.line.contains { $0.isNumber }, "\(said)")
+        }
+    }
+
+    @Test func aMissingDayIsAskedAndNothingIsWritten() throws {
+        let result = try #require(TessCaptureEngine(engine: engine).grammarCapture("spotify 11.99 a month",
+                                                                                   context: context))
+        #expect(result.records.isEmpty && result.asking == .line)
+        #expect(result.line.hasPrefix("Which day is Spotify due?"))
+    }
+
+    @Test func theRouterSendsItToMoney() {
+        let router = WriteRouter(engine: engine)
+        for said in ["got paid 2150", "paid rent", "paid rent 1475", "netflix is 15.99 on the 12th"] {
+            guard case let .one(candidate) = router.route(said, context: context) else {
+                Issue.record("\(said) had no single reading")
+                continue
+            }
+            #expect(candidate.app == .money && !candidate.receipt.contains { $0.isNumber }, "\(said)")
+        }
+    }
+
+    @Test func aTaskASpendAndASetKeepTheirReading() {
+        let grammar = TessGrammar(store: store, classes: engine.classes)
+        for said in ["pay rent 650 fri", "spent 12.40 lunch", "12.40 lunch", "bench 82.50 x 8", "got milk",
+                     "paid 12.40 lunch", "milk, eggs, 2 lemons"]
+        {
+            if case .purse? = grammar.parse(said, context: context) {
+                Issue.record("\(said) was read as the Purse's")
+            }
+        }
+    }
+}

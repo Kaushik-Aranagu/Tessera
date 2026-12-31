@@ -92,6 +92,7 @@ public enum TesseraIntentsCatalog {
         "stopBill": "in-app only: the Purse",
         "payBill": "in-app only: the Purse",
         "setSavingGoal": "in-app only: the Purse",
+        "startSaving": "in-app only: the Purse",
         "addDebt": "in-app only: the Purse",
         "editDebt": "in-app only: the Purse",
         "payDebt": "in-app only: the Purse",
