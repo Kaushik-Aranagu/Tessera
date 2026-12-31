@@ -166,9 +166,10 @@ struct WoodlandTree: Identifiable, Equatable, Sendable {
 
 enum WoodlandLog {
     /// The marks for a routine, oldest first. Daily routines and fixed-days routines are read by day (a due day with
-    /// no run is a slip; today stays open until it ends); a weekly routine on a rolling plan is read by week.
+    /// no run is a slip; today stays open until it ends); a weekly routine on a rolling plan is read by week. Nothing
+    /// before `since` is a slip (`since(runDays:back:today:)`).
     static func marks(runDays: Set<Date>, daily: Bool, weekdays: Set<Int>, today: Date, span: Int = 30,
-                      calendar: Calendar = .current) -> [WoodlandMark]
+                      since: Date = .distantPast, calendar: Calendar = .current) -> [WoodlandMark]
     {
         let day = TesseraDayMath(calendar: calendar)
         if daily || !weekdays.isEmpty {
@@ -178,7 +179,7 @@ enum WoodlandLog {
                     return .kept
                 }
                 let due = daily || weekdays.contains(calendar.component(.weekday, from: date))
-                return due && back > 0 ? .slipped : .open
+                return due && back > 0 && date >= since ? .slipped : .open
             }
         }
         // Weekly: each 7-day window ending today is one mark; this week stays open until kept.
@@ -188,8 +189,34 @@ enum WoodlandLog {
             if kept {
                 return .kept
             }
-            return back > 0 ? .slipped : .open
+            return back > 0 && end >= since ? .slipped : .open
         }
+    }
+
+    /// The day he came back, or today while he is still away: three days or more with no routine done at all. From
+    /// then on every plant starts level, so coming back never meets a droop, and the first one done does not make the
+    /// rest droop. Nil when he never stopped, and with no daily routine, where quiet days are the plan.
+    ///
+    /// Not `NowPicker.daysAway`: that counts anything he did in Tessera, and a week of notes is still a week with no
+    /// routine done.
+    static func back(days: Set<Date>, hasDaily: Bool, today: Date, calendar: Calendar = .current) -> Date? {
+        guard hasDaily, let last = days.filter({ $0 <= today }).max() else { return nil }
+        func isAway(_ from: Date, _ until: Date) -> Bool {
+            (calendar.dateComponents([.day], from: from, to: until).day ?? 0) > awayDays
+        }
+        if isAway(last, today) {
+            return today
+        }
+        let sorted = days.filter { $0 <= today }.sorted()
+        return Array(zip(sorted, sorted.dropFirst())).last { isAway($0, $1) }?.1
+    }
+
+    static let awayDays = 3
+
+    /// The first day a routine can slip on: once he has done it, and never before he came back. One never done asks
+    /// for nothing yet.
+    static func since(runDays: Set<Date>, back: Date?, today: Date) -> Date {
+        max(runDays.min() ?? today, back ?? .distantPast)
     }
 
     static func isDue(today: Date, daily: Bool, weekdays: Set<Int>, calendar: Calendar = .current) -> Bool {

@@ -142,7 +142,9 @@ public enum ObjectPrivacy {
         // through the title and the routine link (decided Oct 22).
         if isA(.routine) || isA(.workout) {
             let routine = isA(.workout) ? store.linkedObjects("routine", of: object).first : nil
-            let titles = [object.title] + (routine.map { [$0.title] } ?? [])
+            // What a routine comes right after is words of his too: "after therapy" is as private as a title with it.
+            let cue = isA(.routine) ? store.value("cue", of: object)?.stringValue : nil
+            let titles = [object.title] + [routine?.title, cue].compactMap(\.self)
             return flagged || titles.contains(where: {
                 $0 == routineLabel || PrivateWords.isPrivateTitle($0, lastWeightKg: last)
             }) ? routineLabel : nil

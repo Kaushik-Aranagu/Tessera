@@ -21,13 +21,17 @@ struct WatchRoomContentTests {
         ])
         var facts = WatchRoomContent.Facts()
         facts.woodland = woodland
-        facts.entries = [WatchWords.Entry(name: "Walk", minute: 1080, done: false)]
-        facts.doors = WatchRoomContent.Facts.doors(woodland, scheme: .light)
-        facts.widget = WatchWords.widget(woodland, wine: .red)
         let items = woodland.trees.map { tree in
-            WatchPages.Item(id: tree.id, name: tree.name, isPrivate: tree.isPrivate, doneAt: tree.doneToday ? now : nil)
+            WatchPages.Item(id: tree.id, name: tree.name, isPrivate: tree.isPrivate,
+                            minute: tree.name == "Walk" ? 1080 : nil,
+                            doneAt: tree.doneToday ? now : nil, days: [now])
         }
         facts.items = items
+        let lead = WatchPages.lead(items, now: now)
+        facts.lead = lead?.id
+        facts.entries = WatchPages.entries(items, now: now)
+        facts.doors = WatchRoomContent.Facts.doors(woodland, items: items, now: now, scheme: .light)
+        facts.widget = WatchPages.widget(items, lead: lead, accent: .red)
         facts.pages = ["today": WatchPages.page("today", items: items, now: now)]
         return facts
     }
@@ -99,14 +103,42 @@ struct WatchRoomContentTests {
         #expect(plan[.dial] == .untouched)
     }
 
-    @Test func theFootIsPlantThenWaterAndPause() {
-        guard case let .action(steps, _)? = content.screen(for: .landing("watch"), state: RoomState())[.actionWord]?
-            .payload
-        else {
-            Issue.record("the foot has steps")
-            return
-        }
-        #expect(steps.map(\.verb) == ["Plant", "Water", "Pause"])
+    private func foot(_ facts: WatchRoomContent.Facts, _ time: WatchTime = .evening) -> [ShellStep] {
+        var state = RoomState()
+        state.switcherIndex = time.rawValue
+        guard case let .action(steps, _)? = WatchRoomContent(facts: facts).screen(for: .landing("watch"), state: state)[
+            .actionWord
+        ]?.payload else { return [] }
+        return steps
+    }
+
+    @Test func theFootStartsWhatThePageNames() throws {
+        var facts = Self.facts
+        #expect(foot(facts).map(\.verb) == ["Water", "Plant", "Pause"] && foot(facts).first?.object == "Walk")
+        let walk = try #require(facts.lead)
+        facts.begin = .init(id: walk, name: "Walk", minutes: 10)
+        #expect(foot(facts).map(\.verb) == ["Begin", "Water", "Plant", "Pause"])
+        #expect(foot(facts).first?.object == "10 minutes")
+        // Another part of the day is showing, so it says which one it starts.
+        #expect(foot(facts, .morning).first?.object == "Walk")
+        // Something else has the steps: what is next stays first.
+        facts.begin = .init(id: UUID(), name: "Tidy", minutes: 10)
+        #expect(foot(facts).prefix(2).map(\.object) == ["Walk", "Tidy"])
+    }
+
+    @Test func theFirstDaySaysHowToStart() {
+        var facts = WatchRoomContent.Facts()
+        facts.doors = WatchRoomContent.Facts.doors(facts.woodland, items: [], now: Self.now, scheme: .light)
+        #expect(foot(facts).map(\.verb) == ["Plant"])
+        #expect(facts.needs(.night) == ["Plant your first one", "Say read after dinner"])
+        let landing = WatchRoomContent(facts: facts).screen(for: .landing("watch"), state: RoomState())
+        #expect(landing[.doorSummary] == nil && landing[.widget] == nil)
+    }
+
+    @Test func theDoorsHoldNamesAndNoCounts() {
+        let doors = Self.facts.doors
+        #expect(doors.allSatisfy { $0.count == nil })
+        #expect(doors.first { $0.id == "today" }?.lines == ["Walk", "Private routine"])
     }
 
     @Test func namingATreeMovesTheCaptionOnly() {

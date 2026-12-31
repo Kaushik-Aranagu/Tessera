@@ -23,6 +23,8 @@ struct LogPages: Equatable {
 
     var doors: [String: Door] = [:]
     var items: [String: Item] = [:]
+    /// Lists used again and again that he has not started on: nothing in them is waiting for him.
+    var resting: Set<String> = []
 
     static let privateRow = "private"
 
@@ -34,15 +36,10 @@ struct LogPages: Equatable {
         id.hasPrefix("\(kind):") ? UUID(uuidString: String(id.dropFirst(kind.count + 1))) : nil
     }
 
-    /// "noon" or "9:12" today, "Mon" within the week, then "Oct 19".
+    /// "9:12 am" today, "Mon" within the week, then "Oct 19".
     static func when(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
         if calendar.isDate(date, inSameDayAs: now) {
-            let parts = calendar.dateComponents([.hour, .minute], from: date)
-            if parts.hour == 12, parts.minute == 0 {
-                return "noon"
-            }
-            let hour = (parts.hour ?? 0) % 12
-            return "\(hour == 0 ? 12 : hour):\(String(format: "%02d", parts.minute ?? 0))"
+            return HouseTime.clock(date, calendar: calendar)
         }
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
                                            to: calendar.startOfDay(for: now)).day ?? 0
@@ -82,6 +79,7 @@ extension LogPages {
         var pinned: Bool
         var mentions = false
         var fromTess = false
+        var resting = false
     }
 
     @MainActor
@@ -125,6 +123,9 @@ extension LogPages {
         )
         for entry in entries {
             pages.items[entry.row.id] = entry.item
+            if entry.resting {
+                pages.resting.insert(entry.row.id)
+            }
         }
         return pages
     }
@@ -138,8 +139,11 @@ extension LogPages {
         let when = when(note.updatedAt, now: now)
         let text = body.replacingOccurrences(of: "@", with: "")
         let words = text.split(whereSeparator: \.isWhitespace).count
-        // What the note is, not its first line cut off.
-        let sub = store.isKeptToSort(note) ? "To sort" : "A note, \(count(words, "word"))"
+        // What the note is about when it links to something, never its first line cut off.
+        let about = store.linkedObjects("about", of: note)
+            .first { !$0.isDeleted && !ObjectPrivacy.isPrivateWord($0.title, in: store) }?.title
+        let sub = store.isKeptToSort(note) ? "To sort" : about.map { "About \($0)" }
+            ?? "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count
         return Entry(
             row: LevelRow(id: id, title: title, value: when, sub: sub),
@@ -176,7 +180,8 @@ extension LogPages {
                 item: Item(kind: .list(list.id, lines: lines), title: title, line: line,
                            facts: [ItemFact(number: "\(left)", label: "Left"),
                                    ItemFact(number: "\(done)", label: "Done")]),
-                changed: changed, pinned: store.value("pinned", of: list) == .bool(true)
+                changed: changed, pinned: store.value("pinned", of: list) == .bool(true),
+                resting: done == 0 && contents.isReusable(list)
             )
         }
     }

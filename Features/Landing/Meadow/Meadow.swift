@@ -211,6 +211,11 @@ final class Meadow: KeystonePiece {
         }
     }
 
+    /// The hint is about holding: a touch that stayed long enough.
+    func taught(_: CGSize, seconds _: Double) -> HintGesture? {
+        held ? .meadowHold : nil
+    }
+
     private func arm(at point: CGPoint) {
         holding?.cancel()
         guard let index = nearest(point.x),

@@ -15,6 +15,7 @@ enum ShownLines {
         case let .title(text, _): [text]
         case let .navWord(word): [word]
         case let .lines(lines): lines
+        case let .hint(hint): [hint.text, hint.fact].compactMap(\.self)
         case let .switcher(across, vertical): across + vertical
         case let .wall(words, label): words.map(\.text) + [label]
         case let .widget(items): items.flatMap(item)

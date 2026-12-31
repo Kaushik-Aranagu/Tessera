@@ -165,7 +165,7 @@ struct RankedPageElement: TesseraElement {
 /// The item page: Facts over a Body drawn by the item's kind. One element per kind, so the suite proves each.
 struct ItemPageElement: TesseraElement {
     enum Sample {
-        case sets, siblings, hours, steps, checks, text, week, ledger
+        case sets, siblings, hours, steps, checks, text, week, grown, ledger
     }
 
     var sample: Sample
@@ -198,6 +198,10 @@ struct ItemPageElement: TesseraElement {
         Self(sample: .week)
     }
 
+    static var grown: Self {
+        Self(sample: .grown)
+    }
+
     static var ledger: Self {
         Self(sample: .ledger)
     }
@@ -213,6 +217,16 @@ struct ItemPageElement: TesseraElement {
         .init(name: "Sun"),
     ], facts: [.init(label: "Last time", words: "Yesterday, 6:10 pm"), .init(label: "Usually", words: "Around 6 pm")],
     line: "Rain from 7 tonight, go before 6:30")
+
+    static let grownBody = GrownBody(blades: [
+        .init(minute: 1060, words: "Monday, 9:40 pm"), .init(minute: 1065, words: "Tuesday, 9:45 pm"),
+        .init(minute: 1050, words: "Wednesday, 9:30 pm"), .init(minute: 940, words: "Thursday, 7:40 pm"),
+        .init(minute: 1060, words: "Friday, 9:40 pm", isToday: true),
+    ], before: [1035, 1040, 1030, 1036], facts: [
+        .init(label: "Usually", words: "9:30 to 9:45 pm"),
+        .init(label: "After", words: "Journal, 4 of its last 5 times", isBefore: true),
+        .init(label: "In all", words: "24 days, a shrub"),
+    ])
 
     static let checksBody = ChecksBody(lines: [
         .init(id: UUID(), text: "Passport", done: true), .init(id: UUID(), text: "Charger", done: false),
@@ -262,6 +276,7 @@ struct ItemPageElement: TesseraElement {
         case .checks: .checks(Self.checksBody)
         case .text: .text(Self.textBody)
         case .week: .week(Self.weekBody)
+        case .grown: .grown(Self.grownBody)
         case .ledger: .ledger(Self.ledgerBody)
         }
     }
@@ -275,6 +290,7 @@ struct ItemPageElement: TesseraElement {
         answers[.shape] = .says("few: three facts over the kind's body")
         answers[.touch] = .says(kind == "siblings" ? "tap a row opens it; across on the Item title goes to the next item"
             : kind == "steps" ? "tap a step makes it current; across on the Item title goes to the next item"
+            : kind == "grown" ? "slide over the grass names a day; across on the Item title goes to the next item"
             : kind == "checks" ? "tap a line checks it; across on the Item title goes to the next item"
             : "none of its own; across on the Item title goes to the next item")
         answers[.moves] = .says("replace: facts and body leave softly and settle from the top, 0.38 s")

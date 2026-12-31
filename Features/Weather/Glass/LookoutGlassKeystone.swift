@@ -50,6 +50,7 @@ private struct LookoutGlassSpoken: View {
                 }
             }
             .accessibilityAction { glass.open?() }
+            .accessibilityHidden(glass.night.points.isEmpty)
             .allowsHitTesting(false)
     }
 }
@@ -90,7 +91,8 @@ enum LookoutBeadImages {
 }
 
 /// The page behind the Lookout: the hour's own sky photograph, with the next hour's fading in over it as his finger
-/// moves. The photographs are graded ahead of time (`LookoutPlateStore`), so a fade is two flat images and nothing else.
+/// moves. The photographs are graded ahead of time (`LookoutPlateStore`), so a fade is two flat images and nothing
+/// else.
 struct LookoutNightSky: View {
     let glass: LookoutGlass
     /// One for each of the glass's hours.

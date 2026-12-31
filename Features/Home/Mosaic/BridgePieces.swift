@@ -84,14 +84,24 @@ struct BridgeCaption: View {
             if stage.layerOn, stage.moment == nil, stage.faces.current?.kind == .evening,
                let line = stage.faces.evening.line
             {
-                FitLine(forms: FitLine.cuts(line), size: 15, color: Theme.Colors.inkSecondary)
-                    .mosaicShield()
+                HintLine(hint: stage.faces.evening.hint ?? RoomHint(line),
+                         spoken: stage.faces.evening.isAway ? line : nil)
+                { words in
+                    FitLine(forms: FitLine.cuts(words), size: 15, color: Theme.Colors.inkSecondary)
+                        .mosaicShield()
+                }
             }
         }
         .frame(width: LandingPlace.caption.frame.width, height: LandingPlace.caption.frame.height, alignment: .leading)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .onChange(of: stage.faces.evening.isAway) { _, away in
+            if away {
+                HintStore.shared.hold()
+            }
+        }
+        .onChange(of: stage.faces.evening.pulls) { HintStore.shared.lifted(.bridgeHours) }
     }
 }
 

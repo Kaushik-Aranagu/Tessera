@@ -173,6 +173,10 @@ final class LookoutGlass: KeystonePiece {
     }
 
     /// He is leaving: it waits at now.
+    func taught(_ travel: CGSize, seconds _: Double) -> HintGesture? {
+        HintGesture.way(travel, across: .lookoutNight, along: nil)
+    }
+
     func flush() {
         going?.cancel()
         guard pull == nil, index != focus ?? 0 else { return }
