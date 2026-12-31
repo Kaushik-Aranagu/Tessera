@@ -185,7 +185,10 @@ struct MosaicFaceTests {
         model.dragged(travel: -200)
         model.released(travel: -200, velocity: -300)
         #expect(model.impacts == 1)
-        try await Task.sleep(for: .milliseconds(450))
+        // The slide lands a moment later, however busy the other tests keep the main thread.
+        for _ in 0 ..< 400 where model.current?.kind != .weather {
+            try await Task.sleep(for: .milliseconds(25))
+        }
         #expect(model.current?.kind == .weather)
         #expect(model.transition == .slid && model.turnToken == before + 1)
         #expect(model.direction == 1)
