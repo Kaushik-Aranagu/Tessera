@@ -20,6 +20,10 @@ final class TessVoice {
         let undo: OpRecord?
         /// What UNDO runs besides (or instead of) undoing the op: several ops, or state that isn't an op.
         var takeBack: (() -> Void)?
+        /// The records its Undo takes back, when it is a capture's: once all are gone some other way, so is the Undo.
+        var changes: [OpRecord] = []
+        /// Her answer to something he said to her, rather than a line about what was done.
+        var isHers = false
 
         static func == (lhs: Note, rhs: Note) -> Bool {
             lhs.id == rhs.id
@@ -32,7 +36,7 @@ final class TessVoice {
     /// A line with its Undo that something else she said stands over, and the time it still has. It comes back when
     /// that goes, so he always has the whole 10 s to take a thing back.
     @ObservationIgnored private(set) var waiting: (note: Note, left: Duration)?
-    /// Her open surface or an answer is over the line (`isCovered`).
+    /// Her open surface is over the line (`isCovered`).
     @ObservationIgnored private var isUnder = false
     /// The time the covered line still has, and since when.
     @ObservationIgnored private var covered: (left: Duration, since: ContinuousClock.Instant)?
@@ -43,9 +47,11 @@ final class TessVoice {
 
     /// Shows `text` for 4 s, longer when it takes longer to read (with UNDO when there's an op to undo). `holds`
     /// overrides how long it stays.
-    func say(_ text: String, undo: OpRecord? = nil, holds: Duration? = nil, takeBack: (() -> Void)? = nil) {
-        let note = Note(text: text, undo: undo, takeBack: takeBack)
-        let canUndo = undo != nil || takeBack != nil
+    func say(_ text: String, undo: OpRecord? = nil, holds: Duration? = nil, isHers: Bool = false,
+             changes: [OpRecord] = [], takeBack: (() -> Void)? = nil)
+    {
+        let note = Note(text: text, undo: undo, takeBack: takeBack, changes: changes, isHers: isHers)
+        let canUndo = note.canUndo
         if canUndo {
             waiting = nil
         } else if let old = self.note, old.canUndo, old.id != undoing, left > .zero {
@@ -53,6 +59,7 @@ final class TessVoice {
         }
         covered = nil
         self.note = note
+        ShellProbe.say("a line, Undo \(canUndo), another waits \(waiting != nil), under her surface \(isUnder)")
         leave(at: .now + Self.hold(undo: canUndo, holds: holds ?? Self.reading(text, undo: canUndo)))
         cover()
     }
@@ -97,8 +104,15 @@ final class TessVoice {
         guard let waiting else { return clear() }
         self.waiting = nil
         note = waiting.note
+        ShellProbe.say("the line with its Undo is back")
         leave(at: .now + waiting.left)
         cover()
+    }
+
+    /// He is somewhere her words don't belong (her own surface, another room): a line with nothing to take back goes.
+    func moveOn(onlyHers: Bool = false) {
+        guard let note, !note.canUndo, !onlyHers || note.isHers else { return }
+        letGo()
     }
 
     /// He is rolling a long line under his finger: it stays while he does, and at least `stays` after he stops.
@@ -164,8 +178,10 @@ final class TessVoice {
     }
 
     /// A capture's line with its Undo. By record, so something said since is never taken back in its place.
-    func say(_ text: String, taking changes: [OpRecord], in model: AppModel, holds: Duration? = nil) {
-        say(text, holds: holds, takeBack: { [weak self, model] in
+    func say(_ text: String, taking changes: [OpRecord], in model: AppModel, holds: Duration? = nil,
+             isHers: Bool = false)
+    {
+        say(text, holds: holds, isHers: isHers, changes: changes, takeBack: { [weak self, model] in
             let left = model.takeBack(all: changes)
             self?.say(left.isEmpty ? UndoCopy.takenBack(after: text)
                 : UndoCopy.takenBack(who: nil, records: changes, left: left))
@@ -184,7 +200,7 @@ final class TessVoice {
 
 extension TessVoice.Note {
     var canUndo: Bool {
-        undo != nil || takeBack != nil
+        (undo != nil || takeBack != nil) && (changes.isEmpty || changes.contains { $0.state != .undone })
     }
 }
 

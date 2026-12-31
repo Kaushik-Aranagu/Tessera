@@ -206,6 +206,8 @@ struct RootShellHost: View {
     /// The mosaic's own pixels behind Bridge: kept while it flips away, gone in a room.
     @State private var field = FieldState()
     @State private var minute = 0
+    /// He came back to Bridge a moment ago (`letLastTapGo`).
+    @State private var justLeft = false
     @State private var cache = RoomContentCache()
     @State private var comingBack = ComingBack()
     /// The word in his hand, and what Tess holds after it (sheet 428).
@@ -262,6 +264,7 @@ struct RootShellHost: View {
         let route = navigator.route
         let driver = driver(route.room)
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
+            .allowsHitTesting(!justLeft)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.keystoneLine) { driver?.keystoneLine }
             .environment(\.pointKeystone) { row in driver?.keystonePiece?.point(row) }
@@ -327,6 +330,8 @@ struct RootShellHost: View {
             .onChange(of: navigator.route.room, initial: true) { before, room in
                 model.closeRoomTalk()
                 if before != room {
+                    // Her answer stays in the room he heard it in; an Undo goes with him.
+                    TessVoice.shared.moveOn(onlyHers: true)
                     comingBack.met(before)
                     model.leaveOffer()
                 }
@@ -342,6 +347,7 @@ struct RootShellHost: View {
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
                 if now {
+                    letLastTapGo()
                     settingsLight = nil
                     // A room reads settings and files when it opens, so nothing old waits for the next visit.
                     cache.clear()
@@ -643,6 +649,18 @@ struct RootShellHost: View {
         }
         landingBefore = nil
     }
+
+    /// The second tap of a double tap on the word for back belongs to leaving, so Home takes touches a moment later.
+    private func letLastTapGo() {
+        justLeft = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.doubleTap))
+            justLeft = false
+        }
+    }
+
+    /// A little over the longest double tap.
+    private static let doubleTap = 0.45
 
     private func toBridge() {
         while navigator.canPop {

@@ -304,7 +304,7 @@ private struct HomeTessLine: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             if let note {
-                FootWords(text: note.text, soul: soul, undo: note.canUndo ? { undo(note) } : nil, isHers: false,
+                FootWords(text: note.text, soul: soul, undo: note.canUndo ? { undo(note) } : nil, isHers: note.isHers,
                           dismiss: { withTesseraAnimation(reduceMotion: reduceMotion) { voice.letGo() } },
                           rolls: { voice.rolls($0) })
                     .transition(FootTurn.words(reduceMotion: reduceMotion))

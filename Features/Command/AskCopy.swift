@@ -24,25 +24,6 @@ enum UndoCopy {
     }
 }
 
-/// The Ask slot's rule for a capture's UNDO (Kitchen hunt 26; QA on #995): it takes back only the capture its own reply
-/// reported, whether still wet (a ghost) or dried; never an earlier one.
-enum AskSlot {
-    enum CaptureUndo: Equatable {
-        /// Still a ghost: drop it, nothing written.
-        case discard
-        /// Dried: undo it through the op log.
-        case undo
-    }
-
-    static func captureUndo(reply: UUID?, pending: UUID?, last: UUID?) -> CaptureUndo? {
-        guard let reply else { return nil }
-        if pending == reply {
-            return .discard
-        }
-        return last == reply ? .undo : nil
-    }
-}
-
 /// The Ask's own rules for a reply.
 enum AskCopy {
     /// Whether the Ask keeps what he typed after this reply: only when the engine flagged the capture

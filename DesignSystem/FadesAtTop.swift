@@ -22,7 +22,8 @@ private struct FadesAtTop: ViewModifier {
             .onScrollGeometryChange(for: Double.self) { scroll in
                 let scrolled = scroll.contentOffset.y + scroll.contentInsets.top
                 // In steps of a tenth, so a long scroll draws nothing again.
-                return (min(max(scrolled / Self.comesOver, 0), 1) * 10).rounded() / 10
+                let part: CGFloat = min(max(scrolled / Self.comesOver, 0), 1)
+                return Double((part * 10).rounded() / 10)
             } action: { _, now in
                 gone = now
             }

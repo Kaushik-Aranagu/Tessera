@@ -326,6 +326,10 @@ struct FootWords: View {
         }
         .onChange(of: spot) { _, now in foot.say(frame, movesActionWord: now == .long, by: owner) }
         .onChange(of: text) { rolled = 0 }
+        .onChange(of: isShown, initial: true) { _, now in
+            ShellProbe.say("her words \(now ? "stand" : "wait"): measured \(isMeasured), cleared \(cleared.rawValue) of "
+                + "\(needs.rawValue), Undo \(undo != nil)")
+        }
         .onDisappear {
             foot.say(nil, movesActionWord: false, by: owner)
             if isRolling {

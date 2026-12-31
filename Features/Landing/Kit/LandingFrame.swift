@@ -112,6 +112,7 @@ struct LandingFrame<Keystone: View, Brief: View>: View {
 extension FitLine {
     private nonisolated static let small: Set<String> = [
         "and",
+        "&",
         "the",
         "a",
         "an",

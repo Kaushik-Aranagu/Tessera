@@ -38,11 +38,6 @@ struct BottomChrome: View {
     @State private var askOwner = UUID()
     @State private var breathe = false
     @State private var opens = 0
-    @State private var reply: String?
-    @State private var replyLeaving: Task<Void, Never>?
-    @State private var replyLeavesAt = ContinuousClock.now
-    /// The capture the reply on show reported (still wet or dried), the only one its UNDO may take back.
-    @State private var replyCapture: UUID?
     /// The writing field's one-line height, and how far it has grown above that: "Asking Claude." rides on top.
     @State private var fieldBase: CGFloat?
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -143,6 +138,8 @@ struct BottomChrome: View {
         }
         .tesseraAnimation(value: model.isAskingClaude)
         .onChange(of: model.isCommandExpanded) { _, expanded in
+            // Her open surface is over the line beside her, so its Undo waits.
+            voice.isCovered(expanded)
             if expanded {
                 opened()
             } else {
@@ -184,10 +181,8 @@ struct BottomChrome: View {
             guard !Task.isCancelled else { return }
             withTesseraAnimation(reduceMotion: reduceMotion) { heardAsk = nil }
         }
-        .onChange(of: coversNote) { _, covers in voice.isCovered(covers) }
         .onDisappear {
             askLeft()
-            carryReply()
             voice.isCovered(false)
         }
         .onAppear {
@@ -228,15 +223,14 @@ struct BottomChrome: View {
 
     // MARK: Rest
 
-    // One line per capture: Tess's reply wins; there are no generic fallbacks. UNDO stays while there's a capture.
+    // One line at a time, with an Undo while its change can be taken back; there are no generic fallbacks.
 
     private var resting: some View {
         // She stands on her own in the corner and every line is laid out from her, so no words can ever move her.
         ZStack(alignment: .bottomTrailing) {
             if !model.isCommandExpanded, !isAsking, let line {
-                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil, isHers: reply != nil,
-                          dismiss: letLineGo,
-                          rolls: lineRolls)
+                FootWords(text: line, soul: soulFrame, undo: canUndo ? { undo() } : nil,
+                          isHers: voice.note?.isHers == true, dismiss: letLineGo, rolls: { voice.rolls($0) })
                     .transition(FootTurn.words(reduceMotion: reduceMotion))
             }
             if !model.isCommandExpanded, let heardAsk {
@@ -529,9 +523,8 @@ struct BottomChrome: View {
 
     /// Runs on every open, including when another screen opens Tess with a draft ("log bench ").
     private func opened() {
-        // What he could still take back comes back when she closes.
-        carryReply()
-        reply = nil
+        // What he could still take back comes back when she closes; the rest was read.
+        voice.moveOn()
         setAsk = nil
         liftAsk = nil
         model.soul.handle(.tessOpened)
@@ -802,28 +795,11 @@ extension BottomChrome {
         .padding(.bottom, Theme.Spacing.xl)
     }
 
+    /// The line beside her and the Undo under it are one note, so Undo can't take back something other than what the
+    /// line says (Kitchen hunt 26). Her answers, a capture and what was done anywhere else all go through her one
+    /// voice.
     private var line: String? {
-        slot?.text
-    }
-
-    /// What UNDO under the line would take back: the capture its reply reported, or a Home line's own op.
-    private enum SlotUndo {
-        case capture(AskSlot.CaptureUndo)
-        case note(TessVoice.Note)
-    }
-
-    /// The one source for the Ask slot (Kitchen hunt 26, ruled): the line shown and the UNDO under it always come
-    /// from the same place, so UNDO can't take back something other than what the line says.
-    private var slot: (text: String, undo: SlotUndo?)? {
-        if let reply {
-            let undo = AskSlot.captureUndo(reply: replyCapture, pending: model.pendingCapture?.id,
-                                           last: model.lastCapture?.id)
-            return (reply, undo.map(SlotUndo.capture))
-        }
-        if let note = voice.note {
-            return (note.text, note.canUndo ? .note(note) : nil)
-        }
-        return model.launchNote.map { ($0, nil) }
+        voice.note?.text ?? model.launchNote
     }
 
     /// An ask can't wait off screen (tess-motion.md §14 `askLeft`): leaving with one open lets it go, or the router
@@ -1046,27 +1022,18 @@ extension BottomChrome {
         }
     #endif
 
-    /// Tess's line beside the soul, faded after 4 s.
+    /// Tess's line beside the soul, faded after 4 s; with the Undo of the capture it reports, after 10.
     private func say(_ text: String, capture: UUID? = nil) {
-        // A line with nothing to take back stands over one that has something, and never ends it.
-        if AskSlot.captureUndo(reply: capture, pending: model.pendingCapture?.id, last: model.lastCapture?.id) == nil {
-            carryReply()
+        withTesseraAnimation(reduceMotion: reduceMotion) {
+            if capture != nil {
+                voice.say(text, taking: model.newestCapture, in: model, holds: TessVoice.reading(text, undo: true),
+                          isHers: true)
+            } else {
+                voice.say(text, isHers: true)
+            }
         }
-        replyCapture = capture
-        withTesseraAnimation(reduceMotion: reduceMotion) { reply = text }
         // Her side of the line (back to rest after 4 s) is the router's timer.
         model.soul.handle(.lineShown)
-        replyLeaves(at: .now + TessVoice.hold(undo: canUndo, holds: TessVoice.reading(text, undo: canUndo)))
-    }
-
-    private func replyLeaves(at end: ContinuousClock.Instant) {
-        replyLeavesAt = end
-        replyLeaving?.cancel()
-        replyLeaving = Task { @MainActor in
-            try? await Task.sleep(until: end, clock: .continuous)
-            guard !Task.isCancelled else { return }
-            withTesseraAnimation(reduceMotion: reduceMotion) { reply = nil }
-        }
     }
 
     /// He touched a longer answer: it goes, and the room's action word is back.
@@ -1075,58 +1042,20 @@ extension BottomChrome {
             TesseraSchema.clearLaunchNote()
         }
         withTesseraAnimation(reduceMotion: reduceMotion) {
-            if reply == nil {
-                voice.letGo()
-            }
-            reply = nil
+            voice.letGo()
             model.launchNote = nil
         }
     }
 
-    /// A long line he is rolling stays, and its time starts again when he stops.
-    private func lineRolls(_ isRolling: Bool) {
-        guard reply != nil else {
-            voice.rolls(isRolling)
-            return
-        }
-        if isRolling {
-            replyLeaving?.cancel()
-        } else {
-            replyLeaves(at: max(replyLeavesAt, .now + TessVoice.stays))
-        }
-    }
-
-    /// Her open surface or an answer of hers is over the line beside her, so its Undo is out of reach.
-    private var coversNote: Bool {
-        model.isCommandExpanded || (reply != nil && !canUndo)
-    }
-
-    /// UNDO only ever sits under the line whose record it reverts: a Home line ("Done. …", "Carried 2 tasks") shows
-    /// it only when that line has its own op; a capture's line shows it for that capture.
+    /// Undo only ever stands under the line whose change it takes back.
     private var canUndo: Bool {
-        slot?.undo != nil
+        _ = model.revision
+        return voice.note?.canUndo == true
     }
 
-    /// He went Home with a capture's Undo still up: its line goes with him, for the rest of its time.
-    private func carryReply() {
-        guard let shown = slot, case .capture? = shown.undo, replyLeavesAt > .now else { return }
-        voice.say(shown.text, taking: model.newestCapture, in: model,
-                  holds: ContinuousClock.now.duration(to: replyLeavesAt))
-    }
-
-    /// Home's last action (done, moved) first, else the last capture.
     private func undo() {
-        guard let shown = slot, let action = shown.undo else { return }
-        switch action {
-        case let .note(note):
-            voice.undo(note, in: model, reduceMotion: reduceMotion)
-        case .capture(.discard):
-            // Still wet: the ghost goes and nothing is written.
-            say(model.discardCapture() ? UndoCopy.takenBack(after: shown.text) : UndoCopy.stays)
-        case .capture(.undo):
-            // A capture's UNDO says what it took back too, thing first (Design on #995).
-            say(model.undoLastCapture() ? UndoCopy.takenBack(after: shown.text) : UndoCopy.stays)
-        }
+        guard let note = voice.note, note.canUndo else { return }
+        voice.undo(note, in: model, reduceMotion: reduceMotion)
         undos += 1
     }
 }

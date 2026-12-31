@@ -63,6 +63,41 @@ struct TessLineUndoTests {
         #expect(ran == 1 && voice.note == nil && voice.waiting == nil)
     }
 
+    /// The same as it goes in a room: said to her open surface, answered as she closes, and the Undo comes back after.
+    @Test func aSecondAnswerStandsWholeAndThenTheUndoIsBack() async throws {
+        let model = made()
+        let voice = TessVoice()
+        let record = try model.engine.perform(CreateTask(title: "Rent"), by: .tess, pending: true).record
+        voice.say("Rent, paid", taking: [record], in: model, isHers: true)
+        voice.isCovered(true)
+        voice.moveOn()
+        #expect(voice.note?.text == "Rent, paid")
+        voice.say("Already paid today", holds: .milliseconds(150), isHers: true)
+        voice.isCovered(false)
+        #expect(voice.note?.text == "Already paid today" && voice.note?.canUndo == false)
+        while voice.note?.text == "Already paid today" {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let back = try #require(voice.note)
+        #expect(back.text == "Rent, paid" && back.canUndo)
+        voice.undo(back, in: model, reduceMotion: true)
+        #expect(record.state == .undone && voice.note?.text == "Rent, taken back" && voice.waiting == nil)
+    }
+
+    /// A capture dropped some other way (its ghost swiped off) leaves no Undo under its line.
+    @Test func anUndoGoesWithTheChangeItTakesBack() throws {
+        let model = made()
+        let voice = TessVoice()
+        let record = try model.engine.perform(CreateTask(title: "Milk"), by: .tess, pending: true).record
+        voice.say("Milk, added", taking: [record], in: model)
+        _ = try model.engine.discard(record)
+        #expect(voice.note?.canUndo == false)
+        voice.say("I'm here", isHers: true)
+        #expect(voice.waiting == nil)
+        voice.moveOn(onlyHers: true)
+        #expect(voice.note == nil)
+    }
+
     /// The Undo doesn't run out while Tess is open over it.
     @Test func anUndoHeCannotSeeKeepsItsTime() async throws {
         let voice = TessVoice()
