@@ -1,0 +1,67 @@
+# One guide for every app
+
+For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 1.
+
+Try it: the board's "Shared by every app (414 to 417)", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
+
+## Fill these five places before you draw anything
+
+| Place | Ask yourself |
+|---|---|
+| Under the title | What is next for him here, and when? |
+| Centerpiece | What does that look like? (already picked, all eight) |
+| Widget | What would he be glad to know, and wouldn't have looked for? |
+| Door summary | What is behind this door right now? |
+| Action word | What is the smallest next step? |
+
+If two answers share a fact, one of them is wrong. Send me the five answers for a normal day, an empty first day, and the day he comes back after a week away.
+
+## Rules that hold everywhere
+
+1. **One thing at a time.** One thing is big. Three or four colors. If a second thing wants to be big, it belongs behind a door.
+2. **Names stay whole.** Two lines before a cut, a shorter true name before a wrong one.
+3. **Near times are how long, far times are a clock.** Use the shared words, never your own.
+4. **Every touch answers at once**, with motion under the finger and one tick per step. Nothing waits for a save or for Claude before it moves.
+5. **Nothing can go wrong.** Undo for 10 s beside Tess instead of "Are you sure". A question only when money, health sharing or deleting for good is involved.
+6. **Hints leave once they're learned.** Every gesture also has a visible or spoken way.
+7. **Nothing counts what he missed.** No streaks, no "overdue", no red. Things that went by are put away and can be found.
+8. **Starting is easier than finishing.** Always offer a version that takes 10 minutes or less.
+9. **Nothing moves by itself** except the centerpiece and Tess. With Reduce Motion, changes simply happen.
+10. **An empty place says how to fill it** in one short line he can say aloud. Never a zero, never a made-up entry.
+
+## Reuse before you make
+
+| For | Use |
+|---|---|
+| A landing | `LandingScaffold`, `LandingPlaces`, `LandingFrame` |
+| Doors and their summary | `DoorsDial`, `DoorSummaryMotion` |
+| A list behind a door | `RankedPage`, `DoorLedger`, `LedgerBody`, `WeekBody`, `StepsBody` |
+| One thing's own page | `ItemPage`, `ItemBodies` |
+| Action word, Undo | `LandingActionWord`, `UndoLine` |
+| A clock time or a length | `HouseTime` |
+| Motion, touch, ticks | `MotionPolicy`, `GestureKit`, `Haptics` |
+| Fitting words | `WordFit`, `FitLine` |
+
+If none fits, tell me what you need before you draw it. Another app may need it too, and then it is made once.
+
+## Who does what
+
+- **You:** your room's facts, words, pages and doors, on your branch.
+- **Me:** the shared places, type, motion, hints, times and coming back. I also look at your screens before a build. Send a film or describe the page.
+- **Centerpieces thread:** the eight pieces and the move between rooms.
+- **Intelligence thread:** anything Tess says or does.
+- Changing `Features/Landing/Kit`, `Features/Landing/Shell` or `DesignSystem`: write it in your note first and message me.
+
+## What this rests on
+
+What I read myself:
+
+- [Interviews with 17 adults with ADHD](https://doi.org/10.1145/3821650) (2026). They asked for few features and one screen at a time. Five of the 17 were put off by pushy reminders and notifications. One asked for reminders that move themselves when a task is missed. It is a small study, and about mental health apps.
+- [A survey of 141 people who had stopped using a Fitbit](https://homes.cs.washington.edu/~jfogarty/publications/ubicomp2016.pdf) (2016). Nearly half felt guilt or frustration. Being shown past successes felt better and less judging than being asked what got in the way, and some people didn't want to be told to come back at all. Not about ADHD.
+
+What I only read in summary, so treat it as a hint:
+
+- [A review of 9 studies on time and adult ADHD](https://pmc.ncbi.nlm.nih.gov/articles/PMC9962130/) (2023). Most found trouble judging how long things take, some didn't, and the author calls the evidence scarce.
+- [An experiment on hidden controls](https://www.scitepress.org/Papers/2023/118277/118277.pdf) (2023). People were slower and less happy when controls were hidden. That is why every gesture keeps a visible or spoken way.
+
+Growing weight for near times, hints that leave after three uses, and one small thing on coming back are my own designs built on these. None has been tested on him yet. His own reaction outranks all of it.

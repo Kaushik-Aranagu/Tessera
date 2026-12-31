@@ -795,3 +795,55 @@ The full-screen workout had no Tess, so he had to leave it to say "80 for 8". No
 - Builder A: keep the screen awake while the workout is open and in front. I found that only in the cook page (`isIdleTimerDisabled`). `HeardSetWords` stays as it is for the rooms; here it's a second layout of the same ask. `PlateBar` becomes the #1506 drawing on the slate
 - Not in this sheet: hands-free listening through the whole workout, and the watch
 - Board: "Talking in the workout (413)", nine scenes. The board can't hear, so each scene plays made-up words when he touches it. Not on the board: touching Tess, a spoken yes, no or undo, "Finish now?", and the longer rest and skip asks. Probe: `docs/design/boards/r66/pwo.js` (touch listens, a drag doesn't, landing and Undo, both questions, No asks again, an unanswered one isn't lost, noise saves nothing, touch sizes, no overlaps at normal and large text; paper, black, Reduce Motion)
+
+## Sheets 414 to 417: what every app shares (December 30)
+
+From the shared UI and UX track. Kaushik asked for each app to be worked on by itself, with the look and the touch worked on across all of them. The short version for app threads is `docs/design/shared/guide.md`; it also has the sources. Board: "Shared by every app (414 to 417)", eleven scenes. Probe: `docs/design/boards/r66/pap.js`. Everything on the board is sample data. He hasn't seen these yet.
+
+### 414: each place says one thing
+
+In the build filmed on December 29 the Galley names tonight's dinner five times on one page, the Deck names the same workout four times and the Lookout says "rain" four times. The widget cuts "Black bean tacos" to "BLACK BEAN".
+
+| Place | Its one job | Never |
+|---|---|---|
+| Under the title (y 106 to 174) | what is next, and when (416) | a second thing, or a count when there is only one |
+| Centerpiece | the picture of now, which he can touch | |
+| Caption (y 388) | what his finger is on; at rest, the hint or a fact (415) | "Tap to open it" |
+| Widget (y 434 to 612) | something he wouldn't have looked for | today's main thing again |
+| Door summary | what is behind the door in front, and it changes with the dial | the same three lines for every door |
+| Action word | the next step, with how, not the name of the thing again | |
+
+- The line under the title and the centerpiece may share one name, since one says when and the other shows it. After that a fact is used up
+- The widget's big line is always Figtree 700 at 36 on 40, in every room. Numbers are Outfit 300 at 58. This replaces the Deck's Barlow capitals and the Galley's Plex capitals in the widget. Those faces stay inside the centerpieces, tickets and the workout board
+- **Whole names.** One line, or two balanced lines, then the size steps down to 28. A name is never cut in a way that changes it. If it still doesn't fit, the app gives a shorter true name ("Tacos", not "Black bean")
+- One line under the big line, 18 pt, ink. The second gray line and the small line drawing at the right go
+- The small header is sentence case, 15 pt, 600, gray. No tracked capitals
+- Nothing outside a centerpiece is under 14 pt
+
+### 415: a hint leaves once he has used it
+
+- Today every page explains its gesture under the centerpiece for good
+- The hint shows until he has made that gesture **three times on three visits or in one**, counted per gesture, on the phone. Then the line holds one fact about the room
+- Not used for 30 days: the hint comes back until he has used it once
+- The change happens at rest, 1.4 s after the third time, never under his finger. The fact rises 8 pt into place. No "you got it"
+- Every gesture keeps its spoken way (VoiceOver action, and asking Tess). A hint that has left can be found by asking her "what can I do here"
+- Needs one small shared store: gesture id, times used, last used. It's about the app, not him, but it stays out of logs
+
+### 416: time you can feel
+
+- Far away it is a clock, close by it is how long. More than 3 hours or another day: "at 6:30 pm", "on Thursday". Up to 3 hours: "in 1 hr 20 min", to the nearest 5. The last 15 minutes: every minute. Then "now" for 10 minutes. After that "when you are ready", light again. Never "late", never "overdue"
+- The words get heavier and larger as it comes closer: Figtree 300 at 24 pt far away to 800 at 36 pt at the moment. It grows slowly at first and most in the last quarter hour. No bar, no ring, no countdown in seconds, no red
+- It changes when the minute does, with no motion of its own. One soft tick at "now", only if the page is open
+- Reduce Motion: the same. Large text: up to 40 pt, still one line. VoiceOver says both: "in 1 hour 20 minutes, 6:30 pm"
+- Home may use it for its first thing. The live modes keep their own clocks
+- **For Core:** one function beside `HouseTime`, `near(_ date:, now:)`, giving the words, the spoken words and a closeness from 0 to 1. `near` in the board's code has the exact numbers. The app already has `HouseTime.clock`, but the chart room, Tess's words and the Lookout each format times their own way; they move to it at the same time
+
+### 417: coming back starts with one thing
+
+- After 3 days or more without opening the app, a room he had been using opens like this, once: "Welcome back", "one thing is enough", then one small thing in the widget and in the action word. The caption says "Nothing piled up while you were out"
+- The one thing is small on purpose, 10 minutes at most: "Just the bench", "Two minutes of tidying". Each app picks it
+- **Something that can't wait goes first.** A bill due within 2 days, or an event today, is the one thing, said plainly
+- It never says how many days, what was missed, or what is behind. Things that went by are put away and stay findable behind their doors
+- The centerpiece is live as always, and so are the doors. Doing the one thing, or opening any door, brings the whole room back
+- The Lookout never does this. The weather has no catching up
+- Home already says "Welcome back" once per absence (`MosaicMoodPicker`, 3 days). Rooms read the same absence, so there is one rule, not two
