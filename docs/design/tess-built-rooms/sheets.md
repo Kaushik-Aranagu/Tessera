@@ -983,3 +983,27 @@ What drawing it showed:
 2. **"Push A and the call, done" is two things in one line,** so a tap can't open either. It opens the evening
 3. **Home has no action word,** so "Tomorrow instead" is two taps away at 7:45 pm, when it matters most. Not solved here
 4. **Push A takes about 30 minutes,** from its logged start and finish. The input's 55 was added later and is dropped, so Push A ends at 6:32 pm. That leaves a second free stretch of about 35 minutes before the tacos. Home's reason is therefore "The longest free time is before Push A" at 5:20 pm. At 5:40 pm only 20 minutes are left, so Push A leads, and "Get" is one swipe away with "The longest free time is after Push A". With Push A in the middle, the top lines say "Tacos from 7:05 pm" and "Groceries after Push A", and the Deck's line says "Then overhead press, 35 kg", so nothing stands twice
+
+## His yes to 415, 416, 417, 419 and the Log's words (December 30, 11:04 PM)
+
+"Go ahead with the suggestions but think of more and improve more things", then "Should be innovative elegant and fun and useful". Read as the five suggestions still open on the board (numbers 3 to 7). 414 stays dropped, 418 withdrawn. An install still needs his own "install" message.
+
+- 419, shown text: one line for a long name, the shorter true name, never a second line. Only the largest text sizes may wrap
+- 417: the widget's third line is filled in every room, about the small thing itself
+
+## Sheets 426 to 431: six new ideas, not agreed (December 30, night)
+
+Numbers 12 to 17 on the board. Each is one change on the approved landing, beside how it looks without it. Each plays once by itself with real touches, then it is his to try. Nothing is built before his yes.
+
+- **426, swipe a unit to turn it.** His rule of October 20. Swipe the kg: every weight on the page turns, the digits roll, the plates and the plan stay the same. Swipe the pm: the clock turns into how long until then. It is a way of looking, and saves nothing except which unit he prefers. Other way: a tap on the unit, or saying it
+- **427, every line leads somewhere.** His rule of October 23. A tap on a small line sends its own words up to become the page's name, and Back sends them home. Needs what each line came from (`from` and `opens` on a shown thing), so it depends on the data layers
+- **428, hand it to Tess.** Hold a word 0.26 s, carry it to her. She watches it, takes it, and the wheel holds what can be asked about that one thing. Her words are in Newsreader. The first answers come from what the app already knows, so the wheel fills at once and nothing is sent. Asking further is the paid part. Other way: "Ask Tess about this" in the accessibility actions
+- **429, how long do you have?** Slide up or down on Home's big word, 5 minutes to an hour. Home shows one thing that fits. Only things whose length he has shown us, never a guess. Sideways goes back to what comes first
+- **430, done things become stars.** The window goes dark, its light rises into the sky in the room's color. A tap names it. Never counted, never compared, gone the next morning. Money and health things make no star. Undo brings the light back to its window
+- **431, join two notes by hand.** Hold a note, put it on another. The wall leans under the finger to show where it would land. They share a color, and each opens the other. Undo takes it apart. A word has to stand still 0.42 s first, so sliding to read stays as it is
+
+What drawing them showed:
+
+1. **426 and the bar's own drag meet at the unit.** Only a touch that starts on the unit turns it
+2. **429 takes up and down on Home's box,** which today does the same as sideways. Holding to finish still works
+3. **430 needs an end.** Stars leave at 4 am with the day

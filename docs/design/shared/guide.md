@@ -2,7 +2,7 @@
 
 For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 3.
 
-Try it: the board's first page, "Your layout, five suggestions and four drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
+Try it: the board's first page, "Your layout, six new ideas and four drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
 
 ## The approved landing comes first
 
@@ -11,7 +11,7 @@ Kaushik approved this layout and it doesn't change: title, **the large switching
 - Draw and film every landing with all of it. Never a simplified page, even to explain one idea
 - Show a change beside how it looks now, one change at a time, marked as a suggestion
 - **The plain widget (414) is dropped, his pick of December 30, 8:40 PM.** Keep the third line, the small picture and short true names
-- **Sheets 415, 416, 417 and 419 are suggestions he hasn't agreed to:** near times, hints that leave, coming back, one open row. Written code may stay on a branch, but nothing with these goes to his phone before he says yes. 418 is withdrawn
+- **He said yes to sheets 415, 416, 417 and 419 and the Log's words** on December 30, 11:04 PM: near times, hints that leave, coming back, one open row. A yes to the design, not to an install. 418 is withdrawn, 414 is dropped. **Sheets 426 to 431 are new ideas he hasn't agreed to:** don't build them
 
 ## Fill these five places before you draw anything
 
