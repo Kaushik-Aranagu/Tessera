@@ -9,6 +9,12 @@ public struct LookBack: Equatable, Sendable {
     public let more: Int?
 
     static let days = 28
+
+    public init(workouts: Int, sets: Int, more: Int?) {
+        self.workouts = workouts
+        self.sets = sets
+        self.more = more
+    }
 }
 
 @MainActor
