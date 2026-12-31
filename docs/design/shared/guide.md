@@ -12,6 +12,7 @@ Kaushik approved this layout and it doesn't change: title, **the large switching
 - Show a change beside how it looks now, one change at a time, marked as a suggestion
 - **The plain widget (414) is dropped, his pick of December 30, 8:40 PM.** Keep the third line, the small picture and short true names
 - **He said yes to sheets 415, 416, 417 and 419 and the Log's words** on December 30, 11:04 PM: near times, hints that leave, coming back, one open row. A yes to the design, not to an install. 418 is withdrawn, 414 is dropped. **Sheets 426 to 431 agreed December 30, 11:32 PM** (swipe a unit, every line leads somewhere, hand it to Tess, how long do you have, done things become stars, join two notes): build notes in `six-ideas-build.md`. **Sheets 432 to 437 are drawings he is choosing from** (Tess as a tile, the town icon, a better layout, one line through every room, put Tess anywhere, rare things): don't build them. The look of every live mode is open again, see part 0 of `modes.md`
+- **What boldness, color, a faint second line, movement and size each mean** (his ask, December 30, 11:57 PM: calm, but showing more): one table for the whole app in `dimensions.md`. Use a dimension only for its own meaning. The live modes use it now; the landings wait for his yes to sheet 442
 
 ## Fill these five places before you draw anything
 

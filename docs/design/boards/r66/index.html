@@ -2,7 +2,7 @@
 <title>Tessera landings</title>
 <meta name="claude:search" content="A working prototype of the Tessera iPhone app on one phone, beside a map of its screens. Tap, turn the dial and swipe through the Bridge and each room (Log, Lookout, Deck, Galley, Watch, Purse), their door pages and item pages, in a paper or black look. Also known as the landing board or app mock-up.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Outfit:wght@200;300;400;500&family=Newsreader:ital,wght@1,400;1,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Outfit:wght@200..800&family=Newsreader:ital,wght@1,400;1,500&display=swap">
 <style>
 /* Layout: the phone on the left, a map of every screen on the right (stacks under the phone on narrow screens).
    Board tokens style the page around the phone; app tokens (sheet 241 roles, room accents) live on .phone and switch with the look. */
@@ -4424,11 +4424,11 @@ const hour=h=>{h=((h%24)+24)%24;let H=Math.floor(h),m=Math.floor((h-H)*60/5+.001
 const KEYS={};
 
 /* ---------- Log: the wall leans toward your thumb ---------- */
-const wallOf=(N,rows)=>{const PAL={paper:['B5452B','8A4570','2F6A8F','7A4C9A','0F766E','1F4E8C','3F6B2A','1D1B19','2F6A8F','92400E','7A5A12','B5452B'],black:['F09A7E','E3A3CB','8DBAD6','B4A3E6','5FD0C0','9DB8F0','A9D48A','E8E3DA','8DBAD6','F0A875','E2C26A','F09A7E']};
+const wallOf=(N,rows,AGE)=>{const near={};const PAL={paper:['B5452B','8A4570','2F6A8F','7A4C9A','0F766E','1F4E8C','3F6B2A','1D1B19','2F6A8F','92400E','7A5A12','B5452B'],black:['F09A7E','E3A3CB','8DBAD6','B4A3E6','5FD0C0','9DB8F0','A9D48A','E8E3DA','8DBAD6','F0A875','E2C26A','F09A7E']};
  let W=N.map(([w,l,n],i)=>({w,l,n:n==null?i:n,c:n==null?i:n*4,g:new Sp(1,120,16)})),m={},px=200,py=110,on=new Sp(0,150,18),fx=new Sp(200,260,28),fy=new Sp(110,260,28),hit=-1,down=false,moved=0,open=-1;
  const ms=(g,w)=>{if(!m[w]){font(g,900,100);const q=g.measureText(w);m[w]={l:q.actualBoundingBoxLeft,w:q.actualBoundingBoxLeft+q.actualBoundingBoxRight,h:g.measureText('H').actualBoundingBoxAscent}}return m[w]};
  let boxes=[];
- return {boxOf:k=>boxes[k],word:k=>W[k].w,join(a,b){const o=W[a].c;W[a].c=W[b].c;return ()=>W[a].c=o},hint:'Slide your thumb over the wall to read it',enter(){on.v=on.to=0;hit=-1;m={}},
+ return {boxOf:k=>boxes[k],word:k=>W[k].w,join(a,b){const o=W[a].c;W[a].c=W[b].c;return ()=>W[a].c=o},hint:AGE?'Pale words are ones you left a while ago':'Slide your thumb over the wall to read it',enter(){on.v=on.to=0;hit=-1;m={}},
  down(x,y){px=x;py=y;fx.v=x;fy.v=y;fx.to=x;fy.to=y;on.to=1;down=true},move(x,y){fx.to=x;fy.to=y},front(){return hit>=0?W[hit].n:null},up(){on.to=0;down=false;setTimeout(()=>{if(!down)hit=-1},1500)},
  point(i){const b=boxes[[0,2,3,4][i]];if(b){fx.to=b.cx;fy.to=b.cy;on.to=1;clearTimeout(this.q);this.q=setTimeout(()=>on.to=0,1400)}},
  act(){if(W.length>11){return app.receipt('Already on the wall')}W.push({w:'CALL MOM',l:'After six, she has news',c:9,g:new Sp(0,90,11)});W[11].g.to=1;rows[4].unshift(11);app.receipt('Call mom, written',()=>{W[11].g.to=0;setTimeout(()=>{rows[4].shift();W.pop()},500)})},
@@ -4440,13 +4440,13 @@ const wallOf=(N,rows)=>{const PAL={paper:['B5452B','8A4570','2F6A8F','7A4C9A','0
    const c=a.map(v=>{const k=x+v/2;x+=v+G;return k});let b=a.map((v,i)=>v*(1+s*(r.length>1?.5:0)*Math.exp(-(((c[i]-x0)/62)**2))));q=b.reduce((p,v)=>p+v);b=b.map(v=>v/q*f);x=24;
    r.forEach((i,k)=>{const o=W[i],M=ms(g,o.w),e=en(ri*.06+k*.045,.62),dy=(1-back(RM?1:(app.a-ri*.06-k*.045)/.7))*-70;boxes[i]={cx:x+b[k]/2,cy:y+h/2};
     if(x0>=x&&x0<x+b[k]+G&&y0>=y-2&&y0<y+h+G)h0=i;const inn=s>.05&&hit>=0&&W[hit].n!==o.n;
-    g.save();g.beginPath();g.rect(x-1,y-90,b[k]+2,h+91);g.clip();g.globalAlpha=e*(1-.28*s*(inn?1:0));g.translate(x,y+h+dy+app.x*40);g.scale(b[k]/M.w,h/M.h);font(g,900,100);g.fillStyle='#'+PAL[LOOK][o.c];g.fillText(o.w,M.l,0);g.restore();x+=b[k]+G});y+=h+G});
+    g.save();g.beginPath();g.rect(x-1,y-90,b[k]+2,h+91);g.clip();if(AGE){const q=hit===i&&s>.02?1:AGE[o.n]??1;near[i]=(near[i]??q)+(q-(near[i]??q))*(RM?1:.12)}g.globalAlpha=e*(1-.28*s*(inn?1:0))*(AGE?near[i]:1);g.translate(x,y+h+dy+app.x*40);g.scale(b[k]/M.w,h/M.h);font(g,900,100);g.fillStyle='#'+PAL[LOOK][o.c];g.fillText(o.w,M.l,0);g.restore();x+=b[k]+G});y+=h+G});
   if(s>.4&&h0>=0&&h0!==hit){if(hit>=0&&down)app.tick();hit=h0}
   app.cap(hit>=0?W[hit].l:this.hint)}}};
 KEYS.notes=wallOf([['TRIP PACKING','8 left, chargers and the blue jacket'],['TAXES','Two forms still to come'],['RUN PLAN','Easy 3 miles, then hills on Friday'],['GARDEN','Move the rosemary before the frost'],['WEEKEND','Lamp, library, call Maya'],['BOOK CLUB','Dune, up to the banquet'],['TACOS','Char the tortillas first'],['BENCH CUE','Feet first, then squeeze the bar'],['GIFT IDEAS','A good pepper mill for Dad'],['LAMP REPAIR','The switch, not the bulb'],['SLEEP','Dark room, phone in the kitchen']],[[0,1],[2,3,4,5],[6],[7],[8,9,10]]);
 
 /* ---------- Lookout: pull the evening across the glass ---------- */
-KEYS.weather=(()=>{const NOW=17.17;const T=[[17,64],[18,62],[19,60],[20,58],[21,57],[22,56],[23,55],[24,54],[26,54],[28,54],[30,54],[31,55],[32,58],[33,61]],R=[[17,0],[18.6,0],[19,.35],[20,.9],[21,1],[22,.7],[23,.35],[24,.12],[24.6,0],[34,0]];
+const weatherOf=MORE=>{const NOW=17.17;const WI=[[17,5],[19,13],[21,18],[24,9],[30,4],[34,6]];const T=[[17,64],[18,62],[19,60],[20,58],[21,57],[22,56],[23,55],[24,54],[26,54],[28,54],[30,54],[31,55],[32,58],[33,61]],R=[[17,0],[18.6,0],[19,.35],[20,.9],[21,1],[22,.7],[23,.35],[24,.12],[24.6,0],[34,0]];
  const at=(A,h)=>{let i=0;while(i<A.length-2&&A[i+1][0]<h)i++;const k=cl((h-A[i][0])/(A[i+1][0]-A[i][0]));return mix(A[i][1],A[i+1][1],sm(k))};
  const KF=[[17,'2E4F86','8A6A93','C98A6E'],[18,'1F3566','4B4A7C','85607F'],[19.5,'18243F','2C3B59','46566F'],[22,'121A2F','202C45','33435A'],[25,'0C1226','18223E','293657'],[29.5,'1B2850','48508A','8A6E96'],[31.5,'2F62A6','4F7DB5','7A93B4'],[33,'2A66B0','4680BE','6B95BE']].map(k=>[k[0],...k.slice(1).map(c=>hx('#'+c))]);
  const h=new Sp(NOW,90,18);let drag=false,sx=0,sh=0,fx=-99,fy=-99,hold=0,lastH=17;const beads=Array.from({length:150},(_,i)=>({x:26+rnd(i*3.3)*350,y:24+rnd(i*7.7)*172,r:2.2+rnd(i*5.1)**2.4*7.2,on:0,q:rnd(i*9.7),v:0}));let sp={};
@@ -4454,7 +4454,7 @@ KEYS.weather=(()=>{const NOW=17.17;const T=[[17,64],[18,62],[19,60],[20,58],[21,
   let f=q.createLinearGradient(0,m-r,0,m+r);f.addColorStop(0,'rgba(6,10,28,.6)');f.addColorStop(.55,'rgba(255,255,255,.06)');f.addColorStop(1,'rgba(255,255,255,.62)');q.fillStyle=f;q.beginPath();q.ellipse(m,m,r*.94,r,0,0,7);q.fill();q.fillStyle='rgba(255,255,255,.95)';q.beginPath();q.ellipse(m-r*.32,m-r*.42,r*.2,r*.14,-.6,0,7);q.fill();return sp[k]=c}
  const word=(hh,r)=>r>.75?'Rain':r>.2?'Light rain':hh<19?'Cloudy':hh<30?'Clearing':'Clear';
  const X=hh=>24+(hh-17)/16*354;
- return {hint:'Pull across to see the night coming',light:true,enter(){h.v=h.to=NOW;hold=0;beads.forEach(b=>b.on=0)},
+ return {hint:MORE?'Pull across, the number leans with the wind':'Pull across to see the night coming',light:true,enter(){h.v=h.to=NOW;hold=0;beads.forEach(b=>b.on=0)},
  down(x,y){sx=x;sh=h.v;fx=x;fy=y;drag=true},move(x,y){fx=x;fy=y;h.to=cl(sh+(x-sx)*.05,17,33)},up(){drag=false;fx=-99;hold=3},
  point(i){h.to=[18,20,21,31][i];hold=9},act(){h.to=19.3;hold=5;app.receipt('Alert set, 30 min before rain',()=>{})},
  draw(g,t,dt){if(!drag&&hold>0&&(hold-=dt)<=0)h.to=NOW;const H=h.step(dt),r=at(R,H);if(Math.floor(H)!==lastH){lastH=Math.floor(H);if(drag)app.tick()}
@@ -4465,25 +4465,25 @@ KEYS.weather=(()=>{const NOW=17.17;const T=[[17,64],[18,62],[19,60],[20,58],[21,
   // falling rain behind the glass, one path
   if(r>.02&&!RM){g.strokeStyle='rgba(220,232,255,.26)';g.lineWidth=1;g.beginPath();for(let n=0;n<110*r;n++){const q=rnd(n*2.7),x=(n*53.7)%400,y=((t*(300+q*160)+q*900)%240)-10;g.moveTo(x,y);g.lineTo(x-2,y+11)}g.stroke()}
   // the number
-  const deg=Math.round(at(T,H));g.fillStyle='#fff';font(g,200,96,'Outfit');g.fillText(deg,20,100);const nw=g.measureText(deg).width;font(g,200,50,'Outfit');g.fillText('°',22+nw,72);
+  const deg=Math.round(at(T,H));g.fillStyle='#fff';font(g,200,96,'Outfit');if(MORE){const wi=at(WI,H),ln=(wi*.013+(RM?0:.0035*wi*Math.sin(t*1.7)*Math.sin(t*.6+1)));g.save();g.globalAlpha*=1-.38*cl((H-17.4)/14);g.transform(1,0,-ln,1,100*ln,0);g.fillText(deg,20,100)}else g.fillText(deg,20,100);const nw=g.measureText(deg).width;font(g,200,50,'Outfit');g.fillText('°',22+nw,72);if(MORE)g.restore();
   font(g,600,26);g.textAlign='right';g.fillText(word(H,r),376,62);font(g,400,15);g.fillStyle='rgba(255,255,255,.86)';g.fillText(H<17.4?'now':(H>=24?'tomorrow, ':'')+hour(H),376,86);g.textAlign='left';
   // the night as one line, with the rain hanging from it
   const Y=hh=>152-(at(T,hh)-54)*1.9,ln=en(.25,.9);g.strokeStyle='rgba(255,255,255,.34)';g.lineWidth=1.2;g.beginPath();for(let hh=19;hh<24.6;hh+=.13){const q=at(R,hh);if(X(hh)>24+354*ln)break;const l=q*(26+7*Math.sin(hh*31+t*(RM?0:2)));g.moveTo(X(hh),Y(hh)+5);g.lineTo(X(hh),Y(hh)+5+l)}g.stroke();
-  g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();for(let hh=17;hh<=17+16*ln;hh+=.2)g.lineTo(X(hh),Y(hh));g.stroke();
+  if(MORE){g.save();g.globalAlpha*=.42;g.strokeStyle='#fff';g.lineWidth=1.3;g.beginPath();for(let hh=17;hh<=17+16*ln;hh+=.2)g.lineTo(X(hh),Y(hh)-(9-5*Math.sin((hh-17)*.24)));g.stroke();g.restore()}g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();for(let hh=17;hh<=17+16*ln;hh+=.2)g.lineTo(X(hh),Y(hh));g.stroke();
   const x=X(H);g.beginPath();g.moveTo(x,Y(H)-13);g.lineTo(x,Y(H)+13);g.lineWidth=2.6;g.lineCap='round';g.stroke();
   font(g,500,13);g.fillStyle='rgba(255,255,255,.86)';[[17,'now'],[20,'8'],[24,'midnight'],[31,'7 am']].forEach(([hh,s])=>{g.textAlign=hh===17?'left':'center';g.fillText(s,hh===17?24:X(hh),199)});g.textAlign='left';
   // beads gather with the rain; your finger sweeps them away
   beads.forEach(b=>{const want=b.q<r*1.05?1:0;let near=Math.hypot(b.x-fx,b.y-fy)<34&&drag;b.on+=((near?0:want)-b.on)*(near?.35:dt*(want?1.4:2.2));if(b.on>.03){if(b.r>7.4&&want){b.v+=dt*4;b.y+=b.v*dt;if(b.y>200){b.y=24;b.v=0;b.on=0}}const c=bead(b.r),z=c.width/3*Math.min(1,b.on);g.drawImage(c,b.x-z/2,b.y-z/2,z,z)}});
-  g.restore();app.cap(drag||hold>0?(r>.2?'Umbrella weather until about midnight':H<19?'Dry until 7':H<30?'Dry again after midnight':'Cold and bright, a jacket is enough'):this.hint)}}})();
+  g.restore();app.cap(drag||hold>0?MORE?'Wind '+Math.round(at(WI,H))+' mph, yesterday was a little warmer':(r>.2?'Umbrella weather until about midnight':H<19?'Dry until 7':H<30?'Dry again after midnight':'Cold and bright, a jacket is enough'):this.hint)}}};KEYS.weather=weatherOf();
 
 /* ---------- Deck: tonight's bar, already loaded ---------- */
-const barbellOf=(LIFTS,turns)=>{const W0=LIFTS[0].w;/* 426: the unit can be swiped */const lbs=new Sp(0,150,19),uo=new Sp(0,240,20);let inLb=false,uz=[0,0];
+const barbellOf=(LIFTS,turns,MORE)=>{const W0=LIFTS[0].w;/* 426: the unit can be swiped */const lbs=new Sp(0,150,19),uo=new Sp(0,240,20);let inLb=false,uz=[0,0];
  const PL={25:[154,20],20:[136,17],15:[112,14],10:[82,10],5:[60,8],2.5:[46,6],1.25:[38,5]};let i=0,plates=[],num=new Sp(85,140,22),bend=new Sp(0,210,7.5),bx=new Sp(0,130,17),drag=null,wt=85,touched=0,swing=0;
  const set=w=>{let r=(w-20)/2,o=[];for(const p of [25,20,15,10,5,2.5,1.25])while(r>=p-.01){o.push(p);r-=p}return o};
  function load(w){wt=w;num.to=w;const s=set(w),live=plates.filter(p=>!p.gone);let k=0;while(k<s.length&&k<live.length&&live[k].p===s[k])k++;live.slice(k).forEach((p,j)=>{p.gone=1;p.x.to=150;p.x.s+=220});s.slice(k).forEach((p,j)=>{const x=new Sp(130+j*46,150-j*12,17);x.to=0;plates.push({p,x,gone:0})});bend.s-=(w-20)*.026+1.6;LIFTS[i].w=w}
  function lift(n,dir){i=(n+LIFTS.length)%LIFTS.length;bx.v=dir*-300;bx.s=0;bx.to=0;plates=[];load(LIFTS[i].w);num.v=LIFTS[i].w;plates.forEach((p,j)=>{p.x.v=70+j*34});app.tick()}
- const say=()=>{const L0=LIFTS[i],d=L0.w-L0.l;return d>0?d+' more than last time':d<0?-d+' less than last time':'Same as last time'};
- return {hint:'Up and down for weight, across for the next lift',enter(){i=0;LIFTS[0].w=W0;plates=[];wt=0;load(W0);num.v=W0;bx.v=0;touched=0},
+ const say=()=>{const L0=LIFTS[i],d=L0.w-L0.l;if(MORE&&L0.w>=L0.b)return L0.w>L0.b?'That would be your best':'As much as your best';return d>0?d+' more than last time':d<0?-d+' less than last time':'Same as last time'};
+ return {hint:MORE?'Slide up, it gets bolder near your best':'Up and down for weight, across for the next lift',enter(){i=0;LIFTS[0].w=W0;plates=[];wt=0;load(W0);num.v=W0;bx.v=0;touched=0},
  down(x,y){drag={x,y,w:LIFTS[i].w,ax:turns&&x>uz[0]-10&&x<uz[0]+64&&y>uz[1]-46&&y<uz[1]+16?3:0};if(drag.ax!==3)touched=1},get zone(){return uz},get lb(){return inLb},turnUnit(d){inLb=!inLb;lbs.to=inLb?1:0;uo.v=(d||1)*34;uo.to=0;app.tick();this.onunit&&this.onunit(inLb)},
  move(x,y){if(!drag)return;const dx=x-drag.x,dy=y-drag.y;if(drag.ax===3){uo.to=uo.v=cl(dx,-40,40);return}if(!drag.ax&&Math.hypot(dx,dy)>9)drag.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(drag.ax===1)bx.to=bx.v=dx*.8;if(drag.ax===2){const w=cl(Math.round((drag.w-dy/16*2.5)/2.5)*2.5,20,180);if(w!==LIFTS[i].w){load(w);app.tick()}bend.to=0}},
  up(x){if(drag&&drag.ax===3){const dx=x-drag.x;drag=null;if(Math.abs(dx)>20||Math.abs(dx)<6)this.turnUnit(dx<0?1:-1);else uo.to=0;return}if(drag&&drag.ax===1){const dx=x-drag.x;if(Math.abs(dx)>46)lift(i+(dx<0?1:-1),dx<0?-1:1);else bx.to=0}drag=null},
@@ -4502,24 +4502,24 @@ const barbellOf=(LIFTS,turns)=>{const W0=LIFTS[0].w;/* 426: the unit can be swip
     g.fillStyle=rgb(mixc(c,[255,255,255],.3));g.fillRect(x0+w*.2,-h/2+4,Math.max(1,w*.13),h-8);g.fillStyle=rgb(mixc(c,[0,0,0],.28));g.fillRect(x0+w*.72,-h/2+4,w*.16,h-8);g.fillRect(x0+1,-9,w-2,1.2);g.fillRect(x0+1,8,w-2,1.2);g.globalAlpha=1});
    g.restore()}
   plates.forEach(p=>p.x.step(dt));plates=plates.filter(p=>!(p.gone&&p.x.v>128));
-  const L0=LIFTS[i],my=y(201);g.textAlign='center';g.fillStyle=C.ink;font(g,200,74,'Outfit');const lk=turns?lbs.step(dt):0,kv=Math.round(num.v/2.5)*2.5,tx=lk<.01?String(kv):String(Math.round(kv*(1+1.20462*lk))),q=g.measureText(tx).width;g.fillText(tx,193,my-20);g.textAlign='left';g.fillStyle=C.ink2;font(g,400,22);uz=[197+q/2,my-20];if(turns){const z=uo.step(dt);g.globalAlpha=cl(1-Math.abs(z)/34);g.fillText(inLb?'lb':'kg',197+q/2+z*.6,my-20);g.globalAlpha=1}else g.fillText('kg',197+q/2,my-20);
+  const L0=LIFTS[i],my=y(201);g.textAlign='center';g.fillStyle=C.ink;let nw=200;if(MORE){const d=num.v-L0.l;g.save();nw=Math.round(200+430*Math.pow(cl((num.v-20)/(L0.b-20)),3.2));font(g,nw,74,'Outfit');const hw=g.measureText(String(Math.round(num.v/2.5)*2.5)).width;g.globalAlpha=.3*cl(Math.abs(d)/2.5);g.fillStyle=C.training;font(g,200,74,'Outfit');g.textAlign='left';g.fillText(String(L0.l),193-hw/2,my-20);g.restore();if(num.v>L0.b-.2)g.fillStyle=C.training}font(g,nw,74,'Outfit');const lk=turns?lbs.step(dt):0,kv=Math.round(num.v/2.5)*2.5,tx=lk<.01?String(kv):String(Math.round(kv*(1+1.20462*lk))),q=g.measureText(tx).width;g.fillText(tx,193,my-20);g.textAlign='left';g.fillStyle=C.ink2;font(g,400,22);uz=[197+q/2,my-20];if(turns){const z=uo.step(dt);g.globalAlpha=cl(1-Math.abs(z)/34);g.fillText(inLb?'lb':'kg',197+q/2+z*.6,my-20);g.globalAlpha=1}else g.fillText('kg',197+q/2,my-20);
   g.textAlign='center';font(g,700,21);g.fillStyle=C.training;g.fillText(L0.n,201,my+38);font(g,400,14);g.fillStyle=C.ink2;const s=set(L0.w),cnt=[];s.forEach(p=>{const k=cnt.find(z=>z[0]===p);k?k[1]++:cnt.push([p,1])});g.fillText(s.length?cnt.map(([p,n])=>n>1?n+' x '+p:p).join(', ')+' a side':'just the bar',201,my+58);g.textAlign='left';
   g.restore();g.globalCompositeOperation='destination-out';for(const p of [[0,24],[402,378]]){const q=g.createLinearGradient(p[0],0,p[1],0);q.addColorStop(0,'#000');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(Math.min(...p),0,24,232)}g.globalCompositeOperation='source-over';
   app.cap(touched?say():this.hint)}}};
 KEYS.training=barbellOf([{n:'Bench',w:85,l:82.5,r:'for 5'},{n:'Overhead press',w:45,l:45,r:'for 6'},{n:'Cable row',w:50,l:50,r:'for 10'},{n:'Deadlift',w:140,l:135,r:'for 3'}]);
 
 /* ---------- Galley: tickets with weight ---------- */
-const railOf=mk0=>{const mk=()=>mk0.map(o=>({...o,sh:new Sp(1,130,18),a:new Sp(0,62,3.4),pull:new Sp(0,260,22),drop:null}));
+const railOf=(mk0,MORE)=>{const mk=()=>mk0.map(o=>({...o,sh:new Sp(1,130,18),a:new Sp(0,62,3.4),pull:new Sp(0,260,22),drop:null}));
  let T=mk(),f=0,fx=80,drag=null,vx=0,lx=0,gone=[],used=0;const arrive=t0=>T.forEach((k,i)=>{k.a.s=(i%2?1:-1)*(2.4+i*.4);k.born=t0+i*.09});
  function tear(i){const k=T[i];k.drop={y:k.pull.v,v:120,r:0,w:(rnd(i+3)-.5)*2.2,x:0};gone.push(k);T.splice(i,1);f=cl(f,0,T.length-1);T.forEach(q=>q.a.s+=(rnd(q.big*3)-.5)*3);app.tick();app.receipt(k.n[0]+k.n.slice(1).toLowerCase()+', done',()=>{k.drop=null;k.pull.v=k.pull.to=0;k.sh.v=0;k.born=app.a;k.a.s=3;gone=gone.filter(z=>z!==k);T.splice(Math.min(i,T.length),0,k)})}
  function paper(g,k,w,h,t){ // origin at the clip
-  const dark=LOOK!=='paper',pa=dark?'#E6DECD':'#FFFDF6',ed=dark?'#CFC5B0':'#E9E2D2';g.fillStyle=dark?'rgba(255,255,255,.07)':'rgba(60,44,20,.10)';g.beginPath();g.roundRect(-w/2+3,8,w,h-2,2);g.fill();
+  const dark=LOOK!=='paper',ag=MORE&&k.age||0,pa=ag?rgb(mixc(hx(dark?'#E6DECD':'#FFFDF6'),hx(dark?'#C08F45':'#EDC57C'),ag)):dark?'#E6DECD':'#FFFDF6',ed=dark?'#CFC5B0':'#E9E2D2';g.fillStyle=dark?'rgba(255,255,255,.07)':'rgba(60,44,20,.10)';g.beginPath();g.roundRect(-w/2+3,8,w,h-2,2);g.fill();
   const z=()=>{g.beginPath();g.moveTo(-w/2,5);g.lineTo(w/2,5);g.lineTo(w/2,h);const n=Math.round(w/6);for(let q=0;q<=n;q++)g.lineTo(w/2-w*q/n,h+(q%2?-3.4:0));g.closePath()};z();g.fillStyle=pa;g.fill();g.save();z();g.clip();g.fillStyle=ed;g.fillRect(-w/2,5,w,5);g.fillRect(w/2-2,5,2,h);
   const x=-w/2+mix(8,12,sm((w-92)/46)),wide=sm((w-92)/46);font(g,700,14,'IBM Plex Sans Condensed');try{g.letterSpacing='.4px'}catch(e){}g.fillStyle='#'+k.c;g.fillText(k.n,x,30);try{g.letterSpacing='0px'}catch(e){}
   g.fillStyle='#26221C';font(g,300,mix(32,44,wide),'Outfit');g.fillText(k.big,x-1,mix(68,74,wide));const bw=g.measureText(k.big).width;font(g,400,15,'IBM Plex Sans Condensed');g.fillStyle='#625B50';if(wide>.5){g.globalAlpha*=wide;g.fillText(k.u,x+bw+5,74)}else{g.globalAlpha*=1-wide;k.u.split(' ').forEach((s,q)=>g.fillText(s,x,87+q*17))}
-  g.restore();if(wide>.02){g.save();z();g.clip();g.globalAlpha*=wide;font(g,400,14,'IBM Plex Sans Condensed');k.l.forEach((s,q)=>{g.fillStyle=q===k.l.length-1&&k.l.length>3?'#'+k.c:'#38332B';g.fillText(s,x,95+q*16)});g.restore()}
+  g.restore();if(ag){/* the corner of old paper lifts */const m=22*ag+(RM?0:1.5*Math.sin(t*1.3));g.save();g.globalCompositeOperation='destination-out';g.beginPath();g.moveTo(w/2+1,h-m);g.lineTo(w/2+1,h+3);g.lineTo(w/2-m*1.1,h+3);g.closePath();g.fill();g.globalCompositeOperation='source-over';g.fillStyle=dark?'#8E6A35':'#CFA35A';g.beginPath();g.moveTo(w/2,h-m);g.quadraticCurveTo(w/2-m*.75,h-m*.95,w/2-m*1.1,h);g.quadraticCurveTo(w/2-m*.5,h-m*.35,w/2,h-m);g.fill();g.restore()}if(wide>.02){g.save();z();g.clip();g.globalAlpha*=wide;font(g,400,14,'IBM Plex Sans Condensed');k.l.forEach((s,q)=>{g.fillStyle=q===k.l.length-1&&k.l.length>3?'#'+k.c:'#38332B';g.fillText(s,x,95+q*16)});g.restore()}
   g.fillStyle=dark?'#8E9298':'#6F7379';g.fillRect(-8,-5,16,14);g.fillStyle=dark?'#C6C9CE':'#B4B7BC';g.fillRect(-8,-5,16,3)}
- return {hint:'Slide along the rail, pull a ticket down when it is done',enter(){T=mk();f=0;gone=[];used=0;arrive(0)},
+ return {hint:MORE?'Yellow paper is food that won’t wait':'Slide along the rail, pull a ticket down when it is done',enter(){T=mk();f=0;gone=[];used=0;arrive(0)},
  idx(x){let q=24,tot=T.reduce((a,k)=>a+k.sh.v,0),W0=Math.min(354-8*(T.length-1),230*T.length);for(let i=0;i<T.length;i++){q+=T[i].sh.v/tot*W0+8;if(x<q)return i}return T.length-1},
  down(x,y){drag={x,y,ax:0};lx=x;used=1;const n=this.idx(x);if(n!==f){f=n;app.tick();T.forEach((k,i)=>k.a.s+=(i<n?1:-1)*1.3)}},
  move(x,y){if(!drag)return;const dx=x-drag.x,dy=y-drag.y;if(!drag.ax&&Math.hypot(dx,dy)>8)drag.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(drag.ax===1){vx=x-lx;lx=x;T.forEach(k=>k.a.s-=vx*.045);const n=this.idx(x);if(n!==f){f=n;app.tick()}}else if(drag.ax===2&&T[f]){T[f].pull.to=dy>0?dy*.55:dy*.1;T[f].pull.v=T[f].pull.to;T[f].a.to=cl(dx*.002,-.12,.12);if(T[f].pull.v>44&&T.length>1){tear(f);drag=null}}},
@@ -4569,12 +4569,12 @@ KEYS.routines=(()=>{const mk=()=>[{n:'Walk',x:56,st:0,h:134,k:0,c:'C2577F',cd:'E
   app.cap(sel>=0?F[sel].l:this.hint)}}})();
 
 /* ---------- Purse: pull the line ---------- */
-KEYS.money=(()=>{const D=31,TOD=25,V=[3890,3866,3790,3742,3742,3610,3560,3480,3180,3150,3020,2890,2610,2210,2125],BILL=[[30,1450,'Rent','rent on Friday'],[26,45,'Phone','phone on Monday']],day=d=>'Oct '+Math.max(1,d);
+const moneyOf=MORE=>{const D=31,LM=[3820,3790,3640,3600,3420,3400,3190,2900,2820,2580,2560,2300,2260,1800,1480,1400,140,96],TOD=25,V=[3890,3866,3790,3742,3742,3610,3560,3480,3180,3150,3020,2890,2610,2210,2125],BILL=[[30,1450,'Rent','rent on Friday'],[26,45,'Phone','phone on Monday']],day=d=>'Oct '+Math.max(1,d);
  let sp=new Sp(0,150,11),wob=new Sp(0,320,6),drag=null,rd=-1,rx=0,kept=0,shown=new Sp(120,120,20),used=0;
  const base=d=>{const Z=V.length-1;if(d<=TOD){const q=d/TOD*Z,i=Math.floor(q),k=q-i;return mix(V[i],V[Math.min(Z,i+1)],k)}let v=V[Z]-(d-TOD)*75.2;BILL.forEach(b=>{v-=b[1]*sm((d-b[0]+.5)/1)});return v};
  const X=d=>24+d/D*354,Y=v=>158-v/4000*92;
  const val=d=>base(d)-(d<TOD-1?0:sm((d-TOD+1)/1))*(sp.v+kept);
- return {hint:'Pull down to try a spend, across to read a day',enter(){sp.v=sp.to=0;kept=0;rd=-1;used=0;shown.v=shown.to=base(D)},
+ return {hint:MORE?'The faint line is September':'Pull down to try a spend, across to read a day',enter(){sp.v=sp.to=0;kept=0;rd=-1;used=0;shown.v=shown.to=base(D)},
  down(x,y){drag={x,y,ax:0}},
  move(x,y){if(!drag)return;const dx=x-drag.x,dy=y-drag.y;if(!drag.ax&&Math.hypot(dx,dy)>8)drag.ax=Math.abs(dx)>Math.abs(dy)?1:2;if(drag.ax===2){const s=cl(Math.round(dy*4.4/10)*10,-400,600);if(s!==sp.to)app.tick();sp.to=s;sp.v=s;rd=-1;used=1}else if(drag.ax===1){const d=cl(Math.round((x-24)/354*D),0,D);if(d!==rd)app.tick();rd=d}},
  up(){if(drag&&drag.ax===2){wob.v=sp.v*.03;wob.s=0;sp.to=0}drag=null;clearTimeout(this.q);this.q=setTimeout(()=>{rd=-1;used=0},1600)},
@@ -4587,6 +4587,7 @@ KEYS.money=(()=>{const D=31,TOD=25,V=[3890,3866,3790,3742,3742,3610,3560,3480,31
   const fill=(a,b,al)=>{const q=pts.filter(p=>p[2]>=a-.15&&p[2]<=b+.15);if(q.length<2)return;const G=g.createLinearGradient(0,30,0,160);G.addColorStop(0,rgb(c,al));G.addColorStop(1,rgb(c,al*.12));g.fillStyle=G;g.beginPath();g.moveTo(q[0][0],158);q.forEach(p=>g.lineTo(p[0],p[1]));g.lineTo(q[q.length-1][0],158);g.fill()};
   g.globalAlpha=1-app.x;fill(0,TOD,LOOK==='paper'?.62:.7);fill(TOD,D,LOOK==='paper'?.22:.26);
   g.lineJoin='round';g.lineCap='round';g.strokeStyle=col;g.lineWidth=2.6;g.beginPath();pts.filter(p=>p[2]<=TOD).forEach(p=>g.lineTo(p[0],p[1]));g.stroke();g.lineWidth=2;g.beginPath();pts.filter(p=>p[2]>=TOD-.3).forEach(p=>g.lineTo(p[0],p[1]));g.globalAlpha=.75*(1-app.x);g.stroke();
+  if(MORE){g.save();g.globalAlpha=.5*(1-app.x);g.strokeStyle=C.ink2;g.lineWidth=1.3;g.beginPath();for(let d=0;d<=lim;d+=.25){const q=d/D*(LM.length-1),i=Math.min(LM.length-2,Math.floor(q)),k=sm(q-i);g.lineTo(X(d),Y(mix(LM[i],LM[i+1],k)))}g.stroke();g.restore()}
   // where the untouched line was
   if(Math.abs(sp.v)>12){g.globalAlpha=.4;g.strokeStyle=C.ink2;g.lineWidth=1.2;g.beginPath();for(let d=TOD;d<=D;d+=.25)g.lineTo(X(d),Y(base(d)-kept));g.stroke()}
   g.globalAlpha=en(.5,.4);font(g,500,13);g.fillStyle=C.ink2;BILL.forEach(([d,a,n],i)=>{if(i<1){g.textAlign='right';g.fillText(n,X(d)-10,140)}});
@@ -4598,7 +4599,7 @@ KEYS.money=(()=>{const D=31,TOD=25,V=[3890,3866,3790,3742,3742,3610,3560,3480,31
   const n=Math.round(v/5)*5,short=n<0;font(g,200,58,'Outfit');g.fillStyle=short?C.slate:C.ink;const s=Math.abs(n).toLocaleString('en-US');g.fillText(s,380,68);const sw=g.measureText(s).width;font(g,400,15);g.fillStyle=C.ink2;g.fillText(short?'short by about':'about',374-sw,68);g.fillText(short&&rd<0?'before Oct 31':sub,378,90);g.textAlign='left';
   if(rd>=0){const x=X(rd),y=yy(rd);g.strokeStyle=C.ink;g.lineWidth=1.4;g.beginPath();g.moveTo(x,y-4);g.lineTo(x,160);g.stroke()}
   g.globalAlpha=1;const s2=Math.round(sp.v/10)*10,b=BILL.find(q=>q[0]===rd);
-  app.cap(used&&Math.abs(s2)>=10?(s2>0?'If you spend about '+s2+' today':'If about '+(-s2)+' comes in today'):b?'Includes '+b[3]+', about '+b[1].toLocaleString('en-US'):this.hint)}}})();
+  app.cap(used&&Math.abs(s2)>=10?(s2>0?'If you spend about '+s2+' today':'If about '+(-s2)+' comes in today'):b?'Includes '+b[3]+', about '+b[1].toLocaleString('en-US'):this.hint)}}};KEYS.money=moneyOf();
 
 /* near times: far is a clock, near is how long, and the words gain weight and size as it comes closer (416) */
 const hw=m=>{m=((m%1440)+1440)%1440;const H=Math.floor(m/60),M=m%60;return (H%12||12)+(M?':'+String(M).padStart(2,'0'):'')+(H<12?' am':' pm')};
@@ -4618,7 +4619,7 @@ let PK=false,PR=null,PRS={};
 const pick=on=>{PK=on;Object.assign(LV.training,on?LVT1:LVT0)};
 /* one centerpiece, however many phones show it: it is drawn once and copied, so both phones always agree */
 function piece(k,el,room){const key=KEYS[room]||DRAFTKEYS[room],cv=h('canvas','pk2');cv.dataset.key=room;cv.width=804;cv.height=464;cv.setAttribute('role','img');cv.setAttribute('aria-label',(SCREENS[room]?SHIP[SCREENS[room].title]:SHIP[SCREENS[el.dataset.id].title])+' centerpiece');k.appendChild(cv);const v={cv,el,g:cv.getContext('2d')};
- if(room==='weather'){el.style.color='#fff';[['--ink','#fff'],['--ink2','rgba(255,255,255,.86)'],['--weather','#fff'],['--slate','rgba(255,255,255,.86)']].forEach(a=>el.style.setProperty(...a));el._sky=h('div','sgsky');el.prepend(el._sky)}
+ if(room==='weather'||room==='mweather'){el.style.color='#fff';[['--ink','#fff'],['--ink2','rgba(255,255,255,.86)'],['--weather','#fff'],['--slate','rgba(255,255,255,.86)']].forEach(a=>el.style.setProperty(...a));el._sky=h('div','sgsky');el.prepend(el._sky)}
  const at=e=>{const r=cv.getBoundingClientRect(),z=r.width/402;return [(e.clientX-r.left)/z,(e.clientY-r.top)/z]};let dn=null;
  let f0=null;cv.onpointerdown=e=>{dn=at(e);Object.assign(app,PRS[room].fn);f0=key.front&&key.front();cv.setPointerCapture(e.pointerId);e.stopPropagation();key.down(...dn)};cv.onpointermove=e=>{if(dn)key.move(...at(e))};
  cv.onpointerup=cv.onpointercancel=e=>{if(!dn)return;const a=at(e),far=Math.hypot(a[0]-dn[0],a[1]-dn[1])>20;const still=el._tap&&Math.hypot(a[0]-dn[0],a[1]-dn[1])<8,tap=still&&(key.front?key.front()===f0&&a[0]<24+el._reach:a[0]>90&&a[0]<310&&a[1]<112);key.up(...a);dn=null;if(tap)el._tap(f0);if(far&&el._used)el._used(key)};
@@ -4853,7 +4854,7 @@ const EXTRA={
  stars(el,p){const m=el.dataset.m,key=DRAFTKEYS['s'+m.slice(1)];const c=h('div','lcap',m==='h520'?'':'Tap a star to see what it was');el.appendChild(c);const was=el._tap;el._tap=()=>{const q=key.starAt();if(!q)return was();c.textContent=q.t;if(!RM)c.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:260})};
   if(m==='h540'&&!RM)c.animate([{opacity:0},{opacity:1}],{duration:400,delay:2300,fill:'backwards'});
   return m==='h520'?()=>ghost(el,el.querySelector('.hone'),[[70,484],[71,484]],{hold:900,ms:120}):()=>ghost(el,el.querySelector('.pk2'),[[STAR2.x*4+2,176+STAR2.y*4+2]],{ms:200})},
- pop(el){if(!el.querySelector('.popz'))popOn(el);return ()=>{const z=el.querySelector('.popz'),b=mid(el,z);ghost(el,z,[[230,b[1]],[130,b[1]]],{ms:420})}},carry(el){return el._demo||carryOn(el,el.dataset.id)},rare(el,p){return rareOn(el,p)},
+ pop(el){if(!el.querySelector('.popz'))popOn(el);return ()=>{const z=el.querySelector('.popz'),b=mid(el,z);ghost(el,z,[[230,b[1]],[130,b[1]]],{ms:420})}},carry(el){return el._demo||carryOn(el,el.dataset.id)},rare(el,p){return rareOn(el,p)},more(el){return el._demo},
  free(el){const c=h('div','lcap','Slide up or down to say how long you have');el.appendChild(c);el._freeCap=c;return ()=>ghost(el,el.querySelector('.hone'),[[90,560],[90,526],[90,492],[90,492],[90,468]],{ms:2200,rest:500})}};
 /* turns a finished landing into one thing's page, or keeps that page's name on top while the workings show under it */
 function pageOn(el,p){const [pg,ak]=atOf(p.ask),D=DRAFT[el.dataset.id],m=el.dataset.m,P=pg&&D.pages(m,el)[pg];if(!P)return;
@@ -4912,7 +4913,7 @@ let SGP=null;const lv414=landingV3;
 landingV3=function(el,R){const room=el.dataset.id;if(!PK||!KEYS[room])return lv414(el,R);const p=SGP||{},nw=p.v==='new';el._stops=[];if(p.k==='draft'){const st=lv414(el,draftR(el,R,p));return ()=>{st&&st();el._stops.forEach(f=>f())}}
  if(room==='training'){R={...R,sw:deepKg(R.sw),w:deepKg(R.w),doors:R.doors.map(d=>({...d,sum:()=>toKg(d.sum())}))};delete R.ready}
  R={...R,sw:{...R.sw,x:R.sw.x.map(x=>({...x}))},keystone:k=>piece(k,el,room),caption:KEYS[room].hint};
- if(nw&&p.k==='unit')R.keystone=k=>piece(k,el,'ubar');if(nw&&p.k==='link')R.keystone=k=>piece(k,el,'jwall');
+ if(nw&&p.k==='unit')R.keystone=k=>piece(k,el,'ubar');if(nw&&p.k==='more'){R.keystone=k=>piece(k,el,'m'+room);el._demo=moreDemo(el,room)}if(nw&&p.k==='link')R.keystone=k=>piece(k,el,'jwall');
  if(p.long)R.w=[{hdr:'Tonight',big:'Black bean tacos',mid:'25 min, you have all 8 things',sml:'Char the tortillas first'},...R.w.slice(1)];
  if(nw&&p.k==='widget')R.widget=widget414(R);
  if(nw&&p.k==='time'){const [n,at]=NEAR[room];R.sw.x[0].lines=[n,'<b class="nr"></b>'];let m=NOW;
@@ -5142,6 +5143,12 @@ SCREENS.sg_shapes={title:'Tess',accent:null,render(el,p){if(p.v!=='new')return S
  SIX.forEach((k,i)=>{const x=i%2*189+12,y=136+Math.floor(i/2)*166;const b=h('button','tcell','<span>'+TWHAT[k][0]+'</span>');b.style.cssText='left:'+x+'px;top:'+y+'px';el.appendChild(b);soulOn(b,k,'position:absolute;left:0;top:0',189,140,1.62);b.onclick=()=>window.__rev&&__rev.go(__rev.at(),i+1)});
  const dh=h('div','dial');dh.style.cssText='left:218px;top:656px;width:160px;z-index:6';el.appendChild(dh);let D=null;D=dial(dh,TSTATE.map(x=>({k:x[0],color:'var(--ink)'})),{start:0,slot:40,blur:1.6,label:(d,f)=>'<span style="font-size:'+(f?26:20)+'px;font-weight:'+(f?700:600)+';letter-spacing:-.01em">'+d.k+'</span>',change:(d,i)=>{tset(TSTATE[i][1]);const o=document.querySelector('#stage2 .screen');if(D&&o&&o._to&&o!==el)o._to(i)}});
  el._to=i=>{let n=0;while(D.focus!==i&&n++<8)D.turn(1)};el._dial=i=>el._to(i);el.appendChild(h('div','treal','Tap one to see it alone')).style.top='684px';const iv=p.play&&!RM?setInterval(()=>{if(!el.isConnected||el._mine)return clearInterval(iv);D.turn(1)},3000):0;el.addEventListener('pointerdown',e=>{if(dh.contains(e.target)||e.target===dh)el._mine=1},true);return ()=>clearInterval(iv)}};
+/* 442 the same calm, more to read: the number's boldness, its lean, a faint second line, ink and paper that age. What each
+   dimension means is in docs/design/shared/dimensions.md, and it means the same in every room */
+const WORDS0=[['TRIP PACKING','8 left, chargers and the blue jacket'],['TAXES','Nine days ago, two forms still to come'],['RUN PLAN','Easy 3 miles, then hills on Friday'],['GARDEN','Three weeks ago, move the rosemary'],['WEEKEND','Lamp, library, call Maya'],['BOOK CLUB','A month ago, Dune, up to the banquet'],['TACOS','Char the tortillas first'],['BENCH CUE','Feet first, then squeeze the bar'],['GIFT IDEAS','Two weeks ago, a pepper mill for Dad'],['LAMP REPAIR','Five weeks ago, the switch'],['SLEEP','Dark room, phone in the kitchen']];
+Object.assign(DRAFTKEYS,{mtraining:barbellOf([{n:'Bench',w:85,l:80,b:92.5},{n:'Overhead press',w:45,l:42.5,b:47.5},{n:'Cable row',w:50,l:50,b:65},{n:'Deadlift',w:140,l:135,b:142.5}],0,1),mweather:weatherOf(1),mnotes:wallOf(WORDS0,[[0,1],[2,3,4,5],[6],[7],[8,9,10]],[1,.66,.95,.5,.9,.44,1,.86,.58,.4,.8]),
+ mkitchen:railOf([{n:'TACOS',c:'B5452B',cd:'B5452B',big:'25',u:'min',s:'tonight, for 2',l:['Tortillas, 8','Chicken thighs, 1 lb','Onions, 2','Limes, 3','Char the tortillas first']},{n:'GET',c:'4F6A1C',big:'11',u:'things',s:'on the way home',l:['Limes','Cilantro','Feta','Milk','8 more']},{n:'RICE',c:'9A2541',big:'1',u:'day left',s:'cooked Thursday',l:['Fried rice, 12 min','or freeze it tonight'],age:.85},{n:'DISHES',c:'1E6E77',big:'7',u:'waiting',s:'since lunch',l:['The big pan first','then the rest']}],1),mmoney:moneyOf(1)});
+const moreDemo=(el,room)=>()=>{const z=el.querySelector('.pk2'),A={training:[[201,300],[201,255],[201,235],[201,330]],weather:[[80,250],[230,250],[330,250],[120,250]],notes:[[80,215],[250,225],[330,212],[120,360]],kitchen:[[90,300],[260,300],[285,300]],money:[[90,300],[180,300],[300,300]]}[room];ghost(el,z,A,{ms:2300,hold:200,rest:900})};
 /*R2 end*/
 const st3=h('style');st3.textContent=`
 /*R2css*/
@@ -5228,7 +5235,8 @@ ph2.dataset.look=phone.dataset.look;new MutationObserver(()=>{ph2.dataset.look=p
  ,{nw:1,r2:1,n:'A better layout',s:'New. Only a drawing',w:'Three changes to your landing. The picture moves up, right under the room’s name, and the words get the space it leaves. Words come in three sizes instead of nine. And the room’s color falls in from the top like light, then fades into the page.',t:'Everything you know is still here and works the same. Turn each change off to see which ones you like.',q:'',tg:[['T','Bigger words'],['P','Picture first'],['C','Color like light']],v:[['Deck','training',{k:'lay'}],['Galley','kitchen',{k:'lay'}],['Watch','routines',{k:'lay'}],['Log','notes',{k:'lay'}],['Purse','money',{k:'lay'}],['Lookout','weather',{k:'lay'}]]},
  {nw:1,r2:1,l2:'Without it',n:'One line through every room',s:'New. Only a drawing',w:'Every picture stands on a line: the horizon, the bar, the ticket rail, the money line, the night’s temperatures, the ground. So the room folds down into its line, the line becomes the next room’s line, and the next picture stands up out of it, like a pop-up book.',t:'Swipe the room’s name sideways, or tap it, to go to the next room.',q:'',v:[['From Home','home',{k:'draft',m:'h520',m0:'h520',x:'pop',demo:1}],['From the Deck','training',{k:'pop',demo:1}]]},
  {nw:1,r2:1,l2:'Without it',n:'Put Tess anywhere',s:'New. A hidden surprise',w:'Pick her up and put her down. She tips the bar, sits on the ticket rail, hides behind your words, floats on the lake. Put her in the night sky and it’s day for a moment. Then she goes home by herself.',t:'Hold Tess and carry her onto the picture. On Home, try the sky and then the water.',q:'',v:[['Bridge','home',{k:'draft',m:'h745',m0:'h745',x:'carry',demo:1}],['Deck','training',{k:'carry',demo:1}],['Galley','kitchen',{k:'carry',demo:1}],['Log','notes',{k:'carry',demo:1}]]},
- {nw:1,r2:1,l2:'Without it',n:'Things that hardly ever happen',s:'New. Hidden surprises',w:'Home’s town has a life of its own. Fireworks at midnight on New Year’s Eve, which is tomorrow. A fish if you tap the lake, and once in a while something larger. Snow on the roofs when it really snows where you are. Nothing tells you they’re there.',t:'Tap the sky during the fireworks. Tap the water more than once.',q:'',v:[['New Year’s Eve','home',{k:'draft',m:'h745',m0:'h745',x:'rare',rare:'year',demo:1}],['The lake','home',{k:'draft',m:'h745',m0:'h745',x:'rare',rare:'lake',demo:1}],['Snow','home',{k:'draft',m:'h745',m0:'h745',x:'rare',rare:'snow',demo:1}]]}
+ {nw:1,r2:1,l2:'Without it',n:'Things that hardly ever happen',s:'New. Hidden surprises',w:'Home’s town has a life of its own. Fireworks at midnight on New Year’s Eve, which is tomorrow. A fish if you tap the lake, and once in a while something larger. Snow on the roofs when it really snows where you are. Nothing tells you they’re there.',t:'Tap the sky during the fireworks. Tap the water more than once.',q:'',v:[['New Year’s Eve','home',{k:'draft',m:'h745',m0:'h745',x:'rare',rare:'year',demo:1}],['The lake','home',{k:'draft',m:'h745',m0:'h745',x:'rare',rare:'lake',demo:1}],['Snow','home',{k:'draft',m:'h745',m0:'h745',x:'rare',rare:'snow',demo:1}]]},
+ {nw:1,r2:1,n:'More to read, just as calm',s:'New. Only a drawing',w:'The page shows more without more words. The number gets bolder as the weight nears your best. The temperature leans with the wind. A faint second line is last time. Words and paper fade and yellow as they get old. Each sign means the same in every room.',t:'Slide the weight up and down. Pull across the night. Touch a pale word.',q:'',v:[['Deck','training',{k:'more',demo:1}],['Lookout','weather',{k:'more',demo:1}],['Log','notes',{k:'more',demo:1}],['Galley','kitchen',{k:'more',demo:1}],['Purse','money',{k:'more',demo:1}]]}
 /*R2 items end*/];
  const ONLY=window.__only,DR0=ONLY==='next'?17:ONLY==='new'?11:ONLY==='home'?10:ONLY==='notes'?9:ONLY==='kitchen'?8:7,NEW=ONLY==='new'||ONLY==='next',LO=DR0,HI=ONLY==='new'?17:99,L2=document.querySelector('.p2 .lab');let tmr=0;
  const box=$('#rev'),wide=matchMedia('(min-width:1180px)'),slim=matchMedia('(max-width:920px)');let i=0,v=0,side='new';

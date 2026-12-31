@@ -21,6 +21,7 @@ What we use now, in every mode:
 3. One picture in the top half, words in the bottom half. Four things on the page besides the name, not nine
 4. The room's color comes in from the top like light and fades by the middle, or fills the whole page with one ink on it. Three colors at most
 5. A timer is a place or a change in the picture, not a ticket with a number, a ring or a bar
+6. Calm, but not empty (he said of the tide, 11:57 PM: "too simple ... I need it to feel calm like that, but also ... more features, more animation"). More information goes into boldness, depth, marks, pace and a faint last time, each with one meaning: `dimensions.md`
 
 ## 1. Going in
 - The material follows light and black like the rest of the app ("always dark" is dropped, December 30, 11:48 PM)
