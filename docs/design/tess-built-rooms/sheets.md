@@ -1078,4 +1078,11 @@ From his 11:32 PM message: keep inventing, Tess and the icon may be redesigned, 
   - VoiceOver: first, a list of buttons with "open" and "start"; second, a list in time order; third, four named actions. Reduce Motion: everything changes at once, no rain falls
   - The six layers stay. A pick here only says what the skeleton does
 
+**His answer on the layouts without a frame (450), December 31, 12:15 PM: none of the three.** Seven finished layouts are out now (434, 446, 450). So we stop drawing finished ones for him to judge.
+
+- **451, he puts the layout together himself** (own page: https://claude.ai/artifact/V7HGKgpgS1xtpB4BDxCPAC, source `docs/design/boards/mix/`). One phone screen with five loose pieces: the picture, what's first, what's next, the rooms, Tess. He drags a piece and the rest make room, on one skeleton of rows with one or two pieces each, so nothing can overlap or leave the screen. A tap changes a piece: its look, its size, or out. "Mix" gives a new arrangement every time, twelve kinds with changing looks. The same arrangement shows in Home, Deck, Galley and Lookout
+  - Every look in it is something he has liked: the town in tiles, stones, the wheel with depth blur, one line, the hour's colors, Lake light, Tess as a sheet
+  - What he keeps is stored with the page (`kept/<id>`, and `now/last` for where he left off), so we read his layout as data: rows, sizes, looks, background, Tess's place
+  - What he keeps becomes the skeleton in `docs/design/shared/layers.md`. Until then no landing changes
+
 What the first round of modes taught us (his words, 11:47 and 11:53 PM): he turned down how the workout mode looks (text, colors, format, layout), and in cooking he likes what is on the page but not the font, the sizes, the placement and the timers. See `docs/design/shared/modes.md`.
