@@ -17,6 +17,8 @@ struct PurseRoomContent: RoomContent {
         var firstMonth = ""
         /// The earlier bill the title asks about; the foot's first word settles it.
         var asked: ShellStep?
+        /// The one small thing after days away.
+        var back: RoomBack?
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = []
         var caption = "Nothing yet"
@@ -97,7 +99,8 @@ struct PurseRoomContent: RoomContent {
             .caption: SlotContent(id: ContentID("purse.caption.door.\(id)"), kind: .text,
                                   payload: .lines([doorCaption(id)])),
             .page: SlotContent(id: ContentID("purse.door.\(id).page"), kind: .rows,
-                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent))),
+                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
+                                                               swipes: id == "bills", swipeName: "Paid"))),
             .actionWord: doorAction(id, name),
             .tess: nil,
         ])
@@ -170,7 +173,9 @@ struct PurseRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "purse.caption", kind: .text, payload: .lines([facts.caption]))
+        SlotContent(id: "purse.caption", kind: .text, payload: facts.line.hasLine
+            ? .hint(RoomHint(facts.caption, .purseSpend, .purseRead, fact: facts.wall.trend))
+            : .lines([facts.caption]))
     }
 
     private var action: SlotContent {
@@ -201,7 +206,8 @@ extension PurseRoomContent.Facts {
             facts.asked = ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name)
         }
         facts.line = PurseLineFacts(line: plan.line(), now: now)
-        facts.caption = facts.line.hasLine ? PurseLineFacts.hint : PurseLineFacts.none
+        facts.caption = facts.line.hasLine ? PurseLineFacts.hint : "Your line shows how the month closes"
+        facts.back = ahead.back()
         facts.widget = ahead.widget()
         facts.doors = doors(facts.categories, ahead: ahead, kinds: facts.wall.top)
         facts.pages = PursePages.load(model: model, now: now)

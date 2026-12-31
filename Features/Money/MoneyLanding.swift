@@ -24,6 +24,8 @@ struct MoneyWall: Equatable {
     var lastIsPrivate = false
     /// The categories by use, for the dial's facts.
     var top: [String] = []
+    /// How the month runs against the last one, without a figure or a full stop; nil when there is nothing to compare.
+    var trend: String?
 
     static let maxWords = 14
 
@@ -38,6 +40,7 @@ struct MoneyWall: Equatable {
     static func build(spends: [Spend], monthCount: Int, monthName: String, trend: String?) -> MoneyWall {
         var wall = MoneyWall()
         wall.monthCount = monthCount
+        wall.trend = trend.map { $0.hasSuffix(".") ? String($0.dropLast()) : $0 }
         var uses: [String: (count: Int, newest: Date)] = [:]
         var walled: Set<String> = []
         for spend in spends {

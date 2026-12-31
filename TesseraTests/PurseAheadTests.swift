@@ -125,6 +125,17 @@ struct PurseAheadTests {
         #expect(!words.contains { $0.localizedCaseInsensitiveContains("therapy") })
     }
 
+    @Test func comingBackOffersOneSmallThing() throws {
+        #expect(ahead(at(10, 5)).back() == nil)
+        try spend("12", "lunch", at(10, 1))
+        #expect(ahead(at(10, 5)).back()?.step.id == "log")
+        let rent = try bill("Rent", "1450", day: 9)
+        #expect(ahead(at(10, 5)).back()?.step.id == "log")
+        #expect(ahead(at(10, 7)).back()?.step.id == "paid:\(rent.uuidString)")
+        #expect(ahead(at(10, 7)).back()?.middle == "On Friday")
+        #expect(ahead(at(10, 12)).back()?.middle == "It was for Friday")
+    }
+
     @Test func aMonthlySpendIsOfferedAsABill() throws {
         for month in 7 ... 10 {
             try spend("15", "Music", at(month, 3))

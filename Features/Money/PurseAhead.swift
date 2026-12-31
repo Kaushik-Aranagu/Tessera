@@ -105,7 +105,7 @@ struct PurseAhead {
                                     bigIsNumber: true,
                                     middle: week.top.map { "\($0.capitalized) took the most" }
                                         ?? (week.count == 1 ? "1 spend" : "\(week.count) spends"),
-                                    bigColor: LandingAccent.money, strikeable: false))
+                                    bigColor: LandingAccent.money, strikeable: false, isAbout: true))
         }
         return items.isEmpty ? [Self.trySaying(hasLine: plan.line() != nil)] : items
     }
@@ -117,6 +117,24 @@ struct PurseAhead {
                          strikeable: false)
             : WidgetItem(id: "try", header: "Try saying", big: "Got paid 2150", middle: "Tess writes it down",
                          strikeable: false)
+    }
+
+    // MARK: Coming back
+
+    /// The one small thing after days away: a bill that can't wait, else a minute's logging. Nil in a Purse he never
+    /// used.
+    func back() -> RoomBack? {
+        let soon = calendar.date(byAdding: .day, value: 3, to: calendar.startOfDay(for: plan.now)) ?? plan.now
+        if let due = plan.bills().first, due.due < soon {
+            let gone = due.due < calendar.startOfDay(for: plan.now)
+            return RoomBack(id: due.id.uuidString, header: gone ? "Did it go out?" : "Goes out soon", big: due.name,
+                            middle: gone ? "It was for \(was(due.due))" : when(due.due),
+                            step: ShellStep(id: "paid:\(due.id.uuidString)", verb: "Paid", object: due.name))
+        }
+        let months = plan.months(12)
+        guard months.contains(where: { $0.spent > 0 || $0.moneyIn > 0 }) else { return nil }
+        return RoomBack(id: "try", header: "When you're ready", big: "The last thing you bought", middle: "One minute",
+                        step: ShellStep(id: "log", verb: "Log", object: "it"))
     }
 
     // MARK: The doors
