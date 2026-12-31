@@ -151,15 +151,28 @@ extension TessGrammar {
         if explicit {
             words.removeFirst()
         }
-        let (date, remaining) = TessDates.extract(from: words, now: context.now, calendar: context.calendar)
-        let name = remaining.joined(separator: " ")
-        guard explicit || date != nil else { return nil }
+        let found = TessDates.find(in: words, now: context.now, calendar: context.calendar)
+        let name = found.remaining.joined(separator: " ")
+        guard explicit || found.date != nil else { return nil }
+        let date = Self.dinnerTime(found, words: words, context: context)
         if let recipe = recipe(named: name) {
             return .cook(recipe: recipe, on: date)
         }
         // "cook lasagne" with no such recipe is still something to do.
         guard explicit, phrase.lowercased().hasPrefix("cook "), !name.isEmpty else { return nil }
         return .task(title: "Cook \(name)", startsAt: date)
+    }
+
+    /// Dinner starts at half past six when he says a day and no time ("cook tacos Thursday", "cook tacos tonight"). A
+    /// time he says stays, and
+    /// so does the hour found when half past six has gone. "Morning" or "breakfast" keeps the morning.
+    private static func dinnerTime(_ found: TessDates.Found, words: [String], context: TessContext) -> Date? {
+        guard let date = found.date, found.saidDay, !found.saidTime || found.tonightOnly else { return found.date }
+        let said = Set(words.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) })
+        guard said.isDisjoint(with: TessDates.amCues),
+              let dinner = context.calendar.date(bySettingHour: 18, minute: 30, second: 0, of: date),
+              dinner > context.now else { return date }
+        return dinner
     }
 
     /// The recipe whose title matches: exact first, else the one containing every word said.

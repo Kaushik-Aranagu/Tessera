@@ -135,10 +135,28 @@ extension WeatherWords {
         HouseTime.clock(toFiveMinutes(date), calendar: calendar)
     }
 
-    /// How long until then, to five minutes: "45 min", "1 hr 20 min" (sheet 416: near times are how long; a
-    /// forecast keeps to five even in the last minutes).
-    private static func soon(_ date: Date, now: Date) -> String {
-        HouseTime.minutes(max(Int((date.timeIntervalSince(now) / 300).rounded()), 1) * 5)
+    /// How long until then, "in 45 min" (sheet 416). A forecast keeps to five minutes even in the last fifteen.
+    private static func soon(_ date: Date, now: Date, calendar: Calendar) -> String {
+        let steps = max((date.timeIntervalSince(now) / 300).rounded(), 1)
+        // The second keeps a whole number of minutes from being counted one short.
+        return HouseTime.near(now.addingTimeInterval(steps * 300 + 1), now: now, calendar: calendar).words
+    }
+
+    /// Whether the line under the glass can't wait behind the hint on how to touch it: a warning, rain on its way, bad
+    /// air, an old forecast, or a sample that has to say it is one.
+    static func captionIsUrgent(_ snapshot: WeatherSnapshot) -> Bool {
+        if snapshot.isSample || snapshot.now.timeIntervalSince(snapshot.fetchedAt) > 90 * 60 {
+            return true
+        }
+        guard let plan = snapshot.plan else { return false }
+        if plan.alert != nil || plan.badAir != nil {
+            return true
+        }
+        return switch plan.rain {
+        case .starts: true
+        case .stops: LookoutNight.falls(snapshot.kind)
+        default: false
+        }
     }
 
     /// The Lookout's one line under the glass: what the glass doesn't show. Nil says nothing is worth it.
@@ -153,9 +171,9 @@ extension WeatherWords {
         let falls = LookoutNight.isSnow(snapshot.kind) ? "Snow" : "Rain"
         switch plan.rain {
         case let .starts(date):
-            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts in \(soon(date, now: snapshot.now))"]
+            return ["\(plan.wetIsSnow ? "Snow" : "Rain") starts \(soon(date, now: snapshot.now, calendar: calendar))"]
         case let .stops(date) where LookoutNight.falls(snapshot.kind):
-            return ["\(falls) stops in \(soon(date, now: snapshot.now))"]
+            return ["\(falls) stops \(soon(date, now: snapshot.now, calendar: calendar))"]
         default: break
         }
         if let air = plan.badAir {
@@ -238,13 +256,33 @@ extension WeatherWords {
         window.start <= now ? "Now" : hour(window.start, calendar: calendar)
     }
 
-    /// "Now until 1 pm", "4 to 6:30 pm", "11 am to 1 pm".
+    /// What changes when the best hours are over, so he knows why they end; nil when nothing much does.
+    private static func afterwards(_ walk: WeatherPlan.Window, _ snapshot: WeatherSnapshot) -> String? {
+        let hours = snapshot.ahead.isEmpty ? snapshot.hours : snapshot.ahead
+        if let wet = snapshot.plan?.wetToday, wet >= walk.start, wet <= walk.end.addingTimeInterval(3600) {
+            return snapshot.plan?.wetIsSnow == true ? "Snow after that" : "Rain after that"
+        }
+        guard let next = hours.first(where: { $0.date >= walk.end }) else { return nil }
+        if next.isNight, !snapshot.night {
+            return "Dark after that"
+        }
+        if let sun = snapshot.plan?.sun, sun.start > walk.start, sun.contains(walk.end) {
+            return "Strong sun after that"
+        }
+        guard let last = hours.last(where: { $0.date < walk.end }) else { return nil }
+        let change = next.temperature - last.temperature
+        guard abs(change) >= (snapshot.fahrenheit ? 3 : 2) else { return nil }
+        return change > 0 ? "Warmer after that" : "Colder after that"
+    }
+
+    /// "Until 1 pm" once they have begun, "4 to 6:30 pm", "11 am to 1 pm", "10 am to 12:30". Each fits its line whole.
     private static func span(_ window: WeatherPlan.Window, now: Date, calendar: Calendar) -> String {
         let end = about(window.end, calendar: calendar)
-        guard window.start > now else { return "Now until \(end)" }
+        guard window.start > now else { return "Until \(end)" }
         let start = hour(window.start, calendar: calendar)
         let sameHalf = start.suffix(2) == end.suffix(2) && calendar.isDate(window.start, inSameDayAs: window.end)
-        return "\(sameHalf ? String(start.dropLast(3)) : start) to \(end)"
+        // With minutes in it the last "pm" is left out: the "am" before it already tells.
+        return sameHalf ? "\(start.dropLast(3)) to \(end)" : "\(start) to \(end.contains(":") ? "\(end.dropLast(3))" : end)"
     }
 
     private static func flaw(_ flaw: OutsideWindow.Flaw) -> String {
@@ -350,11 +388,12 @@ extension WeatherWords {
         let note = warned ? ", warning out" : walk.flaws.first.map { ", \(flaw($0))" } ?? ", dry"
         return LookoutCard(
             id: "outside",
-            header: "Best outside",
+            header: walk.start > snapshot.now ? "Best outside" : "Best outside now",
             big: span(walk, now: snapshot.now, calendar: calendar),
             bigIsNumber: false,
             unit: nil,
             middle: "Feels \(degrees(walk.feels))\(note)",
+            small: afterwards(walk, snapshot) ?? "",
             opens: .outside,
             wet: false
         )

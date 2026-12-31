@@ -70,17 +70,36 @@ public final class AskLine {
     /// nil
     /// keeps nothing.
     @ObservationIgnored private let url: URL?
+    /// The file hasn't been read yet: the phone was locked. Until it is, it is neither written over nor deleted.
+    @ObservationIgnored private var unread = true
 
     public init(url: URL? = nil, now: Date = .now, calendar: Calendar = .current) {
         self.url = url
-        guard let url, let data = try? Data(contentsOf: url),
-              let kept = try? JSONDecoder().decode([Held].self, from: data) else { return }
+        if readKept(now: now, calendar: calendar) {
+            save()
+        }
+    }
+
+    /// Takes in what is kept on file, once it can be read, ahead of anything offered since. True when a file was read.
+    @discardableResult
+    private func readKept(now: Date, calendar: Calendar) -> Bool {
+        guard unread, let url else { return false }
+        guard let data = try? Data(contentsOf: url) else {
+            unread = FileManager.default.fileExists(atPath: url.path)
+            return false
+        }
+        unread = false
+        guard let kept = try? JSONDecoder().decode([Held].self, from: data) else { return false }
         // "To six" may mean something else tomorrow.
         let today = kept.filter { calendar.isDate($0.at, inSameDayAs: now) }
         if !today.isEmpty {
-            offer = Offer(why: .closed, asks: today)
+            if offer == nil {
+                offer = Offer(why: .closed, asks: today)
+            } else {
+                offer?.asks.insert(contentsOf: today, at: 0)
+            }
         }
-        save()
+        return true
     }
 
     /// Those that were heard and wait for their turn, for the screen.
@@ -192,6 +211,10 @@ public final class AskLine {
 
     /// The day has turned: what was kept from yesterday goes.
     public func dropOld(now: Date = .now, calendar: Calendar = .current) {
+        // The app is back in front, so the phone is unlocked: what couldn't be read is offered now.
+        if readKept(now: now, calendar: calendar) {
+            save()
+        }
         guard let offer, offer.why == .closed,
               !offer.asks.allSatisfy({ calendar.isDate($0.at, inSameDayAs: now) }) else { return }
         takeOffer()
@@ -227,9 +250,11 @@ public final class AskLine {
     /// Only what hasn't started: one that was being done may have changed something already.
     private func save() {
         guard let url else { return }
+        readKept(now: .now, calendar: .current)
+        guard !unread else { return }
         var held = waiting.map { Held(text: $0.text, expert: $0.expert, at: $0.at) }
         if let offer, offer.why == .closed {
-            held = offer.asks
+            held = offer.asks + held
         }
         held.removeAll { looksLikeClaudeKey($0.text) || SecretWords.mentions($0.text) }
         guard !held.isEmpty, let data = try? JSONEncoder().encode(held) else {

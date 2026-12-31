@@ -1,22 +1,23 @@
-# How a room fills the shared parts (sheets 414, 415 and 417)
+# How a room fills the shared parts (the widget, and sheets 415 and 417)
 
-The code is in `Features/Landing/Kit` (`LandingWidget`, `WidgetName`, `HintStore`, `HintLine`) and `Features/Landing/Shell/ComingBack.swift`. The rules are Design's: `docs/design/tess-built-rooms/sheets.md`.
+The code is in `Features/Landing/Kit` (`LandingWidget`, `HintStore`, `HintLine`) and `Features/Landing/Shell/ComingBack.swift`. The rules are Design's: `docs/design/tess-built-rooms/sheets.md`.
 
 ## The widget
 
-`WidgetItem(id:header:big:middle:)`. Something he would be glad to know and wouldn't have looked for, never tonight's main thing again.
+Kaushik dropped the plain widget (sheet 414) on Dec 30, 2026, 8:40 PM PST. The widget stays as on his phone: a big line, a smaller one, an even smaller one and a small picture that changes with it. Each is one line, never wrapped.
 
 | Field | What goes in it | Example |
 |---|---|---|
-| `header` | why it is here, in sentence case | "Eat first" |
-| `big` | the whole name | "Roasted red peppers" |
-| `bigShort` | a shorter true name, for a name that fits no size | "Peppers" |
+| `header` | why it is here; the kit sets it in capitals | "Eat first" |
+| `big` | the whole name | "Black bean tacos" |
+| `bigShort` | a shorter true name on one line, never the first words cut off | "Tacos" |
 | `big` with `bigIsNumber` | one number, with `unit` ("workouts") or `isAbout` | "315" |
-| `middle` | one line about it | "Open since Sunday" |
-| `middleShort` | the same, shorter, for large text | "Since Sunday" |
+| `middle`, `middleShort` | one line about it, and a shorter one for large text | "Open since Sunday" |
+| `small`, `smallShort` | an even smaller line: what a tap does, or one more fact | "Tap for the recipe" |
+| `face` | `.deck` in Training, `.galley` in Kitchen, else leave it out | |
 
-- Hand over the name as it is. No `uppercased()`, no `NotesLandingPage.short`, no `WatchWords.bigFit`: the widget sets it on one line or two, in 36 down to 28 pt, and never cuts it.
-- `small`, `smallShort`, `face` and the glyph are no longer drawn. If `small` said something that matters, it is the `middle` line or it goes. Please stop filling them, so they can be removed.
+- The landing's `.glyph` slot holds the shown item, so the picture follows the widget.
+- Hand over the whole name, not in capitals and not cut. The big line is 262 pt wide, about 13 letters at full size. A longer name steps down to 0.7 of the size, then `bigShort` is used. Without one, the kit leaves out what follows "with", "for", "from", "in", "on", "at" or a comma. VoiceOver always says the whole name.
 
 ## The line under the centerpiece
 

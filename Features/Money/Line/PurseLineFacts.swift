@@ -5,6 +5,7 @@ import TesseraCore
 /// with money in, ending on the same figure as "Closes at". For the Purse only.
 struct PurseLineFacts: Equatable {
     struct Bill: Equatable {
+        var id: UUID?
         /// The day of the month it comes off.
         let day: Int
         /// Empty for a private bill, which is a drop with no name and no figure.
@@ -55,8 +56,18 @@ struct PurseLineFacts: Equatable {
         today = line.today
         end = (line.end as NSDecimalNumber).doubleValue
         bills = line.drops.map { drop in
-            Bill(day: drop.day, name: drop.isPrivate ? "" : drop.name,
+            Bill(id: drop.id, day: drop.day, name: drop.isPrivate ? "" : drop.name,
                  amount: drop.isPrivate ? 0 : (drop.amount as NSDecimalNumber).doubleValue, isPaid: drop.isPaid)
+        }
+    }
+
+    /// The day a row of a door page is about: a bill's own, today for what is still his, the last for how it ends.
+    func day(forRow id: String) -> Int? {
+        guard hasLine else { return nil }
+        switch id {
+        case "yours": return today
+        case "closes": return last
+        default: return bills.first { $0.id?.uuidString == id }.map { min(max($0.day, first), last) }
         }
     }
 

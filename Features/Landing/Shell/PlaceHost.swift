@@ -93,7 +93,7 @@ private struct PlaceRenderer: View {
                        alignment: .topLeading)
         case let .widget(items):
             LandingWidget(items: items, index: widgetIndex(of: items.count),
-                          open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) })
+                          open: { act(.openItem($0.id)) }, strike: { act(.done($0.id)) }, glyph: { _ in Color.clear })
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 // A new set of items (the switcher turned) keeps the one he was on when it is still there, else starts
                 // at the first.
@@ -120,12 +120,10 @@ private struct PlaceRenderer: View {
         case let .pageTitle(title):
             PageTitleView(title: title, size: size, navigator: navigator)
         case let .ranked(data):
-            RankedPage(data: data, settle: style.context != .state, reduceMotion: reduceMotion,
-                       start: style.context == .route ? 0.2 : 0, merging: style.context == .merge)
-            {
-                act(.openItem($0))
-            }
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            RankedPage(data: data, chosen: navigator.binding(\.openRow), settle: style.context != .state,
+                       reduceMotion: reduceMotion, start: style.context == .route ? 0.2 : 0,
+                       merging: style.context == .merge, open: { act(.openItem($0)) }, notNow: { act(.notNow($0)) })
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         case let .item(data):
             ItemPage(data: data, settle: style.context != .state, reduceMotion: reduceMotion,
                      start: style.context == .route ? 0.2 : 0, merging: style.context == .merge)

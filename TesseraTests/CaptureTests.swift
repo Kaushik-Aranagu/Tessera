@@ -102,6 +102,40 @@ struct CaptureTests {
         #expect(session.setRows(of: entry).map(\.weight) == [85])
     }
 
+    enum WayBack: CaseIterable {
+        case line, talk, recentChanges
+    }
+
+    /// Several things said at once, with a first set that started a workout. Undo after they dried takes the workout
+    /// back whole, by any of its ways, and the next set he says starts a new one.
+    @Test(arguments: WayBack.allCases) func undoOnceItDriedLeavesNoEmptyWorkout(by way: WayBack) async throws {
+        let fresh = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                             launchDefaults: .testSuite())
+        _ = await fresh.ask("bench 80x8, 82.5x6")
+        let said = fresh.pendingCaptures
+        fresh.commitCapture()
+        let started = try #require(fresh.session).workout
+        fresh.isWorkoutPresented = true
+        switch way {
+        case .line: #expect(fresh.undoLastCapture())
+        case .talk: #expect(fresh.takeBack(all: said).isEmpty)
+        case .recentChanges:
+            for record in said.reversed() where record.state != .undone {
+                _ = UndoLog.undo(record.id, engine: fresh.engine)
+            }
+            fresh.touch()
+        }
+        #expect(started.isDeleted && fresh.session == nil && !fresh.isWorkoutPresented)
+        #expect(ProcessTable(engine: fresh.engine).running() == nil)
+        fresh.tidyProcesses()
+        #expect(fresh.session == nil)
+
+        _ = await fresh.ask("log bench 80x8")
+        fresh.commitCapture()
+        let next = try #require(fresh.session)
+        #expect(try next.workout.id != started.id && next.setRows(of: #require(next.currentEntry)).count == 1)
+    }
+
     /// The rest timer writes the workout's place after every set; that never blocks its Undo.
     @Test func aSetIsTakenBackInRecentChangesWhileItsRestRuns() throws {
         let workout = try #require(model.tonightWorkout())

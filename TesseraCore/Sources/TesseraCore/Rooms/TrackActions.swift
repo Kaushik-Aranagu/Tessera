@@ -241,7 +241,7 @@ public struct StartTracking: EngineAction {
         let book = RoomBook(store: transaction.store, classes: transaction.classes)
         let name = Self.free([title, "\(title) room"], in: book)
         let document = RoomDocument(name: name)
-        let patch = StarterRoom.patch(room: name, title: title, classDef: classDef, fields: fields,
+        let patch = StarterRoom.patch(room: name, title: title, glyph: glyph, classDef: classDef, fields: fields,
                                       shape: shape, color: StarterRoom.color(color, in: book))
         switch RoomPatchValidator(store: transaction.store, classes: transaction.classes)
             .validate(patch, against: document)

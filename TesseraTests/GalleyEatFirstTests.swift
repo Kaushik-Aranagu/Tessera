@@ -59,6 +59,36 @@ struct GalleyEatFirstTests {
         #expect(GalleyEatFirst.leftoverLine([]) == "Nothing here yet")
     }
 
+    @Test func anOpenRowSaysSomethingItsValueDoesNot() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 19)))
+        func row(_ state: Leftovers.Row.State, cooked: Date?) -> Leftovers.Row {
+            .init(id: UUID(), what: "Rice", cookedOn: cooked, goesOutOn: nil, source: nil, state: state,
+                  sub: "Goes out today", value: "Today")
+        }
+        func sub(_ state: Leftovers.Row.State, _ cooked: Date?) -> String {
+            GalleyEatFirst.leftoverSub(row(state, cooked: cooked), calendar: calendar)
+        }
+        #expect(sub(.today, monday) == "Cooked Monday")
+        #expect(sub(.today, nil) == "Its last good day")
+        #expect(sub(.overdue, monday) == "Past its day, cooked Monday")
+        #expect(sub(.noDate, nil).isEmpty)
+        let past = row(.overdue, cooked: nil), later = row(.later, cooked: nil), today = row(.today, cooked: nil)
+        #expect(GalleyEatFirst.leftoverOpens([past, today, later]) == today.id)
+        #expect(GalleyEatFirst.leftoverOpens([past, later]) == later.id)
+        #expect(GalleyEatFirst.leftoverOpens([past]) == nil)
+    }
+
+    @Test func aQuickDishSaysWhatItUsesElseItsSteps() {
+        func dish(_ uses: [String]) -> DinnerIdeas.Row {
+            .init(id: UUID(), title: "Omelette", minutes: 10, uses: uses, missing: [], reason: "")
+        }
+        #expect(GalleyEatFirst.quickSmall(dish(["Spinach", "Eggs"]), steps: 4) == "Uses the spinach")
+        #expect(GalleyEatFirst.quickSmall(dish([]), steps: 4) == "4 steps")
+        #expect(GalleyEatFirst.quickSmall(dish([]), steps: 0).isEmpty)
+    }
+
     @Test func cookSaysHowLongAndNamesTheDishOnlyWithoutATime() {
         #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: 25) == "25 minutes")
         #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: 90) == "1 hr 30 min")
@@ -72,6 +102,39 @@ struct GalleyEatFirstTests {
         let ideas = [idea("Stew", 90), idea("Toast", 5, missing: ["bread"]), idea("Soup", nil), idea("Omelette", 10)]
         #expect(GalleyEatFirst(ideas: ideas).quickDish?.title == "Omelette")
         #expect(GalleyEatFirst(ideas: [ideas[0]]).quickDish == nil)
+    }
+
+    @Test func aShortNameStaysTrue() {
+        let names = ["Black bean tacos": "Bean tacos", "Boneless chicken thighs": "Chicken thighs",
+                     "Tacos with lime and cilantro": "Tacos", "Red lentil soup with rice": "Lentil soup",
+                     "Eggs in tomato sauce": "Eggs"]
+        for (name, short) in names {
+            #expect(GalleyEatFirst.shortName(name) == short)
+        }
+        for name in ["Tacos", "Oat milk", "Mac and cheese", "Pasta al limone", "Leg of lamb"] {
+            #expect(GalleyEatFirst.shortName(name) == nil)
+        }
+    }
+
+    @Test func theSmallestLineAddsSomething() {
+        let omelette = DinnerIdeas.Row(id: UUID(), title: "Spinach omelette", minutes: 10, uses: ["Spinach"],
+                                       missing: [], reason: "")
+        #expect(GalleyEatFirst(ideas: [omelette]).goesIn("Spinach") == "Goes in spinach omelette")
+        #expect(GalleyEatFirst(ideas: [omelette]).goesIn("Mushrooms") == "Tap for Recipes")
+        let long = DinnerIdeas.Row(id: UUID(), title: "Creamy mushroom pasta with garlic", minutes: 25,
+                                   uses: ["Mushrooms"], missing: [], reason: "")
+        #expect(GalleyEatFirst(ideas: [long]).goesIn("Mushrooms") == "Goes in mushroom pasta")
+        #expect(GalleyEatFirst.lastBought(9) == "Last bought 9 days ago")
+    }
+
+    @Test func groceriesNamesWhatIsDueAgain() {
+        func words(_ name: String) -> GalleyEatFirst {
+            .init(usual: [.init(id: UUID(), name: name, every: 9, daysSince: 9, line: "")])
+        }
+        #expect(words("Milk").groceriesLine(toGet: 0) == "Nothing to get, milk is about due")
+        #expect(words("Eggs").groceriesLine(toGet: 9) == "9 to get, eggs are about due")
+        #expect(GalleyEatFirst().groceriesLine(toGet: 0) == "Nothing to get")
+        #expect(GalleyEatFirst().groceriesLine(toGet: 2) == "2 to get on the way")
     }
 
     @Test func meatToCheckIsOneRow() {

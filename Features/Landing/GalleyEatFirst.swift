@@ -9,6 +9,8 @@ struct GalleyEatFirst: Equatable {
     /// What the planned dinner still needs; nil with none planned or a private one.
     var dinnerNeeds: String?
     var toCheck: [EatFirst.Row] = []
+    /// What he buys regularly and is about due to buy again.
+    var usual: [UsualBuys.Row] = []
 
     /// How many ideas the Tonight door lists: few enough to choose from.
     static let mostIdeas = 4
@@ -18,7 +20,8 @@ struct GalleyEatFirst: Equatable {
         Self(first: EatFirst.rows(store: model.store, classes: model.classes, now: now),
              ideas: DinnerIdeas.rows(store: model.store, classes: model.classes, now: now),
              dinnerNeeds: dinner.flatMap { DinnerIdeas.needs($0, store: model.store, classes: model.classes) },
-             toCheck: EatFirst.toCheck(store: model.store, classes: model.classes, now: now))
+             toCheck: EatFirst.toCheck(store: model.store, classes: model.classes, now: now),
+             usual: UsualBuys.rows(store: model.store, classes: model.classes, now: now))
     }
 
     /// The longest dish that still counts as one small thing.
@@ -47,9 +50,42 @@ struct GalleyEatFirst: Equatable {
         minutes.map { $0 == 1 ? "1 minute" : $0 < 60 ? "\($0) minutes" : HouseTime.minutes($0) } ?? title
     }
 
+    /// A shorter true name for a dish or a food of three words or more: what it is, without what it is made with, so
+    /// "Black bean tacos" is "Bean tacos" and never "Black bean". Nil when no shorter name would be true.
+    static func shortName(_ title: String) -> String? {
+        let words = title.split(separator: " ").map(String.init)
+        guard words.count > 2 else { return nil }
+        // What follows one of these is what it is made or served with.
+        let ends: Set<String> = ["with", "for", "in", "on"]
+        let head = words.prefix { !ends.contains($0.lowercased()) && !$0.hasPrefix("(") }
+        guard !head.isEmpty else { return nil }
+        let cut = head.count < words.count ? head.joined(separator: " ") : nil
+        // A joining word means the rest is one name ("Mac and cheese", "Pasta al limone").
+        let joins: Set<String> = ["and", "&", "of", "a", "al", "alla", "au", "aux", "con", "de", "di", "e", "la", "le"]
+        let last = head.suffix(2)
+        guard head.count > 2, !head.contains(where: { joins.contains($0.lowercased()) }),
+              last.allSatisfy({ $0.last?.isLetter == true }) else { return cut }
+        return GalleyPages.capitalized(last.joined(separator: " "))
+    }
+
+    /// The widget's smaller line for a food: the dish it goes in, or where a tap leads.
+    func goesIn(_ food: String) -> String {
+        guard let title = ideas.first(where: { $0.uses.contains(food) })?.title else { return "Tap for Recipes" }
+        // A long dish goes by its short name, so the line is never cut to a food it isn't about.
+        let name = title.count > 22 ? Self.shortName(title) ?? title : title
+        return "Goes in \(name.lowercased())"
+    }
+
+    /// The widget's smaller line for a thing due again.
+    static func lastBought(_ days: Int) -> String {
+        days == 1 ? "Last bought yesterday" : "Last bought \(days) days ago"
+    }
+
     /// Meat past its days, as the Pantry door's one plain row.
     var checkRow: LevelRow? {
-        toCheck.first.map { LevelRow(id: "check:\($0.id.uuidString)", title: $0.name, sub: $0.line) }
+        toCheck.first.map {
+            LevelRow(id: "check:\($0.id.uuidString)", title: GalleyPages.capitalized($0.name), sub: $0.line)
+        }
     }
 
     /// The Tonight door with nothing planned: a few dishes, each with its reason and time.
@@ -75,6 +111,26 @@ struct GalleyEatFirst: Equatable {
         useFirst.map { "\(count), \($0.prefix(1).lowercased() + $0.dropFirst())" }
     }
 
+    /// How many things due again Groceries lists after what is on it.
+    static let mostUsual = 3
+
+    /// What is due again, under what is on the list; opening one offers Add.
+    var usualRows: [LevelRow] {
+        usual.prefix(Self.mostUsual).map {
+            LevelRow(id: "usual:\($0.id.uuidString)", title: GalleyPages.capitalized($0.name), sub: $0.line,
+                     swipeName: "Add to the list")
+        }
+    }
+
+    /// The Groceries door's line: "Nothing to get, milk is about due", "9 to get, milk is about due".
+    func groceriesLine(toGet: Int) -> String {
+        guard let due = usual.first else {
+            return toGet == 0 ? "Nothing to get" : "\(toGet) to get on the way"
+        }
+        let verb = IngredientLine.key(for: due.name) == due.name.lowercased() ? "is" : "are"
+        return "\(toGet == 0 ? "Nothing" : "\(toGet)") to get, \(due.name.lowercased()) \(verb) about due"
+    }
+
     /// "until Saturday": the last good day offered with Keep.
     static func keepUntil(cookedOn: Date, calendar: Calendar = .current) -> String {
         let last = Leftovers.usualDay(cookedOn: cookedOn, calendar: calendar)
@@ -94,5 +150,28 @@ struct GalleyEatFirst: Equatable {
             return "The \(past.shown.lowercased()) \(past.row.sub.prefix(1).lowercased() + past.row.sub.dropFirst())"
         }
         return rows.isEmpty ? "Nothing here yet" : "\(rows.count) kept"
+    }
+
+    /// A leftover's line in its open row: the day it was cooked. Its value already says the day it goes out.
+    static func leftoverSub(_ row: Leftovers.Row, calendar: Calendar = .current) -> String {
+        let cooked = row.cookedOn.map { "cooked \(TesseraDay.weekdayName(of: $0, calendar: calendar))" }
+        switch row.state {
+        case .overdue: return cooked.map { "Past its day, \($0)" } ?? "Past its day"
+        case .today, .later: return cooked.map(GalleyPages.capitalized) ?? "Its last good day"
+        case .noDate: return cooked.map(GalleyPages.capitalized) ?? ""
+        }
+    }
+
+    /// The leftover to open first: today's, then the next one. Food past its day is never the one to look at first.
+    static func leftoverOpens(_ rows: [Leftovers.Row]) -> UUID? {
+        (rows.first { $0.state == .today } ?? rows.first { $0.state == .later })?.id
+    }
+
+    /// The even smaller line for a quick dish after days away: the food it uses, else how many steps it has.
+    static func quickSmall(_ dish: DinnerIdeas.Row, steps: Int) -> String {
+        if let food = dish.uses.first {
+            return "Uses the \(food.lowercased())"
+        }
+        return steps == 0 ? "" : steps == 1 ? "One step" : "\(steps) steps"
     }
 }

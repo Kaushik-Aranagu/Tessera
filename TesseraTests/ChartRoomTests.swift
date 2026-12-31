@@ -208,6 +208,14 @@ struct ChartRoomTests {
         #expect(room.document.parts.isEmpty && room.cursor == 0)
     }
 
+    /// Until the drying line has ended and the change asks for Allow, however busy the Mac is.
+    private func waits(_ room: ChartRoomModel) async throws {
+        for _ in 0 ..< 500 where room.change != .waiting {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try #require(room.change == .waiting, "the change waits for Allow")
+    }
+
     private func upToTheWideningPatch(_ room: ChartRoomModel) {
         for _ in 0 ..< 3 {
             room.saySomething()
@@ -220,7 +228,7 @@ struct ChartRoomTests {
         let room = model(said: said)
         upToTheWideningPatch(room)
         room.saySomething()
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         #expect(room.pending != nil, "the drying line alone never sets it")
         #expect(room.reachLine == "This room can now mark plants watered")
         room.tapGhost()
@@ -240,7 +248,7 @@ struct ChartRoomTests {
         let room = model(said: said)
         upToTheWideningPatch(room)
         room.saySomething()
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         room.allow()
         room.does("water")
         #expect(said.lines.last == "Orchid, watered")
@@ -327,10 +335,10 @@ struct ChartRoomTests {
 
     // MARK: Sheet 359: after a dozen sentences
 
-    @Test func theSentencesBuildTheSheet359Room() {
+    @Test func twelveSentencesBuildTheSheet359Room() {
         let room = model()
-        room.setSentences(ChartRoomModel.canned.count)
-        #expect(ChartRoomModel.canned.count == 11)
+        room.setSentences(12)
+        #expect(ChartRoomModel.canned.count == 12)
         #expect(room.document.color == "olive")
         let screen = DocumentRoom(nodes: room.nodes).screen(for: .landing("chart"), state: RoomState())
         guard case let .switcher(across, _)? = screen[.switcher]?.payload else {
@@ -352,9 +360,9 @@ struct ChartRoomTests {
             return
         }
         #expect(items.map(\.big) == ["Orchid", "Monstera", "Basil"])
-        #expect(items.first?.bigColor != nil && items.first?.middle == "Ice cubes, not a pour")
-        #expect(items.allSatisfy { !$0.middle.isEmpty && $0.small.isEmpty }, "one line under the name (sheet 414)")
-        #expect(screen[.glyph] == nil, "nothing is drawn beside the name")
+        #expect(items.first?.bigColor != nil && items.first?.middle == "Last watered Wednesday")
+        #expect(items.first?.small == "Ice cubes, not a pour", "and a smaller line under that")
+        #expect(screen[.glyph]?.kind == .glyph)
         guard case let .dial(doors)? = screen[.dial]?.payload else {
             Issue.record("no doors")
             return
@@ -438,7 +446,7 @@ struct ChartRoomTests {
         #expect(room.pending?.needsAllow == true, "refused: \(room.note?.line ?? "nothing")")
         let held = app.engine.pendingRecords().filter { $0.action == "patchRoom" }
         #expect(held.count == 1 && RoomReach.holds(held[0], in: app.store), "the engine holds the widening patch")
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         #expect(room.pending != nil, "the drying line never commits it")
         let before = said.lines.count
         room.allow()
@@ -451,16 +459,59 @@ struct ChartRoomTests {
         #expect(stored.reach == ["write Plant.lastWatered"])
     }
 
-    @Test func allTwelveSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
+    /// Allow before the line ended once saved the change but left it waiting on screen, so nothing after it went in.
+    @Test func anEarlyAllowSavesNothingAndTheChangeCanStillBeAllowed() async throws {
         let container = TesseraSchema.makeContainer(inMemory: true)
         let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
         let room = model()
         room.attach(app.engine, seedsPlants: true)
-        for index in 0 ..< 12 {
+        upToTheWideningPatch(room)
+        room.saySomething()
+        #expect(room.change == .staged && room.reachLine == nil, "still drying: what it asks for isn't on screen")
+        room.allow()
+        let held = app.engine.pendingRecords().filter { $0.action == "patchRoom" }
+        #expect(held.count == 1 && RoomReach.holds(held[0], in: app.store), "nothing was saved early")
+        #expect(room.change == .staged && room.pending != nil)
+        try await waits(room)
+        #expect(room.reachLine != nil)
+        room.allow()
+        #expect(room.pending == nil && room.change == .set)
+        #expect(app.engine.pendingRecords().filter { $0.action == "patchRoom" }.isEmpty)
+        room.saySomething()
+        #expect(room.pending != nil, "the next change goes in")
+        room.tapGhost()
+        #expect(room.pending == nil && room.change == .set)
+    }
+
+    /// "Stop" to a change waiting for Allow once threw it away in the store and left it on screen for good.
+    @Test func stopToAChangeWaitingForAllowIsNotNow() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let room = model()
+        room.attach(app.engine, seedsPlants: true)
+        upToTheWideningPatch(room)
+        room.saySomething()
+        try await waits(room)
+        #expect(room.hear("stop"))
+        for _ in 0 ..< 500 where room.pending != nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(room.pending == nil && room.change == .idle && room.document.reach.isEmpty)
+        #expect(app.engine.pendingRecords().filter { $0.action == "patchRoom" }.isEmpty)
+        room.saySomething()
+        #expect(room.pending?.needsAllow == true, "the same change can be asked for again")
+    }
+
+    @Test func allTheSentencesGoThroughTheRealPatcherAndMatchTheInMemoryRoom() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let app = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let room = model()
+        room.attach(app.engine, seedsPlants: true)
+        for index in ChartRoomModel.canned.indices {
             room.saySomething()
             #expect(room.pending != nil, "sentence \(index + 1) refused: \(room.note?.line ?? "nothing")")
             if room.pending?.needsAllow == true {
-                try await Task.sleep(for: .milliseconds(250))
+                try await waits(room)
                 room.allow()
             } else {
                 room.tapGhost()
@@ -469,7 +520,7 @@ struct ChartRoomTests {
         let book = RoomBook(store: app.store, classes: app.classes)
         let stored = try #require(book.room(named: "Chart room").map(book.document(of:)))
         let memory = ChartRoomModel(data: DemoRoomData(), defaults: nil)
-        memory.setSentences(ChartRoomModel.canned.count)
+        memory.setSentences(12)
         #expect(ChartDoc(stored).parts.map(\.id) == memory.document.parts.map(\.id))
         #expect(stored.color == "olive" && stored.reach == ["write Plant.lastWatered"])
     }
@@ -879,7 +930,7 @@ struct ChartRoomTests {
         let room = model(said: said)
         upToTheWideningPatch(room)
         room.saySomething()
-        try await Task.sleep(for: .milliseconds(250))
+        try await waits(room)
         room.allow()
         #expect(keystoneItems(room).map(\.small) == ["Orchid", "Monstera", "Fern", "Basil"])
         room.does("water")
@@ -965,6 +1016,19 @@ struct ChartRoomTests {
         #expect(room.document == before, "picking writes nothing")
         try await Task.sleep(for: .milliseconds(200))
         #expect(room.picked == nil && room.sayObject == "what to build")
+    }
+
+    @Test func placesThatTurnKeepTheirTouchesAndATapOnACardPicksTheWidget() {
+        let room = model()
+        room.setSentences(2)
+        #expect(!DocumentRoom.turns(.switcher, in: room.nodes) && !DocumentRoom.turns(.widget, in: room.nodes))
+        #expect(room.touched(item: "next.0") == nil && room.picked == nil, "no card to touch yet")
+        room.setSentences(ChartRoomModel.canned.count)
+        #expect(DocumentRoom.turns(.switcher, in: room.nodes) && DocumentRoom.turns(.widget, in: room.nodes))
+        #expect(!DocumentRoom.turns(.keystone, in: room.nodes))
+        #expect(room.touched(item: "next.1") == nil && room.picked == .widget)
+        let object = UUID()
+        #expect(room.touched(item: object.uuidString)?.id == object && room.picked == .widget, "his things still open")
     }
 
     @Test func aRefusalOffersAChangeThatPlaysAsAnOrdinaryGhost() {

@@ -155,7 +155,7 @@ enum WatchWords {
         /// Its usual start, minutes after midnight; nil when it has no usual time (it counts as evening).
         let minute: Int?
         let done: Bool
-        /// Due today (only today's routines count in the needs).
+        /// Due today and not put off (only today's routines count in the needs).
         var due = true
         /// What it comes right after was just done, so it is next.
         var isCued = false
@@ -189,6 +189,7 @@ enum WatchWords {
         let open = open(time, entries)
         guard let next = open.first else {
             let isDone = entries.contains { $0.done && part($0) == time }
+                && !entries.contains { !$0.due && !$0.done && part($0) == time }
             return [isDone ? "All done \(time.phrase)" : "Nothing \(time.phrase)", "A quiet \(time.word.lowercased())"]
         }
         let clock = next.minute.map(RoutinesLandingWords.clock)
@@ -213,13 +214,17 @@ enum WatchWords {
     }
 
     /// What the foot's Water waters: the tree named in the caption, else the thirstiest, else the first due today.
-    static func waterTarget(_ facts: RoutinesWoodlandFacts, selected: UUID?) -> WoodlandTree? {
+    static func waterTarget(_ facts: RoutinesWoodlandFacts, selected: UUID?,
+                            later: Set<UUID> = []) -> WoodlandTree?
+    {
         if let selected, let tree = facts.trees.first(where: { $0.id == selected }) {
             return tree
         }
-        let thirsty = facts.trees.filter { $0.health.isWithering || $0.health.isBare }
+        // One he put off today is not offered while there is another.
+        let trees = facts.trees.filter { !later.contains($0.id) }
+        let thirsty = trees.filter { $0.health.isWithering || $0.health.isBare }
             .max { $0.health.consecutive < $1.health.consecutive }
-        return thirsty ?? facts.trees.first { $0.dueToday && !$0.doneToday } ?? facts.trees.first
+        return thirsty ?? trees.first { $0.dueToday && !$0.doneToday } ?? trees.first ?? facts.trees.first
     }
 
     /// The caption at rest: how to touch the woodland, longest first.

@@ -75,6 +75,9 @@ public protocol TessModel {
 public struct TessRouter {
     public let engine: ActionEngine
     public let models: [any TessModel]
+    /// The live Tess gets what nothing here read, so it isn't kept as a note first: she would never be asked. Siri has
+    /// no live Tess behind it, so what is said there is still kept.
+    var tessIsNext = false
 
     /// A key typed into Ask: where it goes instead (it lives in Settings, under Claude; lines audit item 4).
     public static let keyLine = claudeKeyLine
@@ -112,10 +115,20 @@ public struct TessRouter {
         let secret = SecretWords.mentions(request.text)
         let walled = PrivateFacts.isWalled(request.text, lastWeightKg: request.lastWeightKg(engine))
         let stayHome = Self.staysOnPhone(request.text, engine: engine)
+        // A question is Tess's to answer: the phone's small model would make something of it ("should I train today" as
+        // a task) and she would never hear it.
+        let isForTess = tessIsNext && !request.context.commitImmediately && TessGrammar.asks(request.text)
         for model in models where model.isAvailable(for: request.use) {
+            if isForTess, model.route == .onDevice {
+                continue
+            }
             // A phrase that stays on the phone counts as held back, when Claude was on and would have been asked.
             if model.route == .claude, stayHome || ((secret || walled) && asked?.source == .grammar) {
                 (model as? ClaudeTessModel)?.flags.heldBack += 1
+                continue
+            }
+            // "I'm tired today" is talk: Claude answers it, and the small model on the phone may not file it as a task.
+            if model.route == .onDevice, request.use == .capture, TessGrammar.isTalk(request.text) {
                 continue
             }
             engine.attribution = (model.route, model.modelName)
@@ -159,6 +172,7 @@ public struct TessRouter {
         // (Product, Oct 19).
         let unreadMoney = request.use == .capture && asked == nil && PrivateFacts.isMoneyShaped(request.text)
         if example.isEmpty, request.use == .capture, !stayHome,
+           !tessIsNext || request.context.commitImmediately,
            unreadMoney || asked?.claudeAtCap == true
            || !models.contains(where: { $0.route == .claude && $0.isAvailable(for: .capture) }),
            let kept = keepToSort(request)
@@ -169,6 +183,20 @@ public struct TessRouter {
             return asked
         }
         return TessCapture(records: [], line: "Didn't catch that.\(example)", source: .none)
+    }
+
+    /// What the live Tess was given and couldn't answer (offline, over the cap, a bad key): his words are kept as they
+    /// would have been without her. In a set, a shop or a cook they stay in the box, and `line` says why.
+    func keepUnanswered(_ request: TessRequest, line: String) -> TessCapture {
+        if request.context.entry == nil, request.context.process != Groceries.listID,
+           !Self.staysOnPhone(request.text, engine: engine), let kept = keepToSort(request)
+        {
+            return kept
+        }
+        var held = TessCapture(records: [], line: line, source: .none)
+        // A pasted key never goes back into the box.
+        held.keepsWords = !looksLikeClaudeKey(request.text)
+        return held
     }
 
     /// "<phrase>, kept to sort later.": a note, as a ghost row with one UNDO (committed at once for Siri). A phrase

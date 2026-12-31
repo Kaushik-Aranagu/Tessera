@@ -210,12 +210,15 @@ final class RoughLocation: NSObject, @preconcurrency CLLocationManagerDelegate {
 }
 
 /// The rain alert: one notice half an hour before the next rain or snow the last forecast holds. Planned again at each
-/// new forecast and when he turns the switch; the sample never plans one.
+/// new forecast and when he turns the switch; the sample never plans one. The phone keeps a planned notice while the
+/// app is closed, so it always says which forecast it is from, and none comes more than `trusted` after that forecast.
 @MainActor
 final class RainAlert {
     static let shared = RainAlert()
     static let identifier = "tessera.rain"
     nonisolated static let lead: TimeInterval = 30 * 60
+    /// How old the forecast may be when its notice comes. A morning's look still covers the evening.
+    nonisolated static let trusted: TimeInterval = 12 * 3600
 
     struct Notice: Equatable {
         let at: Date
@@ -223,8 +226,16 @@ final class RainAlert {
         let body: String
     }
 
-    /// The notice a report calls for: the first hour something starts to fall, with half an hour still to go.
+    /// The notice a report calls for: the first hour something starts to fall, with half an hour still to go. Nil when
+    /// the forecast would be too old by then.
     nonisolated static func notice(for report: WeatherReport, now: Date, calendar: Calendar = .current) -> Notice? {
+        guard let next = next(in: report, now: now, calendar: calendar),
+              next.at.timeIntervalSince(report.fetchedAt) <= trusted else { return nil }
+        return next
+    }
+
+    private nonisolated static func next(in report: WeatherReport, now: Date, calendar: Calendar) -> Notice? {
+        let source = "Forecast from \(WeatherWords.about(report.fetchedAt, calendar: calendar))"
         var wasWet = report.now.condition.isPrecipitation
         // Within three hours the quarter hours know better than the hour.
         if !wasWet, case let .starts(date) = report.rainSoon(at: now), date.addingTimeInterval(-lead) > now {
@@ -232,8 +243,8 @@ final class RainAlert {
                 .flatMap { WeatherKind(rawValue: $0.condition.rawValue) } ?? .rain
             return Notice(
                 at: date.addingTimeInterval(-lead),
-                title: "\(WeatherWords.name(kind, night: false)) around \(WeatherWords.about(date, calendar: calendar))",
-                body: "It starts in about 30 minutes"
+                title: "\(WeatherWords.name(kind, night: false)) expected around \(WeatherWords.about(date, calendar: calendar))",
+                body: source
             )
         }
         for hour in report.hourly where hour.time > now {
@@ -244,8 +255,8 @@ final class RainAlert {
             let kind = WeatherKind(rawValue: hour.condition.rawValue) ?? .rain
             return Notice(
                 at: at,
-                title: "\(WeatherWords.name(kind, night: false)) at \(WeatherWords.hour(hour.time, calendar: calendar))",
-                body: "It starts in about 30 minutes"
+                title: "\(WeatherWords.name(kind, night: false)) expected at \(WeatherWords.hour(hour.time, calendar: calendar))",
+                body: source
             )
         }
         return nil

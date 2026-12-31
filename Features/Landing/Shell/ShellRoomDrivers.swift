@@ -61,6 +61,15 @@ final class DeckRoomDriver: ShellRoomDriver {
         bar.line
     }
 
+    /// After days away: one lift of today's workout, ten minutes at most.
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        bar
+    }
+
     /// Her line about today, on the landing and on Today; every other page keeps her question.
     func tessLine(on route: ShellRoute) -> String? {
         route.level == 0 || (route.level == 1 && route.door == DeckRoomContent.firstDoor) ? facts?.tessLine : nil
@@ -179,6 +188,14 @@ final class WatchRoomDriver: ShellRoomDriver {
         meadow.line
     }
 
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        meadow
+    }
+
     func scene(_ key: String) -> AnyView? {
         guard key.hasPrefix("watch."), let facts else { return nil }
         meadow.done = { [weak self] in self?.water($0.id) ?? false }
@@ -221,18 +238,8 @@ final class WatchRoomDriver: ShellRoomDriver {
                 water(uuid)
             }
         case let .notNow(id):
-            // Sheet 355: "not now" hides it for today and carries a 10 s Undo that brings it back where it was.
-            let name = facts?.trees.first { $0.id.uuidString == id }?.name ?? "It"
-            if let uuid = UUID(uuidString: id) {
-                let today = TesseraDay().today(AppClock.now)
-                RoutinesNotNow.set(uuid, on: today, hidden: true)
-                model?.touch()
-                TessVoice.shared.say("\(name) can wait", holds: .seconds(10), takeBack: { [weak self] in
-                    RoutinesNotNow.set(uuid, on: today, hidden: false)
-                    self?.model?.touch()
-                })
-            } else {
-                TessVoice.shared.say("\(name) can wait")
+            if let uuid = UUID(uuidString: id), let model {
+                WatchActions.notNow(uuid, name: facts?.trees.first { $0.id == uuid }?.name ?? "It", model: model)
             }
         case .back:
             return false
@@ -257,6 +264,13 @@ final class WatchRoomDriver: ShellRoomDriver {
         case .action("begin"):
             if let begin = facts?.begin {
                 begun = Opened(id: begin.id)
+            }
+        case .action("begin.small"):
+            begun = facts?.small.map { Opened(id: $0.id) }
+        case .action("water.small"):
+            if let small = facts?.small {
+                waterRequest = WoodlandWaterRequest(id: small.id, at: Date())
+                water(small.id)
             }
         case .action("pause"):
             if let model {
@@ -373,6 +387,7 @@ final class PurseRoomDriver: ShellRoomDriver {
     }
 
     var adding = false
+    var asking = PurseSay.Asking.spend
     var draft = ""
     var opened: Opened?
     /// The month's line (sheet 407). It lives here, so loading the room again never restarts it.
@@ -390,6 +405,10 @@ final class PurseRoomDriver: ShellRoomDriver {
 
     var keystoneLine: String? {
         string.line
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        string
     }
 
     func scene(_ key: String) -> AnyView? {
@@ -425,23 +444,69 @@ final class PurseRoomDriver: ShellRoomDriver {
                     navigator.state.keystonePage = 0
                     navigator.state.switcherIndex = 0
                 }
-            case "plan":
-                TessVoice.shared.say("Plans for the month come with Bills")
             case "ask":
                 TessVoice.shared.say("Hold me and ask. I will answer about what is on this page")
-            case "make":
-                TessVoice.shared.say("Hold me and say what the index should count")
+            case "paid", "stop", "keep":
+                settle(id, navigator.route.item)
+                // A stopped or kept one has no page here any more.
+                if id != "paid" {
+                    navigator.pop()
+                }
+            case _ where id.hasPrefix("paid:"):
+                settle("paid", String(id.dropFirst(5)))
             default:
-                draft = ""
-                adding = true
+                ask(for: PurseSay.Asking(rawValue: id) ?? .spend)
             }
         }
         return true
     }
 
-    /// A kind opens its own page; a row that stands for a spend, bill, pool or debt opens its object.
+    func comingBack(model _: AppModel) -> RoomBack? {
+        facts?.back
+    }
+
+    /// The field, asking for one thing and showing how to say it.
+    private func ask(for asking: PurseSay.Asking) {
+        self.asking = asking
+        draft = ""
+        adding = true
+    }
+
+    /// The foot of a bill's, a debt's or a repeating spend's page.
+    private func settle(_ word: String, _ item: String?) {
+        guard let model, let item else { return }
+        let id = UUID(uuidString: item)
+        switch (word, id) {
+        case let ("paid", id?): PurseSay.paid(id, model: model, reduceMotion: false)
+        case let ("stop", id?): PurseSay.stop(id, model: model, reduceMotion: false)
+        case ("keep", _): PurseSay.keep(item, model: model, reduceMotion: false)
+        default: break
+        }
+    }
+
+    /// A kind, a bill or a repeating spend opens its own page; a row that stands for a spend, pool or debt opens its
+    /// object. On the landing the widget opens them inside their door.
     private func open(_ id: String, navigator: ShellNavigator) {
         let route = navigator.route
+        if id.hasPrefix("swiped:") {
+            let row = String(id.dropFirst("swiped:".count))
+            // A monthly spend that isn't a bill yet has nothing to pay: its page opens.
+            if UUID(uuidString: row) != nil {
+                settle("paid", row)
+            } else {
+                open(row, navigator: navigator)
+            }
+            return
+        }
+        if route.level == 0 {
+            switch id {
+            case "try": ask(for: .spend)
+            case "week": navigator.push(.door(room, "kinds"))
+            case "untilpay": navigator.push(.door(room, "this month"))
+            default: navigator.push(.door(room, "bills"))
+            }
+            return
+        }
         if route.level > 0, facts?.kinds[id] != nil {
             let door = route.door ?? "kinds"
             if route.level == 1 {
@@ -475,9 +540,8 @@ private struct PursePresenter: View {
             .sheet(item: $driver.opened) { item in
                 NavigationStack { ObjectPage(route: .object(item.id)) }
             }
-            .alert("Log a spend", isPresented: $driver.adding) {
-                TextField("12.40 lunch", text: $driver.draft)
-                    .keyboardType(.numbersAndPunctuation)
+            .alert(driver.asking.title, isPresented: $driver.adding) {
+                TextField(driver.asking.example, text: $driver.draft)
                 Button("Log") { driver.log(reduceMotion: reduceMotion) }
                 Button("Cancel", role: .cancel) {}
             }
@@ -603,6 +667,10 @@ final class LookoutRoomDriver: ShellRoomDriver {
 
     var keystoneLine: String? {
         glass.line
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
+        glass
     }
 
     var backdrop: AnyView? {

@@ -1,5 +1,6 @@
 import SwiftUI
 @testable import Tessera
+@testable import TesseraCore
 import Testing
 
 /// The Galley on the standing shell (283 v5): the pass keeps its id when a door opens, the door page fills the Door
@@ -78,6 +79,71 @@ struct GalleyRoomContentTests {
         }
         #expect(steps.steps == ["Warm the tortillas."])
         #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", "Swap for dal"])
+    }
+
+    @Test func aDishThatIsNotPlannedOffersTheFreeEvening() {
+        for (isTonight, words) in [(true, "Plan it for tonight"), (false, "Plan it for tomorrow")] {
+            var facts = Self.facts
+            facts.pages.items["recipe:a"]?.plan = .init(isTonight: isTonight, start: .now)
+            let screen = GalleyRoomContent(facts: facts)
+                .screen(for: .item("galley", "tonight", "recipe:a"), state: RoomState())
+            guard case let .action(foot, _)? = screen[.actionWord]?.payload else {
+                Issue.record("action")
+                return
+            }
+            #expect(foot.map { "\($0.verb) \($0.object)" } == ["Cook start the 25 min", words, "Swap for dal"])
+        }
+    }
+
+    @Test func theRailHintGivesWayToTheLastCook() {
+        var facts = Self.facts
+        facts.caption = RailFacts.hint
+        facts.captionFact = "Last cooked dal on Monday"
+        let screen = GalleyRoomContent(facts: facts).screen(for: .landing("galley"), state: RoomState())
+        guard case let .hint(hint)? = screen[.caption]?.payload else {
+            Issue.record("hint")
+            return
+        }
+        #expect(hint.line(learned: [.railSlide]) == RailFacts.hint)
+        #expect(hint.line(learned: [.railSlide, .railPull]) == "Last cooked dal on Monday")
+    }
+
+    @Test func comingBackIsAQuickDishElseASmallSink() {
+        let dish = DinnerIdeas.Row(id: UUID(), title: "Omelette", minutes: 10, uses: [], missing: [], reason: "")
+        let cook = GalleyRoomContent.Facts.back(dish: dish, dishes: 3)
+        #expect(cook?.big == "Omelette" && cook?.middle == "10 minutes, all here" && cook?.step.id == "cookQuick")
+        #expect(cook?.id == GalleyPages.recipeID(dish.id))
+        #expect(GalleyRoomContent.Facts.back(dish: dish, steps: 4, dishes: 0)?.small == "4 steps")
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 6)?.small == "About 10 minutes")
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 3)?.step.id == "wash")
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 0) == nil)
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 20) == nil)
+    }
+
+    @Test func aDoorOpensOnTheRowThatMatters() {
+        var facts = Self.facts
+        facts.pages.doors["pantry"] = .init(line: "9 things, use the spinach first", rows: [
+            LevelRow(id: "place:a", title: "Shelf", value: "6"), LevelRow(id: "place:b", title: "Fridge", value: "3"),
+        ], opensOn: "place:b")
+        let screen = GalleyRoomContent(facts: facts).screen(for: .door("galley", "pantry"), state: RoomState())
+        guard case let .ranked(data)? = screen[.page]?.payload else {
+            Issue.record("rows")
+            return
+        }
+        #expect(data.openIndex(in: data.rows, chosen: nil) == 1)
+    }
+
+    @Test func aThingDueAgainIsAdded() {
+        var facts = Self.facts
+        let row = LevelRow(id: "usual:\(UUID().uuidString)", title: "Oat milk", sub: "You buy it about every 9 days")
+        facts.pages.doors["groceries"] = .init(line: "Nothing to get, oat milk is about due", rows: [row])
+        let screen = GalleyRoomContent(facts: facts)
+            .screen(for: .item("galley", "groceries", row.id), state: RoomState())
+        guard case let .action(foot, _)? = screen[.actionWord]?.payload else {
+            Issue.record("action")
+            return
+        }
+        #expect(foot.map(\.id) == ["addUsual", "ask"])
     }
 
     @Test func aPrivateRowOnlyAsks() {

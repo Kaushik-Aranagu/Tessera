@@ -50,6 +50,7 @@ struct DocumentRoom: RoomContent {
         let window = windows.isEmpty ? 0 : ((state.switcherIndex % windows.count) + windows.count) % windows.count
         let needs = windows.isEmpty ? needsLines : windows[window]
         let cards = widgetCards
+        let card = cards.isEmpty ? nil : cards[((state.widgetIndex % cards.count) + cards.count) % cards.count]
         let focus = doors.isEmpty ? nil : doors[((state.dialFocus % doors.count) + doors.count) % doors.count]
         func tree(_ place: Place) -> SlotPayload? {
             guard let list = nodes[place], !list.isEmpty else { return nil }
@@ -81,7 +82,8 @@ struct DocumentRoom: RoomContent {
             .caption: captionSlot,
             .widget: cards.isEmpty ? slot(.widget, .parts, tree(.widget))
                 : slot(.widget, .widget, .widget(cards), id: "chart.widget.cards"),
-            .glyph: cards.isEmpty ? slot(.glyph, .parts, tree(.glyph)) : nil,
+            .glyph: card.map { slot(.glyph, .glyph, .glyph($0, color: accent), id: "chart.glyph.\($0.id)") }
+                ?? slot(.glyph, .parts, tree(.glyph)),
             .dial: doors.isEmpty ? nil : slot(.dial, .dial, .dial(doors), id: "chart.dial"),
             .doorSummary: focus.flatMap { door in
                 door.label == nil && door.lines.isEmpty ? nil
@@ -114,6 +116,18 @@ struct DocumentRoom: RoomContent {
         }
     }
 
+    /// Whether a place turns under his finger: the Switcher with its words, the widget with its cards. The shell draws
+    /// those and takes their touches, so nothing may lie over them.
+    static func turns(_ place: Place, in nodes: [Place: [PartNode]]) -> Bool {
+        (nodes[place] ?? []).contains { node in
+            switch (place, node) {
+            case let (.switcher, .line(_, text)): text.contains("|")
+            case let (.widget, .lines(_, texts)): texts.contains { $0.contains("|") }
+            default: false
+            }
+        }
+    }
+
     /// The Switcher's across words (a `line` part with `words`), pipe-joined in its node.
     private var switcherWords: [String] {
         (nodes[.switcher] ?? []).flatMap { node -> [String] in
@@ -130,8 +144,8 @@ struct DocumentRoom: RoomContent {
         }
     }
 
-    /// The widget's items (a `list` part with `cards`), pipe-joined: why it is here, the whole name, one line about it
-    /// and a color role (sheet 414).
+    /// The widget's items (a `list` part with `cards`), pipe-joined: why it is here, its name, a line about it, a
+    /// smaller line and a color role. A room made while the widget had one line has the role earlier.
     private var widgetCards: [WidgetItem] {
         (nodes[.widget] ?? []).flatMap { node -> [WidgetItem] in
             guard case let .lines(id, texts) = node, texts.contains(where: { $0.contains("|") }) else { return [] }
@@ -144,7 +158,7 @@ struct DocumentRoom: RoomContent {
                 func at(_ i: Int) -> String {
                     f.indices.contains(i) ? f[i] : ""
                 }
-                return WidgetItem(id: "\(id).\(index)", header: at(0), big: at(1), middle: at(2),
+                return WidgetItem(id: "\(id).\(index)", header: at(0), big: at(1), middle: at(2), small: at(3),
                                   bigColor: wine ? Theme.Colors.Accent.wine : nil, strikeable: false)
             }
         }

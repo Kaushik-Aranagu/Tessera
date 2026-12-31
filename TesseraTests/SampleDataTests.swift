@@ -85,12 +85,12 @@ struct SampleDataTests {
         let now = AppClock.now
         let titles = sample.objects(of: .routine).map(\.title)
         #expect(Set(titles) == [
-            "Push A",
-            "Pull A",
-            "Legs A",
-            "Push B",
-            "Pull B",
-            "Legs B",
+            "Chest and arms",
+            "Back and biceps",
+            "Heavy legs",
+            "Press day",
+            "Upper back",
+            "Legs and glutes",
             "Journal",
             "Read",
             "Stretch",
@@ -106,8 +106,11 @@ struct SampleDataTests {
                 waiting.append(routine.title)
             }
         }
-        #expect(waiting == ["Pull B"])
-        #expect(sample.tonightWorkout(around: now)?.title == "Push A")
+        #expect(waiting == ["Upper back"])
+        #expect(sample.tonightWorkout(around: now)?.title == "Chest and arms")
+        // Past workouts carry the same names, and nothing is left for Tess to rename once the screen is drawn.
+        #expect(sample.objects(of: .workout).allSatisfy { SampleLife.dayNames.values.contains($0.title) })
+        #expect(!sample.objects(of: .routine).contains { DayNames.needsName($0, store: sample.store) })
     }
 
     @Test func everySampleRecipeHasItsTime() {
@@ -120,6 +123,21 @@ struct SampleDataTests {
         let board = RecipesRoomBoard(store: sample.store, classes: sample.classes, now: AppClock.now)
         let tacos = board.items.first { $0.name == "Black bean tacos" }
         #expect(tacos?.minutes == 20 && tacos?.shorts == ["avocado", "lime"])
+    }
+
+    @Test func theSampleHasShopsToBuyAgainFrom() {
+        let sample = AppModel(context: TesseraSchema.makeContainer(inMemory: true).mainContext,
+                              launchDefaults: .testSuite())
+        DemoData.prepareSample(sample)
+        let groceries = Groceries(store: sample.store, classes: sample.classes)
+        func daysAgo(_ name: String) -> [Int] {
+            groceries.shopClears().filter { $0.ingredient.title.lowercased() == name }
+                .map { Int((AppClock.now.timeIntervalSince($0.at) / 86400).rounded()) }.sorted()
+        }
+        #expect(daysAgo("milk") == [4, 13, 22] && daysAgo("coffee beans") == [13, 22, 31])
+        // Neither waits on the list, which would hide it from what to buy again.
+        let waiting = groceries.aisles().flatMap(\.items).map { $0.text.lowercased() }
+        #expect(!waiting.contains { $0.contains("milk") || $0.contains("coffee") })
     }
 
     @Test func backupsAndCopiesRefuseTheSample() async throws {

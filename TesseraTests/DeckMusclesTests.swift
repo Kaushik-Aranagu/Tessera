@@ -1,6 +1,6 @@
 import Foundation
 @testable import Tessera
-import TesseraCore
+@testable import TesseraCore
 import Testing
 
 /// The Deck's Muscles door and page, and how a lift's page says it is going.

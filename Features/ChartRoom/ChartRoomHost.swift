@@ -135,7 +135,7 @@ final class ChartRoomDriver: ShellRoomDriver {
         case let .openDoor(id): open(id, navigator)
         case let .openItem(id) where id.hasPrefix(MadeRoomPages.keepPrefix):
             navigator.push(.item(room, navigator.route.door ?? TrackedPages.keepsID, id))
-        case let .openItem(id): opened = UUID(uuidString: id).map(ObjectStop.init)
+        case let .openItem(id): opened = chart.touched(item: id)
         case let .action(id) where id.hasPrefix("out:"): chart.setKeep(String(id.dropFirst(4)), out: true)
         case let .action(id) where id.hasPrefix("back:"): chart.setKeep(String(id.dropFirst(5)), out: false)
         case let .action(id):
@@ -267,6 +267,7 @@ struct ChartShellHost: View {
             switch intent {
             case .back: navigator.pop()
             case let .openDoor(id): opened = ChartDoors.stop(id, chart)
+            case let .openItem(id): opened = chart.touched(item: id)
             case let .action(id): run(id, chart)
             default: break
             }

@@ -45,23 +45,25 @@ struct RankedPageElement: TesseraElement {
         LevelRow(id: "g", title: "Dip", value: "15", unit: "reps", state: .planned),
     ]
 
-    static let sizeSteps: [CGFloat] = [36, 32, 28]
+    /// The open row's name, in pt; every other name steps down with it.
+    static let sizeSteps: [CGFloat] = [32, 30, 28]
 
     var rows: [LevelRow] = Self.sample
 
     var spec: ElementSpec {
         var answers = inheritedAnswers()
         answers[.identity] = .says("Page, a ListElement, the page place at level 1")
-        answers[.frame] = .says("24,412 354 x 364; rows split it by weights 1.7, 1.3, 1.08, 1, 0.94, 0.88, 0.84")
+        answers[.frame] =
+            .says("24,412 354 x 364; the open row is 84 tall, the others share the rest by rank, 45 at least")
         answers[.shape] = .says("many: up to seven ranked rows, the last may stand for the rest")
-        answers[.touch] = .says("tap a row opens its item page; across on the Door title goes to the next door")
-        answers[.meaning] = .says("items are the rows (kind row), focus the first, call openItem")
+        answers[.touch] = .says("tap a row for its item page; slide up or down to open the row under the finger, and the "
+            + "centerpiece follows; across on the Door title goes to the next door")
+        answers[.meaning] = .says("items are the rows (kind row), focus the open one, call openItem")
         answers[.moves] = .says("replace: rows leave softly and settle from the top, 0.38 s, 45 ms apart")
-        answers[.look] = .says("title 0.36 x row height, 17 to 34 pt; first row bold in the room colour mixed 58% with "
-            +
-            "ink; value Outfit Light at 0.82 of the title, unit at half size; sub line 13 pt only when taller than 40")
+        answers[.look] = .says("the open row 32 pt in the room color with a 17 pt line under it; the others 28 down to "
+            + "20 pt; value Outfit Light at the name's size, unit at half; a state colors the value")
         answers[.privacy] = .says("a private row is only its label (Private workout), never a value or sub line")
-        answers[.stage] = .says("sub lines are the first thing a larger size drops; a value never wraps")
+        answers[.stage] = .says("only the open row has a second line; a value never wraps")
         let rows = rows
         return ElementSpec(
             name: "Page",
@@ -74,7 +76,7 @@ struct RankedPageElement: TesseraElement {
             forms: [ElementFormSpec(
                 name: "ranked",
                 sizeSteps: Self.sizeSteps,
-                densitySteps: ["designed", "no sub lines"],
+                densitySteps: ["designed", "no second line"],
                 sizeFloor: 24
             )],
             moves: [ElementMove(name: "replace", milliseconds: 850)],
@@ -98,19 +100,30 @@ struct RankedPageElement: TesseraElement {
 
     static func ink(_ row: LevelRow, index: Int) -> ElementInk {
         switch row.state {
+        case .late where row.value.isEmpty: .late
+        case .best where row.value.isEmpty: .best
+        case .planned where row.value.isEmpty: .planned
+        case .done where index != 0: .ink2
+        default: index == 0 ? .room : .ink
+        }
+    }
+
+    /// What the value and its unit wear.
+    static func valueInk(_ row: LevelRow) -> ElementInk {
+        switch row.state {
         case .done: .done
         case .late: .late
         case .best: .best
         case .planned: .planned
-        case .none: index == 0 ? .room : .ink
+        case .none: .ink
         }
     }
 
     static func draw(_ request: RenderRequest, rows: [LevelRow]) -> ElementRender {
         var render = ElementRender()
-        let step = Self.sizeSteps[min(request.variant.size, Self.sizeSteps.count - 1)] / 100
+        let step = Self.sizeSteps[min(request.variant.size, Self.sizeSteps.count - 1)] / RankedLayout.openSize
         let shown = RankedLayout.shown(rows, moreID: "more")
-        let layouts = RankedLayout.rows(count: shown.count, in: PageFrames.block, scale: request.typeScale, ratio: step,
+        let layouts = RankedLayout.rows(count: shown.count, in: PageFrames.block, scale: request.typeScale, step: step,
                                         dropSubs: request.variant.density > 0)
         render.lost = rows.count - shown.count
         for (index, row) in shown.enumerated() {
@@ -120,21 +133,21 @@ struct RankedPageElement: TesseraElement {
             let valueWidth = row.value.isEmpty ? 0
                 : DoorText.width(row.value, size: layout.valueSize, bold: false) + unitWidth
             let room = layout.rect.width - valueWidth - (valueWidth > 0 ? RankedLayout.gap : 0)
-            let titleWidth = DoorText.width(row.title, size: layout.titleSize, bold: index == 0)
+            let titleWidth = DoorText.width(row.title, size: layout.titleSize, bold: false)
             let titleHeight = layout.titleSize * 1.25
-            let subHeight = layout.showsSub && !row.sub.isEmpty ? layout.subSize * 1.3 : 0
+            let subHeight = layout.showsSub && !row.more.isEmpty ? layout.subSize * 1.3 : 0
             let top = layout.rect.minY + (layout.rect.height - titleHeight - subHeight) / 2
             render.runs.append(ElementRun(text: row.title,
                                           rect: CGRect(x: layout.rect.minX, y: top, width: min(titleWidth, room),
                                                        height: titleHeight),
-                                          size: layout.titleSize, bold: index == 0, ink: ink, isTarget: true))
+                                          size: layout.titleSize, ink: ink, isTarget: true))
             if titleWidth > room {
                 render.clipped = true
             }
             if subHeight > 0 {
-                render.runs.append(ElementRun(text: row.sub,
+                render.runs.append(ElementRun(text: row.more,
                                               rect: CGRect(x: layout.rect.minX, y: top + titleHeight,
-                                                           width: min(DoorText.width(row.sub, size: layout.subSize,
+                                                           width: min(DoorText.width(row.more, size: layout.subSize,
                                                                                      bold: false), room),
                                                            height: subHeight),
                                               size: layout.subSize, ink: .ink2))
@@ -145,12 +158,12 @@ struct RankedPageElement: TesseraElement {
                 render.runs.append(ElementRun(text: row.value,
                                               rect: CGRect(x: layout.rect.maxX - valueWidth, y: valueTop,
                                                            width: valueOnly, height: layout.valueSize * 1.25),
-                                              size: layout.valueSize, ink: .ink))
+                                              size: layout.valueSize, ink: Self.valueInk(row)))
                 if unitWidth > 0 {
                     render.runs.append(ElementRun(text: row.unit,
                                                   rect: CGRect(x: layout.rect.maxX - unitWidth + 3, y: valueTop,
                                                                width: unitWidth - 3, height: layout.valueSize * 1.25),
-                                                  size: layout.unitSize, ink: .ink, isUnit: true))
+                                                  size: layout.unitSize, ink: Self.valueInk(row), isUnit: true))
                 }
             }
             render.targets.append(layout.rect)

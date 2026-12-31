@@ -51,8 +51,11 @@ struct BridgeBoard: View {
 struct BridgeSettingsWord: View {
     let stage: BridgeStage
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        SettingsEntry { stage.openSettings() }
+        // At accessibility sizes the word fills its place, and the knob would lie under the board.
+        SettingsEntry(showsKnob: !typeSize.isAccessibilitySize) { stage.openSettings() }
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .fixedSize()
             // From the left edge of its place, so larger type grows rightwards, never off the screen.
@@ -189,7 +192,9 @@ struct BridgeTess: View {
             ZStack {
                 if stage.roomOpen {
                     TessRoom(entries: stage.roomEntries, watching: "Watching today", undo: { entry in
-                        switch TessRoomLog.undo(entry, engine: model.engine) {
+                        let outcome = TessRoomLog.undo(entry, engine: model.engine)
+                        model.touch(naming: false)
+                        return switch outcome {
                         case let .putBack(line): line
                         default: nil
                         }

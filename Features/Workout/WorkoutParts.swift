@@ -366,6 +366,8 @@ struct EditSetKeys: View {
 /// phrase through Core's capture engine (the set shows as a ghost stroke, then seats), and closes.
 struct LiveAskField: View {
     @Binding var isShown: Bool
+    /// What he said last time, when nobody could answer it.
+    var kept = ""
     var onAsk: (String) -> Void
     /// A key was cleared: say where it goes, as Ask does.
     var onRefuse: () -> Void = {}
@@ -399,7 +401,10 @@ struct LiveAskField: View {
         .padding(.top, Theme.Spacing.s)
         .frame(maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(ThemeStore.shared.workoutLook.isDark ? .dark : .light)
-        .onAppear { focused = true }
+        .onAppear {
+            draft = kept
+            focused = true
+        }
     }
 
     /// Anything that looks like a Claude API key, in any case (the guard Ask uses, BottomChrome.looksLikeClaudeKey).

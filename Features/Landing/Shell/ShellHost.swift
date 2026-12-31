@@ -17,6 +17,8 @@ protocol ShellRoomDriver: AnyObject {
     var backdrop: AnyView? { get }
     /// The line the room's centerpiece says while he touches it (sheet 407); nil keeps the caption's own words.
     var keystoneLine: String? { get }
+    /// The room's centerpiece, turned to the thing of a row he slides to on a door page (sheet 419).
+    var keystonePiece: (any KeystonePiece)? { get }
     /// The room's word wall when it leans into the thumb (the Log); nil keeps the plain wall.
     var leaningWall: LeaningWall? { get }
     /// Answers a touch on one of its places; false leaves it to the shell (back pops).
@@ -49,6 +51,10 @@ protocol ShellRoomDriver: AnyObject {
 
 extension ShellRoomDriver {
     var keystoneLine: String? {
+        nil
+    }
+
+    var keystonePiece: (any KeystonePiece)? {
         nil
     }
 
@@ -118,10 +124,6 @@ struct RootShellContent: RoomContent {
         }
         if screen.flip == nil {
             screen.flip = flips[route.room]
-        }
-        // Sheet 414: the widget's name has the whole width, so nothing is drawn beside it.
-        if screen.layout == .landing {
-            screen.slots[.glyph] = nil
         }
         if let back, back.room == route.room {
             screen = back.thing.show(on: screen, room: back.room, accent: back.accent)
@@ -232,6 +234,7 @@ struct RootShellHost: View {
         ShellView(room: content(), navigator: navigator, accent: driver?.accent ?? Theme.Colors.ink, act: tapped)
             .environment(\.shellScene) { key in scene(key) }
             .environment(\.keystoneLine) { driver?.keystoneLine }
+            .environment(\.pointKeystone) { row in driver?.keystonePiece?.point(row) }
             .environment(\.leaningWall, driver?.leaningWall)
             .environment(\.shellBackdrop, AnyView(backdrop(driver)))
             .environment(\.openShellDoor) { door in openDoor(door) }
@@ -608,10 +611,10 @@ struct FieldFlip: ViewModifier, Animatable {
                     let height = rect.height / CGFloat(TileFlipTransition.rows)
                     for row in 0 ..< TileFlipTransition.rows {
                         for column in 0 ..< TileFlipTransition.columns {
-                            let p = TileFlipTransition.progress(column: column, row: row,
+                            let turned = TileFlipTransition.progress(column: column, row: row,
                                                                 flip: flip, time: time, entering: entering)
                             // Leaving, the tile turns away; coming back, the page's tile over it turns away.
-                            let open = entering ? sin(.pi / 2 * p) : cos(.pi / 2 * p)
+                            let open = entering ? sin(.pi / 2 * turned) : cos(.pi / 2 * turned)
                             let tile = height * open
                             context.fill(Path(CGRect(x: rect.minX + CGFloat(column) * width,
                                                      y: rect.minY + CGFloat(row) * height + (height - tile) / 2,

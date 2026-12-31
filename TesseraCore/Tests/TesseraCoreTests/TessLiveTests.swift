@@ -140,4 +140,109 @@ struct TessLiveTests {
         capture.claudeInline = false
         #expect(capture.claudeInline == false)
     }
+
+    /// The capture engine as the app sets it up: the live Tess answers what the phone can't read.
+    func appCapture(key: String? = "sk-ant-test-not-a-real-key", asks: Bool = true) -> TessCaptureEngine {
+        let capture = TessCaptureEngine(engine: engine)
+        capture.claude = ClaudeTessModel(keys: InMemoryKeychain(key),
+                                         ledger: TessUsageLedger(store: store, classes: classes),
+                                         flags: ClaudeMissFlags()) { asks }
+        capture.claudeInline = false
+        return capture
+    }
+
+    /// Every question was kept as a note and Tess was never asked: with the inline step off, the router took Claude for
+    /// not there.
+    @Test(arguments: ["how did bench go last week", "should I train today", "why am I tired",
+                      "how much did I spend on groceries", "Did I spend more than $50 on groceries?"])
+    func aQuestionThePhoneCantReadIsLeftForTess(ask: String) async {
+        let left = await appCapture().capture(ask, context: TessContext())
+        #expect(left.source == .none && left.records.isEmpty && left.asking == nil && !left.isRefusal, "\(left.line)")
+    }
+
+    @Test func withClaudeNotThereItIsStillKeptToSort() async {
+        let ask = "how did bench go last week"
+        #expect(await appCapture(key: nil).capture(ask, context: TessContext()).keptToSort)
+        #expect(await appCapture(asks: false).capture(ask, context: TessContext()).keptToSort)
+        TessUsageLedger(store: store, classes: classes).record(
+            use: .question, model: "claude-haiku-5-5", input: 0, output: 0, costNano: TessUsageLedger.capNano + 1,
+            latency: 0, outcome: "works", requestID: nil
+        )
+        #expect(await appCapture().capture(ask, context: TessContext()).keptToSort)
+    }
+
+    @Test func fromSiriItIsKeptSinceNoTessIsBehindIt() async {
+        let siri = TessContext(commitImmediately: true)
+        #expect(await appCapture().capture("how did bench go last week", context: siri).keptToSort)
+        #expect(await appCapture().capture("Did I spend more than $50 on groceries?", context: siri).keptToSort)
+    }
+
+    @Test func whatTessCouldNotAnswerIsKeptToSortOrStaysInTheBox() throws {
+        let kept = appCapture().unanswered("how did bench go last week", line: "Try again", context: TessContext())
+        #expect(kept.keptToSort && kept.records.count == 1 && kept.records.first?.state == .pending)
+        let workout = try store.create(#require(classes[.workout]), title: "Push")
+        let entry = try engine.perform(AddExercise(workout: workout.id, exercise: #require(classes[.benchPress]).id),
+                                       by: .user).output
+        let held = appCapture().unanswered("how did bench go last week", line: "Try again",
+                                           context: TessContext(entry: entry.id))
+        #expect(!held.keptToSort && held.keepsWords && held.records.isEmpty && held.line == "Try again")
+    }
+
+    @Test func aPastedKeyNeverGoesBackIntoTheBox() {
+        let key = "sk-ant-api03-not-a-real-key-0000000000"
+        let held = appCapture().unanswered(key, line: "Try again", context: TessContext())
+        #expect(!held.keepsWords && !held.keptToSort && held.records.isEmpty && held.line == "Try again")
+    }
+
+    /// The phone's own model, which makes a task of whatever it is given.
+    final class TaskMaker: TessModelCapturing {
+        var asked: [String] = []
+        let isAvailable = true
+
+        func capture(_ phrase: String, context _: TessContext, engine: ActionEngine) async -> TessCapture {
+            asked.append(phrase)
+            let made = try? engine.perform(CreateTask(title: phrase), by: .tess, pending: true)
+            return TessCapture(records: made.map { [$0.record] } ?? [], line: "Added", source: .model)
+        }
+    }
+
+    @Test func aQuestionGoesPastThePhonesModelToTess() async {
+        let maker = TaskMaker()
+        let capture = appCapture()
+        capture.model = maker
+        for ask in ["Should I train today", "why am I tired", "Bench before squats?",
+                    "Okay Tess, how did bench go", "tess, why am I tired", "I'm tired today",
+                    "I'm away until Sunday"]
+        {
+            let left = await capture.capture(ask, context: TessContext())
+            #expect(left.source == .none && left.records.isEmpty, "\(ask): \(left.line)")
+        }
+        #expect(maker.asked.isEmpty)
+        // Anything else is still the phone's to try first, and so is every question with no Tess behind it.
+        _ = await capture.capture("the blue folder thing for sam", context: TessContext())
+        _ = await capture.capture("why am I tired", context: TessContext(commitImmediately: true))
+        #expect(maker.asked == ["the blue folder thing for sam", "why am I tired"])
+    }
+
+    @Test func aQuestionSheAnswersIsNoMissAndOneSheCantIs() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = try ObjectStore(context: TesseraContext(url: folder.appendingPathComponent("tessera.sqlite")))
+        let classes = try store.prepareCatalog()
+        let capture = TessCaptureEngine(engine: ActionEngine(store: store, classes: classes))
+        capture.claude = ClaudeTessModel(keys: InMemoryKeychain("sk-ant-test-not-a-real-key"),
+                                         ledger: TessUsageLedger(store: store, classes: classes),
+                                         flags: ClaudeMissFlags()) { true }
+        capture.claudeInline = false
+        _ = await capture.capture("how did bench go last week", context: TessContext())
+        #expect(capture.missLog?.all().isEmpty == true)
+        _ = capture.unanswered("how did bench go last week", line: "Try again", context: TessContext())
+        #expect(capture.missLog?.all().count == 1)
+    }
+
+    @Test func whatThePhoneReadsItselfNeverWaitsForTess() async {
+        let capture = await appCapture().capture("remind me to call mom", context: TessContext())
+        #expect(capture.source == .grammar && capture.records.count == 1 && !capture.keptToSort)
+    }
 }

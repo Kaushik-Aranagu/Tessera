@@ -82,7 +82,7 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
             ]
         case .log: [
                 "Switcher": "Newest, Due, Pinned, From Tess; up and down: Today, This week, Earlier",
-                "Keystone": "The word wall", "Caption": "Tap a word to open its note",
+                "Keystone": "The word wall", "Caption": "Slide to lean the wall, tap a word to open it",
                 "Widget": "Four notes, glyphs by kind",
                 "Dial": "The doors: All notes, Ideas, From Tess, Voice, Private", "Action word": "Write, Speak, List",
             ]
@@ -110,8 +110,8 @@ enum LayoutRoom: Int, CaseIterable, Identifiable {
         case .purse: [
                 "Switcher": "October, This year, Since May", "Keystone": "The indices",
                 "Caption": "Across for a category, up and down for an index",
-                "Widget": "Still yours, next drop, today (no strike)",
-                "Dial": "This month, Kinds, Saving, Investing, Debts, Mine", "Action word": "Log, Look, Plan",
+                "Widget": "Before your next pay, costs more, comes every month, this week (no strike)",
+                "Dial": "This month, Bills, Kinds, Saving, Debts, Mine", "Action word": "Log, Add, Look",
             ]
         }
     }

@@ -29,8 +29,9 @@ struct LookoutRoomContent: RoomContent {
         var widget: [WidgetItem] {
             cards.map { card in
                 WidgetItem(id: card.id, header: card.header, big: card.big, bigIsNumber: card.bigIsNumber,
-                           unit: card.unit, middle: card.middle,
-                           bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false)
+                           unit: card.unit, middle: card.middle, small: card.small,
+                           bigColor: card.wet ? Theme.Colors.Accent.rain : nil, strikeable: false,
+                           smallShort: card.smallShort)
             }
         }
 
@@ -477,7 +478,10 @@ struct LookoutRoomContent: RoomContent {
     }
 
     private var caption: SlotContent {
-        SlotContent(id: "lookout.caption", kind: .text, payload: .lines(facts.caption))
+        // The hint leaves once he has pulled the night across a few times, and never stands before news.
+        SlotContent(id: "lookout.caption", kind: .text,
+                    payload: WeatherWords.captionIsUrgent(facts.snapshot) ? .lines(facts.caption)
+                        : .hint(RoomHint("Drag across for the night", .lookoutNight, fact: facts.caption.first)))
     }
 
     private var action: SlotContent {
@@ -693,7 +697,12 @@ enum LookoutRouting {
 
     /// The hour whose page is open, by its place on the glass, where the first is now.
     static func focus(_ route: ShellRoute?) -> Int? {
-        guard let parts = route?.item?.split(separator: "."), parts.count == 2, parts[0] == "hours",
+        hour(route?.item)
+    }
+
+    /// The same for an hour's row, by its id.
+    static func hour(_ id: String?) -> Int? {
+        guard let parts = id?.split(separator: "."), parts.count == 2, parts[0] == "hours",
               let index = Int(parts[1]) else { return nil }
         return index + 1
     }

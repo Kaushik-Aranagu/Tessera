@@ -77,6 +77,8 @@ final class WorkoutSession {
     var lastSeated: Seated?
     /// The last logged set, undoable until the next set is logged. Shares the op log with the Lock Screen.
     var undoable: Undoable?
+    /// What he said about how a set felt, in this session, so taking it back leaves no trace of it.
+    var feltRecords: [(set: UUID, record: OpRecord)] = []
     /// LOG … AND FINISH: the finish and the set it came with, taken back together for 10 s ("Push A, back on.").
     private(set) var finishedWithSet: (finish: OpRecord, set: Undoable, at: Date)?
 
@@ -260,6 +262,33 @@ final class WorkoutSession {
         persistRest()
     }
 
+    /// Leaves out planned sets of one exercise without touching the rest that runs: one said skip, or a whole lift
+    /// (sheet 413). Nil means all that are left. Returns how many, for its Undo.
+    @discardableResult
+    func skipSets(_ count: Int? = nil, of entryID: UUID) -> Int {
+        guard finishedAt == nil, let entry = entries.first(where: { $0.id == entryID }) else { return 0 }
+        let left = max(targetSets(of: entry) - setRows(of: entry).count, 0)
+        let skipping = min(count ?? left, left)
+        guard skipping > 0 else { return 0 }
+        skipped[entryID, default: 0] += skipping
+        skipsChanged()
+        return skipping
+    }
+
+    /// Undo of `skipSets`: those sets are to do again.
+    func takeBackSkip(_ count: Int, of entryID: UUID) {
+        guard count > 0, let had = skipped[entryID] else { return }
+        skipped[entryID] = max(had - count, 0)
+        skipsChanged()
+    }
+
+    private func skipsChanged() {
+        loggedCount += 1
+        lastTouchedAt = AppClock.now
+        persistRest()
+        model.touch()
+    }
+
     func targetReps(of entry: ObjectRecord) -> Double {
         model.store.number("targetReps", of: entry) ?? 8
     }
@@ -440,6 +469,16 @@ extension WorkoutSession {
         reps = max(1, min(50, reps + delta))
     }
 
+    /// The set as Core takes it: `LogSet` reads its weight in the unit it is given, and the session keeps kilograms.
+    /// Without the conversion a set logged in pounds was turned into kilograms twice, so 80 lb was saved as 36.
+    static func set(entry: UUID, kilograms: Double, reps: Double, rpe: Double?, source: SetSource,
+                    unit: MassUnit) -> LogSet
+    {
+        // The crumbs of the conversion go, so the receipt says "80 lb" and not "80.0 lb".
+        let weight = unit == .kilograms ? kilograms : (unit.fromKilograms(kilograms) * 1_000_000).rounded() / 1_000_000
+        return LogSet(entry: entry, weight: weight, reps: reps, rpe: rpe, source: source, unit: unit)
+    }
+
     /// Hold to log: seats the dialled set, then the dial turns into the rest countdown.
     func logSet(source: SetSource = .hold, by actor: Actor = .user) {
         receipt = nil
@@ -453,7 +492,7 @@ extension WorkoutSession {
                 .map { ($0.output, $0.record) }
         } else {
             (try? model.engine.perform(
-                LogSet(entry: entry.id, weight: weight, reps: reps, rpe: rpe, source: source, unit: Format.unit),
+                Self.set(entry: entry.id, kilograms: weight, reps: reps, rpe: rpe, source: source, unit: Format.unit),
                 by: actor
             )).map { ($0.output, $0.record) }
         }
@@ -543,6 +582,7 @@ extension WorkoutSession {
     func undoLastSet() {
         guard canUndo, let undoable else { return }
         endEditing()
+        takeBackFelt(of: undoable.setID)
         model.engine.undo(undoable.record)
         if let index = entries.firstIndex(where: { $0.id == undoable.entryID }) {
             currentIndex = index
@@ -581,6 +621,23 @@ extension WorkoutSession {
         } else {
             restNote = "Rest skipped"
         }
+        lastTouchedAt = AppClock.now
+        persistRest()
+    }
+
+    /// The full-screen workout's rest, as it stands there: it starts when he stopped talking, can follow a set that
+    /// isn't saved yet, and ends when he says so. Nil when there is none.
+    func matchRest(endsAt: Date?, total: TimeInterval) {
+        guard finishedAt == nil else { return }
+        // With the rest timer Off there is no countdown outside the screen either.
+        let end = Choice.restTimerIsOn() ? endsAt : nil
+        if let end, let restEndsAt, abs(end.timeIntervalSince(restEndsAt)) < 0.5 {
+            return
+        }
+        guard end != nil || restEndsAt != nil else { return }
+        restEndsAt = end
+        restTotal = end == nil ? 0 : total
+        restNote = nil
         lastTouchedAt = AppClock.now
         persistRest()
     }
@@ -652,8 +709,7 @@ extension WorkoutSession {
     @discardableResult
     func swap(to option: ExerciseSwaps.Option, forRoutine: Bool = false) -> OpRecord? {
         endEditing()
-        guard let entry = currentEntry, let from = currentExercise else { return nil }
-        guard let result = try? model.engine.perform(
+        guard let entry = currentEntry, let from = currentExercise, let result = try? model.engine.perform(
             SwapEntryExercise(entry: entry.id, exercise: option.exercise.id, targetWeight: option.load), by: .user
         ) else { return nil }
         let swappedID = result.output

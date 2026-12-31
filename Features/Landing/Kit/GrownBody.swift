@@ -40,6 +40,11 @@ struct GrownBody: ItemBodyKind {
     /// The clock minute the day turns over at (240 for 4 am), for the hours under the grass.
     var dayStart = 240
 
+    /// His usual hours, when known.
+    var usual: Fact? {
+        facts.first { $0.label == "Usually" }
+    }
+
     static let hint = "Each blade is a day, the newest stand tallest"
 
     static let lineHeight: CGFloat = 24
@@ -210,7 +215,9 @@ struct GrownBodyView: View {
     @State private var press: CGFloat = 0
     @State private var touch: CGFloat = 0
     @State private var picked: Int?
+    @State private var isTouched = false
     @State private var cue = HapticCue()
+    @State private var hints = HintStore.shared
 
     private static let old = Color(light: 0x86A968, dark: 0x3F7A50)
     private static let new = Color(light: 0x43754A, dark: 0x8DBE80)
@@ -219,7 +226,7 @@ struct GrownBodyView: View {
         let scale = RankedLayout.typeScale(typeSize)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(pickedWords ?? GrownBody.hint)
+                Text(pickedWords ?? restWords)
                     .font(.custom("Figtree", fixedSize: 14 * scale).weight(pickedWords == nil ? .regular : .semibold))
                     .foregroundStyle(pickedWords == nil ? Theme.Colors.inkSecondary : accent)
                     .lineLimit(1)
@@ -243,7 +250,7 @@ struct GrownBodyView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(data.facts, id: \.label) { fact in
+                    ForEach(isKnown ? data.facts.filter { $0 != data.usual } : data.facts, id: \.label) { fact in
                         row(fact, scale: scale).endsAboveTess()
                     }
                 }
@@ -255,10 +262,21 @@ struct GrownBodyView: View {
         .scrollBounceBehavior(.basedOnSize)
         .tesseraFeedback(cue)
         .onAppear {
+            hints.refresh()
             withTesseraAnimation(.spring(duration: 0.7, bounce: 0.18), reduceMotion: reduceMotion) { grown = 1 }
         }
         // Another routine's page, or a day added: the blade he touched may be another day now.
         .onChange(of: data.blades) { picked = nil }
+    }
+
+    /// He knows the grass: its line says his usual hours instead, and that row goes.
+    private var isKnown: Bool {
+        data.usual != nil && hints.learned.contains(.grassDay)
+    }
+
+    private var restWords: String {
+        guard isKnown, let usual = data.usual else { return GrownBody.hint }
+        return "\(usual.label) \(usual.words.prefix(1).lowercased())\(usual.words.dropFirst())"
     }
 
     /// The touched day, while it is still there.
@@ -294,9 +312,14 @@ struct GrownBodyView: View {
         }
         .fingerAlong { x in
             guard let x else {
+                // An upright drag was the page's own scroll and never pressed the grass.
+                hints.lifted(isTouched ? .grassDay : nil)
+                isTouched = false
                 withTesseraAnimation(.spring(duration: 0.6, bounce: 0.35), reduceMotion: reduceMotion) { press = 0 }
                 return
             }
+            hints.hold()
+            isTouched = true
             touch = x - left
             let near = data.blade(at: touch, width: width)
             if near != picked {

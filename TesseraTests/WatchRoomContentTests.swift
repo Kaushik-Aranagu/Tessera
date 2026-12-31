@@ -31,7 +31,7 @@ struct WatchRoomContentTests {
         facts.lead = lead?.id
         facts.entries = WatchPages.entries(items, now: now)
         facts.doors = WatchRoomContent.Facts.doors(woodland, items: items, now: now, scheme: .light)
-        facts.widget = WatchPages.widget(items, lead: lead, accent: .red)
+        facts.widget = WatchPages.widget(items, lead: lead, accent: .red, now: now)
         facts.pages = ["today": WatchPages.page("today", items: items, now: now)]
         return facts
     }
@@ -133,6 +133,19 @@ struct WatchRoomContentTests {
         #expect(facts.needs(.night) == ["Plant your first one", "Say read after dinner"])
         let landing = WatchRoomContent(facts: facts).screen(for: .landing("watch"), state: RoomState())
         #expect(landing[.doorSummary] == nil && landing[.widget] == nil)
+    }
+
+    @Test func afterDaysAwayThereIsOneSmallThing() throws {
+        var facts = Self.facts
+        #expect(facts.back == nil)
+        facts.small = .init(id: UUID(), name: "Stretch", minutes: 8)
+        #expect(facts.back?.big == "Stretch" && facts.back?.middle == "About 8 minutes")
+        #expect(facts.back?.step.id == "water.small")
+        let walk = try #require(facts.items.first { $0.name == "Walk" })
+        facts.small = .init(id: walk.id, name: walk.name, minutes: 8)
+        #expect(facts.back?.small == "Usually around 6 pm")
+        facts.smallHasSteps = true
+        #expect(facts.back?.step.verb == "Begin" && facts.back?.step.hold == true)
     }
 
     @Test func theDoorsHoldNamesAndNoCounts() {

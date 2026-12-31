@@ -433,7 +433,7 @@ struct GalleyShopModePage: View {
         facts.got = basket.count
         let front = KitchenFront(model: model, now: AppClock.now)
         if let meal = front.tonight {
-            facts.tonight = NotesLandingPage.short(meal.title)
+            facts.tonight = GalleyEatFirst.shortName(meal.title) ?? meal.title
             // Tonight's things on the list; the ones in the basket count as got.
             let all = groceries.list.map { list -> [(item: ListContents.Item, done: Bool)] in
                 let contents = ListContents(store: model.store, classes: model.classes)

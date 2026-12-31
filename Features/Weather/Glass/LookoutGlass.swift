@@ -105,6 +105,14 @@ final class LookoutGlass: KeystonePiece {
         }
     }
 
+    /// An hour's row: the glass goes to that hour, and back to now after a while.
+    func point(_ id: String?) {
+        guard let place = LookoutRouting.hour(id), night.points.indices.contains(place), pull == nil else { return }
+        settle(on: place)
+        goBack(after: Self.stay)
+        wake?()
+    }
+
     /// Back to now, or to the hour whose page is open.
     func goBack() {
         going?.cancel()

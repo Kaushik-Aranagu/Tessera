@@ -109,6 +109,26 @@ extension WorkoutModeState {
         return "Last time \(PlateLoad.number(last.weight)) × \(last.reps), \(now)"
     }
 
+    /// Under 40 characters: sets that were the same are counted, and what doesn't fit is left off the end.
+    static func lastTimeWords(_ sets: [LiftHistory.Set]) -> String {
+        guard !sets.isEmpty else { return "First time with this lift" }
+        var runs: [(words: String, count: Int)] = []
+        for set in sets {
+            let words = "\(PlateLoad.number(set.weight)) \u{00D7} \(set.reps)"
+            if runs.last?.words == words {
+                runs[runs.count - 1].count += 1
+            } else {
+                runs.append((words, 1))
+            }
+        }
+        let pieces = runs.map { $0.count > 1 ? "\($0.words), \($0.count) sets" : $0.words }
+        var line = "Last time \(pieces[0])"
+        for piece in pieces.dropFirst() where line.count + piece.count + 2 < 40 {
+            line += ", \(piece)"
+        }
+        return line
+    }
+
     /// The next set to do after a rest: the same lift while it has sets, else the next lift with sets left.
     func nextUp(after liftIndex: Int) -> (lift: Lift, set: PlannedSet)? {
         // A lift picked during the rest is what comes next.

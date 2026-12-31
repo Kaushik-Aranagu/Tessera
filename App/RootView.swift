@@ -91,9 +91,11 @@ struct RootView: View {
                     if let session = model.session, !model.isWorkoutPresented,
                        model.processes.running()?.subject?.id == session.workout.id
                     {
-                        RunningSeam(session: session) { model.isWorkoutPresented = true }
-                            .ignoresSafeArea(edges: .top)
-                            .transition(.opacity)
+                        RunningSeam(session: session, height: proxy.safeAreaInsets.top + 10) {
+                            model.isWorkoutPresented = true
+                        }
+                        .ignoresSafeArea(edges: .top)
+                        .transition(.opacity)
                     }
                 }
             }
@@ -191,9 +193,9 @@ struct RootView: View {
             }
             .task {
                 // Simulator only (LaunchFlags): `-openExercise "Bench Press"` opens that exercise's page, for stills.
-                // `-massUnit lb` shows weights in pounds, the way the Measure choice will.
+                // `-massUnit lb` shows weights in pounds, as the Units setting does.
                 if LaunchFlags.value(after: "-massUnit") == "lb" {
-                    Format.unit = .pounds
+                    AppModel.showWeights(in: .pounds)
                 }
                 guard let name = LaunchFlags.value(after: "-openExercise"), let root = model.classDef(.exercise),
                       let target = ClassResolver.descendants(of: root).first(where: { $0.name == name }) else { return }

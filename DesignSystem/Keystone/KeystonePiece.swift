@@ -86,4 +86,6 @@ struct KeystoneCaption<Fallback: View>: View {
 extension EnvironmentValues {
     /// The line the room's centerpiece says now; nil when the room has none or it is quiet.
     @Entry var keystoneLine: (@MainActor () -> String?)?
+    /// Turns the room's centerpiece to the thing of a row he slid to, by the row's id.
+    @Entry var pointKeystone: @MainActor (String) -> Void = { _ in }
 }

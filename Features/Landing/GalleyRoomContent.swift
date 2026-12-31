@@ -17,6 +17,10 @@ struct GalleyRoomContent: RoomContent {
         /// The needs for each switcher word, in `switcher` order.
         var needs: [[String]] = [[], [], []]
         var caption: String?
+        /// What takes the rail's hint's place once he knows both gestures: the last dish he cooked.
+        var captionFact: String?
+        /// The one small thing after days away (sheet 417); nil leaves the whole room.
+        var back: RoomBack?
         /// The tickets on the rail (sheet 407).
         var rail = RailFacts()
         var widget: [WidgetItem] = []
@@ -99,9 +103,14 @@ struct GalleyRoomContent: RoomContent {
             .keystone: keystone,
             .caption: doorCaption(id),
             .page: SlotContent(id: ContentID("galley.door.\(id).page"), kind: .rows,
-                               payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
-                                                               moreID: GalleyPages.moreID(id),
-                                                               swipes: id == "groceries", swipeName: "In the bag"))),
+                               payload: .ranked(RankedPageData(
+                                   rows: (page?.rows ?? []).map { $0.shortened(by: GalleyEatFirst.shortName) },
+                                   accent: accent,
+                                   moreID: GalleyPages.moreID(id),
+                                   swipes: id == "groceries",
+                                   swipeName: "In the bag",
+                                   opensOn: page?.opensOn
+                               ))),
             .actionWord: doorFoot(id, name: door?.name ?? "Tonight"),
             .tess: nil,
         ])
@@ -162,10 +171,15 @@ struct GalleyRoomContent: RoomContent {
         ])
     }
 
-    /// A recipe cooks or swaps; any other row opens or asks. A private one only asks.
+    /// A recipe cooks, is planned or swaps; a thing due again is added;
+    /// any other row opens or asks. A private one only asks.
     private func itemFoot(recipe: GalleyPages.Item?, row: LevelRow?) -> SlotContent {
         if let recipe {
             var steps = [ShellStep(id: "cook", verb: "Cook", object: recipe.start)]
+            if let plan = recipe.plan {
+                steps.append(ShellStep(id: "plan", verb: "Plan", object: plan.isTonight ? "it for tonight"
+                        : "it for tomorrow"))
+            }
             if let swap = recipe.swap {
                 steps.append(ShellStep(id: "swap", verb: "Swap", object: "for \(swap.name)"))
             }
@@ -175,6 +189,12 @@ struct GalleyRoomContent: RoomContent {
             return SlotContent(id: "galley.action.sink", kind: .action, payload: .action([
                 ShellStep(id: "wash", verb: "Wash", object: "the dishes"),
                 ShellStep(id: "ask", verb: "Ask", object: "Tess about them"),
+            ], accent: accent))
+        }
+        if let row, GalleyPages.uuid(row.id, kind: "usual") != nil {
+            return SlotContent(id: "galley.action.usual", kind: .action, payload: .action([
+                ShellStep(id: "addUsual", verb: "Add", object: "to Groceries"),
+                ShellStep(id: "ask", verb: "Ask", object: "Tess about \(row.title)"),
             ], accent: accent))
         }
         let isPrivate = row?.isPrivate ?? false
@@ -194,7 +214,10 @@ struct GalleyRoomContent: RoomContent {
     }
 
     private var caption: SlotContent? {
-        facts.caption.map { SlotContent(id: "galley.caption", kind: .text, payload: .lines([$0])) }
+        facts.caption.map { text in
+            SlotContent(id: "galley.caption", kind: .text, payload: text == RailFacts.hint
+                ? .hint(RoomHint(text, .railSlide, .railPull, fact: facts.captionFact)) : .lines([text]))
+        }
     }
 
     private var action: SlotContent {
@@ -251,13 +274,21 @@ extension GalleyRoomContent.Facts {
         facts.rail = RailFacts.load(model: model, dinner: dinner(model: model, front: front), now: AppClock.now)
         facts.caption = facts.rail.tickets.isEmpty ? RailFacts.empty : RailFacts.hint
         facts.widget = widget(front, pass, eatFirst)
+        facts.captionFact = LastCook.line(store: model.store, classes: model.classes, now: AppClock.now)
+        if !front.isEmpty, front.cooking == nil, front.tonight == nil {
+            let quick = eatFirst.quickDish
+            let steps = quick.flatMap { model.store.object(id: $0.id) }
+                .map { RecipeBook(store: model.store, classes: model.classes).steps(of: $0).count } ?? 0
+            facts.back = back(dish: quick, steps: steps,
+                              dishes: Sink.facts(store: model.store, now: AppClock.now).waiting)
+        }
         if front.isEmpty {
             // The first day: the lines under the title and the widget say how to begin, so nothing here repeats it.
             facts.caption = facts.rail.tickets.isEmpty ? nil : facts.caption
             facts.doors = facts.doors.map { DialDoor(id: $0.id, name: $0.name, color: $0.color) }
         }
         if let meal = front.tonight {
-            facts.cookObject = GalleyEatFirst.cookObject(title: NotesLandingPage.short(meal.title),
+            facts.cookObject = GalleyEatFirst.cookObject(title: GalleyEatFirst.shortName(meal.title) ?? meal.title,
                                                          minutes: meal.minutes.map { Int($0) })
             facts.cookHint = "Starts \(meal.title)"
         }
@@ -265,6 +296,25 @@ extension GalleyRoomContent.Facts {
         facts.shopMode = Tier1b.shopModeIsOn
         return facts
     }
+
+    /// After days away: a dish of ten minutes or less with everything here, else a small sink. Never how long he was
+    /// gone. With a cook going on or a dinner planned the room opens whole, since that comes first.
+    static func back(dish: DinnerIdeas.Row?, steps: Int = 0, dishes: Int) -> RoomBack? {
+        if let dish, let minutes = dish.minutes {
+            return RoomBack(id: GalleyPages.recipeID(dish.id), header: "Something quick", big: dish.title,
+                            middle: "\(GalleyEatFirst.cookObject(title: dish.title, minutes: minutes)), all here",
+                            small: GalleyEatFirst.quickSmall(dish, steps: steps),
+                            step: ShellStep(id: "cookQuick", verb: "Cook", object: "just this"))
+        }
+        guard (1 ... mostDishes).contains(dishes) else { return nil }
+        return RoomBack(id: "sink", header: "Something small", big: "Just the dishes",
+                        middle: dishes == 1 ? "One thing in the sink" : "A few things in the sink",
+                        small: "About \(Sink.minutes(forDishes: dishes)) minutes",
+                        step: ShellStep(id: "wash", verb: "Wash", object: "just these"))
+    }
+
+    /// More than this in the sink isn't a small thing.
+    static let mostDishes = 6
 
     @MainActor
     static func dinner(model: AppModel, front: KitchenFront) -> GalleyPass.Dinner? {
@@ -306,7 +356,9 @@ extension GalleyRoomContent.Facts {
             GalleyRoomContent.color(GalleyRoomContent.tone(door: id, lowEmpty: low), scheme: scheme)
         }
         let planned = front.week
-            .compactMap { day in day.meal.map { "\(day.weekday) \(NotesLandingPage.short($0.title))" } }
+            .compactMap { day in
+                day.meal.map { "\(day.weekday) \(GalleyEatFirst.shortName($0.title) ?? $0.title)" }
+            }
         return [
             DialDoor(id: "tonight", name: "Tonight", color: color("tonight"),
                      label: front.tonight == nil ? "Nothing planned yet" : "Next \(front.week.count) days",
@@ -328,6 +380,7 @@ extension GalleyRoomContent.Facts {
     }
 
     /// Two lines beside the switcher, changing with it (283): tonight, tomorrow, or the week.
+    @MainActor
     static func needs(_ front: KitchenFront, _ pass: GalleyPass, _ eatFirst: GalleyEatFirst = .init(),
                       window: Int) -> [String]
     {
@@ -362,39 +415,85 @@ extension GalleyRoomContent.Facts {
     /// The widget (283): what he would not have looked for, so never what the rail or the line under the title says
     /// (shared guide, rule of five places): the cook going on, what to use first, what runs out. Tonight's dish or the
     /// plain question stands in when there is none of those.
+    @MainActor
     static func widget(_ front: KitchenFront, _ pass: GalleyPass,
                        _ eatFirst: GalleyEatFirst = .init()) -> [WidgetItem]
     {
         var items: [WidgetItem] = []
         if let cook = front.cooking {
-            items.append(WidgetItem(id: "cooking", header: "Cooking", big: "Go on", middle: cook.line,
-                                    bigColor: LandingAccent.kitchen, strikeable: false))
+            items.append(item(id: "cooking", "Cooking", "Go on", cook.line, "Tap for the clock",
+                              color: LandingAccent.kitchen))
         }
         // What goes first, each with its fact; a tap opens Recipes, where the dishes that use it lead.
         for food in eatFirst.fresh.prefix(3) {
-            items.append(WidgetItem(id: "usefirst:\(food.id.uuidString)", header: "Use first", big: food.name,
-                                    middle: food.line, strikeable: false))
+            items.append(item(id: "usefirst:\(food.id.uuidString)", "Use first", GalleyPages.capitalized(food.name),
+                              food.line, eatFirst.goesIn(food.name)))
         }
         if let low = pass.low.first {
-            items.append(WidgetItem(id: "runsout", header: "Runs out", big: low,
-                                    middle: pass.low.count > 1 ? "Get it and \(pass.low.count - 1) more" : "Get more",
-                                    strikeable: false))
+            items.append(item(id: "runsout", "Runs out", GalleyPages.capitalized(low),
+                              pass.low.count > 1 ? "Get it and \(pass.low.count - 1) more" : "Get more",
+                              "Tap for Pantry"))
+        }
+        // Due again by his own shops; a tap opens the Groceries door, where he adds it.
+        if let due = eatFirst.usual.first {
+            items.append(item(id: "due", "About due", GalleyPages.capitalized(due.name),
+                              due.every == 1 ? "Every day or so" : "Every \(due.every) days or so",
+                              GalleyEatFirst.lastBought(due.daysSince)))
         }
         guard items.isEmpty else { return items }
         if front.isEmpty {
-            return [WidgetItem(id: "trysaying", header: "Try saying", big: "Buy spinach and eggs",
-                               middle: "Tess puts them on Groceries", strikeable: false)]
+            return [item(id: "trysaying", "Try saying", "Buy spinach and eggs", "They go on Groceries",
+                         "Tap for Recipes", short: "Buy eggs")]
         }
         if let meal = front.tonight {
-            items.append(WidgetItem(id: "dinner", header: "Dinner", big: meal.title,
-                                    middle: "Cook at \(HouseTime.clock(meal.start))",
-                                    bigColor: LandingAccent.kitchen, strikeable: false))
+            items.append(item(id: "dinner", "Dinner", meal.title, "Cook at \(HouseTime.clock(meal.start))",
+                              "Tap for the recipe", color: LandingAccent.kitchen))
         } else {
-            items.append(WidgetItem(id: "plan", header: "Dinner", big: "Tonight?",
-                                    middle: pass.cookable.isEmpty ? "Nothing planned yet"
-                                        : "You could make \(pass.cookable.count)",
-                                    bigColor: LandingAccent.kitchen, strikeable: false))
+            items.append(item(id: "plan", "Dinner", "Tonight?", "Nothing planned yet",
+                              pass.cookable.isEmpty ? "Tap for Recipes" : "You could make \(pass.cookable.count)",
+                              color: LandingAccent.kitchen))
         }
         return items
+    }
+
+    /// One item in the kitchen hand: a big line, a smaller one and an even smaller one, each on one line.
+    private static func item(id: String, _ header: String, _ big: String, _ middle: String, _ small: String,
+                             short: String? = nil, color: Color? = nil) -> WidgetItem
+    {
+        WidgetItem(id: id, header: header, big: big, middle: middle, small: small, bigColor: color, strikeable: false,
+                   face: .galley, bigShort: short ?? GalleyEatFirst.shortName(big))
+    }
+}
+
+/// The Galley opened through the standing shell (`-shellRoom galley` on the simulator). It answers taps with the same
+/// driver the root shell uses; back at the landing closes it.
+struct GalleyShellHost: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
+    @State private var navigator = ShellNavigator(root: .landing(GalleyRoomContent.room))
+    @State private var driver = GalleyRoomDriver()
+
+    var body: some View {
+        let _ = model.revision
+        let content = driver.galleyContent(model: model, scheme: scheme)
+        ShellView(room: content, navigator: navigator, accent: LandingAccent.kitchen) { intent in
+            if !driver.handle(intent, navigator: navigator), case .back = intent {
+                navigator.pop()
+            }
+        }
+        .environment(\.doorSummaryStyle, .ticket)
+        .environment(\.shellGlyphRoom, .galley)
+        .environment(\.shellScene) { driver.scene($0) ?? AnyView(EmptyView()) }
+        .overlay {
+            if navigator.route.level == 0 {
+                driver.overlay(navigator: navigator)
+            }
+        }
+        // A cover hides the room: its live drawing (the rail, the hand-over) waits.
+        .liveScope(!driver.isCovered)
+        .overlay { driver.presenter() }
+        #if DEBUG
+            .task { await navigator.walkForStills(room: GalleyRoomContent.room) }
+        #endif
     }
 }

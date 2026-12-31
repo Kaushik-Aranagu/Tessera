@@ -100,6 +100,10 @@ extension BridgeStage {
         case let .room(app): openRoomWord(app)
         case .today: present(.today)
         case .weather: playDusk()
+        // The note itself: its clause opens it, as his tap does.
+        case .note:
+            guard let model else { return false }
+            DaySentence.open(notices[index].clause, model: model, openLink: present)
         }
         return true
     }

@@ -14,6 +14,8 @@ enum HintGesture: String, CaseIterable, Sendable {
     case purseSpend = "purse.spend"
     case purseRead = "purse.read"
     case meadowHold = "watch.hold"
+    /// A finger on the grass of a routine's own page.
+    case grassDay = "watch.grass"
 
     /// The way a finger went, once it went far enough to mean it; nil for a touch that stayed.
     static func way(_ travel: CGSize, across: HintGesture?, along: HintGesture?) -> HintGesture? {

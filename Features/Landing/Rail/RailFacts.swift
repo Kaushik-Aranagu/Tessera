@@ -49,6 +49,23 @@ struct RailFacts: Equatable {
                       tears: recipe != nil && !isPrivate)
     }
 
+    /// The ticket a row of a door page is about: a leftover, the dishes, something to get, or tonight's dish and what
+    /// it needs.
+    func ticket(forRow id: String) -> String? {
+        let of = id.split(separator: ":").first.map(String.init) ?? id
+        let ticket = tickets.first { ticket in
+            if ticket.id == id {
+                return true
+            }
+            return switch ticket.kind {
+            case let .meal(recipe): id == "meal" || of == "need" || recipe.map { id.hasSuffix($0.uuidString) } ?? false
+            case let .toGet(items): of == "toget" && items.contains { id.hasSuffix($0.uuidString) }
+            case .leftover, .dishes: false
+            }
+        }
+        return ticket?.id
+    }
+
     static func toGet(_ items: [(id: UUID, name: String)]) -> Ticket? {
         guard !items.isEmpty else { return nil }
         return Ticket(id: "toget", kind: .toGet(items.map(\.id)), name: "To get", big: "\(items.count)",

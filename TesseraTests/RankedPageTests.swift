@@ -3,58 +3,87 @@ import Foundation
 @testable import Tessera
 import Testing
 
-/// Sheet 284: the Page's rank weights, title sizes, the item page's frames, the Deck's sets, and the page elements
+/// Sheets 284 and 419: the Page's rows and the one that is open, the item page's frames, the Deck's sets, and the page
+/// elements
 /// passing the conformance suite.
 struct RankedPageTests {
+    private let block = CGRect(x: 24, y: 412, width: 354, height: 364)
+
     @Test(arguments: 1 ... 7)
-    func rowsFillTheBlockExactlyAndTheFirstIsBiggest(count: Int) {
-        let heights = RankedLayout.heights(count: count, total: 364)
-        #expect(heights.count == count)
-        #expect(abs(heights.reduce(0, +) - 364) < 0.001)
-        #expect(heights == heights.sorted(by: >), "no row is taller than the one above it")
-        if count > 1 {
-            #expect(Set(heights.map { ($0 * 100).rounded() }).count == count, "no two rows are equal")
+    func theOpenRowIsTheTallestWhicheverItIs(count: Int) {
+        for open in 0 ..< count {
+            let rows = RankedLayout.rows(count: count, open: open, in: block)
+            #expect(rows[open].rect.height == 84 && rows[open].titleSize == 32)
+            #expect(rows.map(\.rect.height).reduce(0, +) <= 364.001, "never past the block")
+            #expect(rows.allSatisfy { $0.rect.height >= 45 }, "\(count) rows, \(open) open")
+            #expect(rows.indices.allSatisfy { rows[$0].showsSub == ($0 == open) }, "only the open row says more")
+            let others = rows.indices.filter { $0 != open }.map { rows[$0].titleSize }
+            #expect(others == others.sorted(by: >) && Set(others).count == others.count, "no list is all one size")
+            #expect(others.allSatisfy { (20 ... 28).contains($0) })
         }
     }
 
-    @Test func sevenRowsFollowTheWeights() {
-        let heights = RankedLayout.heights(count: 7, total: 364)
-        let sum = RankedLayout.weights.reduce(0, +)
-        #expect(abs(heights[0] - 364 * 1.7 / sum) < 0.001)
-        #expect(abs(heights[6] - 364 * 0.84 / sum) < 0.001)
-        #expect(heights[0] > 79 && heights[0] < 81)
+    @Test func slidingOntoARowNeverOpensAnotherOne() {
+        // Opening a row moves its neighbours: the finger must still be on the row it opened.
+        for count in 2 ... 7 {
+            for open in 0 ..< count {
+                let rows = RankedLayout.rows(count: count, open: open, in: block)
+                for y in stride(from: CGFloat(412), to: 776, by: 1) {
+                    let next = RankedLayout.index(at: y, in: rows)
+                    guard abs(next - open) == 1 else { continue }
+                    let edge = next > open ? rows[next].rect.minY : rows[next].rect.maxY - 0.001
+                    let after = RankedLayout.rows(count: count, open: next, in: block)
+                    #expect(RankedLayout.index(at: edge, in: after) == next, "\(count) rows, \(open) to \(next)")
+                }
+            }
+        }
     }
 
-    @Test func titleSizeIsAThirtySixthPercentOfTheRowClampedTo17To34() {
-        #expect(abs(RankedLayout.titleSize(rowHeight: 80) - 28.8) < 0.001)
-        #expect(RankedLayout.titleSize(rowHeight: 20) == 17)
-        #expect(RankedLayout.titleSize(rowHeight: 364) == 34)
-    }
-
-    @Test func aSubLineNeedsARowTallerThanFortyPoints() {
-        let rows = RankedLayout.rows(count: 7, in: CGRect(x: 24, y: 412, width: 354, height: 364))
-        #expect(rows[0].showsSub)
-        #expect(!rows[6].showsSub, "39.5 pt is not taller than 40")
-        let dropped = RankedLayout.rows(count: 7, in: CGRect(x: 24, y: 412, width: 354, height: 364), dropSubs: true)
-        #expect(!dropped.contains { $0.showsSub }, "accessibility sizes drop sub lines first")
-    }
-
-    @Test func unitsAreHalfTheTitleButNeverUnderTenPoints() {
-        for row in RankedLayout.rows(count: 7, in: CGRect(x: 0, y: 0, width: 354, height: 364)) {
-            #expect(row.unitSize >= 10)
-            #expect(abs(row.valueSize - row.titleSize * 0.82) < 0.001)
-            #expect(row.titleSize * 1.25 <= row.rect.height, "a row holds its title")
+    @Test func unitsAreHalfTheValueButNeverUnderTenPoints() {
+        for row in RankedLayout.rows(count: 7, in: block) {
+            #expect(row.unitSize == max(10, row.valueSize / 2) && row.valueSize == row.titleSize)
+            #expect(row.titleSize * 1.25 <= row.rect.height, "a row holds its name")
         }
     }
 
     @Test func rowsNeverOverlapAtAnyDynamicTypeSize() {
         for scale in [0.86, 1, 1.21, 1.32] as [CGFloat] {
-            let rows = RankedLayout.rows(count: 7, in: CGRect(x: 0, y: 0, width: 354, height: 300), scale: scale)
-            for (above, below) in zip(rows, rows.dropFirst()) {
-                #expect(above.rect.maxY <= below.rect.minY + 0.001)
+            for open in 0 ..< 7 {
+                let rows = RankedLayout.rows(count: 7, open: open, in: block, scale: scale)
+                for (above, below) in zip(rows, rows.dropFirst()) {
+                    #expect(above.rect.maxY <= below.rect.minY + 0.001)
+                }
+                #expect(rows.allSatisfy { $0.titleSize * 1.25 <= $0.rect.height + 0.001 })
+                #expect(rows[6].rect.maxY <= 776.001)
             }
-            #expect(rows.allSatisfy { $0.titleSize * 1.25 <= $0.rect.height })
         }
+        #expect(RankedLayout.rows(count: 5, in: block, scale: 1.32)[0].subSize == 21)
+    }
+
+    @Test func thePageOpensOnTheOneThatMattersNow() {
+        var rows = (0 ..< 5).map { LevelRow(id: "r\($0)", title: "Lift \($0)") }
+        rows[0].state = .done
+        var data = RankedPageData(rows: rows, accent: .red, moreID: "more")
+        #expect(data.openIndex(in: rows, chosen: nil) == 1, "the first one not done")
+        data.opensOn = "r3"
+        #expect(data.openIndex(in: rows, chosen: nil) == 3)
+        #expect(data.openIndex(in: rows, chosen: "r0") == 0, "where he let go")
+        #expect(data.openIndex(in: rows, chosen: "gone") == 3)
+        #expect(data.openIndex(in: rows + [LevelRow(id: "more", title: "4 more")], chosen: "more") == 3)
+    }
+
+    @Test func theSecondLineNeverSaysTheNameOrTheValueAgain() {
+        #expect(LevelRow(id: "a", title: "Limes", value: "3", sub: "3").more.isEmpty)
+        #expect(LevelRow(id: "a", title: "Black beans", value: "1", unit: "can", sub: "1 can").more.isEmpty)
+        #expect(LevelRow(id: "a", title: "Salsa", value: "1", sub: "Open since Sunday").more == "Open since Sunday")
+    }
+
+    @Test func aNameIsOneLineUntilTheLargestText() {
+        #expect(RankedLayout.rows(count: 4, in: block, scale: 1.21).allSatisfy { $0.titleLines == 1 })
+        #expect(RankedLayout.rows(count: 4, in: block, scale: 1.32)[0].titleLines == 2)
+        let row = LevelRow(id: "a", title: "Black bean tacos").shortened { _ in "Bean tacos" }
+        #expect(row.short == "Bean tacos" && row.title == "Black bean tacos")
+        #expect(LevelRow(id: "b", title: "Private", isPrivate: true).shortened { _ in "Secret" }.short == nil)
     }
 
     @Test func moreThanSevenRowsKeepSixAndAMoreRow() {
@@ -65,6 +94,9 @@ struct RankedPageTests {
         #expect(shown.last?.title == "6 more")
         #expect(RankedLayout.shown(rows, moreID: nil).count == 7)
         #expect(RankedLayout.shown(Array(rows.prefix(7)), moreID: "more:library").count == 7)
+        // At the largest text sizes, four and the rest, but only where the rest has somewhere to go.
+        #expect(RankedLayout.shown(rows, moreID: "more:library", most: 5).map(\.title).last == "8 more")
+        #expect(RankedLayout.shown(rows, moreID: nil, most: 5).count == 7)
     }
 
     @Test func rowsSettleInAtThirtyEightHundredthsAndFortyFiveMillisecondsApart() {
@@ -182,11 +214,5 @@ struct RankedPageTests {
         let lines = DeckSets.lines(last: [DeckSets.Entry(weight: 80, reps: 5)], today: [], planned: 2)
         #expect(DeckSets.startObject(lines).hasPrefix("set 1, 80"))
         #expect(DeckSets.ordinal(0) == "first lift" && DeckSets.ordinal(6) == "lift 7")
-    }
-
-    @Test func unitsAreFortyOnePercentOfTheTitle() {
-        for row in RankedLayout.rows(count: 7, in: CGRect(x: 0, y: 0, width: 354, height: 364)) {
-            #expect(abs(row.unitSize - max(10, row.titleSize * 0.41)) < 0.001)
-        }
     }
 }

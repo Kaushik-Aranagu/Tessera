@@ -65,6 +65,7 @@ public struct WriteRouter {
             found.append(contentsOf: candidate(kitchen, text: normalized, context: context))
         }
         if let money = grammar.parsePools(phrase, context: context)
+            ?? grammar.parsePurse(phrase, context: context)
             ?? grammar.parseMoney(phrase, text: normalized, context: context, entry: nil)
         {
             found.append(contentsOf: candidate(money, text: normalized, context: context))
@@ -107,6 +108,7 @@ public struct WriteRouter {
         guard let parse = grammar.parseSecret(phrase, text: text, context: context)
             ?? grammar.parseRememberedMoney(phrase)
             ?? grammar.parsePools(phrase, context: context)
+            ?? grammar.parsePurse(phrase, context: context)
             ?? grammar.parseMoney(phrase, text: text, context: context, entry: nil)
             ?? grammar.parseBodyFact(phrase, context: context)
             ?? grammar.parsePrivateLog(phrase, context: context)
@@ -127,6 +129,10 @@ public struct WriteRouter {
         case .poolMove:
             return Candidate(app: .money, action: "logMove", receipt: "Money moved", confidence: 1, isWalled: true,
                              parse: parse)
+        // A question needs an answer, not a record: the grammar asks it.
+        case let .purse(said) where said.actionName != "ask":
+            return Candidate(app: .money, action: said.actionName, receipt: said.routedReceipt, confidence: 1,
+                             isWalled: true, parse: parse)
         case .shopTotal, .skipShopTotal:
             return Candidate(app: .money, action: "logShopTotal", receipt: "Groceries total, logged", confidence: 1,
                              isWalled: true, parse: parse)
@@ -184,6 +190,9 @@ public struct WriteRouter {
             let verb = text.firstMatch(of: /^(?:spent|spend|paid)\b/) != nil
             return [Candidate(app: .money, action: "logSpend", receipt: spendReceipt(note),
                               confidence: verb ? 0.95 : 0.7, isWalled: false, parse: parse)]
+        case let .purse(said) where said.actionName != "ask":
+            return [Candidate(app: .money, action: said.actionName, receipt: said.routedReceipt, confidence: 0.95,
+                              isWalled: false, parse: parse)]
         case .inflow:
             return [Candidate(app: .money, action: "logInflow", receipt: "Money in, logged", confidence: 0.95,
                               isWalled: false, parse: parse)]

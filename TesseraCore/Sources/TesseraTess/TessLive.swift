@@ -92,7 +92,11 @@ public final class TessLive {
                           : folder?.appendingPathComponent("tess-waiting.json")))
         // A store held only in memory (Sample data, a store that couldn't open) is not his: nothing learned from it is
         // written beside his.
-        upkeep = TessUpkeep(engine: engine, trace: trace, folder: store.context.url == nil ? nil : folder)
+        let kept = store.context.url == nil ? nil : folder
+        upkeep = TessUpkeep(engine: engine, trace: trace, folder: kept)
+        // Summaries of his past cost a little, so only for his own store: Sample data would pay again every launch.
+        upkeep.gistsPerDay = kept == nil ? 0 : TessUpkeep.gistsADay
+        upkeep.hasKey = { keys.read() != nil }
         upkeep.attach(to: run)
     }
 
@@ -192,9 +196,14 @@ public final class TessLive {
         if keys.read() == nil {
             return .noKey
         }
-        let spans = await door.trace.all().filter { $0.kind == .brain }
-        guard let last = spans.last else { return door.asksClaude() ? nil : nil }
+        guard let last = await Self.lastAskSpan(door.trace.all()) else { return door.asksClaude() ? nil : nil }
         return ClaudeFailure(outcome: last.outcome.split(separator: " ").first.map(String.init) ?? last.outcome)
+    }
+
+    /// The last call to Claude made for an ask. A summary written in the background says nothing about why an ask
+    /// failed.
+    static func lastAskSpan(_ spans: [TraceSpan]) -> TraceSpan? {
+        spans.last { $0.kind == .brain && $0.name != PyramidDistiller.jobName }
     }
 
     /// Who a sentence is said to, and the words left once the address is gone. The host asks before the phone's own

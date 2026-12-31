@@ -98,6 +98,9 @@ final class DerivedCache {
     var opZonesState: OpZonesState?
     /// Every spend as the Purse reads it, newest last: one load of the Purse asks for them a dozen times.
     var moneySpends: (revision: Int, rows: [MoneyPlan.Row])?
+    /// Every spend with its amount read, newest first (`SpendLedger`), at the context's revision. Only ever
+    /// in memory.
+    var spendEntries: (revision: Int, entries: [SpendLedger.Entry])?
     /// Objects written since derived caches were last brought up to date.
     var touched: Set<UUID> = []
     var needsRebuild = false

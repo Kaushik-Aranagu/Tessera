@@ -731,10 +731,16 @@ final class ChartRoomModel {
     /// Sheet 373: while a change is drying, touching his own words or saying "wait" or "stop" calls this. Nothing is
     /// written: the staged group is thrown away (`RoomPatcher.stop`), the ghost lets go, and Tess says "Stopped,
     /// nothing changed" with no Undo, and the same sentence is offered again. Past the 2 s the change has set and can
-    /// only be undone, so then the normal Undo receipt stands. Returns whether anything was stopped.
+    /// only be undone, so then the normal Undo receipt stands. To a change waiting for Allow, "stop" is Not now.
+    /// Returns whether anything was stopped.
     @discardableResult
     func cancelPending() -> Bool {
-        guard let current = pending, !unDrying, !current.dried || current.needsAllow else { return false }
+        guard let current = pending, !unDrying else { return false }
+        if change == .waiting, current.needsAllow {
+            notNow()
+            return true
+        }
+        guard !current.dried, change == .staged else { return false }
         if let engine, !records.isEmpty {
             guard RoomPatcher.stop(records, in: engine) else { return false }
         }
@@ -792,9 +798,10 @@ final class ChartRoomModel {
     }
 
     /// Allow: the widening patch sets, and its grant with it (`RoomReach.allow` when the engine holds it). Undo takes
-    /// both back in one step.
+    /// both back in one step. Only once the line has ended and says what the room could then do: a yes before that
+    /// touches nothing, in the store or on screen, and the change goes on to wait.
     func allow() {
-        guard let pending, pending.needsAllow, !unDrying else { return }
+        guard let pending, pending.needsAllow, !unDrying, change == .waiting else { return }
         if let engine, let record = records.first {
             guard RoomReach.allow(record, in: engine) else { return }
         }
@@ -1424,6 +1431,18 @@ final class ChartRoomModel {
             guard !Task.isCancelled else { return }
             self?.picked = nil
         }
+    }
+
+    /// A tap on one of the room's items: his object to open, or a widget card ("next.0"), which picks the widget.
+    func touched(item id: String) -> ObjectStop? {
+        if let object = UUID(uuidString: id) {
+            return ObjectStop(id: object)
+        }
+        let isCard = (nodes[.widget] ?? []).contains { id.hasPrefix($0.id + ".") }
+        if isCard, DocumentRoom.turns(.widget, in: nodes) {
+            pick(.widget)
+        }
+        return nil
     }
 
     /// What the Say word's small line reads: "what to change about the keystone", or "what to build".

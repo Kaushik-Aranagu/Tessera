@@ -71,6 +71,13 @@ struct WorkoutModeState: Equatable {
         var isWarmUp = false
         /// The timed warm-up this lift stands for: minutes, no weight or reps.
         var warmUp: WarmUpPlan?
+        /// Planned sets he left out today. They are no longer in `sets`.
+        var skippedSets = 0
+
+        /// Left out whole: it has nothing to tick.
+        var isSkipped: Bool {
+            skippedSets > 0 && sets.isEmpty
+        }
 
         var setsLeft: Int {
             sets.count { $0.done == nil }
@@ -100,6 +107,44 @@ struct WorkoutModeState: Equatable {
         var setsChanged: Int
     }
 
+    /// "80 for 8?": a set she isn't sure she heard (sheet 413). Nothing is saved until he answers.
+    struct Question: Equatable, Sendable {
+        struct Option: Equatable, Sendable {
+            var weight: Double
+            var reps: Int
+
+            /// "80 for 8"
+            var words: String {
+                "\(PlateLoad.number(weight)) for \(reps)"
+            }
+        }
+
+        /// One or two, the likelier first.
+        var options: [Option]
+        /// "848", as it came off the microphone.
+        var heard: String
+        /// When he stopped talking: the rest after the set counts from here.
+        var at: Date
+
+        /// "I heard 848, was it", over the numbers.
+        var lead: String {
+            "I heard \(heard), \(options.count > 1 ? "which was it" : "was it")"
+        }
+    }
+
+    /// The set a rest follows that isn't saved, because she wasn't sure of it.
+    struct Unsaved: Equatable, Sendable {
+        var lift: Int
+        var set: Int
+    }
+
+    /// The next set as it was before he said another: the board strikes it and writes the new one beside it.
+    struct NextWas: Equatable, Sendable {
+        var lift: String
+        var weight: Double
+        var reps: Int
+    }
+
     // MARK: Values
 
     var title: String
@@ -122,6 +167,12 @@ struct WorkoutModeState: Equatable {
     private(set) var finishedAt: Date?
     /// The last logged set, takeable back for ten seconds.
     private(set) var undoable: (lift: Int, set: Int, at: Date)?
+    /// What she asks on the rest board, until he answers or the rest is over.
+    private(set) var question: Question?
+    private(set) var unsaved: Unsaved?
+    private(set) var nextWas: NextWas?
+    /// "Heard 80 for 8, not saved yet": the rest ended before he answered, so the numbers wait on the set.
+    private(set) var unsavedNote: String?
     /// Typical seconds a set takes (the clock's estimate until real sets say otherwise).
     var setSeconds: Double = 40
 
@@ -143,6 +194,8 @@ struct WorkoutModeState: Equatable {
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.title == rhs.title && lhs.unit == rhs.unit && lhs.lifts == rhs.lifts && lhs.focus == rhs.focus
             && lhs.phase == rhs.phase && lhs.startedAt == rhs.startedAt && lhs.finishedAt == rhs.finishedAt
+            && lhs.question == rhs.question && lhs.unsaved == rhs.unsaved && lhs.nextWas == rhs.nextWas
+            && lhs.unsavedNote == rhs.unsavedNote
     }
 
     var step: Double {
@@ -185,6 +238,7 @@ struct WorkoutModeState: Equatable {
             queuedFocus = index
         } else {
             focus = index
+            unsavedNote = nil
         }
     }
 
@@ -197,6 +251,7 @@ struct WorkoutModeState: Equatable {
     mutating func drag(steps: Int) -> Bool {
         guard case .set = phase, steps != 0, let from = current.nextIndex else { return false }
         let before = lifts[focus].sets
+        unsavedNote = nil
         shift(lift: focus, from: from, by: Double(steps) * step)
         return before != lifts[focus].sets
     }
@@ -215,20 +270,33 @@ struct WorkoutModeState: Equatable {
     }
 
     /// Done: logs the set you are on, starts the lift's rest. The last set of the last lift ends the workout.
+    /// The rest counts from `restFrom`, when he stopped talking, if he said the set.
     @discardableResult
-    mutating func logSet(at now: Date) -> Bool {
+    mutating func logSet(at now: Date, restFrom: Date? = nil) -> Bool {
         guard case .set = phase, let index = current.nextIndex else { return false }
-        let planned = lifts[focus].sets[index]
-        lifts[focus].sets[index].done = Done(weight: planned.weight, reps: planned.reps, felt: nil, at: now)
-        undoable = (focus, index, now)
+        save(lift: focus, set: index, at: now)
         if liftsLeft == 0 {
             phase = .done
             finishedAt = now
         } else {
-            let seconds = Double(current.restSeconds)
-            phase = .rest(endsAt: now.addingTimeInterval(seconds), total: seconds, lift: focus)
+            startRest(from: restFrom ?? now)
         }
         return true
+    }
+
+    private mutating func save(lift: Int, set: Int, at now: Date) {
+        let planned = lifts[lift].sets[set]
+        lifts[lift].sets[set].done = Done(weight: planned.weight, reps: planned.reps, felt: nil, at: now)
+        undoable = (lift, set, now)
+        question = nil
+        unsaved = nil
+        unsavedNote = nil
+        nextWas = nil
+    }
+
+    private mutating func startRest(from: Date) {
+        let seconds = Double(current.restSeconds)
+        phase = .rest(endsAt: from.addingTimeInterval(seconds), total: seconds, lift: focus)
     }
 
     func canUndo(at now: Date) -> Bool {
@@ -240,12 +308,19 @@ struct WorkoutModeState: Equatable {
     @discardableResult
     mutating func undo(at now: Date) -> Bool {
         guard canUndo(at: now), let target = undoable else { return false }
+        // How it felt, said with the set, goes with it.
+        if lifts[target.lift].sets[target.set].done?.felt != nil {
+            undoFelt()
+        }
         lifts[target.lift].sets[target.set].done = nil
         queuedFocus = nil
         focus = target.lift
         phase = .set
         finishedAt = nil
         undoable = nil
+        question = nil
+        unsaved = nil
+        nextWas = nil
         return true
     }
 
@@ -263,18 +338,29 @@ struct WorkoutModeState: Equatable {
     /// The next weight Felt changed during this rest, old to new (the screen strikes the old number and writes the new
     /// one after it); nil when nothing changed.
     var restNextChange: (old: Double, new: Double)? {
+        if let nextWas, let target = saidTarget, lifts[target.lift].id == nextWas.lift {
+            let new = lifts[target.lift].sets[target.set].weight
+            return abs(new - nextWas.weight) < 0.001 ? nil : (nextWas.weight, new)
+        }
         guard case let .rest(_, _, lift) = phase, let baseline = restBaseline, let next = lifts[lift].nextIndex,
               baseline.indices.contains(next) else { return nil }
         let new = lifts[lift].sets[next].weight
         return abs(new - baseline[next]) < 0.001 ? nil : (baseline[next], new)
     }
 
+    /// The lift the rest follows.
+    var restingLift: Lift? {
+        guard case let .rest(_, _, lift) = phase else { return nil }
+        return lifts[lift]
+    }
+
     /// Felt, asked during the rest: the word goes beside the set you just logged; Easy puts the sets left a step above
     /// their weight at the start of the rest, Hard a step below, Right back at it. Never cumulative.
     @discardableResult
     mutating func apply(felt: Felt) -> Receipt? {
-        guard case let .rest(_, _, liftIndex) = phase else { return nil }
-        guard let lastDone = lifts[liftIndex].sets.lastIndex(where: { $0.done != nil }) else { return nil }
+        // How a set felt is about one that is saved.
+        guard case let .rest(_, _, liftIndex) = phase, unsaved == nil,
+              let lastDone = lifts[liftIndex].sets.lastIndex(where: { $0.done != nil }) else { return nil }
         lifts[liftIndex].sets[lastDone].done?.felt = felt
         let from = lifts[liftIndex].nextIndex ?? lifts[liftIndex].sets.count
         let left = lifts[liftIndex].sets.count - from
@@ -329,7 +415,9 @@ struct WorkoutModeState: Equatable {
     mutating func rest(at now: Date, extendBy seconds: TimeInterval = 30) {
         switch phase {
         case let .rest(endsAt, total, lift):
-            phase = .rest(endsAt: endsAt.addingTimeInterval(seconds), total: total + seconds, lift: lift)
+            let end = endsAt.addingTimeInterval(seconds)
+            guard end > now else { return endRest(at: now) }
+            phase = .rest(endsAt: end, total: max(total + seconds, end.timeIntervalSince(now)), lift: lift)
         case .set:
             let length = Double(current.restSeconds)
             phase = .rest(endsAt: now.addingTimeInterval(length), total: length, lift: focus)
@@ -338,19 +426,50 @@ struct WorkoutModeState: Equatable {
         }
     }
 
+    /// The rest that was running when he left the screen.
+    mutating func resumeRest(endsAt: Date, total: TimeInterval, liftID: String, at now: Date) {
+        guard endsAt > now, !isDone, let index = lifts.firstIndex(where: { $0.id == liftID }),
+              lifts[index].sets.contains(where: { $0.done != nil }) else { return }
+        focus = index
+        phase = .rest(endsAt: endsAt, total: total, lift: index)
+    }
+
     /// Tap to start now.
     mutating func endRest(at _: Date) {
         guard case let .rest(_, _, lift) = phase else { return }
+        leaveRest(of: lift)
+    }
+
+    private mutating func leaveRest(of lift: Int) {
         phase = .set
-        turnAfterRest(from: lift)
+        nextWas = nil
+        guard let open = question else {
+            unsaved = nil
+            return turnAfterRest(from: lift)
+        }
+        // Not answered: what she heard waits on its set, and Done saves it.
+        let target = saidTarget(of: lift)
+        question = nil
+        unsaved = nil
+        queuedFocus = nil
+        guard let target, let first = open.options.first else { return turnAfterRest(from: lift) }
+        focus = target
+        fill(weight: first.weight, reps: first.reps)
+        unsavedNote = "Heard \(first.words), not saved yet"
+    }
+
+    private func saidTarget(of lift: Int) -> Int? {
+        if let unsaved {
+            return unsaved.lift
+        }
+        return nextUp(after: lift).flatMap { next in lifts.firstIndex { $0.id == next.lift.id } }
     }
 
     /// Called as time passes: a rest whose end date has gone is over, and a finished lift turns the dial to the next
     /// lift with sets left.
     mutating func tick(at now: Date) {
         if case let .rest(endsAt, _, lift) = phase, endsAt <= now {
-            phase = .set
-            turnAfterRest(from: lift)
+            leaveRest(of: lift)
         }
     }
 
@@ -373,6 +492,27 @@ struct WorkoutModeState: Equatable {
         finishedAt = now
         undoable = nil
         queuedFocus = nil
+        question = nil
+        unsaved = nil
+        unsavedNote = nil
+    }
+
+    /// Undo of something he said about the sets to come: the lifts, and the rest's length, are as they were in
+    /// `before`. A rest that is over stays over, and a lift that was left out while he stood on it is his again.
+    mutating func putBack(_ before: Self) {
+        let wasLeftOut = lifts[before.focus].isComplete && !before.lifts[before.focus].isComplete
+        lifts = before.lifts
+        nextWas = before.nextWas
+        queuedFocus = before.queuedFocus
+        if case .rest = phase, case .rest = before.phase {
+            phase = before.phase
+            restBaseline = before.restBaseline
+        } else if wasLeftOut || lifts[focus].isComplete, !lifts[before.focus].isComplete {
+            focus = before.focus
+        }
+        if case .set = phase, focus == before.focus {
+            unsavedNote = before.unsavedNote
+        }
     }
 
     // MARK: Time
@@ -404,5 +544,168 @@ struct WorkoutModeState: Equatable {
         // The rest already running counted the lift's rest after the set just done; the set loop above adds the rest
         // between sets still to come, so a rest in progress is not double counted when it is the only thing left.
         return now.addingTimeInterval(seconds)
+    }
+}
+
+extension WorkoutModeState {
+    /// The rest's length, for the chalk strokes.
+    var restTotal: TimeInterval {
+        if case let .rest(_, total, _) = phase {
+            total
+        } else {
+            0
+        }
+    }
+
+    var isResting: Bool {
+        if case .rest = phase {
+            true
+        } else {
+            false
+        }
+    }
+}
+
+extension WorkoutModeState {
+    // MARK: What he says (sheet 413)
+
+    /// The set his words are about: the one he is on, the one he just did and isn't saved, or the next one in a rest.
+    var saidTarget: (lift: Int, set: Int)? {
+        if let unsaved {
+            return (unsaved.lift, unsaved.set)
+        }
+        guard case let .rest(_, _, lift) = phase else {
+            return isDone ? nil : current.nextIndex.map { (focus, $0) }
+        }
+        guard let next = nextUp(after: lift), let index = lifts.firstIndex(where: { $0.id == next.lift.id }) else {
+            return nil
+        }
+        return next.lift.nextIndex.map { (index, $0) }
+    }
+
+    /// Writes what he said on a set. A part he left out stays as planned, and the sets after it follow the weight, as
+    /// they do when he drags it.
+    private mutating func put(weight: Double?, reps: Int?, lift: Int, set: Int) {
+        if let weight {
+            shift(lift: lift, from: set, by: max(weight, 0) - lifts[lift].sets[set].weight)
+        }
+        if let reps {
+            lifts[lift].sets[set].reps = reps
+        }
+    }
+
+    /// His numbers on the set he is on, before it is logged.
+    mutating func fill(weight: Double?, reps: Int?) {
+        guard case .set = phase, let set = current.nextIndex else { return }
+        put(weight: weight, reps: reps, lift: focus, set: set)
+    }
+
+    /// A set he said is saved. On a set, or in the rest before one, it starts that lift's rest from when he stopped
+    /// talking; the set this rest already follows is saved in its place and the time doesn't move.
+    @discardableResult
+    mutating func logSaid(weight: Double?, reps: Int?, restFrom: Date, at now: Date) -> Bool {
+        guard let target = saidTarget else { return false }
+        if unsaved != nil, case .rest = phase {
+            put(weight: weight, reps: reps, lift: target.lift, set: target.set)
+            save(lift: target.lift, set: target.set, at: now)
+            restBaseline = lifts[target.lift].sets.map(\.weight)
+            if liftsLeft == 0 {
+                phase = .done
+                finishedAt = now
+            }
+            return true
+        }
+        if case .rest = phase {
+            question = nil
+            phase = .set
+            queuedFocus = nil
+            focus = target.lift
+        }
+        fill(weight: weight, reps: reps)
+        return logSet(at: now, restFrom: restFrom)
+    }
+
+    /// She isn't sure what she heard. He has finished a set either way, so the rest starts at once, from when he
+    /// stopped
+    /// talking; in a rest the time stays as it is.
+    mutating func ask(_ next: Question) {
+        guard !isDone, !next.options.isEmpty else { return }
+        if case .set = phase, let set = current.nextIndex {
+            unsaved = Unsaved(lift: focus, set: set)
+            unsavedNote = nil
+            undoable = nil
+            startRest(from: next.at)
+        }
+        question = next
+    }
+
+    /// Yes, or a tap on one of two.
+    @discardableResult
+    mutating func answer(_ option: Question.Option, at now: Date) -> Bool {
+        guard let question else { return false }
+        return logSaid(weight: option.weight, reps: option.reps, restFrom: question.at, at: now)
+    }
+
+    /// No: nothing is saved, and the rest goes on.
+    mutating func dropQuestion() {
+        question = nil
+    }
+
+    /// "Next one 85": the next set, in a rest; the one he is on otherwise.
+    @discardableResult
+    mutating func setNext(weight: Double?, reps: Int?) -> Bool {
+        guard unsaved == nil, let target = saidTarget else { return false }
+        let old = lifts[target.lift].sets[target.set]
+        put(weight: weight, reps: reps, lift: target.lift, set: target.set)
+        let new = lifts[target.lift].sets[target.set]
+        guard new != old else { return false }
+        if case let .rest(_, _, lift) = phase {
+            nextWas = NextWas(lift: lifts[target.lift].id, weight: old.weight, reps: old.reps)
+            if lift == target.lift {
+                // How it felt is measured from what he has now asked for.
+                restBaseline = lifts[lift].sets.map(\.weight)
+            }
+        }
+        return true
+    }
+
+    /// The sets a skip would leave. None: the workout would be over, and that is asked first.
+    func setsLeft(skipping count: Int) -> Int {
+        lifts.reduce(0) { $0 + $1.setsLeft } - count
+    }
+
+    /// Leaves out the set he is on, or the next one in a rest. Returns its lift.
+    @discardableResult
+    mutating func skipSet() -> String? {
+        guard unsaved == nil, let target = saidTarget, setsLeft(skipping: 1) > 0 else { return nil }
+        let id = lifts[target.lift].id
+        lifts[target.lift].sets.remove(at: target.set)
+        lifts[target.lift].skippedSets += 1
+        settle(after: target.lift)
+        return id
+    }
+
+    /// Leaves out what is left of a lift. Returns how many sets that was.
+    @discardableResult
+    mutating func skipLift(id: String) -> Int {
+        guard let index = lifts.firstIndex(where: { $0.id == id }), unsaved?.lift != index else { return 0 }
+        let count = lifts[index].setsLeft
+        guard count > 0, setsLeft(skipping: count) > 0 else { return 0 }
+        lifts[index].sets.removeAll { $0.done == nil }
+        lifts[index].skippedSets += count
+        settle(after: index)
+        return count
+    }
+
+    /// The dial never rests on a lift with nothing left, and a picked one that is gone isn't next any more.
+    private mutating func settle(after lift: Int) {
+        nextWas = nil
+        unsavedNote = nil
+        if let queued = queuedFocus, lifts[queued].isComplete {
+            queuedFocus = nil
+        }
+        if case .set = phase, lifts[focus].isComplete {
+            turnAfterRest(from: lift)
+        }
     }
 }

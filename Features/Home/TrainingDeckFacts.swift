@@ -96,7 +96,7 @@ extension TrainingDeckFacts {
     }
 
     static func load(_ model: AppModel, wall: TrainingWallFacts, now: Date = AppClock.now,
-                     dark: Bool = false, calendar: Calendar = .current) -> TrainingDeckFacts
+                     calendar: Calendar = .current) -> TrainingDeckFacts
     {
         let store = model.store
         func shown(_ title: String) -> String {
@@ -182,12 +182,16 @@ extension TrainingDeckFacts {
         let back = model.ledger.lookBack(now: now, calendar: calendar)
         guard back.workouts > 0 else {
             return [WidgetItem(id: "week", header: "Try saying", big: "Bench 60 for 8", middle: "Tess writes it down",
-                               bigColor: blue, strikeable: false)]
+                               small: "Any lift, weight first, then reps", bigColor: blue, strikeable: false,
+                               face: .deck, smallShort: "Weight, then reps")]
         }
+        // How much work it was goes last, unless the line above already says it.
+        let sets = "\(back.sets) \(back.sets == 1 ? "set" : "sets")"
         var widget = [WidgetItem(
             id: "week", header: "Last four weeks", big: "\(back.workouts)", bigIsNumber: true,
             unit: back.workouts == 1 ? "workout" : "workouts", middle: backLine(back),
-            bigColor: blue, strikeable: false
+            small: back.more == nil ? "Tap for this week" : "\(sets) in all",
+            bigColor: blue, strikeable: false, face: .deck, smallShort: back.more == nil ? "This week" : sets
         )]
         // The lift done most lately that has a new best in its last three workouts.
         let ids = lifts.compactMap { word -> UUID? in
@@ -199,12 +203,36 @@ extension TrainingDeckFacts {
         let exercises = ids.compactMap { model.store.classDef(id: $0) }
         let going = model.ledger.progress(of: exercises, now: now)
         if let climbing = exercises.first(where: { going[$0.id]?.direction == .climbing }),
-           let progress = going[climbing.id]
+           let best = model.ledger.bestSet(of: climbing)
         {
-            widget.append(WidgetItem(id: "best:\(climbing.id.uuidString)", header: "Going up", big: climbing.name,
-                                     middle: TrainingSentences.progress(progress), bigColor: blue, strikeable: false))
+            let date = model.ledger.sessions(of: climbing)
+                .first { $0.sets.contains { $0.id == best.id } }?.date
+            let ago = date.flatMap { DeckSets.ago($0, now: now, calendar: calendar) }
+            let line = bestLine(weight: best.weight, reps: best.reps)
+            widget.append(WidgetItem(
+                id: "best:\(climbing.id.uuidString)", header: "Going up", big: climbing.name, middle: "Best is \(line)",
+                small: ago.map { "Lifted \($0)" } ?? "Tap for its sets", bigColor: blue, strikeable: false,
+                face: .deck, middleShort: line, smallShort: ago.map { $0.prefix(1).uppercased() + $0.dropFirst() },
+                bigShort: shortName(climbing.name,
+                                    aliases: model.store.classValue("aliases", of: climbing)?.stringValue ?? "",
+                                    isPrivate: { ObjectPrivacy.isPrivateWord($0, in: model.store) })
+            ))
         }
         return widget
+    }
+
+    /// "82.5 kg for 8", or "12 reps" with no weight added.
+    static func bestLine(weight: Double, reps: Double) -> String {
+        let count = DeckSets.repsText(reps)
+        return weight > 0 ? "\(Format.mass(weight)) for \(count)" : "\(count) \(count == "1" ? "rep" : "reps")"
+    }
+
+    /// Another name the lift really goes by, for one too long for the line: "Close-Grip Bench", "Side Raise". Never
+    /// bare letters ("CGBP"), and nil for a name that fits (17 letters, at the size the kit steps down to).
+    static func shortName(_ name: String, aliases: String, isPrivate: (String) -> Bool = { _ in false }) -> String? {
+        guard name.count > 17 else { return nil }
+        return aliases.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { $0.contains(" ") && $0.count <= 17 && !isPrivate($0) }
     }
 
     /// "Two more than the four before", else how much work it was. Fewer than before is left unsaid.

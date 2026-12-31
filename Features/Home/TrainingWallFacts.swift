@@ -422,7 +422,9 @@ extension TrainingWallFacts {
             guard name != ObjectPrivacy.routineLabel else {
                 return TrainingBrief(before: "", name: name, after: " is ready when you are")
             }
-            if let opener = opener(model, tonight: tonight), !ObjectPrivacy.isPrivateWord(opener.name, in: model.store) {
+            if let opener = opener(model, tonight: tonight),
+               !ObjectPrivacy.isPrivateWord(opener.name, in: model.store)
+            {
                 if let weight = opener.weight {
                     return TrainingBrief(name: opener.name, after: " opens at \(Format.mass(weight))")
                 }

@@ -36,6 +36,26 @@ struct TicketRailTests {
         rail.up(tapped: false)
     }
 
+    @Test func aRowOfADoorPageWidensItsTicketAndSaysNothing() {
+        let dish = UUID(), limes = UUID(), rice = UUID()
+        var facts = RailFacts()
+        facts.tickets = [
+            RailFacts.meal(recipe: dish, title: "Tacos", isPrivate: false, start: "6:05 pm", ingredients: ["Limes"]),
+            RailFacts.toGet([(limes, "Limes")]), RailFacts.leftover(id: rice, what: "Rice", days: 1, note: ""),
+            RailFacts.dishes(waiting: 7, since: "lunch", minutes: 10),
+        ].compactMap(\.self)
+        #expect(facts.ticket(forRow: "need:\(dish.uuidString)#2") == "dinner")
+        #expect(facts.ticket(forRow: GalleyPages.recipeID(dish)) == "dinner")
+        #expect(facts.ticket(forRow: GalleyPages.recipeID(UUID())) == nil, "another dish")
+        #expect(facts.ticket(forRow: "toget:\(limes.uuidString)") == "toget")
+        let rail = TicketRail()
+        rail.show(facts)
+        rail.point("leftover:\(rice.uuidString)")
+        #expect(rail.focus == 2 && rail.line == nil && rail.cue.count == 0)
+        rail.point("place:\(UUID().uuidString)")
+        #expect(rail.focus == 2, "a row with no ticket changes nothing")
+    }
+
     @Test func emptyTicketsAreLeftOutAndAPrivateMealKeepsItsWords() {
         #expect(RailFacts.toGet([]) == nil)
         #expect(RailFacts.dishes(waiting: 0, since: nil, minutes: 5) == nil)
@@ -43,7 +63,7 @@ struct TicketRailTests {
                                     ingredients: ["Secret"])
         #expect(hidden.lines.isEmpty)
         #expect(!hidden.tears)
-        #expect(RailFacts.lines(["1", "2", "3", "4", "5", "6"]) == ["1", "2", "3", "4", "3 more"])
+        #expect(RailFacts.lines(["1", "2", "3", "4", "5", "6"]) == ["1", "2", "3", "4", "2 more"])
     }
 
     @Test func foodPastItsDayIsNeverSaidToBeEaten() {
