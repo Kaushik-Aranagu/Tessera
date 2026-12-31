@@ -198,6 +198,7 @@ final class TessVoice {
     }
 }
 
+@MainActor
 extension TessVoice.Note {
     var canUndo: Bool {
         (undo != nil || takeBack != nil) && (changes.isEmpty || changes.contains { $0.state != .undone })
