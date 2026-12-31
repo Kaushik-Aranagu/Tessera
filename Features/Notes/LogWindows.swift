@@ -20,7 +20,7 @@ struct LogWindow: Equatable {
 
 @MainActor
 extension LogWindow {
-    /// The notes whose thing is on today: the thing is large and the line under it is the note's own, then its next line.
+    /// The notes whose thing is on today: the thing is large, the note's own line is under it, then its next line.
     static func forToday(_ back: [NotesBack.Back], now: Date) -> LogWindow? {
         guard !back.isEmpty else { return nil }
         let items = back.prefix(limit).map { note in
