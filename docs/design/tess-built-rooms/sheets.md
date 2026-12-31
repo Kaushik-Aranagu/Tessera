@@ -1025,5 +1025,13 @@ From his 11:32 PM message: keep inventing, Tess and the icon may be redesigned, 
   - *Painted rooms*: the whole page is one color with two inks, as in the workout he picked. Black is the same color, very dark
   - *Two glazes*: white or black, and two strong tile colors that contrast. The room's name is lighter at the top and pools at the bottom, as a glaze does
   - Suggested to him: Lake light for the rooms, and the room fills up with its color when a live mode starts
+- **445, small lines he can play with** (board 26). His words, December 31, 12:11 AM: "we can improve the subtext ... everything we look at on the screen can be something to play with. So, yeah, let's use every opportunity". Slide along any small line and it turns to the next true thing. One rule in every room: right is later or more, left is earlier or less, 44 pt a step, one light tick, a little give at either end
+  - The letters under the finger lift 4 and get bolder, the rest stand still. A turned line takes the room's color (white and bold in the Lookout)
+  - A line that only told him something goes back after 3.4 s. A line that changed something (a time, a length) stays, with Undo. The action word's line stays until he acts, because it says what the action will do
+  - Everything that shows the same fact follows: a workout moved to 7 moves the big number; a shorter one pales the lifts it leaves out; an hour in the Lookout turns the glass and its rain
+  - A tap still opens its page (427), and a swipe on a unit still converts it (426)
+  - VoiceOver: each line is adjustable, up is right. Reduce Motion: the words just change
+  - Money only reads, it has no play. Its words are the page's own, never a guess about what he should do
+  - Where the lines come from: past ones from the room's own history, coming ones from its plan. A room with nothing more to say leaves a line still
 
 What the first round of modes taught us (his words, 11:47 and 11:53 PM): he turned down how the workout mode looks (text, colors, format, layout), and in cooking he likes what is on the page but not the font, the sizes, the placement and the timers. See `docs/design/shared/modes.md`.

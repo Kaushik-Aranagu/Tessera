@@ -52,6 +52,7 @@ His words, December 31, 12:11 AM: "we can improve the subtext. We can utilize th
 2. What it does must be useful or true: turn a unit, show the last time, lead to its page, change the time. Never motion for its own sake
 3. One thing answers at a time, and nothing on the page moves out of its place
 4. A line he plays with goes back by itself, or has Undo if it changed something
+5. Small lines turn when he slides along them, the same in every room: right is later or more, left is earlier or less. The drawing is sheet 445, not agreed yet. A tap opens the page, a swipe on a unit converts it
 
 ## Rules that hold everywhere
 
