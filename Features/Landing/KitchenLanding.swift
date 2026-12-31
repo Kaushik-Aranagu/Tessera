@@ -338,6 +338,7 @@ struct KitchenLandingPage: View {
                             case "dinner": go(front.tonight?.recipe.map { GalleyTicket.Opens.recipe($0) } ?? .recipes)
                             case "toget": open(.groceries)
                             case "runsout": open(.pantry)
+                            case "due": open(.groceries)
                             default: open(.recipes)
                             }
                         },
