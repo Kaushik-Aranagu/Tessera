@@ -174,7 +174,8 @@ extension LogPages {
         let rows = matches.prefix(RankedLayout.maxRows).compactMap { match -> LevelRow? in
             guard var entry = byList[match.id] ?? byNote[match.id].map({ note($0, model: model, now: now) })
             else { return nil }
-            if let line = match.line {
+            // A line that starts with the title would say the name twice.
+            if let line = match.line, !LogWindow.repeats(line, entry.row.title) {
                 entry.row.sub = line
             }
             pages.items[entry.row.id] = entry.item
@@ -196,9 +197,12 @@ extension LogPages {
         let when = when(note.updatedAt, now: now)
         let text = body.replacingOccurrences(of: "@", with: "")
         let words = text.split(whereSeparator: \.isWhitespace).count
-        // What the note is about when it links to something, never its first line cut off.
+        // What the note is about when it links to something its title doesn't name, never its first line cut off.
         let about = store.linkedObjects("about", of: note)
-            .first { !$0.isDeleted && !ObjectPrivacy.isPrivateWord($0.title, in: store) }?.title
+            .first {
+                !$0.isDeleted && !ObjectPrivacy.isPrivateWord($0.title, in: store)
+                    && !title.localizedCaseInsensitiveContains($0.title)
+            }?.title
         let sub = store.isKeptToSort(note) ? "To sort" : about.map { "About \($0)" }
             ?? "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count

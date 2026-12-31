@@ -87,6 +87,26 @@ struct LogWindowTests {
         #expect(LogWindow.leftOff(in: all)?.id == "note:a", "with no list started, the last note")
     }
 
+    @Test func theWelcomeBacksThirdLineIsTrueAndNew() {
+        func list(_ open: Int, _ done: Int) -> String? {
+            LogWindow.leftOff(in: pages([("list:a", "Trip", open, done)]))?.small
+        }
+        #expect(list(2, 2) == "Half of it is done" && list(2, 3) == "More than half is done")
+        #expect(list(3, 1) == "Already started" && list(1, 1) == "The last thing on it")
+
+        func note(_ title: String, _ text: String, sub: String = "") -> String? {
+            var all = LogPages()
+            all.doors["all"] = .init(line: "", rows: [LevelRow(id: "note:a", title: title, sub: sub)])
+            all.items["note:a"] = .init(kind: .note(UUID(), text: text), title: title, line: "", facts: [])
+            return LogWindow.leftOff(in: all)?.small
+        }
+        #expect(note("Garage", "Measure the door first.") == "Measure the door first")
+        #expect(note("Garage", "Sweep the garage") == "Sweep the garage", "mentioning the title isn't repeating it")
+        #expect(note("Narrower was better", "Narrower was better", sub: "About Bench Press") == "About Bench Press")
+        #expect(note("Narrower was better", "Narrower was better", sub: "A note, 3 words") == "3 words long")
+        #expect(note("Garage", "Measure the door before ordering any of the shelves") == "9 words long")
+    }
+
     @Test func aPrivateListIsLeftOut() {
         #expect(LogWindow.left(in: pages([("list:x", RecipeStock.privateItem, 2, 0)])) == nil)
         let lines = ["Private item", "Socks", "T-shirts"].map { ChecksBody.Line(id: UUID(), text: $0, done: false) }
