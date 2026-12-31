@@ -681,7 +681,8 @@ enum TessDates {
 
     /// Bare hours (Product, 2026-10-15): 1 to 6 mean pm, 7 to 11 the next one today (another day: am), 12 is noon;
     /// an am or pm cue settles it. A time today that has passed lands tomorrow.
-    static func find(in words: [String], now: Date, calendar: Calendar) -> Found {
+    static func find(in said: [String], now: Date, calendar: Calendar) -> Found {
+        let words = joinedClocks(said)
         var day: Date?
         var time: (hour: Int, minute: Int, explicit: Bool)?
         var remaining: [String] = []
@@ -725,7 +726,7 @@ enum TessDates {
             }
             index += 1
         }
-        guard day != nil || time != nil else { return Found(date: nil, remaining: words) }
+        guard day != nil || time != nil else { return Found(date: nil, remaining: said) }
         var base = day ?? calendar.startOfDay(for: now)
         let today = day == nil || saidToday
         // A weekday that names today ("thu" on a Thursday) also counts as today for the hour rule only.
@@ -784,6 +785,22 @@ enum TessDates {
         }
         return Found(date: date, remaining: remaining, saidDay: day != nil, saidTime: time != nil,
                      bareColon: bareColon, tonightOnly: tonightOnly)
+    }
+
+    /// Dictation writes "3 PM" and "8:30 p.m." as two words: one again here, so the hour is read and "pm" never ends up
+    /// in a title. The two words can also come as "8 p.m".
+    static func joinedClocks(_ words: [String]) -> [String] {
+        words.reduce(into: []) { joined, word in
+            let mark = word.lowercased().filter { $0 != "." && $0 != "," }
+            if mark == "am" || mark == "pm", let last = joined.last,
+               last.firstMatch(of: /^\d{1,2}(?::\d{2})?$/) != nil, let hour = Int(last.prefix { $0 != ":" }),
+               (1 ... 12).contains(hour)
+            {
+                joined[joined.count - 1] = last + mark
+            } else {
+                joined.append(word)
+            }
+        }
     }
 
     /// A past day for a log: "sat" is the last Saturday (today if it's Saturday), "yesterday", "today", "last night".

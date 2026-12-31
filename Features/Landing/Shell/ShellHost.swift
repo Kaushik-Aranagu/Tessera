@@ -1,5 +1,6 @@
 import SwiftUI
 import TesseraCore
+import enum TesseraTess.SpokenHands
 
 /// A room the root shell holds alongside Bridge (sheet 283 v5): its content for each route, its own drawings (a
 /// scene keystone), its intents and what it presents. One driver per room lives as long as the shell.
@@ -450,9 +451,14 @@ struct RootShellHost: View {
         }
         model.tessScreen.play = { ShellTess.play($0, navigator: navigator, handle: handle) }
         model.tessScreen.hear = { sentence in
-            guard !onBridge, !ShellTess.isCovered(model), let driver = driver(navigator.route.room)
-            else { return false }
-            return driver.hear(sentence)
+            guard !ShellTess.isCovered(model) else { return false }
+            if onBridge {
+                // "I have 20 minutes" is Home's slide, said (sheet 429).
+                guard let minutes = SpokenHands.minutesFree(in: sentence) else { return false }
+                stage.hasFree(minutes: minutes)
+                return true
+            }
+            return driver(navigator.route.room)?.hear(sentence) ?? false
         }
         model.tessScreen.openMade = { id in !ShellTess.isCovered(model) && openMade(id) }
         model.tessScreen.dismiss = { drivers[navigator.route.room]?.handle(.back, navigator: navigator) ?? false }
@@ -612,7 +618,7 @@ struct FieldFlip: ViewModifier, Animatable {
                     for row in 0 ..< TileFlipTransition.rows {
                         for column in 0 ..< TileFlipTransition.columns {
                             let turned = TileFlipTransition.progress(column: column, row: row,
-                                                                flip: flip, time: time, entering: entering)
+                                                                     flip: flip, time: time, entering: entering)
                             // Leaving, the tile turns away; coming back, the page's tile over it turns away.
                             let open = entering ? sin(.pi / 2 * turned) : cos(.pi / 2 * turned)
                             let tile = height * open

@@ -387,6 +387,11 @@ final class AppModel {
             lastKeepsWords = false
             return ""
         }
+        if to?.expert == nil, let line = joinNotes(phrase, frame: map?.frame) ?? turnWeights(phrase) {
+            putAway(talk)
+            lastAnswerSource = .grammar
+            return line
+        }
         if !phrase.isEmpty, let routed = routedWrite(phrase) {
             putAway(talk)
             lastAnswerSource = nil

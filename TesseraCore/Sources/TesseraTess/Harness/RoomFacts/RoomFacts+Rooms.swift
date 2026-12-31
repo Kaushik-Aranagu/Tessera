@@ -25,7 +25,22 @@ extension RoomFacts {
             let done = items.count - open.count, carried = open.count(where: \.isCarriedOver)
             lines.append(Line("\(done) done today" + (carried > 0 ? ", \(carried) left from earlier days" : "")))
         }
-        return lines + tomorrow()
+        return lines + freeTime() + tomorrow()
+    }
+
+    /// What fits the time he has, as Home's slide shows it (sheet 429). A stretch that fits nothing new is left out.
+    private func freeTime() -> [Line] {
+        var last = ""
+        let fits = OneThings.freeTime(engine: engine,
+                                      facts: MosaicFacts.make(engine: engine, now: now, calendar: calendar),
+                                      plan: store.activePlan(classes: classes), calendar: calendar)
+            .compactMap { free -> String? in
+                guard free.first != nil, free.names != last else { return nil }
+                last = free.names
+                return "\(free.minutes) min: \(free.names)"
+            }
+        return fits.isEmpty ? [] : [Line("what fits the time he has, by lengths he has shown: "
+                + fits.joined(separator: "; "))]
     }
 
     /// What Home puts first, in Home's own order and words, so "what should I do now?" has one answer everywhere.
