@@ -97,8 +97,11 @@ extension Look {
 }
 
 extension EnvironmentValues {
-    /// The room whose light the page stands in; nil on Home, in the Lookout, in Settings and in rooms he made.
+    /// The room whose light the page stands in; nil on Home, in the Lookout and in rooms he made.
     @Entry var roomLight: AppID?
+    /// False in Settings: it stands in the light of the room he came from, but its big words, doors and marks keep
+    /// their own ink, since the room's two colors are the room's.
+    @Entry var roomColorsWords = true
 }
 
 /// A color that is the room's inside a room and its own everywhere else. It is worked out where it is drawn, so a view
@@ -122,6 +125,9 @@ struct RoomInk: ShapeStyle, Hashable {
         let isDark = environment.colorScheme == .dark
         let own = isDark ? (hex: dark, alpha: darkAlpha) : (hex: light, alpha: lightAlpha)
         guard let room = environment.roomLight, let black = isDark ? night : day else {
+            return Self.resolved(own.hex, own.alpha)
+        }
+        if role == .first || role == .second, !environment.roomColorsWords {
             return Self.resolved(own.hex, own.alpha)
         }
         let half = RoomLight.of(room).half(dark: black)

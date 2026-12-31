@@ -37,6 +37,7 @@ struct LandingScaffold<Keystone: View, Glyph: View>: View {
     /// (plain unless the room set one); a value sets that environment value for the summary.
     var summaryStyle: DoorSummaryStyle?
 
+    @Environment(\.roomLight) private var pageRoom
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -113,7 +114,7 @@ struct LandingScaffold<Keystone: View, Glyph: View>: View {
                 Button(action: onBack) {
                     Text(navWord)
                         .font(.custom("Figtree", size: 15, relativeTo: .callout).weight(.medium))
-                        .foregroundStyle(Theme.Colors.inkSecondary)
+                        .foregroundStyle(pageRoom == nil ? Theme.Colors.inkSecondary : Theme.Colors.ink)
                         .lineLimit(1)
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .fixedSize()

@@ -22,8 +22,13 @@ struct DoorsFormView: View {
         DoorForms.frame.origin
     }
 
-    @Environment(\.roomLight) private var room
+    @Environment(\.roomLight) private var pageRoom
+    @Environment(\.roomColorsWords) private var colorsWords
     @Environment(\.colorScheme) private var scheme
+
+    private var room: AppID? {
+        colorsWords ? pageRoom : nil
+    }
 
     private func doorColor(_ door: DialDoor) -> Color {
         Theme.Colors.half(of: room, isDark: scheme == .dark).map { Color(hex: $0.first) } ?? door.color

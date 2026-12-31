@@ -213,6 +213,19 @@ struct RootShellHost: View {
     /// The wheel and the widget as they stood before she took it.
     @State private var landingBefore: (route: ShellRoute, state: RoomState)?
 
+    /// The room he opened Settings from; nil from Bridge.
+    @State private var settingsLight: AppID?
+
+    /// The room whose light the page stands in. Settings has none of its own and keeps the one he came from, so a look
+    /// he picks there shows on a real page at once.
+    private var pageLight: AppID? {
+        onBridge ? nil : inSettings ? settingsLight : driver?.tessRoom
+    }
+
+    private var inSettings: Bool {
+        navigator.route.room == SettingsRoomContent.room
+    }
+
     private var onBridge: Bool {
         navigator.route.room == BridgeRoomContent.room
     }
@@ -282,7 +295,8 @@ struct RootShellHost: View {
                 }
             }
             // The page, its words, Tess's corner and the room's sheets stand in the room's light (sheet 443).
-            .environment(\.roomLight, onBridge ? nil : driver?.tessRoom)
+            .environment(\.roomLight, pageLight)
+            .environment(\.roomColorsWords, !inSettings)
     }
 
     private var following: some View {
@@ -317,12 +331,14 @@ struct RootShellHost: View {
                     model.closeRoomTalk()
                     model.isCommandExpanded = false
                     stage.closeTess()
+                    settingsLight = pageLight
                     enter("settings")
                 }
             }
             .onChange(of: onBridge) { _, now in
                 moveField(toBridge: now)
                 if now {
+                    settingsLight = nil
                     // A room reads settings and files when it opens, so nothing old waits for the next visit.
                     cache.clear()
                 }

@@ -51,7 +51,8 @@ struct DoorsDial: View {
         style == .landing ? 1.6 : 1.8
     }
 
-    @Environment(\.roomLight) private var room
+    @Environment(\.roomLight) private var pageRoom
+    @Environment(\.roomColorsWords) private var colorsWords
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -63,6 +64,10 @@ struct DoorsDial: View {
     /// into place. Zero at rest.
     @State private var detent: CGFloat = 0
     @ScaledMetric(relativeTo: .title3) private var scale: CGFloat = 1
+
+    private var room: AppID? {
+        colorsWords ? pageRoom : nil
+    }
 
     private var large: Bool {
         typeSize.isAccessibilitySize

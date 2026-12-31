@@ -68,6 +68,12 @@ struct RoomLightTests {
         #expect(abs(outside.blue - 0x33 / 255) < 0.01)
         place.roomLight = .training
         #expect(abs(ink.resolve(in: place).blue - 0x40 / 255) < 0.01)
+        // Settings stands in the room's light, but the room's two colors stay the room's.
+        let first = RoomInk(role: .first, light: 0x112233, dark: 0xDDEEFF, day: false, night: true)
+        #expect(abs(first.resolve(in: place).blue - 0xBE / 255) < 0.01)
+        place.roomColorsWords = false
+        #expect(abs(first.resolve(in: place).blue - 0x33 / 255) < 0.01)
+        #expect(abs(ink.resolve(in: place).blue - 0x40 / 255) < 0.01)
         place.colorScheme = .dark
         #expect(abs(ink.resolve(in: place).red - 0xEA / 255) < 0.01)
         // A look with its own ground keeps its own ink.

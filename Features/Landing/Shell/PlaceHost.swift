@@ -40,8 +40,13 @@ private struct PlaceRenderer: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.shellGlyphRoom) private var glyphRoom
-    @Environment(\.roomLight) private var light
+    @Environment(\.roomLight) private var pageRoom
+    @Environment(\.roomColorsWords) private var colorsWords
     @Environment(\.colorScheme) private var scheme
+
+    private var light: AppID? {
+        colorsWords ? pageRoom : nil
+    }
 
     var body: some View {
         switch content.payload {
@@ -54,7 +59,8 @@ private struct PlaceRenderer: View {
             Button { act(.back) } label: {
                 Text(word)
                     .font(.custom("Figtree", size: 15, relativeTo: .callout).weight(.medium))
-                    .foregroundStyle(Theme.Colors.inkSecondary)
+                    // It stands in the strongest part of a room's light, where the second ink is too faint.
+                    .foregroundStyle(pageRoom == nil ? Theme.Colors.inkSecondary : Theme.Colors.ink)
                     .lineLimit(1)
                     .fixedSize()
                     // The word's right edge lines up with the page's 24 pt margin (x 378), never flush on the edge.

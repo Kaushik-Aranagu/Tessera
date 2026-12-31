@@ -87,13 +87,18 @@ struct LandingWidget<Glyph: View>: View {
         LandingPlace.widget.frame.minY
     }
 
-    @Environment(\.roomLight) private var room
+    @Environment(\.roomLight) private var pageRoom
+    @Environment(\.roomColorsWords) private var colorsWords
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag = CGSize.zero
     @State private var struck: Set<String> = []
     @State private var cue = HapticCue()
     @Environment(\.wordCarry) private var carry
+
+    private var room: AppID? {
+        colorsWords ? pageRoom : nil
+    }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
