@@ -111,15 +111,16 @@ struct MoneyPhrasesTests {
         let tess = TessCaptureEngine(engine: engine)
         for phrase in ["how much this month", "how much did I spend this month", "what have I spent this month"] {
             let empty = await tess.capture(phrase, context: context)
-            #expect(empty.line == "October: nothing logged yet", "\(phrase): \(empty.line)")
+            #expect(empty.line == "Nothing logged yet in October", "\(phrase): \(empty.line)")
         }
         try engine.perform(LogSpend(amount: 12.4, typed: "12.40", note: "lunch", spentAt: context.now), by: .user)
         try engine.perform(LogSpend(amount: 3.1, typed: "3.10", note: "coffee", spentAt: context.now), by: .user)
         let line = await tess.capture("how much this month", context: context).line
-        #expect(line.hasPrefix("October, logged: 2 spends"), "\(line)")
+        #expect(line == "About 16 spent so far in October. That includes about 12 on lunch and about 3 on coffee",
+                "\(line)")
         // A question about money that is not the month is not answered by this rule.
         #expect(read("how much is a stone in kg") == "nil" || !read("how much is a stone in kg")
-            .hasPrefix("ask October"))
+            .contains("in October"))
     }
 
     @Test func nowAsksForTheTotalAfterAShopAndTheAskCanBeSkipped() throws {
@@ -145,12 +146,12 @@ struct MoneyPhrasesTests {
     }
 
     @Test func onlyAMoneyQuestionIsAnsweredWithTheMonthLine() {
-        #expect(read("how much did I lift this month") != "ask October: nothing logged yet")
-        #expect(!read("how much did I lift this month").hasPrefix("ask October"))
-        #expect(!read("how much did I run so far this month").hasPrefix("ask October"))
-        #expect(read("how much this month").hasPrefix("ask October"))
-        #expect(read("how much did I pay this month").hasPrefix("ask October"))
-        #expect(read("how much did I spend this month").hasPrefix("ask October"))
+        #expect(read("how much did I lift this month") != "ask Nothing logged yet in October")
+        #expect(!read("how much did I lift this month").contains("in October"))
+        #expect(!read("how much did I run so far this month").contains("in October"))
+        #expect(read("how much this month").contains("in October"))
+        #expect(read("how much did I pay this month").contains("in October"))
+        #expect(read("how much did I spend this month").contains("in October"))
     }
 
     @Test func theTotalIsAskedOnlyInsideTheTwoHourWindow() throws {
@@ -181,7 +182,7 @@ struct MoneyPhrasesTests {
         try engine.perform(LogSpend(amount: 20, typed: "20", note: "lunch", spentAt: context.now), by: .user)
         try engine.perform(LogSpend(amount: 5, typed: "5", note: "coffee", spentAt: context.now), by: .user)
         let line = await tess.capture("how much this month", context: context).line
-        #expect(line.components(separatedBy: " · ").count == 3, "\(line)")
-        #expect(line.contains("rent") && line.contains("groceries") && !line.contains("coffee"), "\(line)")
+        #expect(line == "About 2,205 spent so far in October. "
+            + "That includes about 2,100 on rent and about 80 on groceries")
     }
 }

@@ -73,39 +73,49 @@ public struct SpendLedger {
         return "\(note.prefix(1).uppercased() + note.dropFirst()), \(shown)"
     }
 
-    /// "October, logged: 41 spends · groceries 312.40 · lunch 86.10", then one line per other currency
-    /// ("€ 60.00 in 3 spends"). "October: nothing logged yet" for an empty month.
+    /// What went out in a month, as he would say it: "About 2,143 spent so far in December. That includes about
+    /// 1,450 on rent and about 400 on family". A month with one kind says it in one breath; another currency is said beside the
+    /// first, never added to it; a private kind counts in the sum and is not named. "Nothing logged yet in October" for
+    /// an empty month.
     public func monthLine(for date: Date, calendar: Calendar = .current) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.dateFormat = "LLLL"
-        let month = formatter.string(from: date)
+        // The night after the 31st still belongs to that month.
+        let month = formatter.string(from: TesseraDay(calendar: calendar).day(of: date))
         let all = entries(inMonthOf: date, calendar: calendar)
-        guard !all.isEmpty else { return "\(month): nothing logged yet" }
-        let groups = Dictionary(grouping: all, by: \.currency)
-        // Unmarked first, then currencies by code.
-        let order = groups.keys.sorted { ($0 ?? "") < ($1 ?? "") }
-        var lines: [String] = []
-        for (index, currency) in order.enumerated() {
-            let group = groups[currency] ?? []
-            let count = "\(group.count) \(group.count == 1 ? "spend" : "spends")"
-            if index == 0 {
-                var categories: [String: Decimal] = [:]
-                for entry in group where !entry.category.isEmpty {
-                    categories[entry.category, default: 0] += entry.amount
-                }
-                let top = categories.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2)
-                    .map { "\($0.key) \(MoneyAmount.format($0.value))" }
-                let lead = currency.map { "\(Self.symbols[$0] ?? $0) " } ?? ""
-                lines.append("\(month), logged: \(lead)\(count)" + top.map { " · " + $0 }.joined())
-            } else {
-                let total = group.reduce(Decimal(0)) { $0 + $1.amount }
-                let symbol = currency.map { Self.symbols[$0] ?? $0 } ?? ""
-                lines.append("\(symbol) \(MoneyAmount.format(total)) in \(count)")
-            }
+        guard !all.isEmpty else { return "Nothing logged yet in \(month)" }
+        // No currency is dollars, as everywhere in the Purse.
+        let groups = Dictionary(grouping: all) { $0.currency ?? "USD" }
+        let order = groups.keys.sorted { $0 == "USD" ? true : ($1 == "USD" ? false : $0 < $1) }
+        let sums = order.map { code in
+            Self.about((groups[code] ?? []).reduce(Decimal(0)) { $0 + $1.amount }, code)
         }
-        return lines.joined(separator: "\n")
+        let main = order[0]
+        let kinds = Dictionary(grouping: groups[main] ?? [], by: \.category).mapValues { spends in
+            spends.reduce(Decimal(0)) { $0 + $1.amount }
+        }
+        let named = kinds.filter { kind, _ in
+            kind.contains(where: \.isLetter) && !ObjectPrivacy.isPrivateWord(kind, in: store)
+        }.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2)
+        if order.count == 1, kinds.count == 1, let only = named.first {
+            return "About \(sums[0]) spent on \(only.key) so far in \(month)"
+        }
+        let sum = sums.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
+        let line = "About \(sum) spent so far in \(month)"
+        guard !named.isEmpty else { return line }
+        let parts = named.map { "about \(Self.about($0.value, main)) on \($0.key)" }
+        return "\(line). That includes \(parts.joined(separator: " and "))"
+    }
+
+    /// A whole figure, as the Purse says it: "2,143", "€60", "60 CHF". Under one it keeps its cents, so
+    /// it never reads 0.
+    private static func about(_ amount: Decimal, _ code: String) -> String {
+        let isSmall = amount > 0 && amount < 1
+        let figure = isSmall ? MoneyAmount.format(amount) : PoolFormat.wholeNumber(PoolMath.rounded(amount, places: 0))
+        guard code != "USD" else { return figure }
+        return symbols[code].map { $0 + figure } ?? "\(figure) \(code)"
     }
 }
