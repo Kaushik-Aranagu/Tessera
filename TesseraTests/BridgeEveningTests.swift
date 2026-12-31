@@ -129,6 +129,63 @@ struct BridgeEveningTests {
         #expect(evening.hour.value == 0 && !evening.isMoving, "at rest it costs no more than the mosaic did")
     }
 
+    private func stack() -> MosaicFaceModel {
+        let model = MosaicFaceModel()
+        model.update(MosaicFaceInputs(evening: Self.facts(), scenery: .beach,
+                                      weather: MosaicWeatherReading(temperature: 75, fahrenheit: true,
+                                                                    condition: .clear, week: [], isSample: true)),
+                     sequence: [.beach], on: { $0 != .workout })
+        return model
+    }
+
+    /// A finger's drag as the page tells it: through the tracker, whose first word is always 0.
+    private func drag(_ model: MosaicFaceModel, by travel: Double, velocity: CGFloat = 0) {
+        var tracker = SwipeTracker()
+        for step in 1 ... 20 {
+            let moved = travel * Double(step) / 20
+            if let pull = tracker.update(startX: 200, dx: moved, dy: 0, sides: .both, limit: 600) {
+                model.dragged(travel: CGFloat(pull))
+            }
+        }
+        model.released(travel: CGFloat(tracker.pull), velocity: velocity)
+    }
+
+    @Test func aRealDragToTheRightMovesTheHoursAndNotThePictures() {
+        let model = stack()
+        #expect(model.current?.kind == .evening)
+        model.dragged(travel: 0)
+        #expect(!model.evening.isAway && !model.drag.isActive, "nothing is known before it moves")
+        model.dragged(travel: 20)
+        model.dragged(travel: 100)
+        #expect(model.evening.isAway && model.evening.index == 4 && !model.drag.isActive)
+        model.released(travel: 100, velocity: 0)
+        #expect(model.evening.pulls == 1)
+        model.evening.goBack()
+        drag(model, by: 200)
+        #expect(model.evening.pulls == 2 && model.evening.index > 0)
+        #expect(!model.drag.isActive && model.impacts == 0 && model.current?.kind == .evening)
+        drag(model, by: -120)
+        #expect(!model.drag.isActive && model.impacts == 0, "from another hour the way back is the hours' too")
+    }
+
+    @Test func aRealDragToTheLeftFromNowBringsTheNextPicture() async throws {
+        let model = stack()
+        drag(model, by: -220)
+        #expect(!model.evening.isAway && model.evening.pulls == 0 && model.impacts == 1)
+        try await until { model.current?.kind != .evening }
+        #expect(model.current?.kind == .gallery)
+        drag(model, by: 220)
+        try await until { model.current?.kind == .evening }
+        #expect(model.current?.kind == .evening && !model.evening.isAway, "and to the right it comes back")
+    }
+
+    @Test func aTouchThatNeverMovedTurnsNothing() {
+        let model = stack()
+        model.dragged(travel: 0)
+        model.released(travel: 0, velocity: 900)
+        #expect(!model.evening.isAway && !model.drag.isActive && model.impacts == 0)
+    }
+
     @Test func itNeverGoesBeforeNowOrPastTheMorning() {
         let evening = evening()
         evening.pull(2000)
