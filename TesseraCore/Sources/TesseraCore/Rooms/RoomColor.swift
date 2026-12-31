@@ -40,11 +40,10 @@ public enum RoomColor {
     }
 
     /// The other rooms' colors, by room name. The app sets the whole dial's table at launch; these are the ones the
-    /// design sheets name. The Chart room's own color never counts against itself.
+    /// design sheets name, one name to a color. The Chart room's own color never counts against itself.
     @MainActor public static var otherRooms: [String: Pair] = [
         "Purse": roles["sage"]!, "Watch": roles["dusk"]!, "Log": roles["violet"]!,
-        "Training": Pair(0x0846BE, 0x86C4FF), "Kitchen": roles["ochre"]!, "Notes": roles["violet"]!,
-        "Money": roles["sage"]!, "Routines": roles["dusk"]!, "Lookout": roles["rain"]!,
+        "Training": Pair(0x0846BE, 0x86C4FF), "Kitchen": roles["ochre"]!, "Lookout": roles["rain"]!,
     ]
 
     /// Colors he may name in words, as the board sees them: what a word means before it is a role.
@@ -95,7 +94,8 @@ public enum RoomColor {
         otherRooms.filter { $0.key != own }
             .map { ($0.key, distance(candidate, $0.value)) }
             .filter { $0.1 < minimumDistance }
-            .min { $0.1 < $1.1 }
+            // Two rooms as near as each other: always the same one is named.
+            .min { ($0.1, $0.0) < ($1.1, $1.0) }
             .map { (room: $0.0, distance: $0.1) }
     }
 

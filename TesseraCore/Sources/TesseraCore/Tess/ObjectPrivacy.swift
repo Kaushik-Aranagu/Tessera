@@ -315,7 +315,16 @@ public enum ObjectPrivacy {
 
     static func isPrivateText(_ text: String, lastWeightKg: Double?) -> Bool {
         !text.isEmpty && PrivateAnswers.texts.answer(text, lastWeightKg: lastWeightKg) {
-            SecretWords.mentions(text) || PrivateFacts.isWalled(text, lastWeightKg: lastWeightKg)
+            SecretWords.mentions(text) || PrivateFacts.isWalled(withoutIDs(text), lastWeightKg: lastWeightKg)
         }
     }
+
+    /// The text without the ids Tessera writes in it (a grocery item keeps which dish it is for). An id is no word of
+    /// his, and by chance it can read as one: "BF30" as body fat, "78" as his weight.
+    private static func withoutIDs(_ text: String) -> String {
+        text.utf8.count < 36 ? text : text.replacing(id, with: " ")
+    }
+
+    private nonisolated(unsafe) static let id =
+        /[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/
 }

@@ -155,6 +155,10 @@ extension TessGrammar {
         let found = TessDates.find(in: words, now: context.now, calendar: context.calendar)
         let name = found.remaining.joined(separator: " ")
         guard explicit || found.date != nil else { return nil }
+        // "Cook tacos before 7 PM" and "6 to 7 PM" say more than when it starts. Claude reads them.
+        if found.date != nil, Self.endsOnLead(name) || TessDates.clocksSaid(in: words) > 1 {
+            return nil
+        }
         let date = Self.dinnerTime(found, words: words, context: context)
         if let recipe = recipe(named: name) {
             return .cook(recipe: recipe, on: date)

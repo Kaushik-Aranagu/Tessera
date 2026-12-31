@@ -54,7 +54,8 @@ struct SpokenClockTests {
         "call mom tomorrow after 5 p.m.", "call Sam 3 PM and Dana 4 PM", "take vitamins at 8 AM and 8 PM",
         "bench 80x8 at 7 p.m.", "meeting 3-4 PM tomorrow", "meeting tomorrow 3–4 p.m.", "gym 9 AM - 10 AM Friday",
         "meeting tomorrow 3:00-4:00", "meeting 3pm-4pm tomorrow", "remind me meeting 3-4 PM tomorrow",
-        "cook tacos tomorrow 6-7 PM",
+        "cook tacos tomorrow 6-7 PM", "cook tacos before 7 PM", "cook tacos tomorrow 6 to 7 PM",
+        "remind me to call mom before 5 PM", "remind me to call mom tomorrow 3 to 4 PM",
     ])
     func aTimeThatSaysMoreThanWhenIsLeftToClaude(_ said: String) {
         #expect(grammar.parse(said, context: TessContext(now: now, calendar: calendar)) == nil, "\(said)")

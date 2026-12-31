@@ -111,4 +111,21 @@ struct PrivateAnswersTests {
         store.softDelete(note)
         #expect(shown() == nil)
     }
+
+    /// A grocery item keeps the id of the dish it is for, and ids are random: "BF30" is not his body fat, and "78" is
+    /// not his weight.
+    @Test(arguments: [
+        "01A2CBA2-BF2F-74D3-8FED-C9DE17E471F8", "01a2cba2-c4a4-7d20-bf31-1158a237161b",
+        "01A2CBA2-0078-7D20-8F31-1158A237161B", "78A2CBA2-C4A4-7D20-8F78-1158A2371678",
+    ])
+    func anIDIsNeverReadAsHisBody(_ id: String) {
+        for weight in [nil, 78.0] {
+            #expect(!ObjectPrivacy.isPrivateText(id, lastWeightKg: weight))
+            #expect(!ObjectPrivacy.isPrivateText(#"[{"amount":2,"recipe":"\#(id)"}]"#, lastWeightKg: weight))
+            // His own words beside one are judged as before.
+            #expect(ObjectPrivacy.isPrivateText("weighed 78 kg \(id)", lastWeightKg: weight))
+            #expect(ObjectPrivacy.isPrivateText("\(id) bf 14", lastWeightKg: weight))
+            #expect(ObjectPrivacy.isPrivateText("paid 40 for gas \(id)", lastWeightKg: weight))
+        }
+    }
 }
