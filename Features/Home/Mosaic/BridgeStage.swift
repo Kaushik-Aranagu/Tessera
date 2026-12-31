@@ -152,6 +152,7 @@ final class BridgeStage {
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
         scenery = facts.flatMap { MosaicScenePicker.pick(backdrop, facts: $0, place: nil, weather: nil) }
         updateFaces(backdrop: backdrop, read: read, at: at)
+        faces.evening.finished(doneToday.map(DoneSky.Thing.init))
         thingIndex = min(thingIndex, max(things.count - 1, 0))
         var day = HomeSentence.inputs(
             engine: model.engine, plan: model.plan, moneyDue: .next(engine: model.engine, now: at),

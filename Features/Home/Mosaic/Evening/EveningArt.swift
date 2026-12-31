@@ -9,6 +9,8 @@ final class EveningArt: @unchecked Sendable {
     let facts: EveningFacts
     /// Hours from now the picture stands at.
     var offset = 0.0
+    /// What he finished today, over the town (sheet 430).
+    var sky: DoneSky?
 
     /// The tiles it has, in the window's own places: the window is 0 ..< 88 by 0 ..< 28.
     static let columns = -16 ..< 104
@@ -19,7 +21,7 @@ final class EveningArt: @unchecked Sendable {
     typealias Tone = SIMD3<Double>
 
     private var tiles: [Tone]
-    private var painted: (offset: Double, time: Double)?
+    private var painted: (offset: Double, time: Double, stars: Int)?
     private var still: [Tone] = []
 
     init(facts: EveningFacts) {
@@ -33,14 +35,17 @@ final class EveningArt: @unchecked Sendable {
     func colour(column: Int, row: Int, time: Double) -> MosaicTriple {
         // An hour of its life is as good as a year, and keeps the waves exact.
         let time = time.truncatingRemainder(dividingBy: 3600)
-        if painted?.offset != offset || painted?.time != time {
+        let stars = sky?.version ?? 0
+        if painted?.offset != offset || painted?.time != time || painted?.stars != stars {
             paint(at: offset, time: time, into: &tiles)
-            painted = (offset, time)
+            star(at: offset, time: time, into: &tiles)
+            painted = (offset, time, stars)
         }
         return Self.triple(tiles[Self.place(column, row)])
     }
 
-    /// The tile at now, holding still: what the mosaic changes into and out of.
+    /// The tile at now, holding still: what the mosaic changes into and out of. Without what he finished, which comes
+    /// and goes on its own.
     func bake(column: Int, row: Int) -> MosaicTriple {
         if still.isEmpty {
             still = tiles
@@ -222,6 +227,30 @@ final class EveningArt: @unchecked Sendable {
             }
         }
         return tone
+    }
+
+    // MARK: What is done
+
+    private func star(at offset: Double, time: Double, into tiles: inout [Tone]) {
+        guard let sky, !sky.stars.isEmpty else { return }
+        let light = light(at: offset)
+        for tile in sky.tiles(time: time, rest: { starlight(at: $0, light, offset: offset) })
+            where Self.columns.contains(tile.column) && Self.rows.contains(tile.row)
+        {
+            let at = Self.place(tile.column, tile.row)
+            tiles[at] = Self.mix(tiles[at], tile.tone, min(max(tile.share, 0), 1))
+        }
+    }
+
+    /// How bright a star stands there: faint by day and in rain, bright by night. It gives way to the sun and the moon
+    /// as they pass, and is gone when his day turns over at 4 am.
+    func starlight(at place: DoneSky.Place, _ light: Light, offset: Double) -> Double {
+        var bright = (0.42 + 0.58 * light.night) * (1 - 0.6 * light.rain)
+        for lamp in [light.sun, light.night > 0.02 ? light.moon : nil].compactMap(\.self) {
+            let away = hypot(Double(place.column) - lamp.x, Double(place.row) - lamp.y)
+            bright *= Self.smooth((away - 7) / 5)
+        }
+        return bright * Self.smooth((facts.tonightEnds - offset) / 0.5)
     }
 
     // MARK: The town

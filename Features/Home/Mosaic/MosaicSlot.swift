@@ -49,9 +49,16 @@ struct MosaicSlot: View {
         if let faces {
             clear
                 .contentShape(Rectangle())
-                .onTapGesture {
+                .onTapGesture { point in
                     // A short slide that settled back still ends as a tap to the system; it never opens the room.
-                    if !faces.drag.isSliding, !faces.evening.isPulling() {
+                    guard !faces.drag.isSliding, !faces.evening.isPulling() else { return }
+                    // A star says what it is (sheet 430); anywhere else opens the room.
+                    if faces.current?.kind == .evening,
+                       faces.evening.tapped(column: Double(point.x / MosaicScreenGrid.step),
+                                            row: Double(point.y / MosaicScreenGrid.step))
+                    {
+                        faces.touched()
+                    } else {
                         openRoom()
                     }
                 }
@@ -93,6 +100,7 @@ private struct MosaicWords: ViewModifier {
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { open() }
                 .accessibilityAdjustableAction { evening.turn(by: $0 == .increment ? 1 : -1) }
+                .accessibilityCustomContent("Done today", evening.done.map(\.line).joined(separator: ", "))
                 .accessibilityAction(named: "Next picture") { turn(true) }
                 .accessibilityAction(named: "Previous picture") { turn(false) }
         } else if let face {

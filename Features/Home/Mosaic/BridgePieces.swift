@@ -97,9 +97,7 @@ struct BridgeCaption: View {
             if stage.layerOn, stage.moment == nil, stage.faces.current?.kind == .evening,
                let line = stage.faces.evening.line
             {
-                HintLine(hint: hint ?? RoomHint(line),
-                         spoken: stage.faces.evening.isAway ? line : nil)
-                { words in
+                HintLine(hint: hint ?? RoomHint(line), spoken: stage.faces.evening.spoken) { words in
                     FitLine(forms: FitLine.cuts(words), size: 15, color: Theme.Colors.inkSecondary)
                         .mosaicShield()
                 }

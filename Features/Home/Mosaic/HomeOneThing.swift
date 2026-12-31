@@ -14,6 +14,26 @@ struct HomeThing: Identifiable, Equatable {
         case sky
         /// The color of the room of a kind he made.
         case made(String)
+
+        init(_ accent: OneThing.Accent) {
+            self = switch accent {
+            case .ink: .ink
+            case let .app(app): HomeApp(appID: app).map(Accent.app) ?? .ink
+            case .birthday: .birthday
+            case .sky: .sky
+            case let .made(role): .made(role)
+            }
+        }
+
+        var color: Color {
+            switch self {
+            case .ink: Theme.Colors.ink
+            case let .app(app): app.accent
+            case .birthday: Color(light: 0xB0466A, dark: 0xE07A9A)
+            case .sky: Theme.Colors.Accent.skyTo
+            case let .made(role): ChartRoomSummary.color(role)
+            }
+        }
     }
 
     let id: String
@@ -53,13 +73,7 @@ struct HomeThing: Identifiable, Equatable {
     }
 
     var accentColor: Color {
-        switch accent {
-        case .ink: Theme.Colors.ink
-        case let .app(app): app.accent
-        case .birthday: Color(light: 0xB0466A, dark: 0xE07A9A)
-        case .sky: Theme.Colors.Accent.skyTo
-        case let .made(role): ChartRoomSummary.color(role)
-        }
+        accent.color
     }
 
     init(last: HomeLastThing, kind: OneThing.Kind, accent: Accent) {
@@ -106,13 +120,7 @@ struct HomeThing: Identifiable, Equatable {
         kind = thing.kind
         big = thing.big
         bigIsNumber = thing.big.count <= 8 && thing.big.contains(where: \.isNumber)
-        accent = switch thing.accent {
-        case .ink: .ink
-        case let .app(app): HomeApp(appID: app).map(Accent.app) ?? .ink
-        case .birthday: .birthday
-        case .sky: .sky
-        case let .made(role): .made(role)
-        }
+        accent = Accent(thing.accent)
         mid = thing.mid
         keyword = thing.midKeyword
         small = thing.small

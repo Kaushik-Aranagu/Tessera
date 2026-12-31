@@ -17,7 +17,12 @@ final class BridgeEvening {
     private(set) var cue = HapticCue()
     /// Goes up each time his finger moved the hours and let go: how the hint learns that he knows.
     private(set) var pulls = 0
+    /// What he finished today, and the one whose star he touched, while its line shows (sheet 430).
+    private(set) var done: [DoneSky.Thing] = []
+    private(set) var named: String?
 
+    @ObservationIgnored let sky = DoneSky()
+    @ObservationIgnored private var naming: Task<Void, Never>?
     @ObservationIgnored private(set) var art: EveningArt?
     @ObservationIgnored private(set) var hour = KeystoneSpring(0, stiffness: 60, damping: 15)
     @ObservationIgnored private var from: Double?
@@ -31,6 +36,8 @@ final class BridgeEvening {
     static let stay = 2.6
     /// VoiceOver reads slower than an eye.
     static let spokenStay = 12.0
+    /// How long a star's name stands under the picture.
+    static let nameStay = 4.0
 
     // MARK: Facts
 
@@ -40,6 +47,7 @@ final class BridgeEvening {
         let was = facts.flatMap { $0.hours.indices.contains(index) ? $0.hours[index] : nil }
         facts = next
         art = next.map(EveningArt.init)
+        art?.sky = sky
         guard let next else {
             goBack()
             return
@@ -55,7 +63,12 @@ final class BridgeEvening {
 
     /// What stands under the mosaic: how to use it, or the hour he is looking at.
     var line: String? {
-        facts.map { isAway ? $0.caption(index) : $0.hint }
+        facts.map { named ?? (isAway ? $0.caption(index) : $0.hint) }
+    }
+
+    /// What it says out of its own turn: the hour he pulled to, or the star he touched.
+    var spoken: String? {
+        isAway || named != nil ? line : nil
     }
 
     /// The words at rest (sheet 415); nil while it speaks an hour.
@@ -68,6 +81,33 @@ final class BridgeEvening {
         isAway && index > 0 ? facts?.thing(at: facts?.offset(index) ?? 0) : nil
     }
 
+    // MARK: What is done
+
+    /// What he has finished today. A new one's light leaves the first window that is dark now.
+    func finished(_ things: [DoneSky.Thing]) {
+        guard things != done || !sky.hasStarted else { return }
+        done = things
+        if let named, !things.contains(where: { $0.line == named }) {
+            self.named = nil
+        }
+        let window = EveningArt.window(min(facts?.ahead(at: 0) ?? 0, EveningArt.houses.count - 1))
+        sky.show(things, window: .init(column: window.column, row: window.row))
+    }
+
+    /// A tap in the picture, in its own tiles. True when it was on a star, whose name then shows.
+    func tapped(column: Double, row: Double) -> Bool {
+        guard index == 0, let star = sky.star(at: column, row) else { return false }
+        named = star.thing.line
+        cue.play(.selection)
+        naming?.cancel()
+        naming = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(Self.nameStay))
+            guard !Task.isCancelled else { return }
+            self?.named = nil
+        }
+        return true
+    }
+
     // MARK: Finger
 
     /// Whether a drag is the hours' to take: forward from now, and both ways once it is away from now.
@@ -78,6 +118,7 @@ final class BridgeEvening {
     func pull(_ travel: CGFloat) {
         guard let facts else { return }
         going?.cancel()
+        named = nil
         let start = from ?? min(max(hour.value, 0), facts.span)
         from = start
         isAway = true
@@ -167,10 +208,11 @@ final class BridgeEvening {
             }
         }
         art?.offset = hour.value
+        sky.step(seconds, calm: calm)
     }
 
     /// It needs the display's own rate.
     var isMoving: Bool {
-        from != nil || !hour.isResting(within: 0)
+        from != nil || !hour.isResting(within: 0) || sky.isMoving
     }
 }
