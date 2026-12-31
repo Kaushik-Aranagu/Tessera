@@ -113,9 +113,24 @@ struct GalleyRoomContentTests {
         let cook = GalleyRoomContent.Facts.back(dish: dish, dishes: 3)
         #expect(cook?.big == "Omelette" && cook?.middle == "10 minutes, all here" && cook?.step.id == "cookQuick")
         #expect(cook?.id == GalleyPages.recipeID(dish.id))
+        #expect(GalleyRoomContent.Facts.back(dish: dish, steps: 4, dishes: 0)?.small == "4 steps")
+        #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 6)?.small == "About 10 minutes")
         #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 3)?.step.id == "wash")
         #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 0) == nil)
         #expect(GalleyRoomContent.Facts.back(dish: nil, dishes: 20) == nil)
+    }
+
+    @Test func aDoorOpensOnTheRowThatMatters() {
+        var facts = Self.facts
+        facts.pages.doors["pantry"] = .init(line: "9 things, use the spinach first", rows: [
+            LevelRow(id: "place:a", title: "Shelf", value: "6"), LevelRow(id: "place:b", title: "Fridge", value: "3"),
+        ], opensOn: "place:b")
+        let screen = GalleyRoomContent(facts: facts).screen(for: .door("galley", "pantry"), state: RoomState())
+        guard case let .ranked(data)? = screen[.page]?.payload else {
+            Issue.record("rows")
+            return
+        }
+        #expect(data.openIndex(in: data.rows, chosen: nil) == 1)
     }
 
     @Test func aThingDueAgainIsAdded() {

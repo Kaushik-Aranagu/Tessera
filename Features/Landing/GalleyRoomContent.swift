@@ -108,7 +108,8 @@ struct GalleyRoomContent: RoomContent {
                                    accent: accent,
                                    moreID: GalleyPages.moreID(id),
                                    swipes: id == "groceries",
-                                   swipeName: "In the bag"
+                                   swipeName: "In the bag",
+                                   opensOn: page?.opensOn
                                ))),
             .actionWord: doorFoot(id, name: door?.name ?? "Tonight"),
             .tess: nil,
@@ -275,7 +276,10 @@ extension GalleyRoomContent.Facts {
         facts.widget = widget(front, pass, eatFirst)
         facts.captionFact = LastCook.line(store: model.store, classes: model.classes, now: AppClock.now)
         if !front.isEmpty, front.cooking == nil, front.tonight == nil {
-            facts.back = back(dish: eatFirst.quickDish,
+            let quick = eatFirst.quickDish
+            let steps = quick.flatMap { model.store.object(id: $0.id) }
+                .map { RecipeBook(store: model.store, classes: model.classes).steps(of: $0).count } ?? 0
+            facts.back = back(dish: quick, steps: steps,
                               dishes: Sink.facts(store: model.store, now: AppClock.now).waiting)
         }
         if front.isEmpty {
@@ -284,7 +288,7 @@ extension GalleyRoomContent.Facts {
             facts.doors = facts.doors.map { DialDoor(id: $0.id, name: $0.name, color: $0.color) }
         }
         if let meal = front.tonight {
-            facts.cookObject = GalleyEatFirst.cookObject(title: NotesLandingPage.short(meal.title),
+            facts.cookObject = GalleyEatFirst.cookObject(title: GalleyEatFirst.shortName(meal.title) ?? meal.title,
                                                          minutes: meal.minutes.map { Int($0) })
             facts.cookHint = "Starts \(meal.title)"
         }
@@ -295,15 +299,17 @@ extension GalleyRoomContent.Facts {
 
     /// After days away: a dish of ten minutes or less with everything here, else a small sink. Never how long he was
     /// gone. With a cook going on or a dinner planned the room opens whole, since that comes first.
-    static func back(dish: DinnerIdeas.Row?, dishes: Int) -> RoomBack? {
+    static func back(dish: DinnerIdeas.Row?, steps: Int = 0, dishes: Int) -> RoomBack? {
         if let dish, let minutes = dish.minutes {
             return RoomBack(id: GalleyPages.recipeID(dish.id), header: "Something quick", big: dish.title,
                             middle: "\(GalleyEatFirst.cookObject(title: dish.title, minutes: minutes)), all here",
+                            small: GalleyEatFirst.quickSmall(dish, steps: steps),
                             step: ShellStep(id: "cookQuick", verb: "Cook", object: "just this"))
         }
         guard (1 ... mostDishes).contains(dishes) else { return nil }
         return RoomBack(id: "sink", header: "Something small", big: "Just the dishes",
                         middle: dishes == 1 ? "One thing in the sink" : "A few things in the sink",
+                        small: "About \(Sink.minutes(forDishes: dishes)) minutes",
                         step: ShellStep(id: "wash", verb: "Wash", object: "just these"))
     }
 
@@ -350,7 +356,9 @@ extension GalleyRoomContent.Facts {
             GalleyRoomContent.color(GalleyRoomContent.tone(door: id, lowEmpty: low), scheme: scheme)
         }
         let planned = front.week
-            .compactMap { day in day.meal.map { "\(day.weekday) \(NotesLandingPage.short($0.title))" } }
+            .compactMap { day in
+                day.meal.map { "\(day.weekday) \(GalleyEatFirst.shortName($0.title) ?? $0.title)" }
+            }
         return [
             DialDoor(id: "tonight", name: "Tonight", color: color("tonight"),
                      label: front.tonight == nil ? "Nothing planned yet" : "Next \(front.week.count) days",

@@ -59,6 +59,36 @@ struct GalleyEatFirstTests {
         #expect(GalleyEatFirst.leftoverLine([]) == "Nothing here yet")
     }
 
+    @Test func anOpenRowSaysSomethingItsValueDoesNot() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let monday = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 19)))
+        func row(_ state: Leftovers.Row.State, cooked: Date?) -> Leftovers.Row {
+            .init(id: UUID(), what: "Rice", cookedOn: cooked, goesOutOn: nil, source: nil, state: state,
+                  sub: "Goes out today", value: "Today")
+        }
+        func sub(_ state: Leftovers.Row.State, _ cooked: Date?) -> String {
+            GalleyEatFirst.leftoverSub(row(state, cooked: cooked), calendar: calendar)
+        }
+        #expect(sub(.today, monday) == "Cooked Monday")
+        #expect(sub(.today, nil) == "Its last good day")
+        #expect(sub(.overdue, monday) == "Past its day, cooked Monday")
+        #expect(sub(.noDate, nil).isEmpty)
+        let past = row(.overdue, cooked: nil), later = row(.later, cooked: nil), today = row(.today, cooked: nil)
+        #expect(GalleyEatFirst.leftoverOpens([past, today, later]) == today.id)
+        #expect(GalleyEatFirst.leftoverOpens([past, later]) == later.id)
+        #expect(GalleyEatFirst.leftoverOpens([past]) == nil)
+    }
+
+    @Test func aQuickDishSaysWhatItUsesElseItsSteps() {
+        func dish(_ uses: [String]) -> DinnerIdeas.Row {
+            .init(id: UUID(), title: "Omelette", minutes: 10, uses: uses, missing: [], reason: "")
+        }
+        #expect(GalleyEatFirst.quickSmall(dish(["Spinach", "Eggs"]), steps: 4) == "Uses the spinach")
+        #expect(GalleyEatFirst.quickSmall(dish([]), steps: 4) == "4 steps")
+        #expect(GalleyEatFirst.quickSmall(dish([]), steps: 0).isEmpty)
+    }
+
     @Test func cookSaysHowLongAndNamesTheDishOnlyWithoutATime() {
         #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: 25) == "25 minutes")
         #expect(GalleyEatFirst.cookObject(title: "Tacos", minutes: 90) == "1 hr 30 min")
