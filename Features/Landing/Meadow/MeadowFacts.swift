@@ -36,15 +36,17 @@ struct MeadowFacts: Equatable {
         let minute = (parts.hour ?? 12) * 60 + (parts.minute ?? 0)
         let day = "\(Int(calendar.startOfDay(for: now.addingTimeInterval(-4 * 3600)).timeIntervalSince1970))"
         let shown = Self.choose(items, minute: minute, day: day, defaults: defaults)
+        // What is next is the Today list's own answer, so the moth, the list and the words never disagree.
+        let next = WatchPages.ordered(shown).first { [.bud, .thirsty].contains(Self.bloom($0)) }?.id
         flowers = shown.map { item in
             let bloom = Self.bloom(item)
             return MeadowFlower(id: item.id, name: item.isPrivate ? "Private" : item.name, isPrivate: item.isPrivate,
                                 kind: Self.kind(item.id), height: Self.height(days: item.days.count), bloom: bloom,
-                                caption: item.isPrivate ? "Private" : Self.caption(item, bloom: bloom, now: now,
+                                caption: item.isPrivate ? "Private" : Self.caption(item, bloom: bloom,
+                                                                                   isNext: item.id == next, now: now,
                                                                                    calendar: calendar))
         }
-        let next = shown.first { Self.bloom($0) == .bud || Self.bloom($0) == .thirsty }
-        moth = next?.id ?? shown.filter(\.done).max { ($0.doneAt ?? .distantPast) < ($1.doneAt ?? .distantPast) }?.id
+        moth = next ?? shown.filter(\.done).max { ($0.doneAt ?? .distantPast) < ($1.doneAt ?? .distantPast) }?.id
     }
 
     static func choose(_ items: [WatchPages.Item], minute: Int, day: String,
@@ -89,7 +91,7 @@ struct MeadowFacts: Equatable {
         }
     }
 
-    static func caption(_ item: WatchPages.Item, bloom: MeadowFlower.Bloom, now: Date,
+    static func caption(_ item: WatchPages.Item, bloom: MeadowFlower.Bloom, isNext: Bool, now: Date,
                         calendar: Calendar) -> String
     {
         switch bloom {
@@ -98,7 +100,8 @@ struct MeadowFacts: Equatable {
             let times = item.days.count
             return "Done\(when), \(times) \(times == 1 ? "time" : "times") in all"
         case .bud:
-            return item.minute.map { "Next, around \(RoutinesLandingWords.clock($0))" } ?? "Still to come"
+            guard let minute = item.minute else { return isNext ? "Next" : "Still to come" }
+            return "\(isNext ? "Next, around" : "Around") \(RoutinesLandingWords.clock(minute))"
         case .thirsty:
             guard let last = item.lastRun else { return "Thirsty, not done yet" }
             return "Thirsty, last time \(ago(last, now: now, calendar: calendar))"

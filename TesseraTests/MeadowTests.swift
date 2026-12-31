@@ -48,6 +48,17 @@ struct MeadowTests {
         #expect(facts.moth == due.id)
     }
 
+    /// The moth, the captions and the Today list agree on what is next.
+    @Test func onlyTheNextOneSaysNextAndItIsTheListsFirst() {
+        var plants = item("Water plants", minute: 60)
+        plants.thirsty = true
+        let items = [plants, item("Read", minute: 120), item("Journal", minute: 180)]
+        let facts = MeadowFacts(items: items, now: now, defaults: defaults())
+        #expect(facts.moth == items[1].id && WatchPages.ordered(items).first?.id == facts.moth)
+        #expect(facts.flowers.map { $0.caption.hasPrefix("Next") } == [false, true, false])
+        #expect(facts.flowers[2].caption == "Around \(RoutinesLandingWords.clock(180))")
+    }
+
     @Test func theFirstTapNamesAFlowerAndTheSecondOpensIt() {
         let facts = MeadowFacts(items: [item("Walk", minute: 60), item("Read", minute: 120)], now: now,
                                 defaults: defaults())
@@ -59,7 +70,7 @@ struct MeadowTests {
         let second = CGPoint(x: Meadow.x(1, of: 2), y: 100)
         meadow.down(second)
         meadow.up(tapped: true)
-        #expect(meadow.line == "Next, around \(RoutinesLandingWords.clock(120))")
+        #expect(meadow.line == "Around \(RoutinesLandingWords.clock(120))")
         #expect(opened.isEmpty)
         meadow.down(second)
         meadow.up(tapped: true)
