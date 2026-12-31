@@ -24,10 +24,11 @@ struct HomeLineToTessTests {
             ledger: TessUsageLedger(store: model.store, classes: model.classes),
             flags: ClaudeMissFlags()
         ) { true }
+        // An open question ("should ...") starts with Sonnet, any other with Haiku.
         model.tessLive = TessLive(engine: model.engine, keys: keys, asksClaude: { true },
                                   router: BrainRouter(hedgeAfter: .seconds(1), sleep: { _ in
                                       try? await Task.sleep(for: .seconds(3600))
-                                  }) { $0 == .haiku ? brain : nil })
+                                  }) { [.haiku, .sonnet].contains($0) ? brain : nil })
         let stage = BridgeStage()
         stage.model = model
         return (model, stage)
@@ -91,10 +92,12 @@ struct HomeLineToTessTests {
 
     @Test func aQuestionIsNotMadeIntoATaskByThePhonesModel() async throws {
         let brain = TessLayerSavesOnceTests.OneLineBrain("Yes, Push A")
-        let (_, stage) = try home(brain, phone: TaskMaker())
+        // The stage holds the model weakly.
+        let (model, stage) = try home(brain, phone: TaskMaker())
         stage.tessHeard("should I train today")
         #expect(await isShown("Yes, Push A", on: stage))
         #expect(brain.requests.count == 1)
+        withExtendedLifetime(model) {}
     }
 
     @Test func whenItTakesTooManyStepsSheSaysSoAndHisWordsStayInTheBox() async throws {
