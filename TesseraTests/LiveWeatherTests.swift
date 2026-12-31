@@ -157,13 +157,26 @@ struct LiveWeatherTests {
 
     @Test func theRainNoticeComesHalfAnHourBefore() throws {
         let notice = try #require(RainAlert.notice(for: report(), now: now))
-        #expect(notice.title == "Rain at 7 pm")
+        #expect(notice.title == "Rain expected at 7 pm")
+        #expect(notice.body == "Forecast from 5:10 pm", "it comes while the app is closed, so it says how old it is")
         #expect(calendar.dateComponents([.hour, .minute], from: notice.at) == DateComponents(hour: 18, minute: 30))
         var dry = report()
         for index in dry.hourly.indices {
             dry.hourly[index].condition = .clear
         }
         #expect(RainAlert.notice(for: dry, now: now) == nil)
+    }
+
+    @Test func anOldForecastPlansNoRainNotice() {
+        var late = report()
+        for index in late.hourly.indices {
+            late.hourly[index].condition = late.hourly[index].time.timeIntervalSince(now) >= 14 * 3600 ? .rain : .clear
+        }
+        #expect(late.hourly.contains { $0.condition == .rain })
+        #expect(RainAlert.notice(for: late, now: now) == nil, "the forecast would be 13 hours old by then")
+        // The same rain, seen in a forecast that is new enough when the notice comes.
+        late.fetchedAt = now.addingTimeInterval(3 * 3600)
+        #expect(RainAlert.notice(for: late, now: late.fetchedAt) != nil)
     }
 
     @Test func noNewLineEndsInAFullStopOrNamesAPlace() {

@@ -173,7 +173,7 @@ struct WeatherPlanTests {
             .init(start: at(10).addingTimeInterval(Double($0) * 900), mm: $0 >= 7 ? 1 : 0)
         }
         let notice = try #require(RainAlert.notice(for: report, now: now))
-        #expect(notice.title == "Rain around 11:45 am" && notice.at == at(11, 15))
+        #expect(notice.title == "Rain expected around 11:45 am" && notice.at == at(11, 15))
     }
 
     @Test func aWarningAndRainNeverWaitBehindTheHint() throws {
