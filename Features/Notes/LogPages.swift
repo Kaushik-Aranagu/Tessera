@@ -21,6 +21,12 @@ struct LogPages: Equatable {
         var facts: [ItemFact]
         /// A note that is something to do: waiting, or ticked off. Nil for every other note.
         var isDone: Bool?
+
+        /// A list's own lines as one text, without the private ones.
+        var listWords: String {
+            guard case let .list(_, lines) = kind else { return "" }
+            return lines.map(\.text).filter { $0 != RecipeStock.privateItem }.joined(separator: "\n")
+        }
     }
 
     var doors: [String: Door] = [:]
@@ -131,6 +137,46 @@ extension LogPages {
                 pages.resting.insert(entry.row.id)
             }
         }
+        return pages
+    }
+
+    static let foundDoor = "found"
+
+    /// What a search shows: a door of its own, and the pages behind its rows. It reads every note, not only the ones
+    /// the other doors hold, since the old ones are what he has to look for. A private one is never in it.
+    @MainActor
+    static func found(_ query: String, model: AppModel, now: Date) -> Self {
+        let landing = NotesLanding(store: model.store, classes: model.classes)
+        let notes = NoteList(store: model.store, classes: model.classes).recent(limit: .max)
+            .filter { !landing.isPrivate($0) }
+        let checkable = lists(model: model, now: now).filter { $0.row.title != RecipeStock.privateItem }
+        let byList = Dictionary(checkable.compactMap { entry in
+            uuid(entry.row.id, kind: "list").map { ($0, entry) }
+        }, uniquingKeysWith: { first, _ in first })
+        let byNote = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let texts = notes.map { note in
+            NoteSearch.Text(id: note.id, title: note.title.replacingOccurrences(of: "@", with: ""),
+                            body: (model.store.value("body", of: note)?.stringValue ?? note.title)
+                                .replacingOccurrences(of: "@", with: ""),
+                            changed: note.updatedAt)
+        } + byList.map { id, entry in
+            NoteSearch.Text(id: id, title: entry.row.title, body: entry.item.listWords, changed: entry.changed)
+        }
+        var pages = Self()
+        let matches = NoteSearch.find(query, in: texts)
+        let rows = matches.prefix(RankedLayout.maxRows).compactMap { match -> LevelRow? in
+            guard var entry = byList[match.id] ?? byNote[match.id].map({ note($0, model: model, now: now) })
+            else { return nil }
+            if let line = match.line {
+                entry.row.sub = line
+            }
+            pages.items[entry.row.id] = entry.item
+            return entry.row
+        }
+        // As many as the page holds; past that, a longer ask finds it sooner than a longer page.
+        let line = rows.isEmpty ? "Nothing says \(query)"
+            : matches.count > rows.count ? "The \(rows.count) closest to \(query)" : "\(rows.count) for \(query)"
+        pages.doors[foundDoor] = Door(line: line, rows: rows)
         return pages
     }
 

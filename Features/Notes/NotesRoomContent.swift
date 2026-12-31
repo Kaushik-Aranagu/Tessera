@@ -132,7 +132,7 @@ struct NotesRoomContent: RoomContent {
         let previous = place.flatMap { doors.count > 1 ? ($0 + doors.count - 1) % doors.count : nil }
         let next = place.flatMap { doors.count > 1 ? ($0 + 1) % doors.count : nil }
         let title = PageTitle(
-            name: door?.name ?? "All notes", line: page?.line ?? "Nothing here yet",
+            name: door?.name ?? Self.unlisted(id), line: page?.line ?? "Nothing here yet",
             previous: previous.map { .door(Self.room, doors[$0].id) },
             next: next.map { .door(Self.room, doors[$0].id) },
             previousFocus: previous, nextFocus: next
@@ -146,9 +146,14 @@ struct NotesRoomContent: RoomContent {
             .page: SlotContent(id: ContentID("log.door.\(id).page"), kind: .rows,
                                payload: .ranked(RankedPageData(rows: page?.rows ?? [], accent: accent,
                                                                moreID: LogPages.moreID(id)))),
-            .actionWord: doorFoot(id, name: door?.name ?? "All notes"),
+            .actionWord: doorFoot(id, name: door?.name ?? Self.unlisted(id)),
             .tess: nil,
         ])
+    }
+
+    /// A page that isn't on the dial: what a search found.
+    private static func unlisted(_ id: String) -> String {
+        id == LogPages.foundDoor ? "Found" : "All notes"
     }
 
     private func doorCaption(_ id: String) -> SlotContent? {
@@ -157,11 +162,16 @@ struct NotesRoomContent: RoomContent {
         }
     }
 
-    /// Add to All notes; every door can ask Tess.
+    /// Add to All notes and look in it; every door can ask Tess.
     private func doorFoot(_ id: String, name: String) -> SlotContent {
         var steps = [ShellStep(id: "ask", verb: "Ask", object: "Tess about \(name)")]
         if id == "all" {
             steps.insert(ShellStep(id: "write", verb: "Add", object: "to \(name)"), at: 0)
+        }
+        if id == "all" || id == LogPages.foundDoor {
+            // Found leads with looking again; All notes with adding.
+            steps.insert(ShellStep(id: "find", verb: "Find", object: id == "all" ? "a note" : "something else"),
+                         at: id == "all" ? 1 : 0)
         }
         return SlotContent(id: "log.action.door", kind: .action, payload: .action(steps, accent: accent))
     }
@@ -188,7 +198,7 @@ struct NotesRoomContent: RoomContent {
         return Screen(layout: .door, flip: .rows, slots: [
             .title: self.title,
             .navWord: SlotContent(id: ContentID("log.nav.door.\(id)"), kind: .text,
-                                  payload: .navWord(door?.name ?? "All notes")),
+                                  payload: .navWord(door?.name ?? Self.unlisted(id))),
             .doorTitle: SlotContent(id: ContentID("log.item.\(id).\(itemID).title"), kind: .text,
                                     payload: .pageTitle(title)),
             .keystone: keystone,
@@ -374,6 +384,11 @@ final class NotesRoomDriver: ShellRoomDriver {
     /// Naming a new list.
     var naming = false
     var draft = ""
+    /// Asking what to look for, and what he last looked for.
+    var looking = false
+    @ObservationIgnored private var query = ""
+    /// What was found, kept until something is written, so a redraw never searches again.
+    @ObservationIgnored private var found: (query: String, revision: Int, pages: LogPages)?
     /// The list a line is being added to.
     var adding: UUID?
     var privatePage = false
@@ -399,6 +414,15 @@ final class NotesRoomDriver: ShellRoomDriver {
     func logContent(model: AppModel, scheme: ColorScheme) -> NotesRoomContent {
         self.model = model
         facts = .load(model: model, scheme: scheme)
+        if !query.isEmpty {
+            if found?.query != query || found?.revision != model.revision {
+                found = (query, model.revision, .found(query, model: model, now: AppClock.now))
+            }
+            if let pages = found?.pages {
+                facts.pages.doors.merge(pages.doors) { $1 }
+                facts.pages.items.merge(pages.items) { mine, _ in mine }
+            }
+        }
         return NotesRoomContent(facts: facts)
     }
 
@@ -470,6 +494,10 @@ final class NotesRoomDriver: ShellRoomDriver {
         case ("write", _):
             draft = ""
             writing = true
+        case ("find", _):
+            draft = ""
+            self.navigator = navigator
+            looking = true
         case ("list", _):
             draft = ""
             self.navigator = navigator
@@ -560,6 +588,20 @@ final class NotesRoomDriver: ShellRoomDriver {
         navigator?.go([.door(room, "all"), .item(room, "all", "list:\(made.output.id.uuidString)")])
     }
 
+    /// The foot's Find: every note and list that has his words, on a page of their own over All notes.
+    func find() {
+        let words = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft = ""
+        guard let model, !words.isEmpty else { return }
+        if looksLikeClaudeKey(words) {
+            TessVoice.shared.say(claudeKeyLine)
+            return
+        }
+        query = words
+        model.touch()
+        navigator?.go([.door(room, LogPages.foundDoor)])
+    }
+
     func addLine() {
         guard let model, let list = adding else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -623,6 +665,11 @@ private struct NotesRoomPresenter: View {
             .alert("New list", isPresented: $driver.naming) {
                 TextField("", text: $driver.draft)
                 Button("Make it") { driver.nameList() }
+                Button("Cancel", role: .cancel) {}
+            }
+            .alert("Find a note", isPresented: $driver.looking) {
+                TextField("", text: $driver.draft)
+                Button("Find") { driver.find() }
                 Button("Cancel", role: .cancel) {}
             }
             .alert("Add to the list", isPresented: Binding(get: { driver.adding != nil },
