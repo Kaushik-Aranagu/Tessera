@@ -54,6 +54,22 @@ struct PurseShelfTests {
         #expect(kind.title == "Lunch" && shelf.kind(kind.id)?.name == "Lunch")
     }
 
+    /// Every debt he added opens its own page, with or without a day or a monthly payment.
+    @Test func aDebtWithNoDayHasItsPage() throws {
+        let added = at(10)
+        engine.now = { added }
+        try engine.perform(AddDebt(name: "Laptop", balance: "280", monthly: "280"), by: .user)
+        try engine.perform(AddDebt(name: "Bike", balance: "90"), by: .user)
+        let shelf = shelf(at(12))
+        let rows = try #require(shelf.door("debts")?.rows)
+        let steps = Dictionary(uniqueKeysWithValues: rows.map { ($0.title, shelf.kind($0.id)?.steps.map(\.id)) })
+        #expect(steps == ["Laptop": ["paid", "ask"], "Bike": ["payment", "ask"]])
+        let laptop = try #require(rows.first { $0.title == "Laptop" }.flatMap { UUID(uuidString: $0.id) })
+        try engine.perform(PayDebt(debt: laptop, at: at(13)), by: .user)
+        let after = self.shelf(at(14)).kind(laptop.uuidString)
+        #expect(after?.line == "Paid off" && after?.steps.map(\.id) == ["ask"])
+    }
+
     @Test func aPageIsMadeOnceAndANewShelfReadsAgain() throws {
         let first = shelf(at(12))
         let kinds = first.door("kinds")

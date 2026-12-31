@@ -80,6 +80,20 @@ struct TessPurseTests {
         }
     }
 
+    /// The name stays inside the Purse, and a private one stays private there too.
+    @Test func onlyThePurseHearsTheName() throws {
+        let router = WriteRouter(engine: engine), capture = TessCaptureEngine(engine: engine)
+        for (inPurse, line) in [(false, "Bill, paid"), (true, "Rent, paid")] {
+            guard case let .one(candidate) = router.route("paid rent", context: context) else {
+                Issue.record("no single reading")
+                return
+            }
+            let result = router.perform(candidate, with: capture, context: context, inPurse: inPurse)
+            #expect(result.line == line && result.records.count == 1)
+            result.records.forEach { engine.undo($0) }
+        }
+    }
+
     @Test func aTaskASpendAndASetKeepTheirReading() {
         let grammar = TessGrammar(store: store, classes: engine.classes)
         for said in ["pay rent 650 fri", "spent 12.40 lunch", "12.40 lunch", "bench 82.50 x 8", "got milk",

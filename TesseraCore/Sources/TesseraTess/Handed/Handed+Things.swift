@@ -283,21 +283,23 @@ extension HandedThings {
 
     // MARK: Watch
 
+    /// One with lifts in it is done by training, not by saying so.
+    func isTraining(_ routine: ObjectRecord) -> Bool {
+        routine.orderedChildren.contains { !$0.isDeleted && store.linkedClass("exercise", of: $0) != nil }
+    }
+
     func routine(_ object: ObjectRecord) -> Handed {
         let history = RoutineHistories(store: store, classes: classes).all(now: now, calendar: calendar)[object.id]
             ?? .none
         let usual = history.usual(now: now, calendar: calendar)
         let minutes = usual?.lengthMinutes ?? history.stepMinutes
-        // One with lifts in it is done by training, not by saying so.
-        let isTraining = object.orderedChildren
-            .contains { !$0.isDeleted && store.linkedClass("exercise", of: $0) != nil }
         return handed(object.title, [
             usual.map { .init("When do I do it", ["Around \(HouseTime.clock(minuteOfDay: $0.minuteOfDay))"],
                               small: "From the days you did it") },
             minutes.flatMap { $0 >= 1 ? .init("How long", ["About \(HouseTime.minutes($0))"]) : nil },
             history.lastDone.map { .init("Last time", [Self.capital(since($0))]) },
             noted(NoteList(store: store, classes: classes).notes(about: object)),
-        ], say: [isTraining || history.doneToday != nil ? nil
+        ], say: [isTraining(object) || history.doneToday != nil ? nil
             : .init(words: "Done for today", action: TendRoutine(routine: object.id, at: now))])
     }
 
@@ -344,21 +346,46 @@ extension HandedThings {
         let isPast = due.due < TesseraDay(calendar: calendar).day(of: now)
         let change = plan.priceChanges().first { $0.id == object.id }
         let paid = plan.payments(toward: object.id).first
-        let pay: any EngineAction = switch due.kind {
-        case .bill: PayBill(bill: due.id, at: now, due: due.due)
-        case .debt: PayDebt(debt: due.id, at: now, due: due.due)
-        }
         let said = "It’s paid"
-        // Money's own rule: paid a moment ago, so "It's paid" is that payment said twice. The next month has its own
-        // words.
-        let again = plan.wasJustPaid(due) ? paid : nil
+        let again: Handed.Done? = switch payment(of: due.id) {
+        case let .says(line)?: .init(words: said, line: line)
+        default: nil
+        }
         return handed(due.name, [
             change.map { .init("Did it change", ["It was \(about($0.before))", "Now \(about($0.latest))"]) },
             paid.map { .init("Last time", ["You paid \(about($0.amount))"], small: Self.capital(since($0.at))) },
             .init("When is it", [isPast ? "It was due \(since(due.due))" : "Due \(facts.calendarDay(due.due))"]),
-        ], say: [again == nil ? .init(words: said, action: pay) : early(due.due, pay)], done: again.map {
-            .init(words: said, line: "Already paid \(since($0.at)), the next one is \(monthDay(due.due))")
-        })
+        ], say: [again == nil ? .init(words: said, action: pay(due)) : early(due.due, pay(due))], done: again)
+    }
+
+    /// What "it's paid" does to a bill or a debt: pays its next day once. By Money's own rule one paid a moment ago is
+    /// that
+    /// payment said twice, and the next month has its own words. Nil when nothing is owed.
+    func payment(of id: UUID) -> Heard? {
+        let plan = MoneyPlan(store: store, classes: classes, now: now, calendar: calendar)
+        guard let due = plan.bills().first(where: { $0.id == id }) else { return undated(id, plan) }
+        guard plan.wasJustPaid(due), let last = plan.payments(toward: id).first else { return .does(pay(due)) }
+        // The Purse's own line for it, so it reads the same however he said it.
+        return .says("Already paid \(since(last.at)), the next one is \(monthDay(due.due)). "
+            + "To pay that too, say pay \(monthDay(due.due)) early")
+    }
+
+    /// A debt with no day to pay it by: once a day, by its monthly payment. With no payment set, how much is his to
+    /// say.
+    private func undated(_ id: UUID, _ plan: MoneyPlan) -> Heard? {
+        guard let debt = plan.undated(id) else { return nil }
+        if plan.wasPaidToday(id), let last = plan.payments(toward: id).first {
+            return .says("Already paid \(since(last.at)). To pay more, say how much too")
+        }
+        return debt.monthly == nil ? .says("How much was it? Say paid and the amount, with its name")
+            : .does(PayDebt(debt: id, at: now))
+    }
+
+    private func pay(_ due: MoneyPlan.Due) -> any EngineAction {
+        switch due.kind {
+        case .bill: PayBill(bill: due.id, at: now, due: due.due)
+        case .debt: PayDebt(debt: due.id, at: now, due: due.due)
+        }
     }
 
     /// "Pay Jan 31 early", the Purse's own words for it, and the ways he may say them.

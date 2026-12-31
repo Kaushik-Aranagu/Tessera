@@ -218,7 +218,8 @@ struct HandedTests {
             #expect(again.sayings.first?.words == "Pay Nov 30 early")
             for words in ["It’s paid", "paid", "\(again.title) is paid"] {
                 #expect(things.hears(words, about: again) == nil, "\(words)")
-                #expect(things.alreadyDone(words, about: again) == "Already paid today, the next one is Nov 30")
+                #expect(things.alreadyDone(words, about: again)
+                    == "Already paid today, the next one is Nov 30. To pay that too, say pay Nov 30 early")
             }
             #expect(things.alreadyDone("is it paid?", about: again) == nil)
             #expect(plan.payments(toward: thing.id).count == 1)

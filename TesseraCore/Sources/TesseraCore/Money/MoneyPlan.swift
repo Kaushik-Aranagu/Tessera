@@ -239,198 +239,6 @@ public struct MoneyPlan {
         return min(max(day, today + 1), max(days, today))
     }
 
-    // MARK: Saving
-
-    public struct Saving: Equatable, Sendable, Identifiable {
-        public let id: UUID
-        public let name: String
-        public let isPrivate: Bool
-        public let balance: Decimal
-        public let currency: String
-        public let goal: Decimal?
-        public let by: Date? // swiftlint:disable:this identifier_name
-        /// How far along, 0 to 1; nil without a goal.
-        public let share: Double?
-        /// Whether it holds what a straight line from the goal's start to its date asks for today, give or take one
-        /// month's add. Nil without a goal and a date.
-        public let isOnPlan: Bool?
-        public let monthly: Decimal?
-        /// The next day its monthly add is due: this month's, unless something moved in already.
-        public let nextMove: Date?
-        /// How many months of his usual spending it covers; nil before three full months of spends.
-        public let monthsCovered: Double?
-    }
-
-    /// Every live saving pool, the ones with a goal first, soonest goal first.
-    public func savings() -> [Saving] {
-        let book = PoolBook(store: store, classes: classes)
-        return book.pools().filter { pool in
-            store.value("poolKind", of: pool)?.stringValue == "saving"
-                && store.value("archivedAt", of: pool)?.dateValue == nil
-        }.map { pool in
-            let balance = book.balance(of: pool, at: now), currency = book.currency(of: pool)
-            let goal = PoolRules.positive(store.value("goalTyped", of: pool)?.stringValue)
-            let target = store.value("goalBy", of: pool)?.dateValue
-            let monthly = PoolRules.positive(store.value("monthlyTyped", of: pool)?.stringValue)
-            var isOnPlan: Bool?
-            if let goal, let target, let began = store.value("goalSetAt", of: pool)?.dateValue, target > began {
-                let from = decimal("goalFromTyped", of: pool)
-                isOnPlan = balance + (monthly ?? 0) >= from + (goal - from) * Self.share(
-                    from: began,
-                    to: target,
-                    at: now
-                )
-            }
-            let usual = usualMonth(currency: currency) { _ in true }
-            return Saving(id: pool.id, name: PoolRules.shown(pool, in: store),
-                          isPrivate: ObjectPrivacy.isPrivateWord(pool.title, in: store), balance: balance,
-                          currency: currency, goal: goal, by: target,
-                          share: goal.map { min(1, max(0, Self.double(balance / $0))) }, isOnPlan: isOnPlan,
-                          monthly: monthly, nextMove: nextMove(into: pool, book: book),
-                          monthsCovered: usual.flatMap { $0 > 0 ? max(0, Self.double(balance / $0)) : nil })
-        }.sorted { ($0.goal == nil ? 1 : 0, $0.by ?? .distantFuture, $0.name)
-            < ($1.goal == nil ? 1 : 0, $1.by ?? .distantFuture, $1.name)
-        }
-    }
-
-    private func nextMove(into pool: ObjectRecord, book: PoolBook) -> Date? {
-        guard let day = store.number("monthlyDay", of: pool) else { return nil }
-        let month = tessera.month(containing: now)
-        let moved = book.moves(to: pool).contains { move in
-            let at = store.value("at", of: move)?.dateValue ?? move.createdAt
-            return at >= month.start && at <= now
-        }
-        let thisMonth = dayOf(Int(day), in: month)
-        if !moved, let thisMonth, thisMonth >= tessera.start(of: now) {
-            return thisMonth
-        }
-        return dayOf(Int(day), in: tessera.month(containing: self.month(after: now)))
-    }
-
-    // MARK: Debts
-
-    public struct Debt: Equatable, Sendable, Identifiable {
-        public enum Pace: Sendable {
-            case ahead, onSchedule, behind
-        }
-
-        public let id: UUID
-        public let name: String
-        public let isPrivate: Bool
-        /// What he last said he owed, less what he paid since. Interest isn't guessed: a new balance corrects it.
-        public let balance: Decimal
-        public let currency: String
-        public let monthly: Decimal?
-        public let endsOn: Date?
-        /// A card he pays in full each month.
-        public let paidInFull: Bool
-        /// Against a straight line from the first balance to nothing on `endsOn`, give or take one payment.
-        public let pace: Pace?
-        /// The next payment, not paid yet.
-        public let nextDue: Date?
-    }
-
-    /// Every debt, the largest first within a currency.
-    public func debts() -> [Debt] {
-        let rows = spends()
-        let drops = nextOwed()
-        return live(.debt).map { debt in
-            let balance = balance(ofDebt: debt, rows: rows)
-            let monthly = PoolRules.positive(store.value("monthlyTyped", of: debt)?.stringValue)
-            let ends = store.value("endsOn", of: debt)?.dateValue
-            var pace: Debt.Pace?
-            if let ends, let began = store.value("startedAt", of: debt)?.dateValue, ends > began {
-                let start = decimal("startTyped", of: debt)
-                let planned = start * (1 - Self.share(from: began, to: ends, at: now))
-                let slack = monthly ?? 0
-                pace = balance < planned - slack ? .ahead : (balance > planned + slack ? .behind : .onSchedule)
-            }
-            return Debt(id: debt.id, name: shown(debt, ObjectPrivacy.debtLabel), isPrivate: isWalled(debt),
-                        balance: balance, currency: code(of: debt), monthly: monthly, endsOn: ends,
-                        paidInFull: store.value("paidInFull", of: debt) == .bool(true), pace: pace,
-                        nextDue: drops.first { $0.id == debt.id }?.due)
-        }.sorted { ($0.currency, -$0.balance, $0.name) < ($1.currency, -$1.balance, $1.name) }
-    }
-
-    func balance(ofDebt debt: ObjectRecord, rows: [Row]) -> Decimal {
-        let said = store.value("balanceAt", of: debt)?.dateValue ?? .distantPast
-        let paid = rows.filter { $0.debt == debt.id && $0.at > said && $0.at <= now }
-            .reduce(Decimal(0)) { $0 + $1.amount }
-        return max(0, decimal("balanceTyped", of: debt) - paid)
-    }
-
-    // MARK: Indices
-
-    public struct Index: Equatable, Sendable, Identifiable {
-        public let id: UUID
-        public let name: String
-        public let isPrivate: Bool
-        public let rule: MoneyRule
-        /// The one it shows: the most used by its own rows.
-        public let currency: String
-        /// This month so far.
-        public let month: Decimal
-        /// The average of the last three full months; nil when its first row is newer than that.
-        public let usual: Decimal?
-        /// The last twelve months, oldest first, this one last.
-        public let months: [Decimal]
-        /// This month's rows, newest first (the ids of spends and moves).
-        public let rows: [UUID]
-        /// Rows in another currency, all time.
-        public let leftOut: Int
-    }
-
-    /// Every index he made, oldest first.
-    public func indices() -> [Index] {
-        live(.moneyIndex).sorted { $0.createdAt < $1.createdAt }.compactMap { index in
-            guard let rule = MoneyRule(text: store.value("rule", of: index)?.stringValue) else { return nil }
-            return reading(rule, id: index.id, name: shown(index, ObjectPrivacy.indexLabel), isPrivate: isWalled(index))
-        }
-    }
-
-    /// What a rule reads before it is saved, for the maker's preview.
-    public func preview(_ rule: MoneyRule) -> Index {
-        reading(rule, id: UUID(), name: "", isPrivate: false)
-    }
-
-    private func reading(_ rule: MoneyRule, id: UUID, name: String, isPrivate: Bool) -> Index {
-        let taken = (spends() + (rule.movedInto == nil ? [] : moves())).filter { $0.at <= now && rule.takes($0) }
-        let counts = Dictionary(grouping: taken, by: \.currency).mapValues(\.count)
-        let currency = counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? "USD"
-        let mine = taken.filter { $0.currency == currency }
-        let month = tessera.month(containing: now)
-        let thisMonth = mine.filter { $0.at >= month.start }.sorted { $0.at > $1.at }
-        let months = (0 ..< 12).reversed().map { back in
-            let span = tessera.month(containing: self.month(back: back))
-            return mine.filter { $0.at >= span.start && $0.at < span.end }.reduce(Decimal(0)) { $0 + $1.amount }
-        }
-        return Index(id: id, name: name, isPrivate: isPrivate, rule: rule, currency: currency,
-                     month: months.last ?? 0, usual: usualMonth(of: mine), months: months, rows: thisMonth.map(\.id),
-                     leftOut: taken.count - mine.count)
-    }
-
-    // MARK: Usual
-
-    /// The usual month of a kind of spend ("groceries"): the average of the last three full months, nil with fewer.
-    public func usual(kind: String, currency picked: String? = nil) -> Decimal? {
-        usualMonth(currency: picked ?? mainCurrency()) { $0.kind == kind.lowercased() }
-    }
-
-    private func usualMonth(currency: String, _ takes: (Row) -> Bool) -> Decimal? {
-        let mine = spends().filter { $0.currency == currency }
-        // Three months must be logged at all; a kind he didn't touch in one of them is a true zero.
-        guard usualMonth(of: mine) != nil else { return nil }
-        return usualMonth(of: mine.filter(takes), first: mine.first?.at)
-    }
-
-    private func usualMonth(of rows: [Row], first: Date? = nil) -> Decimal? {
-        let span = DateInterval(start: tessera.month(containing: month(back: 3)).start,
-                                end: tessera.month(containing: now).start)
-        guard let oldest = first ?? rows.map(\.at).min(),
-              oldest < tessera.month(containing: month(back: 3)).end else { return nil }
-        return rows.filter { $0.at >= span.start && $0.at < span.end }.reduce(Decimal(0)) { $0 + $1.amount } / 3
-    }
-
     // MARK: Pieces
 
     /// The middle of the month before or after the one `date` is in: safe to hand to `month(containing:)`.
@@ -481,23 +289,23 @@ public struct MoneyPlan {
         live(.debt)
     }
 
-    private func live(_ key: SystemCatalog.Key) -> [ObjectRecord] {
+    func live(_ key: SystemCatalog.Key) -> [ObjectRecord] {
         classes[key].map { store.objects(of: $0).filter { !$0.isDeleted } } ?? []
     }
 
-    private func decimal(_ key: String, of object: ObjectRecord) -> Decimal {
+    func decimal(_ key: String, of object: ObjectRecord) -> Decimal {
         PoolBook.decimal(store.value(key, of: object)?.stringValue)
     }
 
-    private func code(of object: ObjectRecord) -> String {
+    func code(of object: ObjectRecord) -> String {
         PoolRules.currencyCode(store.value("currency", of: object)?.stringValue)
     }
 
-    private func isWalled(_ object: ObjectRecord) -> Bool {
+    func isWalled(_ object: ObjectRecord) -> Bool {
         ObjectPrivacy.isPrivateWord(object.title, in: store)
     }
 
-    private func shown(_ object: ObjectRecord, _ label: String) -> String {
+    func shown(_ object: ObjectRecord, _ label: String) -> String {
         MoneyPlanRules.shown(object, label, in: store)
     }
 
@@ -505,14 +313,5 @@ public struct MoneyPlan {
     private static func sameWords(_ row: Row, _ title: String, _ currency: String) -> Bool {
         !row.isRecurring && row.currency == currency
             && row.words.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(title) == .orderedSame
-    }
-
-    private static func share(from start: Date, to end: Date, at moment: Date) -> Decimal {
-        let share = moment.timeIntervalSince(start) / end.timeIntervalSince(start)
-        return PoolMath.rounded(Decimal(min(1, max(0, share))), places: 6)
-    }
-
-    private static func double(_ value: Decimal) -> Double {
-        NSDecimalNumber(decimal: value).doubleValue
     }
 }

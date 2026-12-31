@@ -206,10 +206,62 @@ struct PurseSaidTests {
         }
     }
 
+    /// A refusal says which month is paid and which day is next, and never the name.
+    @Test func aRefusedPaymentSaysWhichMonthIsPaid() throws {
+        func refusal(_ words: String) -> String? {
+            do {
+                try say(words)
+                return nil
+            } catch let ActionError.invalidArguments(_, reason) {
+                return reason
+            } catch {
+                return "\(error)"
+            }
+        }
+        for said in ["rent", "the car"] {
+            try say("paid \(said)")
+            try say("pay \(said) Nov 28 early")
+        }
+        // Two days on: said sooner, it is answered as the same payment said twice.
+        let later = engine.now().addingTimeInterval(2 * 86400)
+        engine.now = { later }
+        for said in ["rent", "the car"] {
+            #expect(refusal("paid \(said) Oct 2") == "October is already paid, the next one is Dec 28")
+            #expect(refusal("paid \(said) Dec 28") == "Nothing was due on Dec 28, 2025, the next one is Dec 28")
+        }
+        // The same year needs no year: a bill he has had only since this month.
+        try engine.perform(AddBill(name: "Gym", amount: "30", day: 30), by: .user)
+        #expect(refusal("paid the gym Aug 5") == "Nothing was due on Aug 5, the next one is Oct 30")
+        #expect(throws: ActionError.invalidArguments(action: PayBill.descriptor.name,
+                                                     reason: "November is already paid, the next one is Dec 28"))
+        {
+            try engine.perform(PayBill(bill: rent.id, due: month(11).start), by: .user)
+        }
+    }
+
     /// The loan was added this month: a day last year is no payment on it, and may be one still to come.
     @Test func aDayBeforeHeHadTheLoanPaysNothing() throws {
         #expect(throws: (any Error).self) { try say("the car is paid off Dec 28") }
         #expect(payments(car) == 0)
+    }
+
+    /// "I owe 900 on the laptop, 280 a month": no day, so it is paid when he says, once.
+    @Test func aDebtWithNoDayIsPaidOnceWhenHeSays() throws {
+        try say("I owe 900 on the laptop, 280 a month")
+        let laptop = try #require(plan.debts().first { $0.name.lowercased() == "laptop" })
+        let later = engine.now().addingTimeInterval(2.4 * 86400)
+        engine.now = { later }
+        func paid() -> Int {
+            plan.payments(toward: laptop.id).count
+        }
+        #expect(plan.undated(laptop.id) != nil && !plan.bills().contains { $0.id == laptop.id })
+        #expect(throws: (any Error).self) { try say("paid the laptop Dec 28") }
+        try say("paid the laptop yesterday")
+        #expect(paid() == 1 && plan.undated(laptop.id)?.balance == 620)
+        #expect(read("paid the laptop") == "ask Already paid yesterday. To pay more, say how much too")
+        try say("paid 620 on the laptop")
+        #expect(paid() == 2 && plan.undated(laptop.id) == nil)
+        #expect(read("paid the laptop") == "ask Already paid today, nothing is left to pay")
     }
 
     @Test func aDebtPaidOffIsNotPaidAgain() throws {

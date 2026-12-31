@@ -71,7 +71,12 @@ public enum RoomRefusals {
             return refusal
         }
         switch validator.validate(patch, against: document, picked: picked) {
-        case let .ok(after, _): return unchangedLook(in: patch, before: document, after: after)
+        case let .ok(after, _):
+            // Whatever the steps were, he would hear that something is set and find nothing changed.
+            if after == document, !patch.ops.isEmpty {
+                return RoomRefusal(line: "It already looks like that", receipt: "Already so", isSettled: true)
+            }
+            return unchangedLook(in: patch, before: document, after: after)
         case let .refused(reason):
             return RoomRefusal(line: reason, receipt: "Not changed", offer: nil,
                                offerLabel: nil, queue: nil)
@@ -110,9 +115,6 @@ public enum RoomRefusals {
     /// A patch of looks alone that leaves the room as he sees it: it is that way already, or nothing there wears it.
     private static func unchangedLook(in patch: RoomPatch, before: RoomDocument, after: RoomDocument) -> RoomRefusal? {
         guard !patch.ops.isEmpty, patch.ops.allSatisfy({ $0.op == "look" }) else { return nil }
-        if before.look == after.look, before.color == after.color {
-            return RoomRefusal(line: "It already looks like that", receipt: "Already so", isSettled: true)
-        }
         guard before.color == after.color else { return nil }
         let changed = Set(patch.ops.compactMap(\.trait)).filter { before.look[$0] != after.look[$0] }.sorted()
         guard let trait = changed.first, !changed.contains(where: { RoomKit.shows($0, in: after) }) else { return nil }

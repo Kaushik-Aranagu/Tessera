@@ -258,6 +258,10 @@ enum PursePages {
                 steps: steps
             )
         }
+        // A debt with no day to pay by, and one paid off, are on no list of days.
+        for debt in debts where !debt.isPrivate && pages[debt.id.uuidString] == nil {
+            pages[debt.id.uuidString] = undatedPage(debt, plan: plan, accent: accent)
+        }
         for found in plan.repeating() {
             let facts = [ItemFact(number: whole(found.amount), label: "last time", about: true),
                          ItemFact(number: "\(found.months)", label: "months running"),
@@ -271,6 +275,26 @@ enum PursePages {
             )
         }
         return pages
+    }
+
+    /// A debt he pays when he likes: the monthly payment in one tap when he gave one, else he says how much.
+    private static func undatedPage(_ debt: MoneyPlan.Debt, plan: MoneyPlan, accent: Color) -> Kind {
+        let paid = plan.payments(toward: debt.id), isLeft = debt.balance > 0
+        let facts = [
+            ItemFact(number: debt.monthly.map(whole) ?? "—", label: "a month", about: debt.monthly != nil),
+            ItemFact(number: whole(debt.balance), label: "left to pay", about: isLeft),
+            ItemFact(number: paid.first.map { whole($0.amount) } ?? "—", label: "last time", about: !paid.isEmpty),
+        ]
+        var steps = [ShellStep(id: "ask", verb: "Ask", object: "Tess about \(debt.name)")]
+        if isLeft {
+            steps.insert(debt.monthly == nil ? ShellStep(id: "payment", verb: "Log", object: "a payment")
+                : ShellStep(id: "paid", verb: "Paid", object: debt.name), at: 0)
+        }
+        return Kind(name: debt.name, line: isLeft ? "No set day" : "Paid off",
+                    page: ItemPageData(facts: facts,
+                                       body: .ledger(ledger(paid, name: debt.name, calendar: plan.calendar)),
+                                       accent: accent),
+                    steps: steps)
     }
 
     private static func ledger(_ paid: [MoneyPlan.Payment], name: String, calendar: Calendar) -> LedgerBody {

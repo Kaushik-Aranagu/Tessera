@@ -64,6 +64,25 @@ struct TessScreenMapTests {
         #expect(!item.name.contains("82"))
     }
 
+    /// "It" is the thing whose page is open (`AppModel.saidOnPage`).
+    @Test func itsPaidIsAboutTheOpenPage() throws {
+        let model = model()
+        let day = Calendar.current.component(.day, from: AppClock.now)
+        let water = try model.engine.perform(AddBill(name: "Water", amount: "40", day: day), by: .user).output
+        let page = Screen(layout: .door, slots: [:])
+        let open = map(model, page, route: .item("purse", "bills", water.id.uuidString))
+        #expect(open.open == water.id && map(model, page, route: .door("purse", "bills")).open == nil)
+        #expect(map(model, page, route: .item("purse", "kinds", "kind:lunch")).open == nil)
+        #expect(model.saidOnPage("It’s paid", map: open) == "Water, paid")
+        #expect(model.saidOnPage("It’s paid", map: open)?.hasPrefix("Already paid today") == true)
+        #expect(model.saidOnPage("It’s paid", map: map(model, page, route: .door("purse", "bills")))
+            == "Which one is paid? Say it with its name")
+        #expect(model.saidOnPage("buy milk", map: open) == nil)
+        #expect(MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now).payments(toward: water.id)
+            .count
+            == 1)
+    }
+
     @Test func herCallsPlayAsTheTapsTheyStandFor() throws {
         let model = model()
         let note = try #require(try model.engine.perform(CreateNote(body: "milk run"), by: .user).output)

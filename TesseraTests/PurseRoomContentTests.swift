@@ -154,6 +154,25 @@ struct PurseRoomContentTests {
         #expect(payments() == 2)
     }
 
+    /// A debt with no set day is paid from its page too, and a second tap asks first.
+    @Test func aDebtWithNoDayIsPaidFromItsPage() async throws {
+        let container = TesseraSchema.makeContainer(inMemory: true)
+        let model = AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        let laptop = try model.engine.perform(AddDebt(name: "Laptop", balance: "560", monthly: "280"), by: .user)
+            .output.id
+        func payments() -> Int {
+            MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now).payments(toward: laptop).count
+        }
+        try await Task.sleep(for: PurseSay.sameTap * 1.1)
+        #expect(PurseSay.paid(laptop, model: model, reduceMotion: true) == nil && payments() == 1)
+        #expect(PurseSay.isOwed(laptop.uuidString, model: model))
+        try await Task.sleep(for: PurseSay.sameTap * 1.1)
+        #expect(PurseSay.paid(laptop, model: model, reduceMotion: true)?.title == "Pay Laptop again?")
+        #expect(payments() == 1)
+        PurseSay.paid(laptop, model: model, reduceMotion: true, isSure: true)
+        #expect(payments() == 2 && !PurseSay.isOwed(laptop.uuidString, model: model))
+    }
+
     @Test func anOpenBillHasItsOwnHint() {
         let content = PurseRoomContent(facts: Self.facts)
         let door = content.screen(for: .door("purse", "bills"), state: RoomState())[.caption]

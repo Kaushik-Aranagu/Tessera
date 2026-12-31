@@ -7,7 +7,7 @@ import TesseraCore
 enum PurseSay {
     /// What the field asks for, by the word he tapped.
     enum Asking: String {
-        case spend, bill, saving, debt, index
+        case spend, bill, saving, debt, index, payment
 
         var title: String {
             switch self {
@@ -16,6 +16,7 @@ enum PurseSay {
             case .saving: "Save for something"
             case .debt: "Add what you owe"
             case .index: "Follow something"
+            case .payment: "Log a payment"
             }
         }
 
@@ -27,6 +28,7 @@ enum PurseSay {
             case .saving: "Save 900 for a bike by May"
             case .debt: "I owe 3000 on the car, 200 a month"
             case .index: "Track coffee"
+            case .payment: "Paid 50 on the car"
             }
         }
     }
@@ -48,17 +50,37 @@ enum PurseSay {
     private static var lastPaid = ContinuousClock.now - .seconds(60)
     static let sameTap = Duration.seconds(1)
 
-    /// The bill or the debt's payment went out: the late day first, else the next one owed. One he paid just now is not
-    /// paid again without a yes (`isSure`): it comes back, to ask about.
+    /// What to ask before paying something he paid a moment ago: "Pay Water for Jan 31 too?"
+    struct Again: Equatable {
+        let id: UUID
+        let title: String
+        let yes: String
+    }
+
+    /// The bill or the debt's payment went out: the late day first, else the next one owed, or no day at all for a debt
+    /// without one. One he paid just now is not paid again without a yes (`isSure`): it comes back, to ask about.
     @discardableResult
-    static func paid(_ id: UUID, model: AppModel, reduceMotion: Bool, isSure: Bool = false) -> MoneyPlan.Due? {
+    static func paid(_ id: UUID, model: AppModel, reduceMotion: Bool, isSure: Bool = false) -> Again? {
         guard isSure || ContinuousClock.now - lastPaid > sameTap else { return nil }
         let plan = MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now)
         guard let due = plan.bills().first(where: { $0.id == id }) else {
-            TessVoice.shared.say("Nothing is owed there now")
+            guard let debt = plan.undated(id) else {
+                TessVoice.shared.say("Nothing is owed there now")
+                return nil
+            }
+            guard isSure || !plan.wasPaidToday(id) else {
+                return Again(id: id, title: "Pay \(debt.name) again?", yes: "Pay again")
+            }
+            lastPaid = .now
+            finish(model: model, reduceMotion: reduceMotion) {
+                try model.engine.perform(PayDebt(debt: id), by: .user).record
+            }
             return nil
         }
-        guard isSure || !plan.wasJustPaid(due) else { return due }
+        guard isSure || !plan.wasJustPaid(due) else {
+            let day = PursePages.shortDate(due.due, calendar: .current)
+            return Again(id: id, title: "Pay \(due.name) for \(day) too?", yes: "Pay early")
+        }
         lastPaid = .now
         finish(model: model, reduceMotion: reduceMotion) {
             switch due.kind {
@@ -69,10 +91,11 @@ enum PurseSay {
         return nil
     }
 
-    /// Whether a bill or a debt has a next day to pay, and so a page.
+    /// Whether something is still owed on a bill or a debt, so its page has more to say.
     static func isOwed(_ item: String?, model: AppModel?) -> Bool {
         guard let model, let id = item.flatMap(UUID.init(uuidString:)) else { return false }
-        return MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now).bills().contains { $0.id == id }
+        let plan = MoneyPlan(store: model.store, classes: model.classes, now: AppClock.now)
+        return plan.bills().contains { $0.id == id } || plan.undated(id) != nil
     }
 
     static func stop(_ id: UUID, model: AppModel, reduceMotion: Bool) {
@@ -92,7 +115,15 @@ enum PurseSay {
     }
 
     private static func finish(model: AppModel, reduceMotion: Bool, _ act: () throws -> OpRecord?) {
-        guard let record = try? act() else {
+        let record: OpRecord
+        do {
+            guard let made = try act() else { return }
+            record = made
+        } catch let ActionError.invalidArguments(_, reason) {
+            // Its own words, as in the Bar: trying a month already paid again would change nothing.
+            TessVoice.shared.say("Didn't save that. \(reason.prefix(1).uppercased() + reason.dropFirst())")
+            return
+        } catch {
             TessVoice.shared.say("Didn't save that. Try again")
             return
         }

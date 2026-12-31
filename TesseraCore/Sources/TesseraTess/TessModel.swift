@@ -105,6 +105,11 @@ public struct TessRouter {
         if looksLikeClaudeKey(request.text) {
             return TessCapture(records: [], line: TessRouter.keyLine, source: .none)
         }
+        // "It's paid" with nothing open: which one, never half a sentence kept as a note or a task. With the live Tess
+        // next it is hers: she sees the screen. In a set, a shop or a cook the words belong to that.
+        if request.use == .capture, !tessIsNext || request.context.commitImmediately, let line = whichOne(request) {
+            return TessCapture(records: [], line: line, source: .grammar, asking: .line)
+        }
         var asked: TessCapture?
         // A capture the grammar and the on-device model could not read goes whole to Claude, money, body, health and
         // secret words included (his "yes, all but the key", Oct 17 12:32 PM PT; docs/ai/architecture.md). Only a key
@@ -188,6 +193,9 @@ public struct TessRouter {
     /// What the live Tess was given and couldn't answer (offline, over the cap, a bad key): his words are kept as they
     /// would have been without her. In a set, a shop or a cook they stay in the box, and `line` says why.
     func keepUnanswered(_ request: TessRequest, line: String) -> TessCapture {
+        if let line = whichOne(request) {
+            return TessCapture(records: [], line: line, source: .grammar, asking: .line)
+        }
         if request.context.entry == nil, request.context.process != Groceries.listID,
            !Self.staysOnPhone(request.text, engine: engine), let kept = keepToSort(request)
         {
@@ -197,6 +205,11 @@ public struct TessRouter {
         // A pasted key never goes back into the box.
         held.keepsWords = !looksLikeClaudeKey(request.text)
         return held
+    }
+
+    private func whichOne(_ request: TessRequest) -> String? {
+        guard request.context.entry == nil, request.context.process == nil else { return nil }
+        return SaidDone.whichOne(request.text)
     }
 
     /// "<phrase>, kept to sort later.": a note, as a ghost row with one UNDO (committed at once for Siri). A phrase
