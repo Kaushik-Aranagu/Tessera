@@ -112,6 +112,16 @@ struct MoneyKeptTests {
         expectFresh(now)
     }
 
+    @Test func aWriteThroughAnotherStoreClearsThem() throws {
+        let now = at(10, 21)
+        let before = answers(now)
+        let other = ActionEngine(store: ObjectStore(context: store.context), classes: engine.classes)
+        try other.perform(LogSpend(amount: 200, typed: "200", currency: nil, note: "shoes", spentAt: at(10, 21, 11)),
+                          by: .user)
+        #expect(answers(now).closing != before.closing)
+        expectFresh(now)
+    }
+
     @Test func aNewDayClearsThem() {
         // The 20th runs until 4 in the morning: rent isn't asked about before.
         #expect(answers(at(10, 21, 3, 59)).late.isEmpty)
