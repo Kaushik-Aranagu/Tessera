@@ -125,11 +125,11 @@ struct RoutineEditor: View {
         MuscleTint.colour(kind: RoutineKind.of(routine, in: model.store), muscles: unionMuscles(slots))
     }
 
-    /// " Works chest, shoulders and triceps." for the context line; nothing for a private routine or an empty one.
+    /// "Works chest, shoulders and triceps" on its own line; nothing for a private routine or an empty one.
     private func worksSentence(slots: [ObjectRecord]) -> String {
         guard !isPrivateRoutine else { return "" }
         let primary = unionMuscles(slots).filter { $0.role == .primary }.map(\.name)
-        return primary.isEmpty ? "" : " \(MuscleWords.works(primary))"
+        return primary.isEmpty ? "" : "\n\(MuscleWords.works(primary))"
     }
 
     private var isPrivateRoutine: Bool {
