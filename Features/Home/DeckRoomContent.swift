@@ -42,6 +42,7 @@ struct DeckRoomContent: RoomContent {
                     id: TrainingWallTarget.exercise(short.exercise).id, header: "Where you left it", big: short.name,
                     middle: "\(sets.prefix(1).uppercased())\(sets.dropFirst()) \(short.sets == 1 ? "set" : "sets"), "
                         + "about \(HouseTime.minutes(short.minutes))",
+                    small: "It counts as today's workout",
                     step: ShellStep(id: "startShort", verb: "Start", object: "just this", hold: true)
                 )
             }
