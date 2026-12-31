@@ -80,6 +80,14 @@ struct SharedKitTests {
         }
     }
 
+    /// A room that doesn't name its drawings gets the spark, or a picture from another room.
+    @Test func everyRoomNamesItsOwnDrawings() {
+        for (id, driver) in ShellRooms.drivers() {
+            #expect(driver.glyphRoom != nil, "\(id)")
+        }
+        #expect(NotesRoomDriver().glyphRoom == .log)
+    }
+
     // MARK: Hints
 
     @Test func aHintLeavesAfterThreeUsesOfEveryGestureItNames() {

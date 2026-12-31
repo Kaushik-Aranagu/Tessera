@@ -384,6 +384,7 @@ final class NotesRoomDriver: ShellRoomDriver {
 
     let tessRoom: AppID? = .notes
     let flip = KeystoneFlip.rows
+    let glyphRoom: GlyphKind.Room? = .log
 
     struct OpenNote: Identifiable {
         let id: UUID
@@ -713,6 +714,7 @@ struct NotesShellHost: View {
         let _ = model.revision
         ShellView(room: AnyRoomContent(base: driver.content(model: model, scheme: scheme)), navigator: navigator,
                   accent: driver.accent, act: handle)
+            .environment(\.shellGlyphRoom, driver.glyphRoom)
             .background { driver.presenter() }
         #if DEBUG
             .task {

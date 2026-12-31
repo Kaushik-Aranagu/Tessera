@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The widget glyph library (sheet 283 v3): 20 small line drawings, 80 x 80, in
-/// the item's color, picked by rules on the item's header, big and middle lines (first match wins; Tess picks later).
+/// The widget glyph library (sheet 283 v3): 20 small line drawings, 80 x 80, in the item's color,
+/// picked by rules on the item's header, big and middle lines (first match wins; Tess picks later).
 enum GlyphKind: String, CaseIterable {
     /// Log
     case spark, bulb, book, checklist
@@ -30,9 +30,8 @@ enum GlyphKind: String, CaseIterable {
         }
     }
 
-    /// What the widget draws for an item: the rule that matches its words, else the room's plain drawing. Never the
-    /// words
-    /// themselves, which stand beside it already.
+    /// What the widget draws for an item: the rule that matches its words, else the room's plain drawing.
+    /// Never the words themselves, which stand beside it already.
     static func drawn(header: String, big: String, middle: String, room: Room? = nil) -> GlyphKind {
         pick(header: header, big: big, middle: middle, room: room) ?? plain(room)
     }
