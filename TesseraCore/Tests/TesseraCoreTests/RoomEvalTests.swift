@@ -137,7 +137,7 @@ struct RoomEvalTests {
         #expect(refusal("size", "big", in: room)?.line.contains("takes") == true)
         // A room of words has no number to make bigger, and nothing that moves.
         room.parts = room.parts.filter { ["title", "line", "doors"].contains($0.id) }
-        #expect(refusal("size", "bigger", in: room)?.line == "Nothing in this room would change with that")
+        #expect(refusal("size", "bigger", in: room)?.line == "That wouldn't change anything in this room")
         #expect(refusal("motion", "calm", in: room)?.line == "Nothing in this room moves by itself")
         #expect(refusal("color", "pine", in: room) == nil)
     }

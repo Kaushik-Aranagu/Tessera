@@ -117,7 +117,7 @@ public enum RoomRefusals {
         let changed = Set(patch.ops.compactMap(\.trait)).filter { before.look[$0] != after.look[$0] }.sorted()
         guard let trait = changed.first, !changed.contains(where: { RoomKit.shows($0, in: after) }) else { return nil }
         return RoomRefusal(line: trait == "motion" ? "Nothing in this room moves by itself"
-            : "Nothing in this room would change with that", receipt: "Not changed", isSettled: true)
+            : "That wouldn't change anything in this room", receipt: "Not changed", isSettled: true)
     }
 
     private static func kitRefusal(_ kind: String) -> RoomRefusal {
