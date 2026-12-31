@@ -125,9 +125,9 @@ struct MoneyPhrasesTests {
 
     /// The month and the kind he asked about, never another sum. Today is October 15.
     @Test(arguments: [
-        ("what did I spend last month", "About 1,540 spent in September. "
+        ("what did I spend last month", "About 1,610 spent in September. "
             + "That includes about 1,450 on rent and about 60 on taxi"),
-        ("How much did I spend in September?", "About 1,540 spent in September. "
+        ("How much did I spend in September?", "About 1,610 spent in September. "
             + "That includes about 1,450 on rent and about 60 on taxi"),
         ("how much did I spend in December", "About 9 spent on coffee in December 2025"),
         ("how much did I spend in September 2025", "Nothing logged in September 2025"),
@@ -137,21 +137,26 @@ struct MoneyPhrasesTests {
         ("how much did coffee cost last month", "About 30 spent on coffee in September"),
         ("how much did I spend on taxis in September", "About 60 spent on taxis in September"),
         ("how much did I spend on taxis this month", "Nothing logged on taxis yet in October"),
-        ("how much did I pay for bills last month", "About 1,450 spent on bills in September"),
+        ("how much did I pay for bills last month", "About 1,495 spent on bills in September"),
         ("how much did I spend on eating out this month", "I don't see anything logged as eating out"),
-        ("how much money went out last month", "About 1,540 spent in September. "
+        ("how much money went out last month", "About 1,610 spent in September. "
             + "That includes about 1,450 on rent and about 60 on taxi"),
         ("what did I spend the most on this month", "About 12 spent on coffee so far in October"),
         ("how much more did I spend this month than last month", TessGrammar.unclearSpending),
         ("how much did I spend two months ago", TessGrammar.unclearSpending),
         ("how much do I spend a month", TessGrammar.unclearSpending),
-        ("how much money did I get this month", TessGrammar.unclearSpending),
+        ("how much did I spend on the phone bill last month", "About 45 spent on phone bill in September"),
+        ("how much did I pay Sam last month", "About 25 spent on Sam in September"),
+        ("how much did i spend on sam last month", "About 25 spent on Sam in September"),
+        ("how much have we paid for coffee this month", "About 12 spent on coffee so far in October"),
+        ("what's my spending on coffee this month", "About 12 spent on coffee so far in October"),
         ("how much did I spend on lexapro last month", "I don't see that in what you logged"),
     ])
     func theMonthAndTheKindHeAsksAbout(_ phrase: String, _ answer: String) throws {
         let calendar = context.calendar
         for (typed, note, year, month) in [("12.40", "coffee", 2026, 10), ("30", "coffee with Sam", 2026, 9),
-                                           ("60", "taxi", 2026, 9), ("9", "coffee", 2025, 12)]
+                                           ("60", "taxi", 2026, 9), ("9", "coffee", 2025, 12),
+                                           ("25", "Sam", 2026, 9)]
         {
             let at = calendar.date(from: DateComponents(year: year, month: month, day: 5, hour: 12))
             try engine.perform(LogSpend(amount: #require(Double(typed)), typed: typed, note: note, spentAt: at),
@@ -160,14 +165,32 @@ struct MoneyPhrasesTests {
         let september = try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: 5, hour: 12)))
         let rent = try engine.perform(AddBill(name: "Rent", amount: "1450", day: 5, from: september), by: .user).output
         try engine.perform(PayBill(bill: rent.id, at: september), by: .user)
+        let phone = try engine.perform(AddBill(name: "Phone", amount: "45", day: 6, from: september), by: .user).output
+        try engine.perform(PayBill(bill: phone.id, at: september), by: .user)
         #expect(read(phrase) == "ask \(answer)")
     }
 
-    /// Tess keeps what was hers: a kind he never logged in a named month, two named months, and no month at all.
-    @Test(arguments: ["how much did I spend on eating out in September", "how much on the bench this month",
-                      "how much more did I spend in September than in August", "how much did I spend on coffee",
-                      "how much did I lift last month"])
-    func whatIsNotPlainStaysWithTess(_ phrase: String) {
+    /// Tess keeps what doesn't plainly ask what he spent (Core's sentences), and what was always hers.
+    @Test(arguments: [
+        "How much was I paid last month", "how much have I been paid this month", "How much did Sam pay me last month",
+        "how much did Sam spend last month", "how much did I get paid last month", "How much money do I have this month",
+        "how much money did I get this month", "How much coffee did I have last month",
+        "what workouts have I logged this month", "how much water have I logged this month",
+        "how much protein have I logged this month", "how much sleep have I logged this month",
+        "what have I logged this month", "How much time did I spend at the gym this month",
+        "how much time did I spend on coffee this month", "what do I pay in November", "what do I pay this month",
+        "what's rent in December", "how much is rent this month", "how much will I spend in November",
+        "how much did I spend on eating out in September", "how much on the bench this month",
+        "how much coffee this month", "how much more did I spend in September than in August",
+        "how much did I spend on coffee", "how much did I lift last month",
+    ])
+    func whatIsNotPlainStaysWithTess(_ phrase: String) throws {
+        for (typed, note, on) in [("30", "coffee with Sam", 5), ("12", "coffee", 8)] {
+            let at = context.calendar.date(from: DateComponents(year: 2026, month: 9, day: on, hour: 12))
+            try engine.perform(LogSpend(amount: #require(Double(typed)), typed: typed, note: note, spentAt: at), by: .user)
+            try engine.perform(LogSpend(amount: #require(Double(typed)), typed: typed, note: note,
+                                        spentAt: context.now), by: .user)
+        }
         #expect(read(phrase) == "nil")
     }
 

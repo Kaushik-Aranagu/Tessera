@@ -88,11 +88,11 @@ public struct SpendLedger {
             kind.contains(where: \.isLetter) && !ObjectPrivacy.isPrivateWord(kind, in: store)
         }.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2)
         if Set(all.map(\.category)).count == 1, let only = named.first {
-            return "About \(Self.sum(all)) spent on \(only.key) \(when.spent)"
+            return "About \(Self.sum(all)) spent on \(self.named(only.key, in: all)) \(when.spent)"
         }
         let line = "About \(Self.sum(all)) spent \(when.spent)"
         guard !named.isEmpty else { return line }
-        let parts = named.map { "about \(Self.about($0.value, Self.mainCurrency(all))) on \($0.key)" }
+        let parts = named.map { "about \(Self.about($0.value, Self.mainCurrency(all))) on \(self.named($0.key, in: all))" }
         return "\(line). That includes \(parts.joined(separator: " and "))"
     }
 
@@ -109,7 +109,7 @@ public struct SpendLedger {
         }
         let month = TesseraDay(calendar: calendar).month(containing: date)
         let mine = found.filter { $0.spentAt >= month.start && $0.spentAt < month.end }
-        let name = isPrivate ? "that" : kind
+        let name = isPrivate ? "that" : named(kind, in: found)
         return mine.isEmpty ? "Nothing logged on \(name) \(when.empty)"
             : "About \(Self.sum(mine)) spent on \(name) \(when.spent)"
     }
@@ -119,16 +119,39 @@ public struct SpendLedger {
         !entries(of: kind).isEmpty
     }
 
-    /// Every spend whose words hold all of `kind`'s, one or many ("taxi", "taxis"); "bills" is whatever paid a bill.
+    /// Every spend whose words hold all of `kind`'s, one or many ("taxi", "taxis"). "Bills" is whatever paid a bill, and
+    /// "phone bill" also what paid the bill called Phone; a loan the same way.
     private func entries(of kind: String) -> [Entry] {
         let asked = Self.words(kind)
         guard !asked.isEmpty else { return [] }
+        let owed = [("bill", "bill"), ("loan", "debt")].first { asked.contains($0.0) }
         return entries().filter { entry in
-            if asked == ["bill"], !store.linkedObjects("bill", of: entry.object).isEmpty {
+            // "Coffee with Sam" was spent on coffee, not on Sam.
+            let note = note(of: entry).replacing(/(?i) with .*/, with: { asked.contains("with") ? $0.0 : "" })
+            let words = Self.words(String(note))
+            if let owed, !store.linkedObjects(owed.1, of: entry.object).isEmpty,
+               asked.subtracting([owed.0]).isSubset(of: words)
+            {
                 return true
             }
-            return asked.isSubset(of: Self.words(store.value("note", of: entry.object)?.stringValue ?? entry.category))
+            return asked.isSubset(of: words)
         }
+    }
+
+    private func note(of entry: Entry) -> String {
+        store.value("note", of: entry.object)?.stringValue ?? entry.category
+    }
+
+    /// "Sam" for "sam", when he writes it so every time. What paid a bill or a debt carries its title, which begins with
+    /// a capital whatever it is, so it doesn't count.
+    private func named(_ kind: String, in entries: [Entry]) -> String {
+        let spoken = entries.filter {
+            store.linkedObjects("bill", of: $0.object).isEmpty && store.linkedObjects("debt", of: $0.object).isEmpty
+        }.flatMap { note(of: $0).split(separator: " ") }
+        return kind.split(separator: " ").map { word in
+            let same = spoken.filter { $0.lowercased() == word.lowercased() }
+            return !same.isEmpty && same.allSatisfy { $0.first?.isUppercase == true } ? String(same[0]) : String(word)
+        }.joined(separator: " ")
     }
 
     private static func words(_ text: String) -> Set<String> {
