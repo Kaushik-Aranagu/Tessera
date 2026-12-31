@@ -2,7 +2,7 @@ import SwiftUI
 import TesseraCore
 import TesseraTess
 
-/// What he does with a hand, said or tapped instead (sheets 428 and 431).
+/// What he does with a hand, said or tapped instead (sheets 426, 428 and 431).
 extension AppModel {
     /// The questions for a thing he carried to Tess. Nil when there is nothing true to say about it, or it is private.
     func handed(_ id: UUID) -> Handed? {
@@ -37,6 +37,13 @@ extension AppModel {
         case .refused?: return "I can’t link those two"
         case nil: return nil
         }
+    }
+
+    /// "Show pounds": the same as turning the unit on the Deck's bar. Nil when it isn't that.
+    func turnWeights(_ phrase: String) -> String? {
+        guard let unit = SpokenHands.weightUnit(in: phrase) else { return nil }
+        DeckActions(model: self) { _ in }.showWeights(in: unit)
+        return unit == .pounds ? "Weights are in pounds" : "Weights are in kilograms"
     }
 
     private var handedThings: HandedThings {
