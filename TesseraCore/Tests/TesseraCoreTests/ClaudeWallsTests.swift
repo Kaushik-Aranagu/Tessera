@@ -7,6 +7,9 @@ import Testing
 /// docs/ai/injection-audit.md). Test keys are built at run time from pieces, never written out. These share
 /// ClaudeRouteTests' suite, so its one `RouteStub` is never used by two suites at once.
 extension ClaudeRouteTests {
+    /// The app's 8 seconds run on the real clock, which a busy Mac runs past before a made-up answer is read.
+    static let patient: TimeInterval = 600
+
     static let wallsKey = "sk-" + "ant-" + "TEST-" + UUID().uuidString
 
     func wallsClaude(sends: @escaping () -> Bool = { true },
@@ -15,6 +18,7 @@ extension ClaudeRouteTests {
         var model = ClaudeTessModel(keys: InMemoryKeychain(key), ledger: ledger, flags: flags,
                                     session: RouteStub.session(), sendsMisses: sends)
         model.now = { TesseraDayTests.at(10, 15, 18, 10) }
+        model.timeout = ClaudeRouteTests.patient
         model.calendar = TesseraDayTests.calendar
         return model
     }
@@ -103,7 +107,7 @@ extension ClaudeRouteTests {
         #expect(result.records.allSatisfy { $0.state == .pending })
         let pending = engine.history(limit: 100).filter { $0.state == .pending }
         #expect(pending.count == cap)
-        let second = try #require(String(data: RouteStub.bodies[1], encoding: .utf8))
+        let second = try #require(RouteStub.bodies.dropFirst().first.flatMap { String(data: $0, encoding: .utf8) })
         #expect(second.contains("enough for one phrase"))
         // A phrase under the cap is untouched.
         RouteStub.queue = [(200, tasks(3)), (200, ClaudeRouteTests.answer("Done"))]

@@ -121,6 +121,7 @@ struct ClaudeRouteTests {
         var claude = ClaudeTessModel(keys: InMemoryKeychain(key), ledger: ledger, flags: flags,
                                      session: RouteStub.session(), sendsMisses: { sends })
         claude.now = { TesseraDayTests.at(10, 15, 18, 10) }
+        claude.timeout = Self.patient
         claude.calendar = TesseraDayTests.calendar
         capture.claude = claude
         return capture
@@ -165,6 +166,7 @@ struct ClaudeRouteTests {
                                      ledger: TessUsageLedger(store: fileStore, classes: fileClasses), flags: flags,
                                      session: RouteStub.session(), sendsMisses: { true })
         claude.now = { TesseraDayTests.at(10, 15, 18, 10) }
+        claude.timeout = Self.patient
         claude.calendar = TesseraDayTests.calendar
         capture.claude = claude
         return (capture, CaptureMissLog.beside(fileStore)!, fileEngine, dir)
@@ -239,7 +241,7 @@ struct ClaudeRouteTests {
         // Two rounds: the tool result went back.
         #expect(RouteStub.requests.count == 2)
         #expect(RouteStub.requests.allSatisfy { $0.value(forHTTPHeaderField: "x-api-key") == Self.key })
-        let second = try #require(String(data: RouteStub.bodies[1], encoding: .utf8))
+        let second = try #require(RouteStub.bodies.dropFirst().first.flatMap { String(data: $0, encoding: .utf8) })
         #expect(second.contains("tool_result") && second.contains("toolu_1"))
         #expect(!RouteStub.bodies.contains { $0.range(of: Data(Self.key.utf8)) != nil }) // header only
         // One ledger row, priced.
@@ -429,7 +431,7 @@ struct ClaudeRouteTests {
         ]
         let capture = await tess().capture(miss, context: context)
         #expect(capture.records.isEmpty)
-        let second = try #require(String(data: RouteStub.bodies[1], encoding: .utf8))
+        let second = try #require(RouteStub.bodies.dropFirst().first.flatMap { String(data: $0, encoding: .utf8) })
         #expect(second.contains("is_error"))
     }
 
@@ -472,7 +474,7 @@ struct ClaudeRouteTests {
             (200, Self.answer("Couldn't find that")),
         ]
         _ = await tess().capture(miss, context: context)
-        let second = try #require(String(data: RouteStub.bodies[1], encoding: .utf8))
+        let second = try #require(RouteStub.bodies.dropFirst().first.flatMap { String(data: $0, encoding: .utf8) })
         #expect(second.contains("that name or value didn't fit") && !second.contains("Underwater Bench\\u"))
     }
 
@@ -484,6 +486,7 @@ struct ClaudeRouteTests {
         var claude = ClaudeTessModel(keys: InMemoryKeychain(Self.key), ledger: ledger, flags: flags,
                                      session: RouteStub.session()) { settings.read().sendsMissesToClaude }
         claude.now = { TesseraDayTests.at(10, 15, 18, 10) }
+        claude.timeout = Self.patient
         let capture = TessCaptureEngine(engine: engine)
         capture.claude = claude
         RouteStub.queue = [(200, Self.logBench), (200, Self.answer("Logged"))]
