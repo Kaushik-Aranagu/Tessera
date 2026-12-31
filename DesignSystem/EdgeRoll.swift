@@ -132,16 +132,22 @@ enum EdgeRoll {
         var axisVector: (x: CGFloat, y: CGFloat, z: CGFloat)
     }
 
+    /// Where a scrolled child stands along one axis, from the scroll view's near edge, and how far the scroll view
+    /// reaches. Only the size is taken from `bounds(of:)`: its origin is in the child's own space, not the scroll
+    /// view's, so the two never mix.
+    static func place(_ proxy: GeometryProxy, axis: Axis) -> (childMin: CGFloat, childMax: CGFloat, clipMax: CGFloat)? {
+        guard let clip = proxy.bounds(of: .scrollView)?.size else { return nil }
+        let frame = proxy.frame(in: .scrollView)
+        return axis == .vertical ? (frame.minY, frame.maxY, clip.height) : (frame.minX, frame.maxX, clip.width)
+    }
+
     /// Reads the child's frame against the scroll view and gives the roll to apply (rest when inside or Reduce Motion).
     static func state(proxy: GeometryProxy, axis: Axis, preset: Preset, reduceMotion: Bool) -> State {
         let vector: (x: CGFloat, y: CGFloat, z: CGFloat) = axis == .vertical ? (1, 0, 0) : (0, 1, 0)
-        guard !reduceMotion, let clip = proxy.bounds(of: .scrollView) else {
+        guard !reduceMotion, let place = place(proxy, axis: axis) else {
             return State(look: .rest, tilt: 0, pivot: .center, axisVector: vector)
         }
-        let frame = proxy.frame(in: .scrollView)
-        let vertical = axis == .vertical
-        let over = overflow(childMin: vertical ? frame.minY : frame.minX, childMax: vertical ? frame.maxY : frame.maxX,
-                            clipMin: vertical ? clip.minY : clip.minX, clipMax: vertical ? clip.maxY : clip.maxX)
+        let over = overflow(childMin: place.childMin, childMax: place.childMax, clipMin: 0, clipMax: place.clipMax)
         let look = look(overflow: over.fraction, preset: preset)
         return State(look: look, tilt: look.tilt * tiltSign(side: over.side, axis: axis),
                      pivot: pivot(axis: axis, side: over.side), axisVector: vector)
@@ -222,15 +228,9 @@ private struct EdgeRollScroll: ViewModifier {
             }
             .edgeFaded(fade, axis: axis)
             .onGeometryChange(for: [EdgeRoll.FadeStop]?.self) { proxy in
-                guard !reduce, let clip = proxy.bounds(of: .scrollView) else { return nil }
-                let frame = proxy.frame(in: .scrollView)
-                return EdgeRoll.fade(
-                    childMin: axis == .vertical ? frame.minY : frame.minX,
-                    childMax: axis == .vertical ? frame.maxY : frame.maxX,
-                    clipMin: axis == .vertical ? clip.minY : clip.minX,
-                    clipMax: axis == .vertical ? clip.maxY : clip.maxX,
-                    depth: preset.depth
-                )
+                guard !reduce, let place = EdgeRoll.place(proxy, axis: axis) else { return nil }
+                return EdgeRoll.fade(childMin: place.childMin, childMax: place.childMax, clipMin: 0,
+                                     clipMax: place.clipMax, depth: preset.depth)
             } action: { fade = $0 }
     }
 }

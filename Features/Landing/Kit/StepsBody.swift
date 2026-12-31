@@ -128,9 +128,9 @@ private struct FadesAtEdges: ViewModifier {
                                startPoint: .top, endPoint: .bottom)
             }
             .onGeometryChange(for: [EdgeRoll.FadeStop]?.self) { proxy in
-                // The scroll view's bounds come back in the step's own space, so the step runs from 0 to its height.
-                guard let clip = proxy.bounds(of: .scrollView) else { return nil }
-                return EdgeRoll.fade(childMin: 0, childMax: proxy.size.height, clipMin: clip.minY, clipMax: clip.maxY)
+                guard let place = EdgeRoll.place(proxy, axis: .vertical) else { return nil }
+                return EdgeRoll.fade(childMin: place.childMin, childMax: place.childMax, clipMin: 0,
+                                     clipMax: place.clipMax)
             } action: { stops = $0 }
     }
 }
