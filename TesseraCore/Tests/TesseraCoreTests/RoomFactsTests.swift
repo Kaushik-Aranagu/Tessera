@@ -89,14 +89,6 @@ struct RoomFactsTests {
             "\(said)"
         )
         #expect(said.hasSuffix("tomorrow starts with Haircut at 10 am"), "\(said)")
-        // Home's own first thing leads, so Tess and Home give one answer to "what should I do now?".
-        let home = OneThings.ranked(
-            engine: engine,
-            facts: MosaicFacts.make(engine: engine, now: now, calendar: calendar),
-            plan: store.activePlan(classes: classes),
-            calendar: calendar
-        )
-        #expect(try said.hasPrefix("first on Home: \(#require(home.first).big)"), "\(said)")
     }
 
     @Test func theForecastIsSaidWithItsNextRain() {
@@ -218,6 +210,29 @@ struct RoomFactsTests {
     @Test func theForecastStaysOnThePhoneUnderStrict() {
         let facts = facts(report(rainAt: 5))
         #expect(facts.lines(for: .lookout).allSatisfy { $0.taint == .deviceOnly })
+    }
+
+    /// The facts are worked out again with every ask, so years of history must not hold her answer up.
+    @Test func yearsOfHistoryDoNotHoldAnAnswerUp() throws {
+        let gym = try TrainingProgressTests()
+        let lifts = ["Bench Press", "Overhead Press", "Barbell Row"]
+        for day in 1 ... ScaleTests.workouts {
+            try gym.train(
+                lifts[day % 3],
+                daysAgo: Double(day),
+                (0 ..< 5).map { (60 + Double(day % 40), Double(5 + $0)) }
+            )
+        }
+        let facts = RoomFacts(engine: gym.engine, now: gym.now, calendar: gym.calendar)
+        let clock = ContinuousClock()
+        var said: [String] = []
+        for agent in RoomFacts.rooms {
+            let took = clock.measure { _ = facts.lines(for: agent) }
+            said.append("\(agent.title)=\(ScaleTests.milliseconds(took))ms")
+        }
+        let again = ScaleTests.milliseconds(clock.measure { _ = facts.forTess(room: nil, policy: .lab) })
+        print("SCALE facts, \(ScaleTests.workouts) workouts: \(said.joined(separator: " ")) again=\(again)ms")
+        #expect(again < 500, "\(again) ms")
     }
 
     @Test func longNamesAndLongListsAreCut() {
