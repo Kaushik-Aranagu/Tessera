@@ -4,6 +4,12 @@ For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and
 
 Try it: the board's first page, "Your layout, six new ideas and four drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
 
+## Where the layout stands (December 31, 12:23 AM)
+
+He doesn't like the approved landing's layout anymore ("I need the whole layout changed"), so the part below only describes what is on his phone. Three new layouts on one skeleton are drawn as sheet 446, and he is choosing. **Read `layers.md`** for the six layers, their places, who goes first, and what Tess can do on every page. Don't build landing changes before his pick.
+
+Colors: he liked almost all of the new ones and said to start. *Lake light* is the default (`SCH[0]` in the board), and *Painted rooms* and *Two glazes* stay as looks he can switch to. Use Lake light in every new drawing.
+
 ## The approved landing comes first
 
 Kaushik approved this layout and it doesn't change: title, **the large switching word with two small lines at its right**, centerpiece, caption, widget, **the door wheel on the right with its blur**, the door summary at its left, the action word, Tess. Behind a door: the title that turns sideways, the ranked rows, and the wheel for a full list.
@@ -12,7 +18,7 @@ Kaushik approved this layout and it doesn't change: title, **the large switching
 - Show a change beside how it looks now, one change at a time, marked as a suggestion
 - **The plain widget (414) is dropped, his pick of December 30, 8:40 PM.** Keep the third line, the small picture and short true names
 - **He said yes to sheets 415, 416, 417 and 419 and the Log's words** on December 30, 11:04 PM: near times, hints that leave, coming back, one open row. A yes to the design, not to an install. 418 is withdrawn, 414 is dropped. **Sheets 426 to 431 agreed December 30, 11:32 PM** (swipe a unit, every line leads somewhere, hand it to Tess, how long do you have, done things become stars, join two notes): build notes in `six-ideas-build.md`. **Sheets 432 to 437 are drawings he is choosing from** (Tess as a tile, the town icon, a better layout, one line through every room, put Tess anywhere, rare things): don't build them. The look of every live mode is open again, see part 0 of `modes.md`
-- **What boldness, color, a faint second line, movement and size each mean** (his ask, December 30, 11:57 PM: calm, but showing more): one table for the whole app in `dimensions.md`. Use a dimension only for its own meaning. The live modes use it now; the landings wait for his yes to sheet 442
+- **What boldness, color, movement and size each mean** (his ask, December 30, 11:57 PM: calm, but showing more): one table for the whole app in `dimensions.md`. Use a dimension only for its own meaning. The live modes use it now; on December 31, 12:23 AM he turned down the faint second numbers, so those are out
 
 ## Fill these five places before you draw anything
 

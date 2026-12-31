@@ -1034,4 +1034,8 @@ From his 11:32 PM message: keep inventing, Tess and the icon may be redesigned, 
   - Money only reads, it has no play. Its words are the page's own, never a guess about what he should do
   - Where the lines come from: past ones from the room's own history, coming ones from its plan. A room with nothing more to say leaves a line still
 
+- **446, three whole new layouts, in layers** (board 27). After his answers below. Six layers on one skeleton: light, line, thing, words, hand, Tess. Walk, Wheel and Page differ only in what the line does. On the Deck and the Log, front page and opened page, in Lake light, with "Pull the layers apart". The rules are in `docs/design/shared/layers.md`
+
+**His answers, December 31, 12:23 AM** (numbers on the board): 18, Tess's six shapes (432): "I liked none of them, none at all". 19, the icon (433): yes, changed once in a while, for important occasions and depending on the day. 20, the layout (434): no, "nothing much changed for me", change all of it. 21, one line (435): yes. 22, Tess anywhere (436): yes, but deeper, in layers with a skeleton. 23, rare things (437): yes, lots of them. 24, more to read (442): no, the faint background numbers "look bad". 25, colors (443): liked almost all of them, "we can start with these now". We start with Lake light.
+
 What the first round of modes taught us (his words, 11:47 and 11:53 PM): he turned down how the workout mode looks (text, colors, format, layout), and in cooking he likes what is on the page but not the font, the sizes, the placement and the timers. See `docs/design/shared/modes.md`.

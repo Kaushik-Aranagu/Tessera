@@ -1,5 +1,7 @@
 # What each dimension means (December 30, 2026)
 
+His answer, December 31, 12:23 AM: no faint numbers behind the real one, in any room ("It looks bad"). What last time was is said in words, or by sliding the number back.
+
 Kaushik, 11:57 PM: "I need it to feel calm like that, but also ... have more features, more animation ... even if it's some small stuff, we should use various elements, dimensions to it, to basically present various kinds of information or data, like color, font, and so on ... that's for normal cases, but even in this case we should come up with other ways to indicate more details."
 
 So a screen may say a lot and still be calm, if each dimension always means the same thing. He learns it once, in one room.
@@ -11,7 +13,6 @@ So a screen may say a lot and still be calm, if each dimension always means the 
 | Marks left behind | what's done | a line for each set | a finished pan's trace | when it last rained | a struck word | where a bill went out |
 | Speed | the pace | breath while resting | simmer or boil | the wind | | how jumpy |
 | Depth of color | how far along, or how old | deeper with each set | onions browning, paper aging | the hour | ink fades with time | an old price is pale |
-| A faint second one behind | last time | last time's number | last time's minutes | yesterday | | last month |
 | Size and blur | how soon, how near | the wheel, "Then" | | | | |
 
 Inside a word that he slides along, such as the title of an opened page or the door wheel, the letters in front of his finger are bold, and so are the hours where something happened. That is about *where*, so it never stands beside a number whose boldness says how much.
