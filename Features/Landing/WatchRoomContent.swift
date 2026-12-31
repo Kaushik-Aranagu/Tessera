@@ -193,7 +193,7 @@ struct WatchRoomContent: RoomContent {
             let lead = WatchPages.lead(items, now: now)
             facts.lead = lead?.id
             facts.entries = WatchPages.entries(items, now: now)
-            facts.widget = WatchPages.widget(items, lead: lead, accent: WatchRoomContent.accent)
+            facts.widget = WatchPages.widget(items, lead: lead, accent: WatchRoomContent.accent, now: now)
             facts.doors = doors(woodland, items: items, now: now, scheme: scheme)
             facts.pages = Dictionary(uniqueKeysWithValues: WatchPages.doorIDs.map {
                 ($0, WatchPages.page($0, items: items, now: now, held: held[$0] ?? []))

@@ -355,16 +355,21 @@ enum WatchPages {
     /// The landing's widget: something about a routine the title does not name, that only his own days could tell
     /// him. A move first, then what it follows, then its hours, then how many days in all. Empty when there is nothing
     /// to say.
-    static func widget(_ items: [Item], lead: Item?, accent: Color) -> [WidgetItem] {
+    static func widget(_ items: [Item], lead: Item?, accent: Color, now: Date,
+                       calendar: Calendar = .current) -> [WidgetItem]
+    {
         let known = items.filter { !$0.isPrivate && $0.pausedUntil == nil }
         // The one the title names comes last: another routine's news is worth more here.
         let told = known.filter { $0.id != lead?.id } + known.filter { $0.id == lead?.id }
-        let found = told.compactMap { item in news(item).map { (item: item, news: $0) } }
+        let found = told.compactMap { item in news(item, now: now, calendar: calendar).map { (item: item, news: $0) } }
         return found.enumerated().sorted { lhs, rhs in
             (lhs.element.news.rank, lhs.offset) < (rhs.element.news.rank, rhs.offset)
         }.prefix(3).map { _, found in
             WidgetItem(id: found.item.id.uuidString, header: found.news.header, big: found.item.name,
-                       middle: found.news.middle, bigColor: accent, strikeable: false)
+                       middle: found.news.middle, small: found.news.small, bigColor: accent, strikeable: false,
+                       middleShort: found.news.middleShort, smallShort: found.news.smallShort,
+                       // "Read after Journal", planted before a cue was kept apart, is still "Read".
+                       bigShort: RoutineCue.split(found.item.name)?.name)
         }
     }
 
@@ -372,21 +377,38 @@ enum WatchPages {
         var rank: Int
         var header: String
         var middle: String
+        /// One more fact about it, never the middle line said again.
+        var small = ""
+        var middleShort: String?
+        var smallShort: String?
     }
 
-    private static func news(_ item: Item) -> News? {
+    private static func news(_ item: Item, now: Date, calendar: Calendar) -> News? {
         let pattern = item.pattern
+        let days = item.days.isEmpty ? "" : inAll(item)
         if let shift = pattern.shift, let minute = item.minute {
-            return News(rank: 0, header: "Lately", middle: "Usually at \(RoutinesLandingWords.clock(minute)) now")
+            return News(rank: 0, header: "Lately", middle: "Usually at \(RoutinesLandingWords.clock(minute)) now",
+                        small: "About \(HouseTime.minutes(abs(shift))) \(shift > 0 ? "later" : "earlier") than before",
+                        middleShort: "\(RoutinesLandingWords.clock(minute)) now",
+                        smallShort: "\(HouseTime.minutes(abs(shift))) \(shift > 0 ? "later" : "earlier")")
         }
         if let after = item.after, let often = often(pattern, after: after.id) {
-            return News(rank: 1, header: "Goes together", middle: "\(often) after \(after.name)")
+            return News(rank: 1, header: "Goes together", middle: "\(often) after \(after.name)",
+                        small: pattern.window.map { "Usually \(lowered(span($0)))" } ?? days,
+                        middleShort: "After \(after.name)",
+                        smallShort: pattern.window.map { span($0) })
         }
         if let window = pattern.window {
-            return News(rank: 2, header: "Usually", middle: span(window))
+            return News(rank: 2, header: "Usually", middle: span(window), small: days)
         }
-        guard !item.days.isEmpty else { return nil }
-        return News(rank: 3, header: "So far", middle: inAll(item))
+        guard let first = item.days.min() else { return nil }
+        // One day in all is the first one: there is nothing more to add.
+        return News(rank: 3, header: "So far", middle: days, small: item.days.count > 1
+            ? "The first on \(dayWord(first, now: now, calendar: calendar))" : "")
+    }
+
+    private static func lowered(_ words: String) -> String {
+        words.prefix(1).lowercased() + words.dropFirst()
     }
 
     /// "Nearly always", "Most times", "Sometimes" right after that one, over its last fourteen; nil for never yet.
