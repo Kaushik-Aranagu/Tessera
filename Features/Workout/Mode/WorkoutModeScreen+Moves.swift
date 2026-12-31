@@ -75,6 +75,7 @@ extension WorkoutModeScreen {
         guard let point = undoPoint, let kind = point.kind, now < point.until else { return }
         var line = "Taken back"
         landed?.cancel()
+        talk.quiet()
         withTesseraAnimation(reduceMotion: reduceMotion) {
             landing = nil
             switch kind {
