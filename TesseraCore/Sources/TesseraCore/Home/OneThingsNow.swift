@@ -136,7 +136,10 @@ extension OneThings {
         let toGet = Groceries(store: store, classes: classes).toBuy(for: recipe.id)
         let missing = toGet > 0 ? "\(toGet) still to get" : ""
         let ahead = start.flatMap { $0 > now ? $0 : nil }
-        let gap = ahead.map { gapLine(from: now, to: $0, minutes: nil) } ?? ""
+        // How long the cooking takes, while nothing is left to get: that comes first.
+        let minutes = missing.isEmpty && !isPrivate
+            ? RecipeBook(store: store, classes: classes).totalMinutes(recipe).map { Int($0.rounded()) } : nil
+        let gap = ahead.map { gapLine(from: now, to: $0, minutes: minutes) } ?? ""
         let six = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now) ?? now
         var thing = OneThing(
             // The task's id, so the evening's hours show it once.
@@ -162,18 +165,71 @@ extension OneThings {
         return isWholeDay ? due == calendar.startOfDay(for: day.day(of: now)) : day.isSameDay(due, now)
     }
 
-    /// Food kept from a cook whose day is today: one at most, and never one whose day has passed.
+    /// Food on its last good day: one at most, and never one whose day has passed.
     static func goesOut(_ engine: ActionEngine, _ now: Date, _ calendar: Calendar) -> OneThing? {
-        guard let row = Leftovers.rows(store: engine.store, now: now, calendar: calendar)
-            .first(where: { $0.state == .today && safe($0.what, engine) != nil }) else { return nil }
+        guard let row = EatFirst.rows(store: engine.store, classes: engine.classes, now: now, calendar: calendar)
+            .first(where: { $0.daysLeft == 0 && safe($0.name, engine) != nil }) else { return nil }
         // It matters by dinner, not at breakfast.
         let six = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: now) ?? now
+        let isKept = row.kind == .leftover
+        let cooked = !isKept ? nil : Leftovers.rows(store: engine.store, now: now, calendar: calendar)
+            .first { $0.id == row.id }?.cookedOn
         return OneThing(
-            id: "leftover-\(row.id)", kind: .meal, big: row.what, mid: "Goes out today", midKeyword: nil,
-            small: row.cookedOn.map { "Cooked \(TesseraDay.weekdayName(of: $0, calendar: calendar))" } ?? "",
+            id: "\(isKept ? "leftover" : "food")-\(row.id)", kind: .meal, big: row.name,
+            mid: isKept ? "Goes out today" : "Use it today", midKeyword: nil,
+            small: isKept ? cooked.map { "Cooked \(TesseraDay.weekdayName(of: $0, calendar: calendar))" } ?? ""
+                : row.line,
             accent: .app(.kitchen), done: nil, isPrivate: false, target: .room(.kitchen),
             urgency: max(Matters.goesOut, Int(six.timeIntervalSince(now) / 60))
         )
+    }
+
+    // MARK: Back after days away
+
+    /// Days away before Home leads with one small thing, as every room does.
+    static let backAfter = 3
+    /// What starts within the hour still goes first.
+    static let backWaits = 60
+
+    /// The one small thing for the day he comes back: a task of ten minutes or less, else one lift of today's workout,
+    /// else the first step of a task. Never how long he was gone or what waited.
+    static func back(_ engine: ActionEngine, plan: ObjectRecord?, _ now: Date, _ calendar: Calendar) -> OneThing? {
+        let store = engine.store
+        let day = TesseraDay(calendar: calendar)
+        let open = (engine.classes[.task].map { store.objects(of: $0) } ?? []).filter { task in
+            guard !task.isDeleted, store.value("isDone", of: task) != .bool(true),
+                  !taskName(task, engine: engine).isPrivate,
+                  !store.linkedObjects("about", of: task)
+                  .contains(where: { $0.classDef?.id == engine.classes[.recipe]?.id }) else { return false }
+            // One with a time still ahead waits for its time.
+            if let start = store.value("startsAt", of: task)?.dateValue, start > now {
+                return false
+            }
+            return store.value("due", of: task)?.dateValue.map { $0 < day.end(of: now) } ?? true
+        }
+        func thing(_ task: ObjectRecord, _ small: String) -> OneThing {
+            OneThing(id: "task-\(task.id)", kind: .task, big: taskName(task, engine: engine).text,
+                     mid: "One thing is enough", midKeyword: nil, small: small, accent: .ink, done: .task(task.id),
+                     isPrivate: false, target: .object(task.id), urgency: 0)
+        }
+        let short = open.compactMap { task in
+            store.number("length", of: task).flatMap { $0 > 0 && $0 <= 600 ? (task: task, seconds: $0) : nil }
+        }.min { ($0.seconds, $0.task.createdAt) < ($1.seconds, $1.task.createdAt) }
+        if let short {
+            return thing(short.task, "About \(HouseTime.minutes(max(1, Int((short.seconds / 60).rounded()))))")
+        }
+        let ledger = TrainingLedger(store: store, classes: engine.classes)
+        if let lift = ledger.shortWorkout(plan: plan, now: now, calendar: calendar), safe(lift.name, engine) != nil {
+            let sets = "\(word(lift.sets).capitalized) \(lift.sets == 1 ? "set" : "sets")"
+            return OneThing(id: "training", kind: .training, big: lift.name, mid: "One thing is enough",
+                            midKeyword: nil, small: "\(sets), about \(HouseTime.minutes(lift.minutes))",
+                            accent: .app(.training), done: nil, isPrivate: false, target: .room(.training),
+                            urgency: 0)
+        }
+        return open.max { $0.createdAt < $1.createdAt }.map { task in
+            let step = FirstStep.step(for: task.title)
+            return thing(task, step.hasPrefix("Spend 2 minutes") ? "Two minutes is a start" : step)
+        }
     }
 
     // MARK: The end of the day

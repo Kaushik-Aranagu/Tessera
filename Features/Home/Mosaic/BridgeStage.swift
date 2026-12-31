@@ -129,7 +129,8 @@ final class BridgeStage {
         let at = AppClock.now
         let routinesPart = RoutinesPartCache.part(model: model, now: at)
         let read = MosaicFacts.make(engine: model.engine, now: at)
-        let picked = HomeThings.make(model: model, facts: read, routines: routinesPart)
+        let away = DaysAway.shared.days(engine: model.engine, at: at)
+        let picked = HomeThings.make(model: model, facts: read, routines: routinesPart, daysAway: away)
         (things, ahead) = (picked.ranked, picked.ahead)
         HomeLastThing.save(things.first, isSample: model.isSample, now: at)
         let backdrop = model.settingsAreReal ? SettingsStore(engine: model.engine).read().backdrop : .tessPicks
@@ -151,9 +152,10 @@ final class BridgeStage {
         }
         let now = AppClock.now
         let defaults = UserDefaults.standard
-        let inputs = MosaicMoodInputs.make(engine: model.engine, facts: read, plan: model.plan,
+        var inputs = MosaicMoodInputs.make(engine: model.engine, facts: read, plan: model.plan,
                                            backShown: defaults.bool(forKey: Self.backShownKey),
                                            previous: pick.map { ($0.mood, $0.since) })
+        inputs.daysAway = away
         // A second absence says "Welcome back" again: the flag clears once he has been about for a day or two.
         if inputs.daysAway < 3, defaults.bool(forKey: Self.backShownKey), !model.isSample {
             defaults.removeObject(forKey: Self.backShownKey)
