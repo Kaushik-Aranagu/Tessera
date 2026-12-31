@@ -54,9 +54,26 @@ struct MeadowTests {
         plants.thirsty = true
         let items = [plants, item("Read", minute: 120), item("Journal", minute: 180)]
         let facts = MeadowFacts(items: items, now: now, defaults: defaults())
-        #expect(facts.moth == items[1].id && WatchPages.ordered(items).first?.id == facts.moth)
+        #expect(facts.moth == items[1].id && WatchPages.ordered(items, now: now).first?.id == facts.moth)
         #expect(facts.flowers.map { $0.caption.hasPrefix("Next") } == [false, true, false])
         #expect(facts.flowers[2].caption == "Around \(RoutinesLandingWords.clock(180))")
+    }
+
+    /// What it comes after was just done: the moth goes there, whatever the clock says.
+    @Test func theMothGoesToTheOneWhoseMomentItIs() {
+        var read = item("Read", minute: 180)
+        read.after = .init(name: "Journal", doneAt: now.addingTimeInterval(-600))
+        let items = [item("Walk", minute: 60), read]
+        let facts = MeadowFacts(items: items, now: now, defaults: defaults())
+        #expect(facts.moth == read.id)
+        #expect(facts.flowers.map(\.caption) == ["Around 1:00", "Next, Journal is done"])
+        read.after = .init(name: "Journal")
+        let later = MeadowFacts(items: [items[0], read], now: now, defaults: defaults())
+        #expect(later.moth == items[0].id && later.flowers[1].caption == "After Journal, around 3:00")
+        // A name the line can't hold goes; the time stays.
+        read.after = .init(name: "Tidying the whole kitchen and the hall")
+        let long = MeadowFacts(items: [items[0], read], now: now, defaults: defaults())
+        #expect(long.flowers[1].caption == "Around 3:00")
     }
 
     @Test func theFirstTapNamesAFlowerAndTheSecondOpensIt() {
