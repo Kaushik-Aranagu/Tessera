@@ -17,6 +17,10 @@ struct NoteToDoTests {
         try engine.perform(CreateNote(body: body, isPrivate: isPrivate), by: .user).output
     }
 
+    private func isWaiting(_ note: ObjectRecord) -> Bool {
+        NoteToDo.isWaiting(note, in: store, classes: engine.classes)
+    }
+
     @Test(arguments: ["Call the landlord", "fix the bike light", "Return the drill\nIt is in the hall", "Email Sam."])
     func anErrandReadsAsToDo(_ body: String) {
         #expect(NoteToDo.reads(body))
@@ -31,24 +35,39 @@ struct NoteToDoTests {
 
     @Test func tickingItOffKeepsItsWordsAndUndoBringsItBack() throws {
         let note = try note("Call the landlord\nAsk about the leak")
-        #expect(NoteToDo.isWaiting(note, in: store))
+        #expect(isWaiting(note))
         let done = try engine.perform(FinishNote(note: note.id, time: now), by: .user)
-        #expect(NoteToDo.isDone(note, in: store) && !NoteToDo.isWaiting(note, in: store))
+        #expect(NoteToDo.isDone(note, in: store) && !isWaiting(note))
         #expect(store.value("doneAt", of: note) == .date(now))
         #expect(store.value("body", of: note)?.stringValue == "Call the landlord\nAsk about the leak")
         #expect(engine.undo(done.record) == .applied)
-        #expect(NoteToDo.isWaiting(note, in: store) && store.value("doneAt", of: note) == nil)
+        #expect(isWaiting(note) && store.value("doneAt", of: note) == nil)
+    }
+
+    @Test func doneTwiceKeepsTheFirstTime() throws {
+        let note = try note("Call the landlord")
+        try engine.perform(FinishNote(note: note.id, time: now), by: .user)
+        _ = try? engine.perform(FinishNote(note: note.id, time: now + 60), by: .user)
+        #expect(store.value("doneAt", of: note) == .date(now))
+    }
+
+    @Test func aNoteThatReadsPrivateElsewhereIsNeverToDo() throws {
+        // Without its own private flag, as an older note may be.
+        let note = try note("Call Dr Lin")
+        try store.set("isPrivate", to: .bool(false), on: note)
+        #expect(ObjectPrivacy.shownLabel(of: note, in: store, classes: engine.classes) != nil)
+        #expect(!isWaiting(note))
     }
 
     @Test func itCanBePutBack() throws {
         let note = try note("Call the landlord")
         try engine.perform(FinishNote(note: note.id, time: now), by: .user)
         try engine.perform(FinishNote(note: note.id, done: false, time: now), by: .user)
-        #expect(NoteToDo.isWaiting(note, in: store) && store.value("doneAt", of: note) == nil)
+        #expect(isWaiting(note) && store.value("doneAt", of: note) == nil)
     }
 
     @Test func aPrivateNoteIsNeverToDoAndTheReceiptSaysNoWords() throws {
-        #expect(try !NoteToDo.isWaiting(note("Call the bank", isPrivate: true), in: store))
+        #expect(try !isWaiting(note("Call the bank", isPrivate: true)))
         #expect(FinishNote(note: UUID()).summary(in: store) == "Note done")
         #expect(!FinishNote.descriptor.isOfferedToModel)
     }

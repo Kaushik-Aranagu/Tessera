@@ -193,7 +193,7 @@ extension LogPages {
         let about = store.linkedObjects("about", of: note)
             .first { !$0.isDeleted && !ObjectPrivacy.isPrivateWord($0.title, in: store) }?.title
         let isDone = NoteToDo.isDone(note, in: store)
-        let isWaiting = NoteToDo.isWaiting(note, in: store)
+        let isWaiting = NoteToDo.isWaiting(note, in: store, classes: model.classes)
         let state = isDone ? "Done" : store.isKeptToSort(note) ? "To sort" : isWaiting ? "To do" : nil
         let sub = state ?? about.map { "About \($0)" } ?? "A note, \(count(words, "word"))"
         let lines = text.split(separator: "\n").count

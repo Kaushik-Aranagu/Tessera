@@ -32,10 +32,13 @@ public enum NoteToDo {
         store.value(FinishNote.doneField, of: note) == .bool(true)
     }
 
-    /// Something to do that is still waiting. A private note never is: a tick would need its words.
-    public static func isWaiting(_ note: ObjectRecord, in store: ObjectStore) -> Bool {
+    /// Something to do that is still waiting. A note that reads private anywhere never is: a tick needs its words.
+    public static func isWaiting(_ note: ObjectRecord, in store: ObjectStore,
+                                 classes: [SystemCatalog.Key: ClassDef]) -> Bool
+    {
         !note.isDeleted && !isDone(note, in: store) && store.value("isPrivate", of: note) != .bool(true)
             && reads(store.value("body", of: note)?.stringValue ?? note.title)
+            && ObjectPrivacy.shownLabel(of: note, in: store, classes: classes) == nil
     }
 }
 
@@ -65,8 +68,10 @@ public struct FinishNote: EngineAction {
     public func apply(_ transaction: inout Transaction) throws {
         let note = try transaction.object(note, is: .note)
         let isDone = done ?? true
+        // Done already: the time he did it stands.
+        guard !isDone || !NoteToDo.isDone(note, in: transaction.store) else { return }
         try transaction.set(Self.doneField, to: .bool(isDone), on: note)
-        try transaction.set("doneAt", to: isDone ? .date(time ?? .now) : nil, on: note)
+        try transaction.set("doneAt", to: isDone ? .date(time ?? transaction.now) : nil, on: note)
     }
 
     /// Never the note's words: a receipt can be read outside the Log.
