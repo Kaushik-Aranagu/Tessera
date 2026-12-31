@@ -366,6 +366,14 @@ struct BridgeLife: ViewModifier {
                     stage.tickFaces()
                 }
             }
+            .task {
+                // The board says when rain starts, so Home keeps the forecast fresh too. Only the Lookout may ask for
+                // his location; here it is read when he has already said yes.
+                while !Task.isCancelled {
+                    await LiveWeather.shared.refresh(mayAsk: false)
+                    try? await Task.sleep(for: .seconds(WeatherFetchRules.cacheLife))
+                }
+            }
             .task(id: stage.faces.faces.count > 1) {
                 // The next face leans in once, so the swipe is found.
                 guard stage.faces.faces.count > 1, !reduceMotion else { return }

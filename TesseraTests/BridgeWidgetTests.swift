@@ -22,6 +22,7 @@ struct BridgeWidgetTests {
         #expect(HomeOneThing.header(.list) == "Log")
         #expect(HomeOneThing.header(.weather) == "Lookout")
         #expect(HomeOneThing.header(.routine) == "Watch")
+        #expect(HomeOneThing.header(.meal) == "Galley" && HomeOneThing.header(.tomorrow) == "Tonight")
     }
 
     @Test func aLongBigLineCutsOnAWholeWordAndNeverEllipsizes() {

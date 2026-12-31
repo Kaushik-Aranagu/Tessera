@@ -6,7 +6,7 @@ import Foundation
 // beyond a share (the list's done share), never an amount, a number or a name.
 
 enum ThingSignKind: CaseIterable, Equatable {
-    case training, groceries, birthday, task, list, weather, routine
+    case training, groceries, birthday, task, list, weather, routine, meal, night
 }
 
 struct ThingSignCell: Hashable {
@@ -43,6 +43,8 @@ enum ThingSignArt {
         case .list: list(&bitmap, share: share)
         case .weather: weather(&bitmap, time: time)
         case .routine: routine(&bitmap, time: time)
+        case .meal: meal(&bitmap, time: time)
+        case .night: night(&bitmap, time: time, still: still)
         }
         return bitmap.sorted
     }
@@ -226,5 +228,39 @@ enum ThingSignArt {
         bitmap.line(from: (9.5, 9.5), to: (9.5 + cos(angle) * 6.5, 9.5 + sin(angle) * 6.5))
         bitmap.set(9, 9)
         bitmap.set(10, 10)
+    }
+
+    /// A pot on the stove: the lid lifts a tile when it bubbles, and three threads of steam climb and thin out.
+    private static func meal(_ bitmap: inout Bitmap, time: TimeInterval) {
+        let lift = sin(time * 3.4) > 0.72 ? 1 : 0
+        bitmap.fill(4 ... 15, 11 ... 17)
+        bitmap.fill(4 ... 15, 11 ... 11, strength: 0.7)
+        bitmap.fill(5 ... 14, 18 ... 18, strength: 0.7)
+        bitmap.fill(1 ... 3, 12 ... 13, strength: 0.55)
+        bitmap.fill(16 ... 18, 12 ... 13, strength: 0.55)
+        bitmap.fill(3 ... 16, (9 - lift) ... (9 - lift), strength: 0.85)
+        bitmap.fill(9 ... 10, (8 - lift) ... (8 - lift), strength: 0.85)
+        for (index, column) in [6, 10, 13].enumerated() {
+            for row in 0 ... 5 {
+                let sway = Int((sin(Double(row) * 0.9 + time * 1.8 + Double(index) * 2) * 0.8).rounded())
+                bitmap.set(column + sway, row, strength: 0.15 + Double(row) * 0.09)
+            }
+        }
+    }
+
+    /// A thin moon, and five stars that dim and come back one after another.
+    private static func night(_ bitmap: inout Bitmap, time: TimeInterval, still: Bool) {
+        for column in 0 ..< side {
+            for row in 0 ..< side
+                where hypot(Double(column) - 8.5, Double(row) - 10.5) <= 7.4
+                && hypot(Double(column) - 12, Double(row) - 8.4) > 6.8
+            {
+                bitmap.set(column, row)
+            }
+        }
+        for (index, star) in [(12, 7), (16, 3), (17, 11), (10, 2), (14, 13)].enumerated() {
+            let glow = still ? 0.6 : 0.6 + 0.4 * sin(time * 1.5 + Double(index) * 1.3)
+            bitmap.set(star.0, star.1, strength: max(glow, 0.25))
+        }
     }
 }
