@@ -82,6 +82,25 @@ final class RootShellUITests: SimulatorOnlyTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 3), "A drag past 56 pt turns to the next action")
     }
 
+    /// A sideways swipe turns the widget from its words and from the picture at its right, and a swipe back returns.
+    func testASidewaysSwipeTurnsTheWidgetFromAnywhereOnIt() {
+        for room in ["settings", "galley"] {
+            let app = launch(["-shellWalk", room])
+            waitFor(app, route: "\(room)/0")
+            // The words (90, 480) and the picture (338, 484), in points from the top left.
+            for (x, step, shown) in [(200.0, -150.0, 1), (90.0, 150.0, 0), (338.0, -150.0, 1)] {
+                let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: 484))
+                start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: step, dy: 0)))
+                let turned = XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "label CONTAINS %@", "widget \(shown),"), object: probe(app)
+                )
+                XCTAssertEqual(XCTWaiter().wait(for: [turned], timeout: 5), .completed,
+                               "\(room): a swipe from x \(x) shows item \(shown); it is \(probe(app).label)")
+            }
+            app.terminate()
+        }
+    }
+
     /// Swipe right is Done and swipe left is Not now, each with Tess's Undo.
     func testARowSwipesRightForDoneAndLeftForNotNow() throws {
         let app = launch(["-shellWalk", "watch", "-shellDoor", "today"])

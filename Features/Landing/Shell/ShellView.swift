@@ -59,7 +59,8 @@ struct ShellView<Room: RoomContent>: View {
                         ))
                         .modifier(TessLineRoom(place: place, rect: rect.offsetBy(dx: dx, dy: 0)))
                         .modifier(BackPull(place: place, amount: pullAmount, reduceMotion: reduceMotion))
-                        .allowsHitTesting(shown[place] != nil && !busy.contains(place))
+                        // The picture lies over the widget: a swipe or a tap that starts on it is the widget's.
+                        .allowsHitTesting(shown[place] != nil && !busy.contains(place) && place != .glyph)
                         // Live only when seen: a place with no content (the dial or glyph merged away) draws nothing.
                         .liveScope(shown[place] != nil)
                         .zIndex(place == .glyph ? 1 : 0)
