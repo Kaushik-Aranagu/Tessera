@@ -85,12 +85,12 @@ struct SampleDataTests {
         let now = AppClock.now
         let titles = sample.objects(of: .routine).map(\.title)
         #expect(Set(titles) == [
-            "Push A",
-            "Pull A",
-            "Legs A",
-            "Push B",
-            "Pull B",
-            "Legs B",
+            "Chest and arms",
+            "Back and biceps",
+            "Heavy legs",
+            "Press day",
+            "Upper back",
+            "Deadlifts and legs",
             "Journal",
             "Read",
             "Stretch",
@@ -106,8 +106,11 @@ struct SampleDataTests {
                 waiting.append(routine.title)
             }
         }
-        #expect(waiting == ["Pull B"])
-        #expect(sample.tonightWorkout(around: now)?.title == "Push A")
+        #expect(waiting == ["Upper back"])
+        #expect(sample.tonightWorkout(around: now)?.title == "Chest and arms")
+        // Past workouts carry the same names, and nothing is left for Tess to rename once the screen is drawn.
+        #expect(sample.objects(of: .workout).allSatisfy { SampleLife.dayNames.values.contains($0.title) })
+        #expect(!sample.objects(of: .routine).contains { DayNames.needsName($0, store: sample.store) })
     }
 
     @Test func everySampleRecipeHasItsTime() {

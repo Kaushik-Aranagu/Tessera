@@ -37,16 +37,32 @@ final class SampleLife {
 
     // MARK: Training
 
-    /// Eight weeks of the starter plan's own six routines, six workouts a week, ending yesterday on Legs B so
-    /// Push A is next. Each was done in the last week but Pull B, which has waited a month: one that needs care among
+    /// Eight weeks of the starter plan's own six routines, six workouts a week, ending yesterday on the
+    /// sixth so the first is next. Each was done in the last week but the fifth, which has waited a month: one that needs care among
     /// five that don't.
     func seedTraining() {
+        nameDays()
         let week: [(key: String, back: Int)] = [("pushA", 7), ("pullA", 5), ("legsA", 4), ("pushB", 3), ("pullB", 2),
                                                 ("legsB", 1)]
         for weeksAgo in (0 ..< 8).reversed() {
             for (key, back) in week where key != "pullB" || weeksAgo >= 4 {
                 train(key, daysAgo: back + weeksAgo * 7, weeksAgo: weeksAgo)
             }
+        }
+    }
+
+    /// The six days' names, as Tess would give them. The sample is made again at every launch, so without these the
+    /// phone's model named the days again each time, and "Push A" changed under his eyes a few seconds in.
+    static let dayNames = [
+        "pushA": "Chest and arms", "pullA": "Back and biceps", "legsA": "Heavy legs",
+        "pushB": "Press day", "pullB": "Upper back", "legsB": "Deadlifts and legs",
+    ]
+
+    /// Marked as a model's names, which are never improved; a day whose exercises he changes is still named again.
+    private func nameDays() {
+        for (key, name) in Self.dayNames.sorted(by: { $0.key < $1.key }) {
+            _ = run(ApplyDayName(routine: SystemCatalog.stableID("starter.routine.\(key)"), name: name,
+                                 source: DayNames.byModel))
         }
     }
 
