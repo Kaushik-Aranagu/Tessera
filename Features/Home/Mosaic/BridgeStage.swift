@@ -88,7 +88,20 @@ final class BridgeStage {
     /// The apps wheel is held: the page does not scroll under the same finger.
     var wheelHeld = false
     /// A finger is anywhere on Home; and since when nothing has happened there (`tickRest`).
-    @ObservationIgnored var isTouched = false
+    @ObservationIgnored var isTouched = false {
+        didSet {
+            if isTouched, !oldValue {
+                touches += 1
+            }
+        }
+    }
+
+    /// Goes up with each finger that comes down on Home.
+    @ObservationIgnored private(set) var touches = 0
+    /// What a tap on the wheel's middle row opens; nil when that is one of his things and not a room.
+    @ObservationIgnored var front: HomeV2Door?
+    /// Home rests, for this many seconds. Set by the shell.
+    @ObservationIgnored var rests: ((TimeInterval) -> Void)?
     @ObservationIgnored var restingSince: TimeInterval?
 
     // MARK: Tess (sheet 215)

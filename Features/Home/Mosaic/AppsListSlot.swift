@@ -168,6 +168,8 @@ struct AppsListSlot: View {
     @State private var holdSuppress = false
     /// Whether the wheel is held, so the page can stop scrolling under the same finger.
     var onHold: (Bool) -> Void = { _ in }
+    /// The door a tap on the middle row opens, each time that changes.
+    var onFront: (HomeV2Door?) -> Void = { _ in }
     @State private var holdBeats = 0
     /// A snap is running; flicks that arrive meanwhile wait here (at most three).
     @State private var snapping = false
@@ -254,6 +256,7 @@ struct AppsListSlot: View {
             }
         }
         .animation(MotionPolicy.resolve(.easeOut(duration: 0.12), reduceMotion: reduceMotion), value: held)
+        .onChange(of: front, initial: true) { _, front in onFront(front) }
         .task(id: middle) {
             guard moved, rows.indices.contains(middle) else { return }
             try? await Task.sleep(for: .milliseconds(240))
@@ -361,6 +364,15 @@ struct AppsListSlot: View {
         .accessibilityHint(isMiddle ? "Opens \(row.name)" : "Brings it to the middle")
         // Only the three rows in the dial's places are there for VoiceOver; the ones waiting outside are clipped.
         .accessibilityHidden(abs(offset) > 1)
+    }
+
+    private var front: HomeV2Door? {
+        guard rows.indices.contains(middle) else { return nil }
+        let row = rows[middle]
+        if row.extra == nil, case .object? = row.opens {
+            return nil
+        }
+        return row.door
     }
 
     /// A tap on the middle row: the object its line names, else the app.

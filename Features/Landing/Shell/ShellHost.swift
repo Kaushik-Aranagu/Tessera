@@ -303,6 +303,7 @@ struct RootShellHost: View {
         page
             .onAppear {
                 wire()
+                wireRest()
                 wireTess()
                 wireCarry()
                 noteReturn()
@@ -310,7 +311,10 @@ struct RootShellHost: View {
             // Going anywhere puts the thing she holds away.
             .onChange(of: navigator.route) { putAway() }
             // Her reader loads the room's facts, which follow the scheme and the model.
-            .onChange(of: scheme) { wireTess() }
+            .onChange(of: scheme) {
+                wireTess()
+                wireRest()
+            }
             .onDisappear {
                 model.tessScreen.read = nil
                 model.tessScreen.play = nil
@@ -352,6 +356,7 @@ struct RootShellHost: View {
             }
             // Back from another app: settings, files and the calendar may have moved without the model knowing.
             .onChange(of: scenePhase) { _, phase in
+                cache.dropReady()
                 if phase == .active {
                     noteReturn()
                     cache.invalidate(navigator.route.room)
@@ -384,8 +389,9 @@ struct RootShellHost: View {
                 chart.navigator = navigator
                 rooms[current] = chart.content(model: model, scheme: scheme)
             } else {
-                let stamp = RoomContentCache.Stamp(revision: model.revision, dark: scheme == .dark, minute: minute)
-                rooms[current] = cache.content(current, stamp: stamp) { driver.content(model: model, scheme: scheme) }
+                rooms[current] = cache.content(current, stamp: stamp, touches: stage.touches) {
+                    driver.content(model: model, scheme: scheme)
+                }
             }
         }
         return RootShellContent(
@@ -400,6 +406,27 @@ struct RootShellHost: View {
                 driver(current)?.accent ?? Theme.Colors.ink
             ) }
         )
+    }
+
+    private var stamp: RoomContentCache.Stamp {
+        .init(revision: model.revision, dark: scheme == .dark, minute: minute)
+    }
+
+    /// How long Home rests before the room in front is made ready (the wheel has settled by then), and when it stops
+    /// keeping it so: a phone left lying there does nothing more.
+    private static let readyAfter = 0.6
+    private static let readyUntil = 150.0
+
+    /// The room in front on the wheel loads while nothing moves, so its opening has only the motion to do.
+    private func wireRest() {
+        stage.rests = { rested in
+            // The wheel has no rows until the private words are judged, so nothing loads before that either.
+            guard onBridge, rested >= Self.readyAfter, rested < Self.readyUntil,
+                  !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                  let room = stage.front.flatMap({ ShellRoomIDs.room(for: $0) }), room != DocumentRoom.room,
+                  let driver = drivers[room] else { return }
+            cache.prepare(room, stamp: stamp, touches: stage.touches) { driver.content(model: model, scheme: scheme) }
+        }
     }
 
     private func returning(to room: String) -> (room: String, thing: RoomBack, accent: Color)? {
