@@ -61,7 +61,9 @@ extension TessGrammar {
         // swiftlint:disable:next line_length
         let gone = /how much(?: money)? (?:went(?: out)?|has gone(?: out)?|was spent|has been spent|did i log|have i logged)(?: (?:on|for|to) (.+))?/
         if let match = text.wholeMatch(of: gone) {
-            guard let on = match.1 else { return text.contains("log") ? nil : .everything }
+            // "How much went in" loses its "in" with the month, so only "went out" is everything.
+            let isOpen = text.contains("log") || text.hasSuffix("went") || text.hasSuffix("gone")
+            guard let on = match.1 else { return isOpen ? nil : .everything }
             return kind(String(on)).map { .kind($0, isSure: false) }
         }
         let mine = /(?:what's|whats|what is|what are|what was|what were) my (?:total )?(?:spending|expenses)(?: (?:on|for) (.+))?/
@@ -129,7 +131,7 @@ extension TessGrammar {
             }
             return " "
         }
-        rest = rest.replacing(/\b(?:(?:in|during|for|of) )?(?:(this|the|last|previous) month)\b(?! before)/) { match in
+        rest = rest.replacing(/\b(?:(?:in|during|for|of) )?(?:the )?(?:(this|the|last|previous) month)\b(?! before)/) { match in
             let isBefore = match.1 == "last" || match.1 == "previous"
             let date = isBefore ? calendar.date(byAdding: .month, value: -1, to: current) : current
             found.append(date ?? current)

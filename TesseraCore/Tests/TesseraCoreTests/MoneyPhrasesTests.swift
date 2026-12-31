@@ -130,6 +130,7 @@ struct MoneyPhrasesTests {
     nonisolated static let asked: [(String, String)] = [
         ("what did I spend last month", inSeptember),
         ("How much did I spend in September?", inSeptember),
+        ("How much did I spend in the last month", inSeptember),
         ("how much did I spend in December", "About 9 spent on coffee in December 2025"),
         ("how much did I spend in September 2025", "Nothing logged in September 2025"),
         ("how much did I spend on coffee this month", "About 12 spent on coffee so far in October"),
@@ -180,6 +181,7 @@ struct MoneyPhrasesTests {
         "how much money did I get this month", "How much coffee did I have last month",
         "what workouts have I logged this month", "how much water have I logged this month",
         "how much protein have I logged this month", "how much sleep have I logged this month",
+        "How much went in last month",
         "what have I logged this month", "How much time did I spend at the gym this month",
         "how much time did I spend on coffee this month", "what do I pay in November", "what do I pay this month",
         "what's rent in December", "how much is rent this month", "how much will I spend in November",
