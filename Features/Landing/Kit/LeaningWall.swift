@@ -10,6 +10,8 @@ extension EnvironmentValues {
 /// The Log's centerpiece (sheet 407): the word wall as it was, leaning into the thumb. The row under it grows tall and
 /// the word wide, the rest squeeze so every edge stays exact, and the caption reads the note's first line. Words are
 /// stretched drawings, never laid out again.
+///
+/// Standing still on a note for 0.42 s lifts it (sheet 431, `WallCarry`): let go on another and the two are linked.
 @MainActor
 @Observable
 final class LeaningWall: KeystonePiece {
@@ -23,7 +25,20 @@ final class LeaningWall: KeystonePiece {
     private(set) var cue = HapticCue()
 
     @ObservationIgnored var open: (@MainActor (String) -> Void)?
+    /// The first note was put on the second, and has landed.
+    @ObservationIgnored var join: (@MainActor (String, String) -> Void)?
     @ObservationIgnored var wake: (@MainActor () -> Void)?
+    /// The note VoiceOver picked up, waiting for the one to link it with.
+    private(set) var picked: String?
+
+    /// The note in his hand, or on its way out of it.
+    @ObservationIgnored private(set) var hand: WallCarry?
+    @ObservationIgnored private var holding: Task<Void, Never>?
+    @ObservationIgnored private var touched = CGPoint.zero
+    /// The last touch carried a note, so it taught no reading.
+    @ObservationIgnored private var carried = false
+    /// The color each linked word takes from the one it shares with.
+    @ObservationIgnored private var shared: [String: Int] = [:]
 
     @ObservationIgnored private(set) var bricks: [WallBrick] = []
     @ObservationIgnored private var words: [WallWord] = []
@@ -48,17 +63,28 @@ final class LeaningWall: KeystonePiece {
 
     func show(_ next: [WallWord], size: CGSize) {
         guard next != words || size != self.size else { return }
-        let sorted = next.sorted { $0.weight != $1.weight ? $0.weight > $1.weight : $0.id < $1.id }
+        let plain = next.map(\.unlinked)
+        if size == self.size, plain == words.map(\.unlinked) {
+            // Only the links changed: every word stays where it is.
+            words = next
+            share()
+            wake?()
+            return
+        }
+        let sorted = plain.sorted { $0.weight != $1.weight ? $0.weight > $1.weight : $0.id < $1.id }
         let fresh = WordWallMemo.pack(sorted, size: size)
         let before = Dictionary(uniqueKeysWithValues: placed().map { ($0.brick.id, $0.frame) })
         let changed = !bricks.isEmpty && size == self.size
+        if hand?.isLanding != true {
+            hand = nil
+        }
         words = next
         self.size = size
         bricks = fresh
+        share()
         lines = Dictionary(grouping: fresh) { $0.frame.minY }.sorted { $0.key < $1.key }.map { row in
             (row.key, row.value.sorted { $0.frame.minX < $1.frame.minX }, row.value.map(\.frame.height).max() ?? 0)
         }
-        drawn = [:]
         rows = [:]
         grown = [:]
         selected = nil
@@ -69,6 +95,19 @@ final class LeaningWall: KeystonePiece {
             room.target = 1
         }
         wake?()
+    }
+
+    private func share() {
+        let own = Dictionary(bricks.map { ($0.wordID, $0.colorIndex) }, uniquingKeysWith: { first, _ in first })
+        shared = Dictionary(uniqueKeysWithValues: words.compactMap { word in
+            word.sharing.flatMap { own[$0] }.map { (word.id, $0) }
+        })
+        drawn = [:]
+    }
+
+    /// The color a word is drawn in: its own, or the one it shares.
+    func colorIndex(of brick: WallBrick) -> Int {
+        shared[brick.wordID] ?? brick.colorIndex
     }
 
     /// Every brick where it is now. Row tops, row ends and the wall's edges stay where the packing put them.
@@ -138,10 +177,28 @@ final class LeaningWall: KeystonePiece {
 
     func down(_ point: CGPoint) {
         letting?.cancel()
+        land()
+        carried = false
+        touched = point
         lean(toward: brick(at: point))
+        // Its own timer: the clock may be at rest under a still finger.
+        holding?.cancel()
+        holding = Task { [weak self] in
+            try? await Task.sleep(for: WallCarry.hold)
+            guard !Task.isCancelled else { return }
+            self?.lift()
+        }
     }
 
     func move(_ point: CGPoint, at _: TimeInterval) {
+        if hand?.isLanding == false {
+            carry(to: point)
+            return
+        }
+        if hypot(point.x - touched.x, point.y - touched.y) > WallCarry.still {
+            // Any movement before the hold is reading, for the rest of this touch.
+            holding?.cancel()
+        }
         let next = brick(at: point)
         guard next?.id != selected else { return }
         lean(toward: next)
@@ -149,10 +206,76 @@ final class LeaningWall: KeystonePiece {
     }
 
     func up(tapped: Bool) {
+        holding?.cancel()
+        if hand?.isLanding == false {
+            hand?.letGo()
+            line = nil
+            if hand?.over != nil {
+                cue.play(.made)
+            }
+            letGo(after: .seconds(0.7))
+            return
+        }
         if tapped, let word = bricks.first(where: { $0.id == selected })?.wordID {
             open?(word)
         }
         letGo(after: tapped ? .zero : .seconds(1.5))
+    }
+
+    // MARK: Joining two notes
+
+    /// The word he stands on comes off the wall, when there is another it could be put on.
+    func lift() {
+        guard hand == nil, words.count(where: \.joins) > 1,
+              let brick = bricks.first(where: { $0.id == selected }), let word = joinable(brick) else { return }
+        hand = WallCarry(id: word.id, name: WallCarry.name(word.text), from: brick.frame.middle, at: touched)
+        carried = true
+        line = hand?.line
+        cue.play(.pickedUp)
+        wake?()
+    }
+
+    private func carry(to point: CGPoint) {
+        let isOverWall = CGRect(origin: .zero, size: size).insetBy(dx: -14, dy: -14).contains(point)
+        let brick = isOverWall ? brick(at: point) : nil
+        let place = brick.flatMap { brick in
+            joinable(brick).flatMap { word in
+                word.id == hand?.id ? nil
+                    : WallCarry.Place(id: word.id, name: WallCarry.name(word.text), middle: brick.frame.middle)
+            }
+        }
+        if place != hand?.over {
+            lean(toward: place == nil ? nil : brick)
+            if place != nil {
+                cue.play(.selection)
+            }
+        }
+        hand?.at = point
+        hand?.over = place
+        line = hand?.line
+    }
+
+    private func joinable(_ brick: WallBrick) -> WallWord? {
+        words.first { $0.id == brick.wordID && $0.joins }
+    }
+
+    /// The hand is empty again. The link is made only now, once the word has settled on the other.
+    private func land() {
+        guard let done = hand else { return }
+        hand = nil
+        if done.isLanding, let over = done.over {
+            join?(done.id, over.id)
+        }
+    }
+
+    /// VoiceOver's way: pick a note, then the one to link it with.
+    func pick(_ id: String?) {
+        guard let id, let first = picked, first != id else {
+            picked = picked == nil ? id : nil
+            return
+        }
+        picked = nil
+        join?(first, id)
     }
 
     private func letGo(after wait: Duration) {
@@ -174,12 +297,18 @@ final class LeaningWall: KeystonePiece {
     }
 
     func taught(_ travel: CGSize, seconds: Double) -> HintGesture? {
-        hypot(travel.width, travel.height) < 8 && seconds < 0.4 ? HintGesture.wallOpen
+        if carried {
+            return hand?.over == nil ? nil : .wallJoin
+        }
+        return hypot(travel.width, travel.height) < 8 && seconds < 0.4 ? HintGesture.wallOpen
             : HintGesture.way(travel, across: .wallLean, along: .wallLean)
     }
 
     func flush() {
         letting?.cancel()
+        holding?.cancel()
+        land()
+        picked = nil
         lean(toward: nil)
     }
 
@@ -190,11 +319,15 @@ final class LeaningWall: KeystonePiece {
         grown = [:]
         selected = nil
         line = nil
+        hand = nil
         wake?()
     }
 
     func step(_ seconds: Double, calm: Bool) -> KeystoneMotion {
-        var moving = false
+        var moving = hand?.step(seconds, calm: calm) ?? false
+        if hand?.hasLanded == true {
+            land()
+        }
         for key in rows.keys {
             if calm {
                 rows[key]?.settle()
@@ -235,17 +368,18 @@ final class LeaningWall: KeystonePiece {
                 let text = context.resolve(Text(brick.text.uppercased())
                     .font(.custom("Figtree", fixedSize: brick.fontSize).weight(.black))
                     .tracking(-0.01 * brick.fontSize)
-                    .foregroundStyle(WordWallView.color(brick.colorIndex, scheme: scheme)))
+                    .foregroundStyle(WordWallView.color(colorIndex(of: brick), scheme: scheme)))
                 return (text, text.measure(in: CGSize(width: 2000, height: 200)))
             }()
             drawn[brick.id] = word
             var page = context
-            page.opacity = placed.opacity
+            page.opacity = placed.opacity * (hand?.id == brick.wordID ? hand?.left ?? 1 : 1)
             page.translateBy(x: placed.frame.midX, y: placed.frame.midY)
             page.scaleBy(x: placed.frame.width / max(word.size.width, 1),
                          y: placed.frame.height / max(brick.frame.height, 1))
             page.draw(word.text, at: .zero, anchor: .center)
         }
+        hand?.draw(&context, look: look)
     }
 }
 
@@ -264,7 +398,8 @@ struct LeaningWallKeystone: View {
     }
 
     var body: some View {
-        KeystoneStage(piece: wall, feature: LiveFeatures.leaningWall, accent: NotesRoomContent.violet)
+        KeystoneStage(piece: wall, feature: LiveFeatures.leaningWall, accent: NotesRoomContent.violet,
+                      bleed: WallCarry.bleed)
             .overlay(alignment: .topLeading) { spoken }
             .onChange(of: Shown(words: words, size: size), initial: true) { _, now in
                 wall.open = open
@@ -277,21 +412,47 @@ struct LeaningWallKeystone: View {
         var size: CGSize
     }
 
+    /// Carrying a note by hand, as two actions: pick it, then the one to link it with.
+    @ViewBuilder
+    private func linking(_ id: String) -> some View {
+        let notes = words.filter(\.joins)
+        if notes.count > 1, notes.contains(where: { $0.id == id }) {
+            if let first = notes.first(where: { $0.id == wall.picked }) {
+                Button(first.id == id ? "Don't link it" : "Link \(first.text) to this") { wall.pick(id) }
+            } else {
+                Button("Link to another note") {
+                    wall.pick(id)
+                    AccessibilityNotification.Announcement("Choose the other note").post()
+                }
+            }
+        }
+    }
+
+    private var shown: [WallBrick] {
+        let sorted = words.map(\.unlinked).sorted { $0.weight != $1.weight ? $0.weight > $1.weight : $0.id < $1.id }
+        return WordWallMemo.pack(sorted, size: size).filter { !$0.isHidden }
+    }
+
     private var spoken: some View {
         ZStack(alignment: .topLeading) {
-            ForEach(WordWallMemo.pack(words.sorted { $0.weight != $1.weight ? $0.weight > $1.weight : $0.id < $1.id },
-                                      size: size).filter { !$0.isHidden })
-            { brick in
+            ForEach(shown) { brick in
                 Color.clear
                     .frame(width: brick.frame.width, height: brick.frame.height)
                     .position(x: brick.frame.midX, y: brick.frame.midY)
                     .accessibilityElement()
-                    .accessibilityLabel("\(brick.text.capitalized), note")
+                    .accessibilityLabel(WallCarry.spoken(brick, words: words))
                     .accessibilityAddTraits(.isButton)
                     .accessibilityAction { open(brick.wordID) }
+                    .accessibilityActions { linking(brick.wordID) }
             }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
+    }
+}
+
+private extension CGRect {
+    var middle: CGPoint {
+        CGPoint(x: midX, y: midY)
     }
 }

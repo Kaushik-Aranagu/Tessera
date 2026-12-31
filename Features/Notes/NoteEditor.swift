@@ -30,13 +30,17 @@ struct NoteEditor: View {
     var body: some View {
         let _ = model.revision
         let note = model.store.object(id: noteID)
-        let links = note.map { model.store.linkedObjects("about", of: $0) } ?? []
+        let notes = NoteList(store: model.store, classes: model.classes)
+        // Linked notes open from either side, so they stand apart from the things it only names.
+        let joined = note.map { notes.joined(to: $0) } ?? []
+        let links = (note.map { model.store.linkedObjects("about", of: $0) } ?? [])
+            .filter { $0.classDef?.id != model.classes[.note]?.id }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if let note {
                     Text(refusedKey ? claudeKeyLine : NotesEditorCopy.context(
                         note,
-                        links: links.count,
+                        links: links.count + joined.count,
                         now: AppClock.now
                     ))
                     .font(Theme.voice)
@@ -72,9 +76,24 @@ struct NoteEditor: View {
                         .accessibilityLabel("Note text")
                         .entrance(2)
 
-                    if !links.isEmpty {
+                    if !links.isEmpty || !joined.isEmpty {
                         MarginSection(label: "Links", color: Theme.Colors.inkSecondary) {
                             VStack(alignment: .leading, spacing: 0) {
+                                ForEach(joined, id: \.id) { other in
+                                    NavigationLink {
+                                        NoteEditor(noteID: other.id)
+                                    } label: {
+                                        Text(LogPages.linkName(other))
+                                            .textRole(.bodyStrong)
+                                            .foregroundStyle(NotesRoomContent.violet)
+                                            .lineLimit(1)
+                                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(HandleButtonStyle())
+                                    .accessibilityHint("Opens the linked note")
+                                    RowSeparator()
+                                }
                                 ForEach(links, id: \.id) { link in
                                     HStack(spacing: Theme.Spacing.m) {
                                         PaintDab(color: Theme.Colors.tess, size: CGSize(width: 12, height: 10),
@@ -112,7 +131,7 @@ struct NoteEditor: View {
             .padding(.horizontal, Theme.Spacing.gutter)
             .padding(.top, Theme.Spacing.l)
             .padding(.bottom, Theme.Spacing.section)
-            .tesseraAnimation(Theme.Motion.house, value: links.map(\.id))
+            .tesseraAnimation(Theme.Motion.house, value: (joined + links).map(\.id))
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
