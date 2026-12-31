@@ -41,9 +41,10 @@ public enum ToolPicker {
     /// A bound call is a short command; a longer ask has more in it than the frame can fill.
     static let boundWords = 6
 
+    /// `steady` keeps the tools and their order the same for every ask from one frame (`TessPace.steadyTools`).
     /// `looks` is his kept looks (settings), which a trait word steps from ("denser" is one step denser than now).
     public static func pick(_ ask: String, frame: TessFrame, agent: AgentSpec? = nil,
-                            looks kept: RoomLooks = RoomLooks()) -> Pick
+                            looks kept: RoomLooks = RoomLooks(), steady: Bool = false) -> Pick
     {
         // A look nudge on one place ("denser", "the doors as an index", "as it was"): no model.
         let looks = LookWords.isAbout(ask)
@@ -76,13 +77,13 @@ public enum ToolPicker {
         // A money call named, while money stays off Claude: the phone's own model only, with that call.
         if let money = matched.first(where: { onPhone($0.call) }) {
             return Pick(tools: [money.call.name], plan: device(money.call.name), bound: nil,
-                        matched: matched.map { $0.call.name })
+                        matched: matched.map(\.call.name))
         }
 
-        let deviceOnly = Set(offered.filter { onPhone($0.call) }.map { $0.call.name })
+        let deviceOnly = Set(offered.filter { onPhone($0.call) }.map(\.call.name))
         var tools: [String] = []
-        let named: [String] = matched.map { $0.call.name }
-        let shown: [String] = offered.map { $0.call.name }
+        let named: [String] = matched.map(\.call.name)
+        let shown: [String] = offered.map(\.call.name)
         let candidates: [String] = named + shown + (agent?.tools ?? []) + reads
         // The look calls ride only on an ask about looks, so she never changes a look he didn't ask about.
         for name in candidates where !deviceOnly.contains(name) && !tools.contains(name)
@@ -111,11 +112,32 @@ public enum ToolPicker {
         if TessZoomTool.isAbout(ask), !tools.contains(TessZoomTool.name) {
             // His past by time: the pyramid rides right after the calls that lead and the guide, like the guide.
             let lead = tools.prefix { named.contains($0) || LookWords.calls.contains($0) || $0 == RehearseFlags.tool
-                || $0 == TessGuide.name }.count
+                || $0 == TessGuide.name
+            }.count
             tools.insert(TessZoomTool.name, at: lead)
         }
-        return Pick(tools: Array(tools.prefix(maxTools)), plan: plan, bound: nil, matched: matched.map { $0.call.name },
+        // A look, a rehearsal and the guide need tools of their own.
+        if steady, !looks, rehearse == nil, !TessGuide.isAbout(ask),
+           let same = steadyTools(shown + (agent?.tools ?? []), without: deviceOnly, named: named)
+        {
+            tools = same
+        }
+        return Pick(tools: Array(tools.prefix(maxTools)), plan: plan, bound: nil, matched: matched.map(\.call.name),
                     looks: looks, rehearse: rehearse, count: rehearse == nil ? nil : RehearseFlags.count(ask))
+    }
+
+    /// The one set for a frame: the reads and `zoom`, then what the screen offers and the agent's own, as many as fit.
+    /// Nil when the cut would drop a call his words named.
+    private static func steadyTools(_ offered: [String], without deviceOnly: Set<String>,
+                                    named: [String]) -> [String]?
+    {
+        var same = reads + [TessZoomTool.name]
+        for name in offered where same.count < maxTools && !same.contains(name) && !deviceOnly.contains(name)
+            && !LookWords.calls.contains(name)
+        {
+            same.append(name)
+        }
+        return named.allSatisfy { same.contains($0) || deviceOnly.contains($0) } ? same : nil
     }
 
     /// Fills a call's inputs from the frame. Nil when a required input needs his words, or "this" means nothing.

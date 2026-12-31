@@ -47,6 +47,8 @@ public final class TessRun {
     public var daysAway: @MainActor () -> Int = { 0 }
     /// Whether the rooms' facts go with an ask (RoomFacts).
     public var sendsRoomFacts = true
+    /// What is tried to bring her first word sooner; all of it off until it is measured.
+    public var pace = TessPace()
     /// The flag `tessAsks`.
     public var flagOn: @MainActor () -> Bool = { true }
     public var now: () -> Date = { .now }
@@ -170,7 +172,13 @@ public final class TessRun {
     static let notRun = "Nothing ran: the reply broke off before it ended. Ask again, in fewer steps if it was long"
     private var lastRung: BrainID?
     private var lastAskAt: Date?
-    private var lastWarm: [BrainID: Date] = [:]
+    private var lastWarm: [Warmed: Date] = [:]
+
+    /// One warm start: Claude keeps it per model and per set of tools.
+    private struct Warmed: Hashable {
+        var rung: BrainID
+        var tools: [String]
+    }
 
     public init(door: Door, engine: ActionEngine, conversation: TessConversation, trace: RunTrace? = nil,
                 runs: TessRunStore = TessRunStore(), line: AskLine = AskLine())
@@ -223,7 +231,13 @@ public final class TessRun {
     /// thing in focus ("done", "open this") is bound from the frame and runs with no model at all. The frame's
     /// fragments replace the old "On screen" line, and its object ids become the run's handles.
     public func ask(_ text: String, frame: TessFrame) -> AsyncStream<TessRunEvent> {
-        let pick = ToolPicker.pick(text, frame: frame, agent: agent, looks: SettingsStore(engine: engine).read().looks)
+        let pick = ToolPicker.pick(
+            text,
+            frame: frame,
+            agent: agent,
+            looks: SettingsStore(engine: engine).read().looks,
+            steady: pace.steadyTools
+        )
         let about = frame.aboutIDs.compactMap { engine.store.object(id: $0) }.filter { !$0.isDeleted }
         return start(text, about: about, context: Context(screen: nil, frame: frame, pick: pick))
     }
@@ -569,7 +583,12 @@ public final class TessRun {
             // Tier 1 of the guide: what it holds, so she pages in only what the ask needs.
             fragments.append(PackFragment(TessGuide.contentsLine))
         }
-        if withTools, let ask, pick?.tools.contains(TessZoomTool.name) == true {
+        if withTools, ask != nil, pace.looksUpAtOnce {
+            fragments.append(PackFragment(TessPace.atOnceLine))
+        }
+        if withTools, let ask, pick?.tools.contains(TessZoomTool.name) == true,
+           !pace.steadyTools || TessZoomTool.isAbout(ask)
+        {
             // Tier 1 of the pyramid: how paths look, and where to start when the router is sure. Only paths: what
             // a node holds comes back through zoom, under the Door's policy.
             fragments.append(PackFragment(TessZoomTool.line(for: ask, pyramid: pyramid(), router: pyramidRouter(),
@@ -626,7 +645,8 @@ public final class TessRun {
                 emit(.speaking(.tess), active)
                 if let frame = context.frame {
                     context.pick = ToolPicker.pick(text, frame: frame, agent: agent,
-                                                   looks: SettingsStore(engine: engine).read().looks)
+                                                   looks: SettingsStore(engine: engine).read().looks,
+                                                   steady: pace.steadyTools)
                 }
             }
         }
@@ -640,7 +660,7 @@ public final class TessRun {
             return emit(line.failed ? .failed(line.reply) : .finished(line.reply), active)
         }
         let claudeOn = flagOn() && door.asksClaude()
-        let plan = claudeOn ? (context.pick?.plan ?? pickRung(text)) : RungPlan.deviceOnly
+        let plan = claudeOn ? pace.plan(context.pick?.plan ?? pickRung(text)) : RungPlan.deviceOnly
         lastRung = plan.ladder.first
         lastAskAt = now()
         let pack = pack(about: about, screen: context.screen, withTools: claudeOn, frame: context.frame,
@@ -1273,7 +1293,7 @@ public final class TessRun {
             // refuse thinking whose context changed, so the run goes on from what was said and done, without it.
             state.messages = state.messages.compactMap(\.withoutThinking)
             let claudeOn = flagOn() && door.asksClaude()
-            let plan = claudeOn ? pickRung(state.askText) : RungPlan.deviceOnly
+            let plan = claudeOn ? pace.plan(pickRung(state.askText)) : RungPlan.deviceOnly
             let pack = pack(about: about, screen: nil, withTools: claudeOn)
             let outcome = await rounds(&state, plan: plan, pack: pack, runID: state.id) { _ in }
             finish(&state, outcome: outcome, about: about)
@@ -1290,11 +1310,12 @@ public final class TessRun {
         case foreground
     }
 
-    /// Warms the rung the last ask used with the pack's prefix (voice, tools, profile). At most once per 4 minutes per
-    /// model, never in Low Power, never with Tess asks Claude off; on foreground only if she was asked in the last 2
-    /// hours. Its cost goes through the ledger like any call.
+    /// Warms the rung the last ask used with the start his next ask will have: the same voice, profile, tools and
+    /// effort, since Claude keeps a start only for the very same one. `frame` is where he is, which decides the tools.
+    /// At most once per 4 minutes per model and set of tools, never in Low Power, never with Tess asks Claude off; on
+    /// foreground only if she was asked in the last 2 hours. Its cost goes through the ledger like any call.
     @discardableResult
-    public func warmUp(_ reason: WarmReason, lowPower: Bool) async -> BrainWarm? {
+    public func warmUp(_ reason: WarmReason, frame: TessFrame? = nil, lowPower: Bool) async -> BrainWarm? {
         guard !lowPower, flagOn(), door.asksClaude() else { return nil }
         let when = now()
         if reason == .foreground {
@@ -1302,13 +1323,19 @@ public final class TessRun {
         }
         let rung = lastRung ?? .haiku
         guard BrainRouter.isClaude(rung) else { return nil }
-        if let last = lastWarm[rung], when.timeIntervalSince(last) < Self.warmSpacing {
+        let pick = frame.map {
+            ToolPicker.pick("", frame: $0, agent: agent, looks: SettingsStore(engine: engine).read().looks,
+                            steady: pace.steadyTools)
+        }
+        let pack = pack(about: [], screen: nil, withTools: true, pick: pick)
+        let start = Warmed(rung: rung, tools: pack.tools.map(\.name))
+        if let last = lastWarm[start], when.timeIntervalSince(last) < Self.warmSpacing {
             return nil
         }
-        lastWarm[rung] = when
-        let pack = pack(about: [], screen: nil, withTools: true)
+        lastWarm[start] = when
+        let plan = pace.plan(rung == RungPlan.plain.ladder.first ? .plain : .open)
         let request = BrainRequest(system: pack.system, messages: [BrainMessage(.user, text: "Hi")], tools: pack.tools,
-                                   maxTokens: 1, effort: .low, cacheAfter: pack.cacheAfter)
+                                   maxTokens: 1, effort: plan.effort, cacheAfter: pack.cacheAfter)
         return await door.warm(rung, request, name: "tess-warm")
     }
 }

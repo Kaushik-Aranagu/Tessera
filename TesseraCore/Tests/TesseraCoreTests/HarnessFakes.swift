@@ -177,7 +177,7 @@ final class ScriptedBrain: Brain, @unchecked Sendable {
     private let lock = NSLock()
     private var rounds: [[BrainEvent]]
     private var requests: [BrainRequest] = []
-    private var warmed = 0
+    private var warmed: [BrainRequest] = []
 
     init(_ id: BrainID = .haiku, rounds: [[BrainEvent]]) {
         self.id = id
@@ -197,6 +197,10 @@ final class ScriptedBrain: Brain, @unchecked Sendable {
     }
 
     var warmCount: Int {
+        lock.withLock { warmed.count }
+    }
+
+    var warmSeen: [BrainRequest] {
         lock.withLock { warmed }
     }
 
@@ -235,8 +239,8 @@ final class ScriptedBrain: Brain, @unchecked Sendable {
         }
     }
 
-    func warm(_: BrainRequest) async -> BrainWarm? {
-        lock.withLock { warmed += 1 }
+    func warm(_ request: BrainRequest) async -> BrainWarm? {
+        lock.withLock { warmed.append(request) }
         return FakeBrain.isClaude(id) ? BrainWarm(
             status: 200,
             maxTokens: 0,
