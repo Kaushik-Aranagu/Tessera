@@ -1,4 +1,5 @@
 import SwiftUI
+import TesseraCore
 
 /// How the Deck's centerpiece is drawn (sheet 407): steel, plates and words on the bare page, in one pass. No blur, no
 /// shadow, no frame. Points are in the slot; the bar runs 24 pt past it on both sides, where the view fades it out.

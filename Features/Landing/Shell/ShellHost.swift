@@ -219,7 +219,7 @@ struct RootShellHost: View {
     /// The room whose light the page stands in. Settings has none of its own and keeps the one he came from, so a look
     /// he picks there shows on a real page at once.
     private var pageLight: AppID? {
-        onBridge ? nil : inSettings ? settingsLight : driver?.tessRoom
+        onBridge ? nil : inSettings ? settingsLight : driver(navigator.route.room)?.tessRoom
     }
 
     private var inSettings: Bool {

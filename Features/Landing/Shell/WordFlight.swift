@@ -180,7 +180,7 @@ private struct WordFlightCopies: View, Animatable {
     let name: String
     let width: CGFloat
 
-    var animatableData: CGFloat {
+    nonisolated var animatableData: CGFloat {
         get { progress }
         set { progress = newValue }
     }
