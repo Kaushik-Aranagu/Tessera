@@ -3,7 +3,7 @@ import SwiftUI
 /// Everything the Chart room draws over the shell (sheet 357): the dashed outlines of the empty places with their
 /// names, the drying line along the foot of each place a patch fills, what he said while Tess works, and the reach
 /// line with Allow. The parts themselves are in the shell's own places (`DocumentRoom`); this layer holds no content of
-/// its own and lets every touch through except Allow and a tap on a ghost.
+/// its own and lets every touch through except Allow, a tap on a ghost and a tap that picks a place at rest.
 struct ChartRoomLayer: View {
     let model: ChartRoomModel
 
@@ -83,12 +83,17 @@ struct ChartRoomLayer: View {
                         }
                     }
                 }
-                // A tap on a filled place picks it (sheet 360); the picked one wears a slate line 6 pt outside.
+                // A tap on a filled place picks it (sheet 360); the picked one wears a slate line 6 pt outside. A place
+                // that turns keeps its own touches: a tap on a card picks the widget from the shell (`touched`), and
+                // the Line is picked from the two lines beside its word, since a tap on the word turns it.
                 if model.pending == nil {
-                    ForEach([Place.title, .switcher, .keystone, .caption, .widget].filter { committed[$0] != nil },
+                    ForEach([Place.title, .switcher, .keystone, .caption, .widget].filter { place in
+                        committed[place] != nil && !(place == .widget && DocumentRoom.turns(.widget, in: model.nodes))
+                    },
                             id: \.self)
                     { place in
-                        let rect = frame(place, scale: scale, dx: dx)
+                        let beside = place == .switcher && DocumentRoom.turns(.switcher, in: model.nodes)
+                        let rect = frame(beside ? .needs : place, scale: scale, dx: dx)
                         Color.clear
                             .frame(width: rect.width, height: rect.height)
                             .contentShape(Rectangle())

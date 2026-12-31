@@ -967,6 +967,19 @@ struct ChartRoomTests {
         #expect(room.picked == nil && room.sayObject == "what to build")
     }
 
+    @Test func placesThatTurnKeepTheirTouchesAndATapOnACardPicksTheWidget() {
+        let room = model()
+        room.setSentences(2)
+        #expect(!DocumentRoom.turns(.switcher, in: room.nodes) && !DocumentRoom.turns(.widget, in: room.nodes))
+        #expect(room.touched(item: "next.0") == nil && room.picked == nil, "no card to touch yet")
+        room.setSentences(ChartRoomModel.canned.count)
+        #expect(DocumentRoom.turns(.switcher, in: room.nodes) && DocumentRoom.turns(.widget, in: room.nodes))
+        #expect(!DocumentRoom.turns(.keystone, in: room.nodes))
+        #expect(room.touched(item: "next.1") == nil && room.picked == .widget)
+        let object = UUID()
+        #expect(room.touched(item: object.uuidString)?.id == object && room.picked == .widget, "his things still open")
+    }
+
     @Test func aRefusalOffersAChangeThatPlaysAsAnOrdinaryGhost() {
         let room = model()
         room.setSentences(2)

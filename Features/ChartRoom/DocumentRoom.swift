@@ -116,6 +116,18 @@ struct DocumentRoom: RoomContent {
         }
     }
 
+    /// Whether a place turns under his finger: the Switcher with its words, the widget with its cards. The shell draws
+    /// those and takes their touches, so nothing may lie over them.
+    static func turns(_ place: Place, in nodes: [Place: [PartNode]]) -> Bool {
+        (nodes[place] ?? []).contains { node in
+            switch (place, node) {
+            case let (.switcher, .line(_, text)): text.contains("|")
+            case let (.widget, .lines(_, texts)): texts.contains { $0.contains("|") }
+            default: false
+            }
+        }
+    }
+
     /// The Switcher's across words (a `line` part with `words`), pipe-joined in its node.
     private var switcherWords: [String] {
         (nodes[.switcher] ?? []).flatMap { node -> [String] in
