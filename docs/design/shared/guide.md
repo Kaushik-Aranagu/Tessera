@@ -34,6 +34,25 @@ His words with dates, and what today's screens follow or break: https://claude.a
 
 His pick of December 30, 9:34 PM: a tap opens the thing's page. One more tap on the name or a number there shows the workings: what it is, what it was made from, its links, its class. Never on a landing, and never by holding, because holding does things. Drawn in sheet 423, not built.
 
+## Opened pages: the title takes the picture's place
+
+His words, December 31, 12:03 AM: on a landing the wall is fine, because it shows many topics. On an opened note a wall of its own words "isn't right. The wall is supposed to be more informative and like a way to express things, not just show whatever". So "use that space for the title ... let's make that title itself more interactive and expressive ... We'll keep the layout consistent though, so that ... the transitions are smooth and easy to optimize". At 12:11 AM he liked the drawing (Notes, number 5 on https://claude.ai/artifact/UJzRvfgucEnZeoVpoXW679) and asked for more kinds of pages.
+
+1. The top space is the same on every opened page, and what's under it starts at the same height, about 314
+2. A picture stands there only if it tells something the page's words don't. The bar with the plates to load does. Ingredients on tickets above a list of ingredients don't
+3. Otherwise the title stands there, large, and is something he plays with. No second, small title above it
+4. What the letters do must be true of that thing: a list's title fills in as things get done, a day's letters are its hours, a garden's are its seasons, a note reads line by line as he slides along it
+5. How far along is depth of color. Bold is the part in front, or where something happened
+
+## Everything can be played with
+
+His words, December 31, 12:11 AM: "we can improve the subtext. We can utilize them better as well ... everything we look at on the screen can be something to play with. So, yeah, let's use every opportunity". It stands beside his calm rule of 11:57 PM, so:
+
+1. Every line, number and picture answers a touch, the small second lines too. At rest it looks like plain words. No sign that it can be touched, except the hint that leaves after three uses
+2. What it does must be useful or true: turn a unit, show the last time, lead to its page, change the time. Never motion for its own sake
+3. One thing answers at a time, and nothing on the page moves out of its place
+4. A line he plays with goes back by itself, or has Undo if it changed something
+
 ## Rules that hold everywhere
 
 1. **One thing at a time.** One thing is big. Three or four colors. If a second thing wants to be big, it belongs behind a door.

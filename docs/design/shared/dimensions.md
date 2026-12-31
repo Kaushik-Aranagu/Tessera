@@ -14,6 +14,10 @@ So a screen may say a lot and still be calm, if each dimension always means the 
 | A faint second one behind | last time | last time's number | last time's minutes | yesterday | | last month |
 | Size and blur | how soon, how near | the wheel, "Then" | | | | |
 
+Inside a word that he slides along, such as the title of an opened page or the door wheel, the letters in front of his finger are bold, and so are the hours where something happened. That is about *where*, so it never stands beside a number whose boldness says how much.
+
+In the workout's tide (Training, not agreed yet): a stone is a plate on one side, a fish is a rep, a flag on the boat is a new best.
+
 Rules
 1. A dimension means one thing in the whole app. If a room needs it for something else, it uses another one
 2. Nothing moves faster than a breath, unless he touches it or a time runs out
