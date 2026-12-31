@@ -469,6 +469,16 @@ extension WorkoutSession {
         reps = max(1, min(50, reps + delta))
     }
 
+    /// The set as Core takes it: `LogSet` reads its weight in the unit it is given, and the session keeps kilograms.
+    /// Without the conversion a set logged in pounds was turned into kilograms twice, so 80 lb was saved as 36.
+    static func set(entry: UUID, kilograms: Double, reps: Double, rpe: Double?, source: SetSource,
+                    unit: MassUnit) -> LogSet
+    {
+        // The crumbs of the conversion go, so the receipt says "80 lb" and not "80.0 lb".
+        let weight = unit == .kilograms ? kilograms : (unit.fromKilograms(kilograms) * 1_000_000).rounded() / 1_000_000
+        return LogSet(entry: entry, weight: weight, reps: reps, rpe: rpe, source: source, unit: unit)
+    }
+
     /// Hold to log: seats the dialled set, then the dial turns into the rest countdown.
     func logSet(source: SetSource = .hold, by actor: Actor = .user) {
         receipt = nil
@@ -482,7 +492,7 @@ extension WorkoutSession {
                 .map { ($0.output, $0.record) }
         } else {
             (try? model.engine.perform(
-                LogSet(entry: entry.id, weight: weight, reps: reps, rpe: rpe, source: source, unit: Format.unit),
+                Self.set(entry: entry.id, kilograms: weight, reps: reps, rpe: rpe, source: source, unit: Format.unit),
                 by: actor
             )).map { ($0.output, $0.record) }
         }

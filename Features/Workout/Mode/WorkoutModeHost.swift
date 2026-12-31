@@ -25,13 +25,16 @@ struct WorkoutCover: View {
     }
 
     var body: some View {
-        if Self.isChalkOn, let session = model.session ?? opened {
-            WorkoutModeHost(session: session, comesFromDeck: !from.isEmpty)
-                .modeGrow(from: from)
-                .onAppear { opened = session }
-        } else {
-            WorkoutModeView()
+        Group {
+            if Self.isChalkOn, let session = model.session ?? opened {
+                WorkoutModeHost(session: session, comesFromDeck: !from.isEmpty)
+                    .modeGrow(from: from)
+                    .onAppear { opened = session }
+            } else {
+                WorkoutModeView()
+            }
         }
+        .modifier(WorkoutAwake(session: model.session))
     }
 }
 
