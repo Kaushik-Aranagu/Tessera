@@ -150,4 +150,27 @@ struct GalleyEatFirst: Equatable {
         }
         return rows.isEmpty ? "Nothing here yet" : "\(rows.count) kept"
     }
+
+    /// A leftover's line in its open row: the day it was cooked. Its value already says the day it goes out.
+    static func leftoverSub(_ row: Leftovers.Row, calendar: Calendar = .current) -> String {
+        let cooked = row.cookedOn.map { "cooked \(TesseraDay.weekdayName(of: $0, calendar: calendar))" }
+        switch row.state {
+        case .overdue: return cooked.map { "Past its day, \($0)" } ?? "Past its day"
+        case .today, .later: return cooked.map(GalleyPages.capitalized) ?? "Its last good day"
+        case .noDate: return cooked.map(GalleyPages.capitalized) ?? ""
+        }
+    }
+
+    /// The leftover to open first: today's, then the next one. Food past its day is never the one to look at first.
+    static func leftoverOpens(_ rows: [Leftovers.Row]) -> UUID? {
+        (rows.first { $0.state == .today } ?? rows.first { $0.state == .later })?.id
+    }
+
+    /// The even smaller line for a quick dish after days away: the food it uses, else how many steps it has.
+    static func quickSmall(_ dish: DinnerIdeas.Row, steps: Int) -> String {
+        if let food = dish.uses.first {
+            return "Uses the \(food.lowercased())"
+        }
+        return steps == 0 ? "" : steps == 1 ? "One step" : "\(steps) steps"
+    }
 }

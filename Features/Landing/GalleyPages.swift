@@ -8,6 +8,8 @@ struct GalleyPages: Equatable {
     struct Door: Equatable {
         var line: String
         var rows: [LevelRow]
+        /// The row that matters now, open when the page opens. Nil is the first one not done.
+        var opensOn: String?
     }
 
     /// A recipe's level 2 page: facts over its steps.
@@ -151,10 +153,11 @@ extension GalleyPages {
             line: GalleyEatFirst.leftoverLine(leftovers.map { ($0.row, $0.shown) }),
             rows: leftovers.map { kept in
                 LevelRow(id: "leftover:\(kept.row.id.uuidString)", title: kept.shown, value: kept.row.value,
-                         sub: kept.row.sub,
+                         sub: GalleyEatFirst.leftoverSub(kept.row),
                          state: kept.row.state == .today || kept.row.state == .overdue ? .late : .none,
                          isPrivate: kept.shown == RecipeStock.privateItem)
-            }
+            },
+            opensOn: GalleyEatFirst.leftoverOpens(leftovers.map(\.row)).map { "leftover:\($0.uuidString)" }
         )
         pages.items = items(model: model, book: book, front: front, recipes: ordered, now: now)
         return pages
@@ -213,9 +216,9 @@ extension GalleyPages {
         }
         let sink = Sink.facts(store: model.store, now: now)
         if sink.waiting > 0 {
-            let since = sink.since.map { " since \(Sink.when($0, now: now))" } ?? ""
+            let since = sink.since.map { ", since \(Sink.when($0, now: now))" } ?? ""
             rows.append(LevelRow(id: "sink", title: "Dishes", value: "\(sink.waiting)",
-                                 sub: "\(sink.waiting) waiting\(since)"))
+                                 sub: "About \(sink.minutes) minutes\(since)"))
         }
         // One dish alone says what it needs, so the page is not one line in the middle of nothing.
         if rows.count == 1, let id = front.tonight?.recipe,
@@ -225,12 +228,28 @@ extension GalleyPages {
             let lines = RecipeBook(store: model.store, classes: model.classes).lines(of: object)
             rows += lines.prefix(RankedLayout.maxRows - 1).enumerated().map { index, line in
                 let private_ = ObjectPrivacy.isPrivateWord(line.line.name, in: model.store)
+                let amount = private_ ? "" : line.line.amountText ?? ""
+                let quantity = private_ ? "" : line.line.quantityText ?? ""
                 return LevelRow(id: "\(needPrefix)\(id.uuidString)#\(index)",
                                 title: private_ ? RecipeStock.privateItem : capitalized(line.line.name),
-                                sub: private_ ? "" : line.line.original, isPrivate: private_)
+                                value: amount,
+                                unit: quantity.dropFirst(amount.count).trimmingCharacters(in: .whitespaces),
+                                sub: private_ ? "" : needSub(line.line, recipe: recipe), isPrivate: private_)
             }
         }
         return Door(line: line, rows: rows)
+    }
+
+    /// What the row of a needed thing says under its name: whether he has it, else how it goes in.
+    private static func needSub(_ line: IngredientLine, recipe: Recipe) -> String {
+        let name = line.name.lowercased()
+        if recipe.missing.contains(name) {
+            return "Not in the Pantry"
+        }
+        if recipe.low.contains(name) {
+            return "Running low"
+        }
+        return line.prep.map(capitalized) ?? (line.toTaste ? "To taste" : "")
     }
 
     /// A row of what tonight's dish needs; opening it opens the dish.
@@ -250,6 +269,9 @@ extension GalleyPages {
         let board = PantryBoard(store: model.store, classes: model.classes) { GroceriesCopy.name($0) }
         var total = 0
         var lowNames: [String] = []
+        // What to use first opens its place, and leads the names there.
+        let useFirst = eatFirst.fresh.first?.id
+        var opensOn: String?
         let rows: [LevelRow] = board.places.map { place in
             let entries = place.groups.flatMap(\.rows).compactMap { row -> PantryLedger.Entry? in
                 if case let .stock(entry) = row {
@@ -262,8 +284,13 @@ extension GalleyPages {
             let low = open.filter { $0.state == .low || $0.state == .out }.map { $0.label.lowercased() }
             total += entries.count
             lowNames += low
+            let holdsFirst = open.contains { $0.id == useFirst }
+            if holdsFirst {
+                opensOn = "place:\(place.id.uuidString)"
+            }
+            let named = open.filter { $0.id == useFirst } + open.filter { $0.id != useFirst }
             let sub = low.isEmpty
-                ? open.prefix(3).map { $0.label.lowercased() }.joined(separator: ", ")
+                ? named.prefix(3).map { $0.label.lowercased() }.joined(separator: ", ")
                 : "\(joined(low)) low"
             return LevelRow(id: "place:\(place.id.uuidString)", title: place.name, value: "\(entries.count)",
                             sub: capitalized(sub), state: low.isEmpty ? .none : .late)
@@ -277,7 +304,8 @@ extension GalleyPages {
         } else if !lowNames.isEmpty {
             line += ", \(joined(lowNames)) low"
         }
-        return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : checked)
+        return Door(line: total == 0 ? "Nothing here yet" : line, rows: total == 0 ? [] : checked,
+                    opensOn: opensOn ?? rows.first { $0.state == .late }?.id)
     }
 
     private static func recipesDoor(_ recipes: [Recipe]) -> Door {
