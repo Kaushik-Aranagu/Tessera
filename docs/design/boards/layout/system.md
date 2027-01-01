@@ -6,9 +6,18 @@ Draft, January 1, 2027. Kaushik is trying it on https://claude.ai/artifact/V7HGK
 Places stay, only their content changes. A tap opens. A sideways swipe turns a shared place.
 
 ## The mode
-- **In:** hold anywhere for about half a second. Holding a piece and moving on picks it up in one go. **Out:** hold again, or tap the clock.
-- **The hint,** the same in every room (his idea, Jan 1, 3:53 PM): the whole screen blurs by a touch, about 1 pt, clock included. What he touches, Add and the waiting names stay sharp. Strengths on the page: 0.55, 1, 1.7. Turned down: thinner letters, stepping back, drawing apart.
-- **OPEN, asked:** a hold on a thing means done or start today (his pick, Dec 30). The page uses it for the mode instead.
+- **Ways in, to compare** (Jan 1, 3:54 PM: "is hold the only thing required to transition? No"). A hold stays done or start.
+  1. Just move something up or down: he is in while he is at it, it ends 2 s after he stops. Sideways stays a swipe
+  2. Squeeze with two fingers, spread to go back. The change follows the fingers; less than half goes back
+  3. Slide along the right edge, like a focus ring, either direction
+  4. Tap the clock
+  The same again leads out; the clock always does. In the app also by asking Tess.
+- **What the screen does, to compare** (3:53 and 3:55 PM: blur, "but we could be more creative"). What he touches stays clear and keeps its color.
+  1. Blurs by a touch, about 1 pt
+  2. Comes loose: everything stands 2 pt above the page and its own letters throw a small shadow. Recommended: it says "can be picked up"
+  3. Color goes quiet
+  4. The print slips: pink and blue ink a point beside each letter
+  2 and 4 spread from the finger. Turned down: thinner letters, stepping back, drawing apart.
 
 ## What he can do
 | Hand | What happens |
