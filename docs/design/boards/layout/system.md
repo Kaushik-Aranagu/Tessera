@@ -7,7 +7,7 @@ Places stay, only their content changes. A tap opens. A sideways swipe turns a s
 
 ## The mode
 - **In:** hold anywhere for about half a second. Holding a piece and moving on picks it up in one go. **Out:** hold again, or tap the clock.
-- **The hint,** the same in every room: letters lose weight (Figtree 600 to 390, 400 and 500 to 300; Outfit 300 to 200; Newsreader 400 to 220). The piece in his hand gets its weight back. Two others can be tried on the page: everything steps back 3%, things draw apart 5%.
+- **The hint,** the same in every room (his idea, Jan 1, 3:53 PM): the whole screen blurs by a touch, about 1 pt, clock included. What he touches, Add and the waiting names stay sharp. Strengths on the page: 0.55, 1, 1.7. Turned down: thinner letters, stepping back, drawing apart.
 - **OPEN, asked:** a hold on a thing means done or start today (his pick, Dec 30). The page uses it for the mode instead.
 
 ## What he can do

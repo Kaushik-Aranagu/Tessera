@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Change Tessera’s layout</title>
 <meta name="claude:search" content="A mock-up phone app whose front page can be rearranged by hand. Holding the screen enters a quiet arranging mode, with a very subtle hint. Then pieces can be moved, stretched, traded, put together, taken out or added, and a tap changes what a piece says first. Every piece has six fixed sizes and changes its words to fit. Seven rooms, three hints to compare, and a view of one piece in all sizes.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Newsreader:opsz,wght@6..72,200..800&family=Outfit:wght@200..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Newsreader:opsz,wght@6..72,400&family=Outfit:wght@200..800&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#F3F0EB,#141217);--ink:light-dark(#221A28,#F2ECE6);--soft:light-dark(#645C69,#ACA4AE);--on:light-dark(#B32A66,#FF9CC4)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,syste
 main{display:grid;grid-template-columns:auto minmax(0,420px);gap:0 64px;justify-content:center;align-items:start;padding:28px 24px 60px;max-width:1080px;margin:auto}
 .ph{position:relative;grid-row:1/4;height:min(874px,calc(100svh - 56px));min-height:560px;aspect-ratio:402/874}
 canvas#cv{width:100%;height:100%;display:block;border-radius:11%/5.1%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#cv:active{cursor:grabbing}#sb{position:absolute;left:9%;top:2.1%;font-weight:600;font-size:14px;pointer-events:none}
+#top{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:11%/5.1%}.ph{overflow:hidden;border-radius:min(44px,11vw)}#cv:active{cursor:grabbing}#sb{position:absolute;left:9%;top:2.1%;font-weight:600;font-size:14px;pointer-events:none}
 h1{font-size:34px;line-height:1.08;font-weight:650;letter-spacing:-.02em;margin:14px 0 10px;text-wrap:balance}
 .lead{margin:0 0 18px;color:var(--soft);max-width:38ch}
 #ops{list-style:none;margin:0 0 14px;padding:0;color:var(--soft);font-size:16px}#ops li{padding:3px 0}#ops b{color:var(--ink);font-weight:600}#ops .ok b{color:var(--on)}.facts{list-style:none;margin:4px 0 0;padding:0;columns:2;gap:24px;font-size:15px;color:var(--soft)}.facts li{break-inside:avoid;padding:2px 0}.facts b{font-weight:400}.facts .on{color:var(--ink)}.facts .on b{font-weight:650}.facts i{font-size:13px}
@@ -27,8 +27,8 @@ button:focus-visible{outline:2px solid var(--on);outline-offset:4px}
 .all{grid-column:1/-1;margin-top:44px;width:0;min-width:100%}.all h2{font-size:26px;line-height:1.1;font-weight:650;letter-spacing:-.02em;margin:0 0 6px}.all p{margin:0 0 6px;color:var(--soft);max-width:60ch}#els{display:flex;flex-wrap:wrap;margin-bottom:8px}#sz{width:min(100%,640px);display:block;border-radius:26px;cursor:pointer}
 @media(max-width:820px){.all{margin-top:26px;display:block}.all h2{font-size:21px}#sz{border-radius:18px}}
 </style></head><body><main>
-<div class="ph"><canvas id="cv" role="img" aria-label="A phone screen with pieces you can move. Every change is also a button beside it"></canvas><span id="sb" aria-hidden="true">5:10</span></div>
-<header><h1>Change the layout</h1><p class="lead">Hold anywhere on the phone for half a second. The letters get a little thinner, and now everything moves. Hold again to go back</p></header>
+<div class="ph"><canvas id="cv" role="img" aria-label="A phone screen with pieces you can move. Every change is also a button beside it"></canvas><canvas id="top" aria-hidden="true"></canvas><span id="sb" aria-hidden="true">5:10</span></div>
+<header><h1>Change the layout</h1><p class="lead">Hold anywhere on the phone for half a second. The screen blurs by a touch, and now everything moves. What you touch stays sharp. Hold again to go back</p></header>
 <section>
 <div class="go"><button data-a="mode" id="mode" class="m" aria-pressed="false">Change it</button><button data-a="undo" id="undo" disabled>Undo</button><button data-a="mix">Mix</button><button data-a="keep">Keep this</button></div>
 <p id="say" role="status"></p>
