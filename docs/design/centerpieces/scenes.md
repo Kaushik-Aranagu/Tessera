@@ -4,6 +4,7 @@ Ideas, January 1, 2027. Nothing here is agreed, and nothing is built before Kaus
 
 ## What he asked for
 
+- **January 1, 3:51 PM PST, turning down the harbor, the dominoes and the music box:** "I wanted every app to have its own personality or character", "things which are expressive and just fun", "it can live, breathe by itself, and it has its own world and rules", because there is intelligence in each app. And: "You don't have to encompass so much"
 - January 1, 3:40 PM PST, about the glass: "a little too faded out... it's not standing out as much as I would like", "have some snowmans built like tiny elves", "we could use this thing to express things", "create like whole scene, which give life to every centerpiece is the whole idea"
 - January 1, 3:39 PM, about the workout: other art styles than pixels, and another setting, such as a gym or a treadmill. "Elegant", not "tacky"
 - December 31, 1:35 PM, about the glass: what was inside it was too much
@@ -12,13 +13,24 @@ These fit together: **make few things, and make those clear.** What was too much
 
 ## The principle
 
-A centerpiece is a small living place. What happens in it shows something true: the weather, the hour, the day of the year, or what he has done. It isn't decoration, and it isn't a chart with figures added.
+**Each app is somebody.** Its centerpiece is where that somebody lives: a small world with its own temper, its own rules and its own way of moving. It is expressive and fun first. It reacts to him and has a life of its own.
 
-Test for every figure: *what does it tell him?* If nothing, leave it out. Only a surprise (sheet 437) may be there just for fun.
+It may also tell him something true, such as the weather, the hour or what he has done. **One thing at most.** The pieces he turned down for Routines each tried to carry the whole day: what is next, how far off, how long and what is done. The page's words do that job.
+
+Test for a new idea, in this order:
+
+1. Who is it? One sentence, as you would describe a friend
+2. What does it do when nobody touches it, and what does it do that no other room would?
+3. Would he touch it again just for fun?
+4. Does it say anything untrue? If so, change it
+
+Something that only works as a chart fails at 1. Something that could stand in any other room fails at 2. "Somebody" need not have a face or be a person: a pot can be impatient.
+
+Tess stays the one who speaks. The rooms have tempers but no words.
 
 ## Rules that make the rooms one world
 
-1. **Same moment, different place.** Every scene has the same hour, light, weather and special day. The place and the art style are each room's own, and only Home is made of tiles.
+1. **Own world, same moment.** The place, the art style, the temper and the rules of movement are each room's own, and only Home is made of tiles. Where a scene shows the hour, weather or a special day, it agrees with the other rooms. It doesn't have to show them.
 2. **Light comes from one side.** The sun or moon stands where it does on Home at that hour, and every shadow agrees with it.
 3. **Lake light colors**, three or four to a scene. The Lookout's photos are never tinted.
 4. **One room tells the weather.** The Lookout has the whole of it and Home has its sky. Elsewhere it is one small sign, such as snow on a ledge, and only while it really snows.
@@ -28,7 +40,7 @@ Test for every figure: *what does it tell him?* If nothing, leave it out. Only a
 ## Rules that keep it calm
 
 1. **One thing happens at a time**, in 1 to 3 seconds, then the scene rests. Order: what he just did, then what just became true, then the hour.
-2. **A scene may play when he arrives, when he touches it, or when something really changes.** Nothing loops to draw his eye.
+2. **It lives by itself, quietly.** It plays when he arrives, when he touches it and when something really changes. In between it breathes and now and then does something small of its own, never the same thing twice in a row. Nothing loops to draw his eye.
 3. **Three figures at most**, clear in outline. The main one stands out from what is behind it by at least 3 to 1. Words keep 4.5 to 1, and no figure crosses them.
 4. **No scene says he missed something.** Nobody waits, looks sad or tidies up after him. A day off is a good picture too.
 5. **Nothing untrue.** No guessing that he has started, paid or cooked. No forecast means no weather in the scene.
@@ -51,6 +63,19 @@ The numbers for parts, flakes and frames are starting points. Nobody has measure
 
 ## One idea for each room
 
+Written before his 3:51 PM words, so read them as places to start. The temper under each is our suggestion, and each room should push it much further than the scene does now.
+
+| Room | Temper |
+|---|---|
+| Home | A good neighbor. Notices everything, makes no fuss |
+| Log | A curious wanderer. Picks things up, gets lost in an old page |
+| Galley | A cheerful cook. Warm, a bit messy, impatient when something boils |
+| Watch | Routines is finding it now |
+| Purse | Dry and unhurried. Nothing shocks it |
+| Lookout | Moody, as weather is, and playful in snow |
+| Deck | A steady training partner. Strong, never shouts |
+| Rooms he makes | Takes after the thing it is about |
+
 ### Home: the town has people
 *Tiles, as now.* A window lights for each thing ahead, as today. When something is under way, one tiny person is out on the shore. When it is done they walk home and the window goes dark. Skaters are on the lake after hard frost, by the forecast.
 - **Touch:** he moves the sun, and the town lives through its evening
@@ -68,12 +93,8 @@ The numbers for parts, flakes and frames are starting points. Nobody has measure
 - **Special day:** something from the oven
 - **No dinner planned:** a clean counter and a kettle
 
-### Watch: the harbor comes home
-*Smooth flat print, dawn.* This adds life to the harbor we suggested, which he hasn't picked yet. The next routine is the closest boat. Done means it is tied up, with its lamp lit and someone stepping ashore. Wind fills the sails from the real direction.
-- **Touch:** shine the light on a boat, or bring it in
-- **Special day:** a lantern at the top of each mast
-- It must not look like Home's lake: open sea, a pier, no houses
-- If he picks dominoes or the music box, the same rules hold there
+### Watch: open
+He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. Routines is drawing new ideas. Don't bring these back, or another picture that lays out the whole day.
 
 ### Purse: the valley road
 *Folded paper, after rain.* The month is a ridge, as high as the money left. A small paper cart stands at today. Each bill is a paper house on its day, and its door opens once the bill is paid. Where money would run short, the road goes down into mist.
@@ -101,6 +122,6 @@ None of this is a new stored field, except his changes to the special days.
 
 ## Which to draw first
 
-Galley, then Purse. The Galley has the most true things to show and no scene yet. The Purse needs something in place of the hanging things he dropped. The Watch waits for his pick, the Log and Home already have pictures he likes, and made rooms come last.
+Galley, then Purse. The Galley has the most true things to show and no scene yet. The Purse needs something in place of the hanging things he dropped. The Watch is being drawn anew by Routines, the Log and Home already have pictures he likes, and made rooms come last.
 
 Not clear yet: whether he wants figures in every room or only in some. The first two drawings will show it.
