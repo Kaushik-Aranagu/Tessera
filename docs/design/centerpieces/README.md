@@ -6,6 +6,13 @@ Kaushik picked "All eight" on December 29, 2026 (1:12 PM PST), after trying the 
 - Source: `board/` in this folder. `keys.js` holds the eight pieces and `phone.js` holds the landing, room changes, doors and rows. Serve the folder (`python3 -m http.server`) and open `#deck`, `#watch` and so on. Where this sheet and the source differ, the source wins.
 - Everything in the board is sample data.
 
+## Newer than this page (these win)
+
+- **A centerpiece is a small living place** (Kaushik, January 1, 2027, 3:40 PM PST: "create like whole scene, which give life to every centerpiece is the whole idea"). What happens in it shows something true, such as the weather, the hour, a special day or what he has done. Few things, and those clear: too much was wrong on December 31, and too faded was wrong on January 1. Rules and one idea for each room, not agreed: [scenes.md](scenes.md)
+- **It never repeats the page's own words** (December 31, 12:03 AM). On an opened note the title takes its place
+- **The Watch's meadow is out** (December 31, 1:21 AM): no flowers, grass or garden anywhere. The section below describes what the app still has
+- **Landings wait** for the new layout, and nothing here is built before his yes
+
 ## What does not change
 
 The slot (354 x 182 at 24, 196), the bands, the room names, the doors dial, the foot, Tess and every Look rule. Money is never red or green. No streaks. Undo stays 10 s ("Reversed" in the Purse).
