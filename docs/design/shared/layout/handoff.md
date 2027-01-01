@@ -27,7 +27,7 @@ He never tapped "Keep this". The page remembers where he left it (`now/grid`, 3:
 | 7 | Tacos Short | Rooms Short |
 | 8 | Book club Line | |
 
-What I read from it, a guess: he wants a lot on one page, mostly small pieces with one or two that say more, two columns, and a picture on top. All but one of our ready layouts have fewer pieces than his. He changed nothing in the other rooms.
+What I read from it, a guess: he wants a lot on one page, mostly small pieces with one or two that say more, two columns, and a picture on top. Our 35 ready layouts have 4 to 8 pieces, his has 10. He changed nothing in the other rooms.
 
 ## What exists
 
