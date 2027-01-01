@@ -1,5 +1,7 @@
 # The six layers and the skeleton (sheet 446, December 31, 12:45 AM)
 
+**January 1, 2027:** the three layouts below were refused. The layout is now pieces in six sizes on one grid, see `layout/handoff.md` and its own thread. The idea of layers still holds; the places in part 3 don't.
+
 A drawing, not agreed. Kaushik is choosing between three layouts: number 27 on https://claude.ai/artifact/AsWW1CKFjy2TMC8gyX9Xzg. This page holds for all three. Nothing on a landing is built before his pick.
 
 His ask, December 31, 12:23 AM (shortened; "tests" in the dictation is Tess): "we should break it down into various layers ... we'll have all the elements in that layer aligned properly, and when all of them come together, which one takes priority, and how different layers interact with each other, and how where Tess will rely ... an infrastructure layer, with the skeleton layer holding together, we can make Tess interact with those parts, and then when it has to interact something specifically within the data inside on the page, then we can improvise it better."
