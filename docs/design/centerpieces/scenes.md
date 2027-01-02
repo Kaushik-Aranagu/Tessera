@@ -45,7 +45,7 @@ The coordinator's reading of a message about Kitchen's counter, January 1, 4:14 
 
 What we suggest from that:
 
-1. **Say the idea, not the thing.** Warmth, weight, distance, fullness or calm can be a color, a line, a few flat shapes, light, or the words and numbers themselves
+1. **Say the idea, not the thing.** Warmth, weight, distance, fullness or calm can be a line, a few flat shapes, light, or the words and numbers themselves. Color alone says nothing (see *It has to be useful*)
 2. **If it would need to look like the real thing to be understood, it is the wrong idea**
 3. **"An object that feels alive"** above means how it behaves. It can be a plain shape with good weight
 4. What he asked for himself stays: Home's town, the Lookout's weather scenes, and movement for the exercises
@@ -82,6 +82,28 @@ What we suggest from that:
 3. **His finger wakes it.** Fuller movement and color come with the touch, then fade back within a few seconds
 4. **The mood is in the light**, the hour and the weather, which change too slowly to notice
 5. **The page's words win.** Test: read the page for ten seconds. If the eye went to the scene without meaning to, it is too loud
+
+## It has to be useful
+
+Kaushik, January 1, 4:27 PM PST, on Kitchen's bands of color and rising warmth: "absolute useless and pointless".
+
+The coordinator's reading: a centerpiece must also be useful, and abstract color without meaning fails just as a rendered object does.
+
+What we suggest from that: he should learn or do something with it that he would otherwise have to open a page for, and understand it at first sight, with no explanation. If a caption has to say what the colors mean, it fails.
+
+## The check before he sees anything
+
+Kitchen and Routines send their idea here first, in words, before drawing it: one sentence on what it is, what it is useful for, and the three lines below. Then the drawing, as three stills. One or two ideas, never three to fill a page. Any "no" sends it back.
+
+1. **Useful:** what does he know or do in two seconds that he couldn't before?
+2. **Plain:** would he understand it without the caption?
+3. **Tells:** do before, during and after look different, and does the touch do something real?
+4. **Its own:** is it about this app, or could it stand in any room?
+5. **Not already refused:** creatures, characters, rendered real things, 3D, abstract color, a picture of the whole day, or something average that happens to move
+6. **Quiet at rest**, clear when looked at
+7. **Drawn like art**, neither artificial nor realistic
+8. **Not in the page's words already**
+9. **Worth his time:** is it clearly better than what the app has now?
 
 ## Expressive means it tells
 
@@ -140,10 +162,8 @@ Starting points, rewritten after his 4:04 PM words. Not agreed.
 - **Special day:** one word dries in gold
 - An opened note keeps its title alone
 
-### Galley: warmth
-Kitchen is answering his words for this room, and the counter with real ingredients is out. One way to say "dinner is getting near" without any food: the room's late sun as a few flat, warm shapes that slowly gather as the time to begin comes closer.
-- **Touch:** push the shapes apart and dinner moves later, with Undo
-- **Special day:** one shape in another color
+### Galley: open
+The counter with real ingredients, the bands of color and the rising warmth are all out, and so are the warm shapes we suggested here. Kitchen is thinking again, beginning with what would be useful at dinner time.
 
 ### Watch: open
 He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. The cat, the five little ones and the furry sleeper followed the same day. The planet, the fire and the wax lamp were next. Routines is drawing new ideas. Don't bring these back, or any other creature, or a picture that lays out the whole day.
