@@ -43,8 +43,9 @@ It shows one of those moments at a time, the one that matters now. A mode such a
 | 4:14 PM | "Let's not... render any objects or any food" | Say the idea, not the thing |
 | 4:25 PM | "not very expressive... when something happens or changes or interacted with meaningfully" | States must look different |
 | 4:27 PM | "absolute useless and pointless" (bands of color, warmth) | Abstract color without meaning fails |
+| 4:48 PM | "smaller... I don't want it to be that eye catching", "the state changes almost all the time, but the characters could be moving much less frequently", "only when I'm on that screen", "whenever I switch... it should actually be based on whatever has changed", "we don't necessarily need humans or characters", "it shouldn't be too obvious, but very subtle" | The material itself changes slowly and nearly always. Anything acting on it is small and rare, or abstract. On coming back he finds it as things are now |
 
-The readings on the right are the coordinator's and ours. 4:11 PM was about the exercise drawings and both 4:13 PM messages about the Lookout, so they are directions for the other rooms, not reasons to redraw.
+The readings on the right are the coordinator's and ours. 4:11 PM was about the exercise drawings and both 4:13 PM messages and 4:48 PM about the Lookout, so they are directions for the other rooms, not reasons to redraw.
 
 Refused so far. Routines: meadow, harbor, dominoes, music box, cat, five little ones, furry sleeper, planet, fire, wax lamp. Kitchen: counter with food, bands of color, warmth. Money: things on a string, the train, the ink drawings.
 
@@ -77,13 +78,14 @@ Kitchen, Routines and Money send their idea here first, in words: the material, 
 
 1. At rest, one small slow movement at a time. Nothing blinks, starts suddenly or crosses the whole picture
 2. When something happens it takes 1 to 3 seconds, then rests. The change stays, so an hour later it looks different
-3. His finger wakes it, and it fades back within a few seconds
-4. Nothing untrue: no guess that he has started, paid, cooked or run out. Nothing says he missed something
-5. Words stay readable at 4.5 to 1, and nothing crosses them
-6. Thunder is a slow glow, never a flash over the whole screen
-7. Private things are not pictured. Money stays in the Purse
-8. Small figures only where he asked for them, in the Lookout's weather, and movement for the exercises in the Deck. Tess is the only character in the app
-9. Hour, weather and special days agree from room to room. Only the Lookout tells the whole weather. The list of special days is shared and has no Christmas yet (`App/DayIcon.swift`)
+3. It moves only while he is on that screen. When he comes back it stands at once in the state that is true by then, and doesn't replay what he missed. What changed may settle in gently
+4. His finger wakes it, and it fades back within a few seconds
+5. Nothing untrue: no guess that he has started, paid, cooked or run out. Nothing says he missed something
+6. Words stay readable at 4.5 to 1, and nothing crosses them
+7. Thunder is a slow glow, never a flash over the whole screen
+8. Private things are not pictured. Money stays in the Purse
+9. Small figures only where he asked for them, in the Lookout's weather, and movement for the exercises in the Deck. Tess is the only character in the app
+10. Hour, weather and special days agree from room to room. Only the Lookout tells the whole weather. The list of special days is shared and has no Christmas yet (`App/DayIcon.swift`)
 
 ## Smooth
 
@@ -105,6 +107,6 @@ These numbers are starting points, not measured on a phone.
 | Log | A wall of words | His example, built |
 | Deck | Was a board | Training is drawing the exercises |
 | Galley | Grains | Kitchen is drawing stills, not shown yet |
-| Watch | Open | The evening in words is with him since 4:41 PM. Words are the Log's, so Routines also looks for a material. In the garden he liked that routines could grow |
+| Watch | Open | The evening in words is with him since 4:41 PM. A wall of watch hands is ready, not shown. In the garden he liked that routines could grow |
 | Purse | Cut paper | "Does it fit?" is with him since 4:39 PM, no answer yet |
 | Rooms he makes | Woven cloth | Picked December 29, not built. Today such a room shows a still number, unit and pick |
