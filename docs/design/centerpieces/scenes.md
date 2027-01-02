@@ -104,7 +104,7 @@ These numbers are starting points, not measured on a phone.
 | Lookout | The glass | His example, being redrawn by Weather |
 | Log | A wall of words | His example, built |
 | Deck | Was a board | Training is drawing the exercises |
-| Galley | Open | Kitchen is thinking |
-| Watch | Open | Routines is thinking. In the garden he liked that routines could grow |
-| Purse | Cut paper | Money is making "Does it fit?" playable, not shown yet |
-| Rooms he makes | Woven cloth | In the app, each entry a thread |
+| Galley | Grains | Kitchen is drawing stills, not shown yet |
+| Watch | Open | The evening in words is with him since 4:41 PM. Words are the Log's, so Routines also looks for a material. In the garden he liked that routines could grow |
+| Purse | Cut paper | "Does it fit?" is with him since 4:39 PM, no answer yet |
+| Rooms he makes | Woven cloth | Picked December 29, not built. Today such a room shows a still number, unit and pick |
