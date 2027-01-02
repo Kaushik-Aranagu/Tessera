@@ -201,8 +201,12 @@ enum PursePages {
                   state: .planned)
         }
         let late = plan.late().count
+        // What is due today and hasn't gone out yet: nothing may say all is paid while one of these stands.
+        let day = TesseraDay(calendar: plan.calendar).interval(of: plan.now)
+        let today = all.count { $0.due >= day.start && $0.due < day.end }
         let line = rows.isEmpty ? "Say rent 1450 on the 1st to add one"
             : late > 0 ? (late == 1 ? "Did 1 of these go out?" : "Did \(late) of these go out?")
+            : today > 0 ? (today == 1 ? "1 goes out today" : "\(today) go out today")
             : all.isEmpty ? "Nothing to pay yet" : "All paid up to today"
         return Door(line: line, rows: rows)
     }

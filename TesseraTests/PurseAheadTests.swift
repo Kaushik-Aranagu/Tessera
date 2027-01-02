@@ -55,6 +55,25 @@ struct PurseAheadTests {
         }
     }
 
+    /// A bill due today and not paid keeps the door from saying all is paid; before 4 AM it is still that day.
+    @Test func theBillsDoorCountsWhatGoesOutToday() throws {
+        try pay("3000", at(10, 1))
+        let water = try bill("Water", "40", day: 5)
+        func line(_ now: Date) -> String? {
+            PursePages.bills(ahead(now).plan).line
+        }
+        #expect(line(at(10, 4)) == "All paid up to today")
+        #expect(line(at(10, 5)) == "1 goes out today")
+        #expect(line(at(10, 5).addingTimeInterval(14 * 3600)) == "1 goes out today")
+        let phone = try bill("Phone", "55", day: 5)
+        #expect(line(at(10, 5)) == "2 go out today")
+        #expect(line(at(10, 6)) == "Did 2 of these go out?")
+        for id in [water, phone] {
+            try engine.perform(PayBill(bill: id, at: at(10, 5)), by: .user)
+        }
+        #expect(line(at(10, 5)) == "All paid up to today")
+    }
+
     /// Every sentence the page tells him to try is one the Purse reads.
     @Test func everySentenceItSuggestsWorks() {
         let ahead = ahead(at(10, 5))
