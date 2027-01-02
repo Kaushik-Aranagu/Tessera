@@ -87,7 +87,7 @@ Kitchen, Routines and Money send their idea here first, in words: the material, 
 6. Words stay readable at 4.5 to 1, and nothing crosses them
 7. Thunder is a slow glow, never a flash over the whole screen
 8. Private things are not pictured. Money stays in the Purse
-9. Small figures only where he asked for them, in the Lookout's weather, and movement for the exercises in the Deck. Tess is the only character in the app
+9. Small figures only where he asked for them, in the Lookout's weather, movement for the exercises in the Deck, and someone who does the routine with him in the Watch (his answer, 5:56 PM). Tess is the only character in the app
 10. Hour, weather and special days agree from room to room. Only the Lookout tells the whole weather. The list of special days is shared and has no Christmas yet (`App/DayIcon.swift`)
 
 ## Smooth
@@ -110,6 +110,6 @@ These numbers are starting points, not measured on a phone.
 | Log | A wall of words | His example, built |
 | Deck | Was a board | Training is drawing the exercises |
 | Galley | Open | The direction, a living surface, is right, the dust wasn't. The liquid was tacky. One still of something quieter comes next |
-| Watch | Open | The evening in words is with him since 4:41 PM. Routines asked him which thing he already likes it should be closest to, and draws nothing until he picks. In the garden he liked that routines could grow |
+| Watch | Open | The evening in words is with him since 4:41 PM. At 5:56 PM he picked what it should be closest to: the animated lifter, a small scene where someone does the routine with him. Routines is drawing one still: a figure on a hill, and a brush stroke in the sky for each routine done. In the garden he liked that routines could grow |
 | Purse | Cut paper | "Does it fit?" is with him since 4:39 PM, no answer yet |
 | Rooms he makes | Woven cloth | Picked December 29, not built. Today such a room shows a still number, unit and pick |
