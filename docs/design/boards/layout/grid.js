@@ -166,14 +166,24 @@ const drops=(g,x,y,w,h,s,c,seed)=>{if(h<2||w<2)return;g.save();g.strokeStyle=c;g
 function paint(g,s,e,ox,oy,p,x,y,z,pw,ph,a,wx){if(a<.02||p.tess)return;const X=ox+x,Y=oy+y;g._a=a;if(p.s)T(g,p.s,X,Y,z,p.w,col(s,e,p.c,Y),{f:p.f||undefined});else if(p.k==='pic')pic(g,p.pic,{x:X,y:Y,w:pw,h:ph},t,s);else if(p.way){g.globalAlpha=a;wave(g,X,X+z,Y,p.big,s,e,ox+wx);g.globalAlpha=1}else if(p.wet){g.globalAlpha=a;drops(g,X,Y,pw,ph,s,rgb(hx(inkAt(s,Y)===CREAM?'#A9BEFF':'#3E63D6')),+p.k.slice(1)||1);g.globalAlpha=1}g._a=1}
 const wetX=e=>-8+(19-17.2)/(22.4-17.2)*(bW(4)+4);
 function back(g,s,F){if(s.bg==='own'){fields(g,F,s)}else{const G=g.createLinearGradient(0,0,0,H);BG.forEach((c,i)=>G.addColorStop(i/(BG.length-1),rgb(c)));g.fillStyle=G;g.fillRect(0,0,W,H)}}
-/* while something is carried or stretched (his words, Jan 1, 4:45 PM: "a subtle grid behind"): fine lines run between the places, clearest near his hand, and a soft light lies where it would land. The lines hang on the pieces, so they move with them */
-function places(dt,up){const on=drag&&drag.on&&!S.open,lb=on&&!drag.out?B[drag.jn||drag.id]:null;GR.to=on?1:0;GR.step(dt);if(RM)GR.v=GR.to;
- if(lb)for(const q of 'xywh'){const z=LB[q];z.to=lb[q];if(GR.v<.05||RM)z.v=z.to;z.step(dt)}
- const a=cl(GR.v);if(a<.01)return;const g=g0,ink=inkAt(S,H*.6),dark=ink===CREAM,px=ptr?ptr[0]:LX.v,py=ptr?ptr[1]:LY.v;g.save();g.translate(0,up);
- if(!drag||!drag.out){g.save();g.shadowColor=dark?`rgba(255,255,255,${.12*a})`:`rgba(255,255,255,${.5*a})`;g.shadowBlur=52;g.shadowOffsetX=6000;g.fillStyle='#fff';g.beginPath();g.roundRect(LB.x.v-3-3000,LB.y.v-1,LB.w.v+6,LB.h.v+2,16);g.fill();g.restore()}
- const G=g.createRadialGradient(px,py,20,px,py,430),c=ink.map(Math.round).join();G.addColorStop(0,`rgba(${c},${.34*a})`);G.addColorStop(.45,`rgba(${c},${.17*a})`);G.addColorStop(1,`rgba(${c},${.07*a})`);g.strokeStyle=G;g.lineWidth=1.2;g.lineCap='round';g.beginPath();
- /* only between pieces, never around the page, and open where they cross, so no boxes */const seg=(a,b,c,d)=>{g.moveTo(a,b);g.lineTo(c,d)},cell=b=>{const x0=b.x-GX/2,x1=b.x+b.w+GX/2,y0=b.y-GUT/2,y1=b.y+b.h+GUT/2,i=13;if(y0>Y0+6)seg(x0+i,y0,x1-i,y0);if(y1<H-32)seg(x0+i,y1,x1-i,y1);if(x0>40)seg(x0,y0+i,x0,y1-i);if(x1<W-40)seg(x1,y0+i,x1,y1-i)};for(const id in B){if(drag&&drag.on&&id===drag.id)continue;const v=ev[E()[id].n];if(v&&!(v.w.v>W-60&&v.e.kind==='pic'&&v.y.v<Y0+2))cell({x:v.x.v,y:v.y.v,w:v.w.v,h:v.h.v})}
- if(drag&&drag.on&&!drag.jn&&!drag.out)cell({x:LB.x.v,y:LB.y.v,w:LB.w.v,h:LB.h.v});g.stroke();g.restore()}
+/* while something is carried or stretched the page turns out to be a mosaic (4:50 PM: lines are okay, "think more innovative"). Every piece lies on tiles of its own color, the tiles under his hand catch the light, and the place where the piece would land fills with its color, tile by tile.
+   Trading: each color shows where it would go. Sharing: the two colors alternate. Off the side: its color crumbles. 16 tiles to a column, 8 to a row, so tiles and places agree */
+const TW=(bW(2)+GX)/16,TH=(RH+GUT)/8,TX=X0-GX/2-TW*2,TY0=Y0-GUT/2-TH*5,NC=Math.ceil((W-TX)/TW),NR=Math.ceil((H-TY0)/TH),TL=[];
+for(let r=0;r<NR;r++)for(let c=0;c<NC;c++)TL.push({x:TX+c*TW,y:TY0+r*TH,o:(r+c)%2,n:rn(c+3,r+7),m:rn(r+1,c*3+2),a:0,c:[255,255,255]});
+function places(dt,up){const on=drag&&drag.on&&!S.open;GR.to=on?1:0;GR.step(dt);if(!on&&GR.v<.004){if(GR.live){for(const q of TL)q.a=0;GR.live=0}return}GR.live=1;
+ const ink=inkAt(S,H*.6),dark=ink===CREAM,px=ptr?ptr[0]:LX.v,py=ptr?ptr[1]:LY.v,els=E(),hue=id=>hx(HUE[els[id].hue][dark?'f':'g']),R=[];
+ if(on){const id=drag.id,add=(b,c,k,c2)=>R.push({x:b.x-7,y:b.y-3,X:b.x+b.w+7,Y:b.y+b.h+3,c,k,c2});
+  for(const o in B){if(o===id||o===drag.jn)continue;const v=ev[els[o].n];if(!v||v.w.v>W-60&&v.e.kind==='pic'&&v.y.v<Y0+2)continue;add({x:v.x.v,y:v.y.v,w:v.w.v,h:v.h.v},hue(o),0)}
+  if(drag.jn){add(B[drag.jn],hue(id),1,drag.jr?hue(drag.jn):null);add(B[id],drag.jr?[255,255,255]:hue(drag.jn),drag.jr?0:.6)}else if(!drag.out)add(B[id],hue(id),1)}
+ const g=g0,mine=on?hue(drag.id):null;g.save();g.translate(0,up);
+ for(const q of TL){const x=q.x+TW/2,y=q.y+TH/2,d=Math.hypot(x-px,y-py),near=Math.exp(-d*d/21000);let to=0,c=null,lit=0;
+  if(on){const z=R.find(z=>x>z.x&&x<z.X&&y>z.y&&y<z.Y);if(z){const ed=Math.min(x-z.x,z.X-x,y-z.y,z.Y-y);if(ed>TH||q.n>.34){c=z.c2&&q.o?z.c2:z.c;lit=z.k;to=z.k?(dark?.62:.95)*(.55+.45*z.k)*(.8+.2*q.m):(dark?.2:.34)*(.62+.38*q.m)+near*.3}}else{c=[255,255,255];to=near*(dark?.1:.3)*q.m}
+   if(drag.out&&d<96&&q.n>d/96){c=mine;to=.85*(1-d/130)}}
+  const sp=RM?1:1-Math.exp(-dt*(to>q.a?5+15*q.n:4+8*q.n));q.a+=(to-q.a)*sp;if(c)q.c=q.a<.02?c:mixc(q.c,c,Math.min(1,sp*1.3));if(q.a<.012)continue;
+  /* each tile lies a little askew, so it catches the light at its own moment as his hand goes by */
+  const gl=Math.sin(d/17-q.m*6.28)*near*.5+(q.n-.5)*.16+lit*.04,C=mixc(q.c,gl>0?[255,255,255]:dark?[0,0,0]:[90,30,80],Math.min(.55,Math.abs(gl)*(gl>0?.9:.26)));
+  const s=.62+.38*cl(q.a*2.4);g.globalAlpha=cl(q.a);g.fillStyle=rgb(C);g.fillRect(x-(TW-1.5)/2*s,y-(TH-1.5)/2*s,(TW-1.5)*s,(TH-1.5)*s)}
+ g.restore();g.globalAlpha=1}
 function frame(now){const dt=cl((now-last)/1000||.016,0,.034);last=Math.max(last,now);t+=dt;const q=stops(S);BG=BG.map((c,i)=>mixc(c,grad(q,i/5),RM?1:Math.min(1,dt*7)));live(dt);held(now);KS.to=M?1:0;KS.step(dt);TY.to=tray?trayH():0;TY.step(dt);if(RM){KS.v=KS.to;TY.v=TY.to}const K=prog==null?cl(KS.v):prog,lift0=-TY.v;
  g0.setTransform(2,0,0,2,0,0);g0._k=2;own.v=cl(own.v+(S.bg==='own'?1:-1)*dt*5);const F=Object.values(ev).map(v=>({b:{x:v.x.v,y:v.y.v+lift0,w:v.w.v,h:v.h.v},a:cl(v.a.v),c:ownC(v.e,v.i,S.room)}));if(own.v<1||S.bg!=='own')back(g0,{...S,bg:'room'},F);if(own.v>.01){g0.globalAlpha=own.v;fields(g0,F,S);g0.globalAlpha=1}
  const AMT=HINTS.find(q=>q[0]===HINT)[2];GV.to=pinch&&!pinch.end||wh&&!wh.end?(M?-.07*(1-K):.11*K)*Math.sqrt(AMT):0;GV.step(dt);if(RM)GV.v=0;LX.to=ptr?ptr[0]:W*.35;LY.to=ptr?ptr[1]:-120;LX.step(dt);LY.step(dt);
@@ -188,7 +198,7 @@ function frame(now){const dt=cl((now-last)/1000||.016,0,.034);last=Math.max(last
  sb.style.color=rgb(topPic()?CREAM:inkAt(S,12))}
 const own={v:0},topPic=()=>TY.v<20&&Object.keys(B).some(i=>/town|sky/.test(E()[i].pic)&&B[i].y<Y0+2&&B[i].w>200);
 /* what isn't on the page waits under it. Add lifts the page a little and it stands there, in words */
-let wh=null,FROM=[W/2,H/2];const GV=new Sp(0,210,13),GR=new Sp(0,130,22),LB={x:new Sp(0,230,27),y:new Sp(0,230,27),w:new Sp(0,230,27),h:new Sp(0,230,27)},LX=new Sp(W*.35,60,16),LY=new Sp(-120,60,16),KS=new Sp(0,120,20),TY=new Sp(0,150,22),offs=()=>{const on=[...shown(L()),...hidden(L())];return Object.keys(E()).filter(i=>!on.includes(i))},trayH=()=>Math.ceil(offs().length/2)*62+34;
+let wh=null,FROM=[W/2,H/2];const GV=new Sp(0,210,13),GR=new Sp(0,130,22),LX=new Sp(W*.35,60,16),LY=new Sp(-120,60,16),KS=new Sp(0,120,20),TY=new Sp(0,150,22),offs=()=>{const on=[...shown(L()),...hidden(L())];return Object.keys(E()).filter(i=>!on.includes(i))},trayH=()=>Math.ceil(offs().length/2)*62+34;
 const brief=e=>e.val||e.rows&&e.rows[0]&&e.rows[0][0]||(e.kind==='pic'?'a picture':e.kind==='tess'?'says a line':'');
 const spot=i=>[i%2?bX(2):X0,H-TY.v+44+Math.floor(i/2)*62];
 function drawTray(){offs().forEach((id,i)=>{const e=E()[id],[x,y]=spot(i);T(g1,e.n,x,y,fit(e.n,600,'',160,25),600,col(S,e,'a',Math.min(H-1,y)),{a:cl(TY.v/80)});T(g1,brief(e),x,y+21,fit(brief(e)||'.',400,'',160,16),400,inkAt(S,Math.min(H-1,y)),{a:cl(TY.v/80)})})}

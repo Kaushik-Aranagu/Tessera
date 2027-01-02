@@ -14,7 +14,13 @@ Places stay, only their content changes. A tap opens. A sideways swipe turns a s
   4. What lies behind sinks: the room's own color, 7% in the middle, 24% at the edges
   Full-width pictures stay flat. Strengths on the page: 0.6, 1, 1.6. Reduce Motion: no gathering. Not chosen: blur, color goes quiet, print slips, thinner letters, stepping back, drawing apart.
 
-- **While he moves or stretches** (his idea, Jan 1, 4:45 PM: "a subtle grid behind"): fine lines run between the pieces, about 1 pt, 34% near his hand down to 7% far away. Open where they cross and never around the page, so no boxes. A soft light lies where the piece would land, or on the one it would trade or share with, and takes the new size while he stretches. Off the side there is no light: it leaves. The lines move with the pieces and go when he lets go.
+- **While he moves or stretches: the mosaic** (4:50 PM: lines are "okay", "think more innovative"). The page turns out to be laid in small tiles, 11.75 by 12.5 pt, 16 to a column and 8 to a row, so they agree with the places.
+  - Every piece lies on tiles of its own color, faint, a little stronger near his hand. Edges are ragged like the town's, so no boxes
+  - The place where the piece would land fills with its color, tile by tile. While stretching it takes the next size
+  - Trading: each color shows where it would go. Sharing: the two colors alternate. Off the side: its color crumbles at the edge
+  - Each tile lies a little askew and catches the light as his hand goes by. When the hand rests, nothing moves
+  - Letting go: the tiles fade out one by one
+  Lines with a soft light (4:47 PM) were "okay" and are replaced.
 
 ## What he can do
 | Hand | What happens |
