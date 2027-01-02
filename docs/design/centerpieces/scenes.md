@@ -44,10 +44,11 @@ It shows one of those moments at a time, the one that matters now. A mode such a
 | 4:25 PM | "not very expressive... when something happens or changes or interacted with meaningfully" | States must look different |
 | 4:27 PM | "absolute useless and pointless" (bands of color, warmth) | Abstract color without meaning fails |
 | 4:48 PM | "smaller... I don't want it to be that eye catching", "the state changes almost all the time, but the characters could be moving much less frequently", "only when I'm on that screen", "whenever I switch... it should actually be based on whatever has changed", "we don't necessarily need humans or characters", "it shouldn't be too obvious, but very subtle" | The material itself changes slowly and nearly always. Anything acting on it is small and rare, or abstract. On coming back he finds it as things are now |
+| 4:59 PM | "All of these look too tacky. I want something subtle but fun" (Kitchen) | No jokes about the room's theme, no strong color, few words. Restraint like the Lookout's empty glass, and the fun is in the touch |
 
 The readings on the right are the coordinator's and ours. 4:11 PM was about the exercise drawings and both 4:13 PM messages and 4:48 PM about the Lookout, so they are directions for the other rooms, not reasons to redraw.
 
-Refused so far. Routines: meadow, harbor, dominoes, music box, cat, five little ones, furry sleeper, planet, fire, wax lamp. Kitchen: counter with food, bands of color, warmth, a worktop dusted with cocoa or flour (4:51 PM: "I like the direction, but I don't like the idea"). Money: things on a string, the train, the ink drawings.
+Refused so far. Routines: meadow, harbor, dominoes, music box, cat, five little ones, furry sleeper, planet, fire, wax lamp. Kitchen: counter with food, bands of color, warmth, a worktop dusted with cocoa or flour (4:51 PM: "I like the direction, but I don't like the idea"), an orange liquid with floating words (4:59 PM). Money: things on a string, the train, the ink drawings.
 
 ## The check before he sees anything
 
@@ -63,7 +64,8 @@ Kitchen, Routines and Money send their idea here first, in words: the material, 
 8. **Quiet** at rest, **clear** when he looks
 9. **Art**, neither artificial nor realistic
 10. **Not the page's words again**
-11. **Clearly better** than what the app has now
+11. **Subtle but fun, never tacky:** judged on one finished still at real size, in light and black. He should notice it second, after the page's main words
+12. **Clearly better** than what the app has now
 
 ## The art
 
@@ -106,7 +108,7 @@ These numbers are starting points, not measured on a phone.
 | Lookout | The glass | His example, being redrawn by Weather |
 | Log | A wall of words | His example, built |
 | Deck | Was a board | Training is drawing the exercises |
-| Galley | Open | The direction, a living surface, is right, the dust wasn't. Kitchen is trying a liquid |
+| Galley | Open | The direction, a living surface, is right, the dust wasn't. The liquid was tacky. One still of something quieter comes next |
 | Watch | Open | The evening in words is with him since 4:41 PM. A wall of watch hands is ready, not shown. In the garden he liked that routines could grow |
 | Purse | Cut paper | "Does it fit?" is with him since 4:39 PM, no answer yet |
 | Rooms he makes | Woven cloth | Picked December 29, not built. Today such a room shows a still number, unit and pick |
