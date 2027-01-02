@@ -39,6 +39,17 @@ Small figures belong only where he asked for them: snowmen and elves in the Look
 5. **Each special day is one small thing per room**, never the same one twice. Elves and the snowman stay in the Lookout. One shared list says which days count, beginning with the one the app icon uses. Christmas isn't on that list yet, and he named it.
 6. **Tess is the one visitor.** She is a sheet of paper, so she can be a boat, a kite or a tablecloth. She leaves her place at the foot to go there, so there is never a second Tess. This waits for her own drawings.
 
+## Keep it simple: don't render real things
+
+The coordinator's reading of a message about Kitchen's counter, January 1, 4:14 PM PST: "Let's not do made up food or try to animate or render any objects or any food or anything in general, because that's too it'll be too inaccurate and too much of work... it's not needed. Instead, try to keep things simple and, you know, have other ways of expressing the same things."
+
+What we suggest from that:
+
+1. **Say the idea, not the thing.** Warmth, weight, distance, fullness or calm can be a color, a line, a few flat shapes, light, or the words and numbers themselves
+2. **If it would need to look like the real thing to be understood, it is the wrong idea**
+3. **"An object that feels alive"** above means how it behaves. It can be a plain shape with good weight
+4. What he asked for himself stays: Home's town, the Lookout's weather scenes, and movement for the exercises
+
 ## The art: made by hand, neither artificial nor realistic
 
 The coordinator's reading of two messages from January 1. Each was about one room's drawings, so it is a direction to choose an art style by, not a reason to redraw a room.
@@ -106,28 +117,27 @@ Starting points, rewritten after his 4:04 PM words. Not agreed.
 - **Special day:** small lights along the shore
 
 ### Log: ink on wet paper
-*Ink, dusk.* The big words are freshly written. Under the finger the ink of a word swims, spreads a little and draws back into its letters. A new note bleeds into the paper, then dries. The walking figure we suggested is out.
+*Ink, dusk.* The big words are freshly written. Under the finger the letters of a word loosen, drift a little and find their shape again. A new note comes up pale and darkens. It is the letters that move, and no real ink is imitated. The walking figure we suggested is out.
 - **Touch:** stir a word, and it finds its shape again. It always stays readable once he lets go
 - **Special day:** one word dries in gold
 - An opened note keeps its title alone
 
-### Galley: the counter by the window
-*Late sun.* Tonight's real ingredients lie on the counter, with weight and shadows. Food rolls, a knife tips, steam bends away from the finger once he is cooking.
-- Kitchen has drawn one with a lamp that behaves like a cook. The place and the light fit his newest words. The lamp as a character does not
-- **Touch:** push the food around, or swing the lamp and every shadow swings with it
-- **Special day:** something from the oven
+### Galley: warmth
+Kitchen is answering his words for this room, and the counter with real ingredients is out. One way to say "dinner is getting near" without any food: the room's late sun as a few flat, warm shapes that slowly gather as the time to begin comes closer.
+- **Touch:** push the shapes apart, and they drift back together
+- **Special day:** one shape in another color
 
 ### Watch: open
 He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. The cat, the five little ones and the furry sleeper followed the same day. Routines is drawing new ideas. Don't bring these back, or any other creature, or a picture that lays out the whole day.
 
-### Purse: folded paper land
-*One sheet of heavy paper, after rain.* The month is a ridge folded into it, as high as the money left, with light raking across the folds. The cart and the houses with doors are out, since he found Money's train very average.
-- **Touch:** press the paper down and the whole land creases and sinks, then springs back with its folds in place. That is trying out a spend
-- **Special day:** one fold shows gold inside
+### Purse: folds
+Money has drawings waiting for his answer, so this stays as it was suggested, only simpler. Not a modeled sheet of paper: three or four flat tones that meet along one fold, as high as the money left.
+- **Touch:** press, and the fold sinks and springs back. That is trying out a spend
+- **Special day:** one tone in gold
 - Nothing about it looks happy or worried about money
 
-### Rooms he makes: a stitched picture
-*Thread on cloth.* The cloth of his entries stays, and the thing itself is stitched on it: a cup for coffee, a book for reading. Each new entry sews itself in. Tess picks from a fixed set of about 30 stitched things, and nothing is made up on the spot. If none fits, the cloth stands alone.
+### Rooms he makes: the cloth
+The cloth of his entries stays: one thread for each. The stitched cup and book we suggested are out, since they would be pictures of real things.
 - **Touch:** threads part, as now
 - **Special day:** one thread in gold
 
