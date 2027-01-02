@@ -17,7 +17,7 @@ These fit together: **make few things, and make those clear.** What was too much
 
 **Each app has its own world: a place or an object that feels alive.** It is never a creature, and never a character with moods or a life of its own. Alive means how it behaves: light moves over it, it has weight, it answers the finger, and it settles in its own way. Its character is in its material, light and movement.
 
-It stands out, moves beautifully and is fun to touch. It may also tell him something true, such as the weather, the hour or what he has done. **One thing at most.** The page's words do the rest.
+It is clear when he looks at it, moves beautifully and is fun to touch. It may also tell him something true, such as the weather, the hour or what he has done. **One thing at most.** The page's words do the rest.
 
 Test for a new idea, in this order:
 
@@ -56,6 +56,21 @@ What we suggest from that:
 6. **Simplify, don't copy life.** A shape that suggests the thing beats an accurate one that almost works. In the Deck the movement is accurate, whatever the body looks like
 
 The Lookout's sky stays real photographs, as he asked on December 31. The art is for what is drawn in front of it.
+
+## Clear when he looks, quiet when he doesn't
+
+The coordinator's reading of two messages about the Lookout's glass, both from January 1. It holds for every room, and no room has to redraw because of it.
+
+- 3:40 PM PST: "a little too faded out", "not standing out as much as I would like"
+- 4:13 PM: "I don't want that scene to catch my eye every time", the colors "are popping up", it "is also moving too much", "I want it to be alive and there needs to be a mood, but not so much that my eye just goes there all the time"
+
+What we suggest from that:
+
+1. **Clear comes from shape and light against dark**, not from strong color. The colors sit close to the page's own. At most one small spot is stronger
+2. **At rest, only slow and small movement:** one thing at a time, a few points far, over several seconds. Nothing starts suddenly, blinks or crosses the whole picture
+3. **His finger wakes it.** Fuller movement and color come with the touch, then fade back within a few seconds
+4. **The mood is in the light**, the hour and the weather, which change too slowly to notice
+5. **The page's words win.** Test: read the page for ten seconds. If the eye went to the scene without meaning to, it is too loud
 
 ## Rules that keep it calm
 
