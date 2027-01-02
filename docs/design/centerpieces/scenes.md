@@ -17,13 +17,13 @@ These fit together: **make few things, and make those clear.** What was too much
 
 **Each app has its own world: a place or an object that feels alive.** It is never a creature, and never a character with moods or a life of its own. Alive means how it behaves: light moves over it, it has weight, it answers the finger, and it settles in its own way. Its character is in its material, light and movement.
 
-It is clear when he looks at it, moves beautifully and is fun to touch. It may also tell him something true, such as the weather, the hour or what he has done. **One thing at most.** The page's words do the rest.
+It is clear when he looks at it, moves beautifully and is fun to touch. It tells him something true, such as the weather, the hour or what he has done. **One thing, told well.** The page's words do the rest.
 
 Test for a new idea, in this order:
 
 1. What place or object is it, and would he stop to look at it?
 2. What does it do under the finger that nothing in another room does?
-3. Would he touch it again just for fun?
+3. What does it show when something happens, when something changes and when he touches it? (See *Expressive means it tells*)
 4. Does it say anything untrue? If so, change it
 
 It fails if it has a face, or if it is described with a mood ("impatient", "shy"). It also fails if it is an ordinary picture that happens to move, as the train was.
@@ -83,6 +83,24 @@ What we suggest from that:
 4. **The mood is in the light**, the hour and the weather, which change too slowly to notice
 5. **The page's words win.** Test: read the page for ten seconds. If the eye went to the scene without meaning to, it is too loud
 
+## Expressive means it tells
+
+Kaushik, January 1, 4:25 PM PST, turning down a planet, a fire and a wax lamp for Routines: "these are not very expressive in terms that they can tell when something happens or changes or interacted with meaningfully".
+
+So a beautiful thing that only moves is not enough. Before drawing, each room fills in three lines with real moments from its own app:
+
+| | It must be able to show | Example, Home |
+|---|---|---|
+| **Happens** | he did something, or something began | a thing is done, and its window goes dark |
+| **Changes** | the state is different from before, and stays so | an evening with one thing left looks emptier than one with four |
+| **Touched** | his touch does or answers something real | he moves the sun and sees what is left at 9 pm |
+
+1. **If a line can't be filled, it's the wrong idea.** A touch that only makes it wobble doesn't count
+2. **He can tell the states apart without reading.** Test: three stills, before, during and after. If they look alike, it isn't expressive
+3. **The change stays.** When he comes back an hour later, the picture is different because the day is
+4. It fits with being quiet: it speaks when something happens, and rests when nothing does
+5. Still one subject, not the whole day. Here that means one kind of thing, in its different states
+
 ## Rules that keep it calm
 
 1. **One thing happens at a time**, in 1 to 3 seconds, then the scene rests. Order: what he just did, then what just became true, then the hour.
@@ -118,17 +136,17 @@ Starting points, rewritten after his 4:04 PM words. Not agreed.
 
 ### Log: ink on wet paper
 *Ink, dusk.* The big words are freshly written. Under the finger the letters of a word loosen, drift a little and find their shape again. A new note comes up pale and darkens. It is the letters that move, and no real ink is imitated. The walking figure we suggested is out.
-- **Touch:** stir a word, and it finds its shape again. It always stays readable once he lets go
+- **Touch:** lean on a word, and the notes that belong with it drift closer. It always stays readable once he lets go
 - **Special day:** one word dries in gold
 - An opened note keeps its title alone
 
 ### Galley: warmth
 Kitchen is answering his words for this room, and the counter with real ingredients is out. One way to say "dinner is getting near" without any food: the room's late sun as a few flat, warm shapes that slowly gather as the time to begin comes closer.
-- **Touch:** push the shapes apart, and they drift back together
+- **Touch:** push the shapes apart and dinner moves later, with Undo
 - **Special day:** one shape in another color
 
 ### Watch: open
-He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. The cat, the five little ones and the furry sleeper followed the same day. Routines is drawing new ideas. Don't bring these back, or any other creature, or a picture that lays out the whole day.
+He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. The cat, the five little ones and the furry sleeper followed the same day. The planet, the fire and the wax lamp were next. Routines is drawing new ideas. Don't bring these back, or any other creature, or a picture that lays out the whole day.
 
 ### Purse: folds
 Money has drawings waiting for his answer, so this stays as it was suggested, only simpler. Not a modeled sheet of paper: three or four flat tones that meet along one fold, as high as the money left.
@@ -138,7 +156,7 @@ Money has drawings waiting for his answer, so this stays as it was suggested, on
 
 ### Rooms he makes: the cloth
 The cloth of his entries stays: one thread for each. The stitched cup and book we suggested are out, since they would be pictures of real things.
-- **Touch:** threads part, as now
+- **Touch:** threads part, and the caption reads that entry, as now
 - **Special day:** one thread in gold
 
 ### Lookout and Deck
