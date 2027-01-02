@@ -1,20 +1,47 @@
 # One guide for every app
 
-For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. December 30, version 3.
+For the threads working on Home, Weather, Kitchen, Notes, Training, Routines and Money. You decide what your app knows, shows and tracks. This page is what stays the same, so eight rooms feel like one app. January 1, 2027, version 4: what a centerpiece is for, and where the layout stands.
 
 Try it: the board's first page, "Your layout, six new ideas and four drafts", https://claude.ai/artifact/Tq1KkB6diZUzCjV6xp98Xp. Exact numbers: sheets 414 to 417 in `../tess-built-rooms/sheets.md`. Slots: `../landing-contract.md`. Centerpieces: `../centerpieces/README.md` on `claude/project-thread-04ygnj`.
 
-## Where the layout stands (December 31, 12:23 AM)
+## What a centerpiece is for (January 1, 4:41 PM)
 
-He doesn't like the approved landing's layout anymore ("I need the whole layout changed"), so the part below only describes what is on his phone. Three new layouts on one skeleton are drawn as sheet 446, and he is choosing. **Read `layers.md`** for the six layers, their places, who goes first, and what Tess can do on every page. Don't build landing changes before his pick.
+His words, written in the Kitchen thread and meant for every room: "It's just an expressive piece ... You can draw pictures, you can draw text, you can post notifications". It "doesn't necessarily need to be an alive thing, but something which is not still". "It reacts to things, is what my most important thing is." "Something which is just fun to just interact with, and has its own life." "It's just a place where we could use to express about the room or the page, whatever we are on ... the room has its own life in that centerpiece."
+
+His examples, what each one was for:
+
+| Room | Piece | Its own life |
+|---|---|---|
+| Home | the pixels | a surface for pictures, text and notifications |
+| Lookout | the glass | he can't do much about weather, so it reacts: rain collects on it |
+| Log | the wall of text | his own words, built up into something to play with |
+| Watch | the garden | new routines growing. The idea holds, the plants don't: no flowers, grass or garden anywhere (December 31) |
+| Galley | once a blackboard | what's at home, tonight's dinner, the meals ahead, what ran out, a grocery run |
+
+Ask these before you draw one:
+
+1. **What does it react to?** Name at least three things that really happen in this room, and what the piece does for each. This comes first. If nothing in the room can change it, it's a picture, not a centerpiece
+2. **Is it a surface or a chart?** It can hold a picture, a word or a piece of news, and change between them. One fixed diagram with one meaning is too little
+3. **Is it fun to touch when there's nothing to do?** It doesn't have to be useful every time. What it shows has to be true every time
+4. **Is it never quite still, and still calm?** Small and slow while he looks, nothing loud. With Reduce Motion it changes without moving. The Centerpieces thread says how it rests, so the battery holds
+5. **Could it stand in another room?** Then it isn't this room's own life yet
+6. **What does it become in a live mode?** When he starts cooking or training, it turns to that one thing
+
+How this fits what he said before: on December 31 he wanted a picture on an *opened page* only if it tells something the words there don't. That still holds for opened pages, where the title stands. A room's own piece may simply be expressive.
+
+Each room draws its piece, and the Centerpieces thread looks at it before he does.
+
+## Where the layout stands (January 1, 3:37 PM)
+
+The landing on his phone is the old one. The new layout is pieces he moves and stretches, in six sizes on one grid, and "the idea is there". It has its own thread, "Design the movable layout system", which owns the grid, the sizes and the mode for changing them. Start with `layout/handoff.md`. Don't build landing changes until that thread says so.
 
 Colors: he liked almost all of the new ones and said to start. *Lake light* is the default (`SCH[0]` in the board), and *Painted rooms* and *Two glazes* stay as looks he can switch to. Use Lake light in every new drawing.
 
-## The approved landing comes first
+## The landing on his phone now
 
-Kaushik approved this layout and it doesn't change: title, **the large switching word with two small lines at its right**, centerpiece, caption, widget, **the door wheel on the right with its blur**, the door summary at its left, the action word, Tess. Behind a door: the title that turns sideways, the ranked rows, and the wheel for a full list.
+He approved this one in December 2026 and wants a new one since December 31, so this only says what stands there today: title, **the large switching word with two small lines at its right**, centerpiece, caption, widget, **the door wheel on the right with its blur**, the door summary at its left, the action word, Tess. Behind a door: the title that turns sideways, the ranked rows, and the wheel for a full list.
 
-- Draw and film every landing with all of it. Never a simplified page, even to explain one idea
+- Draw and film a whole page, never a simplified one, even to explain one idea
 - Show a change beside how it looks now, one change at a time, marked as a suggestion
 - **The plain widget (414) is dropped, his pick of December 30, 8:40 PM.** Keep the third line, the small picture and short true names
 - **He said yes to sheets 415, 416, 417 and 419 and the Log's words** on December 30, 11:04 PM: near times, hints that leave, coming back, one open row. A yes to the design, not to an install. 418 is withdrawn, 414 is dropped. **Sheets 426 to 431 agreed December 30, 11:32 PM** (swipe a unit, every line leads somewhere, hand it to Tess, how long do you have, done things become stars, join two notes): build notes in `six-ideas-build.md`. **Sheets 432 to 437 are drawings he is choosing from** (Tess as a tile, the town icon, a better layout, one line through every room, put Tess anywhere, rare things): don't build them. The look of every live mode is open again, see part 0 of `modes.md`
@@ -25,7 +52,7 @@ Kaushik approved this layout and it doesn't change: title, **the large switching
 | Place | Ask yourself |
 |---|---|
 | The switching word and its two lines | What is next for him here, and when? What are the other views worth a word? |
-| Centerpiece | What does that look like? (already picked, all eight) |
+| Centerpiece | What does it react to, and what does this room's own life look like? See the first part |
 | Widget | What would he be glad to know, and wouldn't have looked for? |
 | Door summary | What is behind this door right now? |
 | Action word | What is the smallest next step? |
@@ -58,7 +85,7 @@ His words, December 31, 12:11 AM: "we can improve the subtext. We can utilize th
 2. What it does must be useful or true: turn a unit, show the last time, lead to its page, change the time. Never motion for its own sake
 3. One thing answers at a time, and nothing on the page moves out of its place
 4. A line he plays with goes back by itself, or has Undo if it changed something
-5. Small lines turn when he slides along them, the same in every room: right is later or more, left is earlier or less. The drawing is sheet 445, not agreed yet. A tap opens the page, a swipe on a unit converts it
+5. Small lines turn when he slides along them, the same in every room: right is later or more, left is earlier or less. The drawing is sheet 445, not agreed. Since December 31, 1:18 AM sliding along words is for the Log only, until he says more. A tap opens the page, a swipe on a unit converts it
 
 ## Rules that hold everywhere
 
