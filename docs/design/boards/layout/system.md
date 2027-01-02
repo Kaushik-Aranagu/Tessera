@@ -6,18 +6,13 @@ Draft, January 1, 2027. Kaushik is trying it on https://claude.ai/artifact/V7HGK
 Places stay, only their content changes. A tap opens. A sideways swipe turns a shared place.
 
 ## The mode
-- **Ways in, to compare** (Jan 1, 3:54 PM: "is hold the only thing required to transition? No"). A hold stays done or start.
-  1. Just move something up or down: he is in while he is at it, it ends 2 s after he stops. Sideways stays a swipe
-  2. Squeeze with two fingers, spread to go back. The change follows the fingers; less than half goes back
-  3. Slide along the right edge, like a focus ring, either direction
-  4. Tap the clock
-  The same again leads out; the clock always does. In the app also by asking Tess.
-- **What the screen does, to compare** (3:53 and 3:55 PM: blur, "but we could be more creative"). What he touches stays clear and keeps its color.
-  1. Blurs by a touch, about 1 pt
-  2. Comes loose: everything stands 2 pt above the page and its own letters throw a small shadow. Recommended: it says "can be picked up"
-  3. Color goes quiet
-  4. The print slips: pink and blue ink a point beside each letter
-  2 and 4 spread from the finger. Turned down: thinner letters, stepping back, drawing apart.
+- **Way in: squeeze** (his lean, Jan 1, 4:35 PM: "when we squeeze maybe"). Two fingers on the glass, or a trackpad pinch. Spread to go out. Everything follows the fingers, less than half goes back. One finger and VoiceOver need another way: asking Tess. A hold stays done or start. Drawn and not chosen: just moving something, sliding along the right edge, tapping the clock.
+- **What the screen does: it comes loose** (4:35 PM, "something more", "a bit more pronounced")
+  1. While he squeezes, the pieces gather between the fingers, then spring back to their places. Spreading pushes them out first
+  2. Each stands 4 pt above the page, what he touches twice as high, its own letters throw the shadow. The nearest to the fingers come loose first
+  3. Shadows fall away from his hand as it moves
+  4. What lies behind sinks: the room's own color, 7% in the middle, 24% at the edges
+  Full-width pictures stay flat. Strengths on the page: 0.6, 1, 1.6. Reduce Motion: no gathering. Not chosen: blur, color goes quiet, print slips, thinner letters, stepping back, drawing apart.
 
 ## What he can do
 | Hand | What happens |

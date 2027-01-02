@@ -4,7 +4,7 @@ const C=id=>p.evaluate(id=>{const b=__mix.B[id];return [b.x+b.w/2,b.y+b.h/2,b]},
 let n=0;const shot=async t=>p.screenshot({path:(mob?'m':'d')+(n++)+'-'+t+'.png'});
 const M=p.mouse,drag=async(a,z,wait=0,mid)=>{await M.move(...at(...a));await M.down();await M.move(...at(a[0]+(z[0]-a[0])*.5,a[1]+(z[1]-a[1])*.5),{steps:6});await M.move(...at(...z),{steps:8});await p.waitForTimeout(wait);if(mid)await shot(mid);await M.up();await p.waitForTimeout(700)};
 await shot('rest');
-await M.click(...at(60,30));await p.waitForTimeout(600);console.log('clock in',(await st()).M);await shot('mode');
+await p.click('#mode');await p.waitForTimeout(600);console.log('clock in',(await st()).M);await shot('mode');
 let c=await C('stretch');await drag([c[0],c[1]],[c[0]+186,c[1]-2],60);console.log('trade',(await st()).bands);
 c=await C('rain');await drag([c[2].x+c[2].w,c[1]],[c[2].x+c[2].w+150,c[1]],200,'stretching');console.log('stretch',await st());await shot('stretched');
 await p.click('#undo');await p.waitForTimeout(500);
@@ -13,13 +13,13 @@ c=await C('work');await M.click(...at(c[0],c[1]-120));await p.waitForTimeout(700
 c=await C('todo');await drag([c[0],c[1]],[412,c[1]],50);console.log('out',(await st()).bands);
 await M.click(...at(365,42));await p.waitForTimeout(700);await shot('tray');
 const ty=await p.evaluate(()=>__mix.tray);console.log('tray',ty);await M.click(...at(60,874-96+44));await p.waitForTimeout(700);console.log('add',(await st()).bands);
-await M.click(...at(60,30));console.log('leave',(await st()).M);await p.waitForTimeout(400);
+await p.click('#mode');console.log('leave',(await st()).M);await p.waitForTimeout(400);
 c=await C('dinner');await drag([c[0]+60,c[1]],[c[0]-60,c[1]],0);console.log('turn',(await st()).under,(await st()).bands);
 await M.click(...at(290,300));await p.waitForTimeout(700);console.log('open',(await st()).open);await shot('end');
 await M.click(...at(290,300));await p.waitForTimeout(500);
 const m=async n=>console.log(n,(await st()).M);
-const ed=async()=>{await M.move(...at(393,300));await M.down();await M.move(...at(393,370),{steps:5});await shot('half');await M.move(...at(393,460),{steps:5});await M.up();await p.waitForTimeout(300)};await ed();await m('focus in');await ed();await m('focus out');
 await M.move(...at(200,400));const wz=async d=>{await p.evaluate(d=>{const c=document.querySelector('#cv');for(let i=0;i<6;i++)c.dispatchEvent(new WheelEvent('wheel',{deltaY:d,ctrlKey:true,bubbles:true,cancelable:true}))},d);await p.waitForTimeout(450)};await wz(10);await m('squeeze in');await wz(-10);await m('squeeze out');await wz(2);await m('small squeeze stays out');
 const tf=async(a,z)=>{await p.evaluate(([a,z])=>{const c=document.querySelector('#cv'),R=c.getBoundingClientRect(),f=(t,id,x)=>c.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',bubbles:true,clientX:R.left+x/402*R.width,clientY:R.top+R.height*.5}));f('pointerdown',11,200-a);f('pointerdown',12,200+a);for(let i=1;i<=8;i++){const q=a+(z-a)*i/8;f('pointermove',11,200-q);f('pointermove',12,200+q)}f('pointerup',11,200-z);f('pointerup',12,200+z)},[a,z]);await p.waitForTimeout(400)};await tf(130,60);await m('fingers in');await tf(60,130);await m('fingers out');
-c=await C('stretch');await M.move(...at(c[0],c[1]));await M.down();await M.move(...at(c[0],c[1]-130),{steps:9});await p.waitForTimeout(150);await shot('grab');await M.up();await m('grab');await p.waitForTimeout(2600);await m('grab ended');
+c=await C('stretch');await drag([c[0],c[1]],[c[0],c[1]-130]);await m('drag at rest does nothing');
+await p.evaluate(()=>{const c=document.querySelector('#cv'),R=c.getBoundingClientRect(),f=(t,id,x)=>c.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',bubbles:true,clientX:R.left+x/402*R.width,clientY:R.top+R.height*.5}));f('pointerdown',21,70);f('pointerdown',22,330);f('pointermove',21,104);f('pointermove',22,296)});await p.waitForTimeout(450);await shot('squeezing');await p.evaluate(()=>{const c=document.querySelector('#cv'),f=(t,id)=>c.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',bubbles:true,clientX:200,clientY:400}));f('pointerup',21);f('pointerup',22)});
 console.log('errors',er,'w',await p.evaluate(()=>document.documentElement.scrollWidth));await b.close()})()
