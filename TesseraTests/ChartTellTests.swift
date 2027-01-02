@@ -24,6 +24,7 @@ struct ChartTellTests {
             room.attach(app.engine)
             room.listener = { [unowned self] sentence, name, _ in
                 sent.append((sentence, name))
+                guard !Task.isCancelled else { return .init(result: .noAnswer) }
                 return (try? answer(app.engine)) ?? .init(result: .noAnswer)
             }
         }

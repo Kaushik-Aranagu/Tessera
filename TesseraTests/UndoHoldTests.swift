@@ -1,3 +1,4 @@
+import Foundation
 @testable import Tessera
 import TesseraCore
 import TesseraTess
@@ -180,6 +181,9 @@ struct TessLineUndoTests {
 
     private func made() -> AppModel {
         let container = TesseraSchema.makeContainer(inMemory: true)
-        return AppModel(context: container.mainContext, launchDefaults: .testSuite())
+        // The first-launch rest day is already decided, so nothing stands to be undone.
+        let defaults = UserDefaults.testSuite()
+        defaults.set(true, forKey: "restWeekday.firstLaunchDecided")
+        return AppModel(context: container.mainContext, launchDefaults: defaults)
     }
 }
