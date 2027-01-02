@@ -14,6 +14,8 @@ Places stay, only their content changes. A tap opens. A sideways swipe turns a s
   4. What lies behind sinks: the room's own color, 7% in the middle, 24% at the edges
   Full-width pictures stay flat. Strengths on the page: 0.6, 1, 1.6. Reduce Motion: no gathering. Not chosen: blur, color goes quiet, print slips, thinner letters, stepping back, drawing apart.
 
+- **While he moves or stretches** (his idea, Jan 1, 4:45 PM: "a subtle grid behind"): fine lines run between the pieces, about 1 pt, 34% near his hand down to 7% far away. Open where they cross and never around the page, so no boxes. A soft light lies where the piece would land, or on the one it would trade or share with, and takes the new size while he stretches. Off the side there is no light: it leaves. The lines move with the pieces and go when he lets go.
+
 ## What he can do
 | Hand | What happens |
 |---|---|
