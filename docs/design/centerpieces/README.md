@@ -8,11 +8,11 @@ Kaushik picked "All eight" on December 29, 2026 (1:12 PM PST), after trying the 
 
 ## Newer than this page (these win)
 
-- **Each app has its own world: a place or an object that feels alive, never a creature or a character** (Kaushik, January 1, 2027, 4:04 PM PST: "I don't want it to actually have like a life... an environment or something which is alive. Any object"). Expressive and fun to touch first. It shows when something happens, when something changes and when he touches it with a purpose (4:25 PM). It is useful, and understood without a caption (4:27 PM). One subject, never the whole day
-- **A centerpiece is a small living place** (Kaushik, January 1, 2027, 3:40 PM PST: "create like whole scene, which give life to every centerpiece is the whole idea"). What it shows is never untrue, and may be the weather, the hour, a special day or what he has done. Few things, and those clear: too much was wrong on December 31, and too faded was wrong on January 1. Rules and one idea for each room, not agreed: [scenes.md](scenes.md)
-- **It never repeats the page's own words** (December 31, 12:03 AM). On an opened note the title takes its place
-- **The Watch's meadow is out** (December 31, 1:21 AM): no flowers, grass or garden anywhere. The harbor, the dominoes and the music box are out too (January 1, 3:51 PM). The section below describes what the app still has
-- **Landings wait** for the new layout, and nothing here is built before his yes
+**[scenes.md](scenes.md) says what a centerpiece is**, in Kaushik's words of January 1, 2027, 4:41 PM PST: a surface the room expresses itself on, never quite still, that reacts to what goes on in the room and is fun to touch. It also lists what he has refused and the check before he sees anything.
+
+- It never repeats the page's own words (December 31, 12:03 AM). On an opened note the title takes its place
+- The Watch's meadow is out (December 31, 1:21 AM): no flowers, grass or garden. The section below describes what the app still has
+- Landings wait for the new layout, and nothing here is built before his yes
 
 ## What does not change
 
