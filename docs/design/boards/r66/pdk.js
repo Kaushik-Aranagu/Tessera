@@ -1,35 +1,22 @@
-// 389: the walk goes up on the board. Log on the Deck lifts "yesterday's walk, 32 min" off the action word; the words
-// rise onto the blackboard and, where they land, the chalk takes them over letter by letter (the type is rubbed away
-// just behind the chalk's tip). The object moves on to "what you did". Undo wipes the line, leaves a faint ghost that
-// fades, and the words come back to the action word. Logging again only says how. The line stays on the board when
-// he comes back. Paper, black; Reduce Motion: in place, no flight, no ghost.
+// 407: the Deck answers for itself. node pdk.js [paper|black] [rm] [shots dir]
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
-async function run(look,rm){const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});
- const pg=await b.newPage({viewport:{width:402,height:874},reducedMotion:rm?'reduce':'no-preference'});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
- await pg.goto('file://'+__dirname+'/index.html');await pg.waitForTimeout(600);await pg.evaluate(l=>setLook(l),look);
- await pg.evaluate(()=>{reset('home');go('training')});await pg.waitForTimeout(2000);
- const toLog=async()=>{const ab=await pg.evaluate(()=>{const r=current.querySelector('.act').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]});
-  await pg.mouse.move(ab[0],ab[1]);await pg.mouse.down();for(let j=1;j<=8;j++)await pg.mouse.move(ab[0]-j*12,ab[1]);await pg.mouse.up();await pg.waitForTimeout(700)};await toLog();
- const st=()=>pg.evaluate(()=>{const cv=current.querySelector('canvas.tboard'),d=cv.getContext('2d').getImageData(52,640,300,36).data;let lit=0;for(let i=0;i<d.length;i+=4)if(d[i]*.3+d[i+1]*.59+d[i+2]*.11>150)lit++;
-  const f=__dk.fly,cl=f&&f.style.clipPath.match(/ ([\d.]+)%\)$/);return {ob:current.querySelector('.act .ao').textContent,walked:__dk.walked,p:__dk.p,g:__dk.g,fly:f?f.textContent:null,clip:cl?+cl[1]:null,lit,rc:(current.querySelector('.receipt')||{}).textContent||''}});
- const r={look,rm};r.before=await st();
- await pg.click('.act');await pg.waitForTimeout(rm?60:200);r.mid=await st();
- if(!rm){for(let k=0;k<60;k++){const s=await st();if(s.p>.2&&s.p<.85){r.hand=s;break}await pg.waitForTimeout(15)}}
- await pg.waitForTimeout(rm?100:1300);r.end=await st();
- r.geom=await pg.evaluate(()=>({right:26+__dk.cw(),bottom:338}));
- await pg.click('.receipt button');await pg.waitForTimeout(rm?60:700);r.undone=await st();await pg.waitForTimeout(rm?100:3000);r.gone=await st();
- await pg.click('.act');await pg.waitForTimeout(rm?100:1600);await pg.click('.act');await pg.waitForTimeout(150);r.again=await st();
- await pg.evaluate(()=>{reset('home');go('training')});await pg.waitForTimeout(2000);await toLog();r.back=await st();
- r.errs=errs;await b.close();return r}
-(async()=>{for(const [l,m] of [['paper',false],['black',false],['paper',true]]){const r=await run(l,m);
- const chk={start:r.before.ob==='yesterday’s walk, 32 min'&&!r.before.walked&&r.before.p===0,
-  lift:r.mid.ob==='what you did'&&r.mid.rc==='Walk, 32 min, logged Undo'&&(m?r.mid.fly===null&&r.mid.p===1:r.mid.fly!==null),
-  hand:m||(!!r.hand&&r.hand.fly==='Yesterday’s walk, 32 min'&&r.hand.clip>0&&r.hand.clip<100),
-  chalk:r.end.p===1&&r.end.fly===null&&r.end.lit>r.before.lit+40,
-  room:r.geom.right<228&&r.geom.bottom<342,
-  undo:!r.undone.walked&&r.undone.p===0&&r.undone.ob==='yesterday’s walk, 32 min'&&(m?r.undone.g===0:r.undone.g>0),
-  ghost:r.gone.g===0&&r.gone.lit<=r.before.lit+10,
-  again:r.again.rc==='Say what you did, Tess files it'&&r.again.walked,
-  back:r.back.p===1&&r.back.ob==='what you did'&&r.back.lit>r.before.lit+40,
-  stop:![r.mid,r.end,r.again].some(s=>/\.\s*(Undo)?$/.test(s.rc)),errs:!r.errs.length};
- const ok=Object.values(chk).every(Boolean);console.log(ok?'ok':'FAIL',l,m?'rm':'',JSON.stringify(chk));if(!ok||process.env.V)console.log(JSON.stringify(r))}})();
+(async()=>{const [,,look='paper',rm,dir]=process.argv,R=rm==='rm',b=await chromium.launch(),bad=[],ok=(c,m)=>{if(!c)bad.push(m)};
+const shot=async(pg,n)=>dir&&pg.locator('#phone').screenshot({path:dir+'/'+look+(R?'-rm':'')+'-'+n+'.png'});
+const G=pg=>pg.evaluate(()=>{const r=e=>{if(!e)return null;const b=e.getBoundingClientRect();return [b.left,b.top,b.right,b.bottom].map(Math.round)};const c=current,t=c.querySelector('.ttl .dkc')?c.querySelector('.ttl'):c.querySelector('.new.nm');
+ return {...__deck.st,q:c.querySelector('.dkq')?.textContent,a:c.querySelector('.dkv p')?.textContent.trim(),shown:[...c.querySelectorAll('.dkv .sw-w,.new.dw .sw-w')].filter(s=>s.style.opacity!=='0').length,w:t&&t._v?t._v.w:null,tw:t&&r(t),voice:t&&t.dataset.voice,qr:r(c.querySelector('.dkq')),tl:$('#tessline').textContent.trim(),foot:[...c.querySelectorAll('.act')].filter(a=>a.style.visibility!=='hidden').map(a=>a.textContent).join('|'),ul:c.querySelector('.undoline')?.textContent,tr:r($('#tess')),gaze:__tgaze().a}});
+const run=async(k,f)=>{const pg=await b.newPage({viewport:{width:402,height:874},reducedMotion:R?'reduce':'no-preference'});pg.on('pageerror',e=>bad.push(k+' '+e.message));await pg.goto('file://'+__dirname+'/index.html');await pg.waitForTimeout(400);
+ await pg.evaluate(([l,k])=>{phone.dataset.look=l;reset('home');go('dk',{k})},[look,k]);const ph=(p,t=16000)=>pg.waitForFunction(p=>__deck.st.phase===p,p,{timeout:t,polling:20});
+ try{await f(pg,ph,()=>G(pg))}catch(e){bad.push(k+' '+e.message.split('\n')[0]+' at '+JSON.stringify(await G(pg)))}await pg.close()};
+await run('ask',async(pg,ph,g)=>{await ph('listen');await pg.waitForTimeout(500);let s=await g();const w0=s.tw;ok(R||new Set(s.w).size>1,'ask letters listen '+s.w);await shot(pg,'ask-listen');await ph('think');await pg.waitForTimeout(400);s=await g();ok(s.q&&!s.a,'ask his words above, no answer yet');await shot(pg,'ask-think');await ph('done');s=await g();ok(/Bench at 185/.test(s.a)&&s.who==='Deck','ask answer');ok(s.tw[2]-s.tw[0]===w0[2]-w0[0],'title moved');ok(s.qr[2]<=378,'his line too wide '+s.qr);await shot(pg,'ask-done')});
+if(!R)await run('hand',async(pg,ph,g)=>{await ph('breath');const s=await g();ok(s.shown===0&&s.voice==='speak'&&s.who==='Deck','who before words '+JSON.stringify(s))});
+await run('talk',async(pg,ph,g)=>{await ph('think');await ph('listen');const s=await g();ok(/I’m here/.test(s.a)&&s.voice==='listen','opening, then listening');await shot(pg,'talk')});
+await run('hand',async(pg,ph,g)=>{await ph('pass');await pg.waitForTimeout(330);await shot(pg,'hand-pass');let s=await g();ok(s.q,'his line stays');await ph('done');s=await g();ok(s.who==='Tess'&&/Rice and an egg/.test(s.tl)&&/Tess knows what’s in/.test(s.a),'handed over');await shot(pg,'hand-done')});
+await run('door',async(pg,ph,g)=>{await ph('done');await pg.waitForTimeout(900);let s=await g();ok(/Deck Push A, 40 min\s*Undo/.test(s.ul),'undo line '+s.ul);await shot(pg,'door-done');await pg.evaluate(()=>current.querySelector('.undoline button').click());await pg.waitForTimeout(600);ok(await pg.evaluate(()=>/45/.test([...current.querySelectorAll('.lvr')].find(r=>/Push A/.test(r.textContent)).querySelector('.lv').textContent)),'undo gives 45 back')});
+await run('slow',async(pg,ph,g)=>{await ph('think');await pg.waitForTimeout(900);let s=await g();ok(/^Stop/.test(s.foot),'stop word '+s.foot);await shot(pg,'slow');await pg.waitForTimeout(3600);s=await g();ok(/still reading/.test(s.foot),'still reading '+s.foot);await ph('done')});
+await run('off',async(pg,ph,g)=>{await ph('off');await pg.waitForTimeout(500);let s=await g();ok(s.w.every(x=>x<330)&&/^Again/.test(s.foot)&&s.q,'off '+JSON.stringify(s));await shot(pg,'off');const y=await pg.evaluate(()=>{const p=current.querySelector('.act:last-of-type');[...current.querySelectorAll('.act')].find(a=>/^Again/.test(a.textContent)).onpointerdown;return 1});const r=await pg.evaluate(()=>{const e=[...current.querySelectorAll('.act')].find(a=>/^Again/.test(a.textContent)).getBoundingClientRect();return [e.left+30,e.top+16]});await pg.mouse.click(...r);await ph('done');ok(/Bench at 185/.test((await g()).a),'again answers')});
+await run('home',async(pg,ph,g)=>{await ph('think');await pg.waitForTimeout(250);await shot(pg,'home-rise');await ph('done');let s=await g();ok(s.shown>4,'home words');await shot(pg,'home-done');await ph('rest');await pg.waitForTimeout(800);await shot(pg,'home-rest');await pg.click('.dkr');await pg.waitForTimeout(500);s=await g();ok(/I’m here/.test(s.tl)&&s.who==='Tess','back by touch')});
+await run('homehand',async(pg,ph,g)=>{await ph('pass');await pg.waitForTimeout(300);await shot(pg,'homehand-pass');await ph('done');ok((await g()).who==='Tess','home hand');await shot(pg,'homehand-done')});
+await run('homeoff',async(pg,ph)=>{await ph('off');await pg.waitForTimeout(500);await shot(pg,'homeoff')});
+await run('back',async(pg,ph,g)=>{await ph('done');ok((await g()).who==='Tess','back');await shot(pg,'back')});
+await run('read',async(pg,ph)=>{await ph('done');await pg.waitForTimeout(600);const o=await pg.evaluate(()=>{const c=current.querySelector('.col');return c.scrollHeight-c.clientHeight});ok(o<=1,'read overflows '+o);await shot(pg,'read')});
+console.log(look,rm||'',bad.length?'BAD':'ok',bad);await b.close()})();

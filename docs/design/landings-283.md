@@ -168,7 +168,7 @@ Replaces the v7 bubbles.
   (0.9 s), labels change per place (title flaps, keystone turns, dial spins and slows, summary from the right).
 - Depth and Bridge to room: panes that change shape go liquid. They become metaballs (blur 7, alpha threshold,
   26% room tint), spring to their new frames (720 ms, damped, staggered by distance), merging into the Door
-  title and the Page or pulling apart on the way back, then set into glass (300 ms blur-in); the liquid is a faint 16% tint. Bridge's Settings
+  title and the Page or pulling apart on the way back, then set into glass (300 ms blur-in); the liquid has no tint at all (ruling, Dec 26: any tint reads as a card). Bridge's Settings
   word becomes the Title; its Departure board splits into Switcher, Needs and Nav word.
 - Tap a pane: a raised-glass card (26 pt radius, 10 pt blur over 78% page) with frame, holds, touch, next room and door page rules.
   It docks over the keystone for lower panes and above the foot for upper panes. Tap outside to close.

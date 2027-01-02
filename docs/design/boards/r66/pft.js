@@ -1,5 +1,6 @@
 // 391: no shown line on a door or item page ends in a full stop (body notes included; a note's own text keeps its
-// stops), and the Lookout's door pages set the rain alert instead of offering to add to the weather
+// stops), the Lookout's door pages set the rain alert instead of offering to add to the weather, and (392) the Watch's
+// door pages plant
 const {chromium}=require('/opt/node22/lib/node_modules/playwright');
 (async()=>{const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium'});const pg=await b.newPage({viewport:{width:402,height:874}});const errs=[];pg.on('pageerror',e=>errs.push(e.message));
  await pg.goto('file://'+__dirname+'/index.html');await pg.waitForTimeout(600);
@@ -15,5 +16,9 @@ const {chromium}=require('/opt/node22/lib/node_modules/playwright');
  const foot=await pg.evaluate(()=>current.innerText.includes('Add\n')||/\bto Hours\b/.test(current.innerText)?'add':(/Alert/.test(current.innerText)&&/before rain/.test(current.innerText)?'alert':'none'));
  await pg.evaluate(()=>{const t=current.querySelector('.ldt');const r=t.getBoundingClientRect();const o={bubbles:true,pointerId:1,clientY:r.top+10};t.dispatchEvent(new PointerEvent('pointerdown',{...o,clientX:r.right-20}));t.dispatchEvent(new PointerEvent('pointerup',{...o,clientX:r.right-120}))});await pg.waitForTimeout(500);
  const after=await pg.evaluate(()=>{const t=current.innerText;return (current.querySelector('.ldt b')||{}).textContent==='Tonight'&&/Alert\s+before rain/.test(t)&&!/\bAdd\b|to Tonight/.test(t)});
- const ok=!bad.length&&!errs.length&&foot==='alert'&&after;
- console.log(ok?'ok':'FAIL',n+' pages','foot '+foot,'across '+after,JSON.stringify(bad.slice(0,8)),errs.slice(0,3));await b.close()})();
+ /* 392: the Watch plants rather than adds, and its fifth door is Across the lake, as on the landing contract */
+ const watch=[];for(const d of [0,1,4]){await pg.evaluate(d=>{reset('home');go('l1_routines',{door:d})},d);await pg.waitForTimeout(300);
+  watch.push(await pg.evaluate(()=>{const t=current.innerText;const m=/Plant\s+(a routine[^\n]*)/.exec(t);return [(current.querySelector('.ldt b')||{}).textContent,m?m[1]:null,/\bAdd\b/.test(t)]}))}
+ const wok=JSON.stringify(watch)===JSON.stringify([['Today','a routine for today',false],['Body','a routine in Body',false],['Across the lake','a routine across the lake',false]]);
+ const ok=!bad.length&&!errs.length&&foot==='alert'&&after&&wok;
+ console.log(ok?'ok':'FAIL',n+' pages','foot '+foot,'across '+after,'watch '+(wok?'plants':JSON.stringify(watch)),JSON.stringify(bad.slice(0,8)),errs.slice(0,3));await b.close()})();

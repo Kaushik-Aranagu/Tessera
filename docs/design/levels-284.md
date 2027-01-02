@@ -28,7 +28,7 @@ Builds on `landings-283.md` (places, v5 shell) and `shell-contract-283.md` (diff
 
 - Rows split the 364 pt block by rank weights 1.7, 1.3, 1.08, 1, 0.94, 0.88, 0.84 (normalised), so the block is
   always full, the first row is always the biggest, and no two rows are equal.
-- Title size = 0.36 x row height, clamped 17 to 34 pt; first row bold in the room colour mixed 58% with ink
+- Title size = 0.36 x row height, clamped 17 to 34 pt; first row bold in 58% room colour and 42% ink (the board's `color-mix`)
   (so the three biggest words, Title, Door title, first row, never share a colour); others ink unless a state
   colour applies (done green, late or thirsty wine, best and new gold, planned or automatic slate).
 - Value right-aligned in Outfit Light at 0.82 x the title size, unit at half size. Money always "about".
@@ -46,7 +46,7 @@ Builds on `landings-283.md` (places, v5 shell) and `shell-contract-283.md` (diff
   - hours (Lookout): time, word, temperature; the hour you opened in the room colour; one advice line.
   - sets (Deck): warm-up and sets, done in green, the next set in the room colour; last time underneath.
   - steps (Galley): numbered steps, the current one in ink and the number in the room colour; tap to move.
-  - week (Watch): seven days, tended green, rested ink3, today in the room colour; never "missed" or "failed".
+  - week (Watch): seven days, tended green, rested ink3, today in the room colour; never "missed" or "failed"; under it Last time, Usually and In all (392).
   - ledger (Purse): date, what, about amount. Never red or green.
   - siblings (any row without its own page yet): the door's rows with this one in the room colour.
 
@@ -58,7 +58,7 @@ Builds on `landings-283.md` (places, v5 shell) and `shell-contract-283.md` (diff
 | Lookout | Hours, Tonight, This week, Air, Sky | 7 PM (hours) |
 | Deck | Today, This week, Library, Bests, Plan | Bench (sets); private workouts stay "Private workout" |
 | Galley | Tonight, Pantry, Recipes, Groceries, Leftovers | Tacos (steps) |
-| Watch | Today, Body, Mind, Home, Weekly | Walk, Journal (week) |
+| Watch | Today, Body, Mind, Home, Across the lake | Walk, Journal (week) |
 | Purse | This month, Kinds, Saving, Investing, Debts, Mine | Food (ledger) |
 
 Every other row opens the siblings body until its own page is drawn.

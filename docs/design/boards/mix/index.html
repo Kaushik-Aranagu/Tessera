@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Put Tessera’s layout together</title>
+<meta name="claude:search" content="A page for putting a phone app's front page together by hand. Every element of a mock-up phone screen (a workout, the weather, dinner, the evening, notes, money) has six fixed sizes on one grid. A person drags them around, pulls a corner to resize, and the other elements change size and form by themselves so that everything fits. Seven rooms, ready-made layouts, a view of one element in all six sizes, and a shelf for the layouts worth keeping.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@300..900&family=Newsreader:opsz,wght@6..72,400&family=Outfit:wght@200..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F0EB,#141217);--ink:light-dark(#221A28,#F2ECE6);--soft:light-dark(#645C69,#ACA4AE);--on:light-dark(#B32A66,#FF9CC4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:auto minmax(0,420px);gap:0 64px;justify-content:center;align-items:start;padding:28px 24px 60px;max-width:1080px;margin:auto}
+.ph{position:relative;grid-row:1/4;height:min(874px,calc(100svh - 56px));min-height:560px;aspect-ratio:402/874}
+canvas#cv{width:100%;height:100%;display:block;border-radius:11%/5.1%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cv:active{cursor:grabbing}#sb{position:absolute;left:9%;top:2.1%;font-weight:600;font-size:14px;pointer-events:none}
+h1{font-size:34px;line-height:1.08;font-weight:650;letter-spacing:-.02em;margin:14px 0 10px;text-wrap:balance}
+.lead{margin:0 0 18px;color:var(--soft);max-width:38ch}
+button{font:inherit;color:var(--soft);background:none;border:0;padding:10px 0;min-height:44px;margin-right:22px;cursor:pointer;text-align:left}
+button[aria-pressed=true]{color:var(--on);font-weight:650}button:hover{color:var(--ink)}button[aria-pressed=true]:hover{color:var(--on)}button:disabled{opacity:.35;cursor:default}
+button:focus-visible{outline:2px solid var(--on);outline-offset:4px}
+.go{display:flex;align-items:baseline;flex-wrap:wrap}.go button{font-size:21px;color:var(--ink);font-weight:500}.go .m{font-size:34px;font-weight:700;letter-spacing:-.02em;color:var(--on)}
+#pan{min-height:196px}#pan p,.lab{margin:14px 0 0;font-size:15px;color:var(--ink);font-weight:600}#pan div,#rm{display:flex;flex-wrap:wrap}
+#say{min-height:26px;margin:6px 0 0;color:var(--ink)}
+#kept{list-style:none;display:flex;gap:18px;flex-wrap:wrap;margin:8px 0 0;padding:0}#kept button{display:block;margin:0;font-size:15px}#kept canvas{width:88px;height:191px;border-radius:12px;display:block}
+@media(max-width:820px){main{display:flex;flex-direction:column;align-items:stretch;padding:10px 16px 40px}header{order:-1}h1{font-size:22px;margin:0 0 2px}.lead{font-size:15px;line-height:1.35;margin:0 0 10px;max-width:none}.ph{height:auto;min-height:0;width:min(100%,calc((100svh - 236px)*.46),402px);min-width:min(100%,262px);margin:0 auto}.go{justify-content:space-between}.go button{margin:0}.go .m{font-size:28px}section{display:flex;flex-direction:column}.sel .go,.sel #say{order:1}.sel .lab,.sel #rm,.sel #kept{order:2}#say{min-height:22px;margin:0}#pan{min-height:112px}#pan p,.lab{margin-top:4px}button{margin-right:16px;font-size:16px}#sb{font-size:12px}}
+.szs i{display:inline-block;background:currentColor;margin-right:8px;vertical-align:baseline;border-radius:2px;opacity:.75}
+.all{grid-column:1/-1;margin-top:44px;width:0;min-width:100%}.all h2{font-size:26px;line-height:1.1;font-weight:650;letter-spacing:-.02em;margin:0 0 6px}.all p{margin:0 0 6px;color:var(--soft);max-width:60ch}#els{display:flex;flex-wrap:wrap;margin-bottom:8px}#sz{width:min(100%,640px);display:block;border-radius:26px;cursor:pointer}
+@media(max-width:820px){.all{margin-top:26px;display:block}.all h2{font-size:21px}#sz{border-radius:18px}}
+</style></head><body><main>
+<div class="ph"><canvas id="cv" role="img" aria-label="A phone screen with pieces you can move. Every change is also a button beside it"></canvas><span id="sb" aria-hidden="true">5:10</span></div>
+<header><h1>Put the layout together</h1><p class="lead">Drag things where you want them, or tap one and pull its corner. Everything else changes size to fit</p></header>
+<section>
+<div class="go"><button data-a="mix" class="m">Mix</button><button data-a="keep">Keep this</button><button data-a="undo" id="undo" disabled>Undo</button></div>
+<p id="say" role="status"></p>
+<div id="pan"></div>
+<p class="lab">See it in</p><div id="rm"></div>
+<p class="lab" id="kh" hidden>Kept</p><ul id="kept"></ul>
+</section>
+<section class="all"><h2>One thing, six sizes</h2><p>More room shows more, it never only gets larger. Tap a size to put it on the phone</p><div id="els"></div><canvas id="sz" role="img" aria-label="The chosen thing drawn in all six sizes"></canvas></section></main>
+<script src="tess.js"></script><script src="grid.js"></script></body></html>

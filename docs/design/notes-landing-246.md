@@ -17,7 +17,7 @@ Board: https://claude.ai/artifact/1mSPKcxhvQB4pFU2tmQZkx (v4). Owner: Builder B 
   - single word width = a/C*h (a = width per pt of size, C = cap height ratio);
   - stack of n small words, each sized to the brick width: (h-(n-1)*3)/(C*sum(1/a_i));
   - two-word name stacked on two lines, same colour and size: amax/C*(h-3)/2.
-- The notch beside a stacked name's shorter line is filled by 1-3 small words stacked to its exact height, or two side by side at the name's size. Repeats are allowed, only of words not already on the wall. If nothing fits, the name goes on one line and the wall re-packs.
+- The notch beside a stacked name's shorter line is filled by 1-3 small words stacked to its exact height, or two side by side at the name's size. Repeats are allowed, only of words not already on the wall. Never a whole title twice; six notes or fewer follow sheet 394 (`tess-built-rooms/sheets.md`). If nothing fits, the name goes on one line and the wall re-packs.
 - HIS RULE: letters are never spaced unevenly and there are no gaps. Each word may stretch by 8% at most, glyphs and spacing together (uniform). A row that can't reach both edges is rejected, never squeezed. Pack at row-height scales 0.70-1.40 in 0.02 steps; keep the largest scale whose leftover is under 8 pt and spread the leftover into the row gaps.
 - Colours: 12 per look, stepped by index*5 mod 12 so neighbours never match (light: B5452B 1E6E77 7A5A12 5A3F8E 2F6A8F 8A4570 3F6B2A 9A2541 0F766E 92400E 1F4E8C 1D1B19; black: F09A7E 84C3C9 E2C26A B4A3E6 8DBAD6 E3A3CB A9D48A F08E9C 5FD0C0 F0B07A 9DB8F0 F1EEE9). The wall is the one exception to 3-4 colours per page. Nothing under 13 pt.
 - Tap a word: opens that note.
