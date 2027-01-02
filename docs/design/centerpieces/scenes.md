@@ -47,7 +47,7 @@ It shows one of those moments at a time, the one that matters now. A mode such a
 
 The readings on the right are the coordinator's and ours. 4:11 PM was about the exercise drawings and both 4:13 PM messages and 4:48 PM about the Lookout, so they are directions for the other rooms, not reasons to redraw.
 
-Refused so far. Routines: meadow, harbor, dominoes, music box, cat, five little ones, furry sleeper, planet, fire, wax lamp. Kitchen: counter with food, bands of color, warmth. Money: things on a string, the train, the ink drawings.
+Refused so far. Routines: meadow, harbor, dominoes, music box, cat, five little ones, furry sleeper, planet, fire, wax lamp. Kitchen: counter with food, bands of color, warmth, a worktop dusted with cocoa or flour (4:51 PM: "I like the direction, but I don't like the idea"). Money: things on a string, the train, the ink drawings.
 
 ## The check before he sees anything
 
@@ -58,7 +58,7 @@ Kitchen, Routines and Money send their idea here first, in words: the material, 
 3. **Alive:** does it move a little by itself, and is that movement its own?
 4. **Fun:** would he touch it again just for that?
 5. **Useful:** does he learn something about this room at a glance, in plain sight, without a caption explaining the picture?
-6. **Its own:** not tiles, glass or a wall of words, which are taken
+6. **Its own:** not tiles, glass or a wall of words, which are taken. And take the words away: does the material itself still tell something, as the glass does with rain?
 7. **Not refused already** (table above)
 8. **Quiet** at rest, **clear** when he looks
 9. **Art**, neither artificial nor realistic
@@ -106,7 +106,7 @@ These numbers are starting points, not measured on a phone.
 | Lookout | The glass | His example, being redrawn by Weather |
 | Log | A wall of words | His example, built |
 | Deck | Was a board | Training is drawing the exercises |
-| Galley | Grains | Kitchen is drawing stills, not shown yet |
+| Galley | Open | The direction, a living surface, is right, the dust wasn't. Kitchen is trying a liquid |
 | Watch | Open | The evening in words is with him since 4:41 PM. A wall of watch hands is ready, not shown. In the garden he liked that routines could grow |
 | Purse | Cut paper | "Does it fit?" is with him since 4:39 PM, no answer yet |
 | Rooms he makes | Woven cloth | Picked December 29, not built. Today such a room shows a still number, unit and pick |
