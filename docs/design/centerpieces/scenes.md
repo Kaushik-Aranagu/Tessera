@@ -4,6 +4,8 @@ Ideas, January 1, 2027. Nothing here is agreed, and nothing is built before Kaus
 
 ## What he asked for
 
+- **January 1, 4:04 PM PST, turning down a cat, five little ones and a furry sleeper (newest, wins):** "I don't want it to actually have like a life. It's more like I said, an environment or something which is alive. Any object"
+- Around then, of Money's train: "very average"
 - **January 1, 3:51 PM PST, turning down the harbor, the dominoes and the music box:** "I wanted every app to have its own personality or character", "things which are expressive and just fun", "it can live, breathe by itself, and it has its own world and rules", because there is intelligence in each app. And: "You don't have to encompass so much"
 - January 1, 3:40 PM PST, about the glass: "a little too faded out... it's not standing out as much as I would like", "have some snowmans built like tiny elves", "we could use this thing to express things", "create like whole scene, which give life to every centerpiece is the whole idea"
 - January 1, 3:39 PM, about the workout: other art styles than pixels, and another setting, such as a gym or a treadmill. "Elegant", not "tacky"
@@ -13,24 +15,24 @@ These fit together: **make few things, and make those clear.** What was too much
 
 ## The principle
 
-**Each app is somebody.** Its centerpiece is where that somebody lives: a small world with its own temper, its own rules and its own way of moving. It is expressive and fun first. It reacts to him and has a life of its own.
+**Each app has its own world: a place or an object that feels alive.** It is never a creature, and never a character with moods or a life of its own. Alive means how it behaves: light moves over it, it has weight, it answers the finger, and it settles in its own way. Its character is in its material, light and movement.
 
-It may also tell him something true, such as the weather, the hour or what he has done. **One thing at most.** The pieces he turned down for Routines each tried to carry the whole day: what is next, how far off, how long and what is done. The page's words do that job.
+It stands out, moves beautifully and is fun to touch. It may also tell him something true, such as the weather, the hour or what he has done. **One thing at most.** The page's words do the rest.
 
 Test for a new idea, in this order:
 
-1. Who is it? One sentence, as you would describe a friend
-2. What does it do when nobody touches it, and what does it do that no other room would?
+1. What place or object is it, and would he stop to look at it?
+2. What does it do under the finger that nothing in another room does?
 3. Would he touch it again just for fun?
 4. Does it say anything untrue? If so, change it
 
-Something that only works as a chart fails at 1. Something that could stand in any other room fails at 2. "Somebody" need not have a face or be a person: a pot can be impatient.
+It fails if it has a face, or if it is described with a mood ("impatient", "shy"). It also fails if it is an ordinary picture that happens to move, as the train was.
 
-Tess stays the one who speaks. The rooms have tempers but no words.
+Small figures belong only where he asked for them: snowmen and elves in the Lookout's weather, and the person doing the exercise in the Deck. Tess is the only character in the app.
 
 ## Rules that make the rooms one world
 
-1. **Own world, same moment.** The place, the art style, the temper and the rules of movement are each room's own, and only Home is made of tiles. Where a scene shows the hour, weather or a special day, it agrees with the other rooms. It doesn't have to show them.
+1. **Own world, same moment.** The place, the art style, the material and the rules of movement are each room's own, and only Home is made of tiles. Where a scene shows the hour, weather or a special day, it agrees with the other rooms. It doesn't have to show them.
 2. **Light comes from one side.** The sun or moon stands where it does on Home at that hour, and every shadow agrees with it.
 3. **Lake light colors**, three or four to a scene. The Lookout's photos are never tinted.
 4. **One room tells the weather.** The Lookout has the whole of it and Home has its sky. Elsewhere it is one small sign, such as snow on a ledge, and only while it really snows.
@@ -40,22 +42,22 @@ Tess stays the one who speaks. The rooms have tempers but no words.
 ## Rules that keep it calm
 
 1. **One thing happens at a time**, in 1 to 3 seconds, then the scene rests. Order: what he just did, then what just became true, then the hour.
-2. **It lives by itself, quietly.** It plays when he arrives, when he touches it and when something really changes. In between it breathes and now and then does something small of its own, never the same thing twice in a row. Nothing loops to draw his eye.
-3. **Three figures at most**, clear in outline. The main one stands out from what is behind it by at least 3 to 1. Words keep 4.5 to 1, and no figure crosses them.
-4. **No scene says he missed something.** Nobody waits, looks sad or tidies up after him. A day off is a good picture too.
+2. **It stays alive, quietly.** It plays when he arrives, when he touches it and when something really changes. In between, light, air or water moves a little, the way a real place does. It never acts as if it had a will. Nothing loops to draw his eye.
+3. **Three moving things at most**, clear in outline. The main one stands out from what is behind it by at least 3 to 1. Words keep 4.5 to 1, and nothing crosses them.
+4. **No scene says he missed something.** Nothing wilts, gathers dust or goes dark because of him. A day off is a good picture too.
 5. **Nothing untrue.** No guessing that he has started, paid or cooked. No forecast means no weather in the scene.
 6. **No fact twice.** If the scene shows it, the line beside it says something else.
 7. **Thunder is a slow glow**, once every 10 seconds at the most, and never a flash over the whole screen.
-8. **Private things have no figure.** Money stays in the Purse. Rooms for money, body or health get no props.
+8. **Private things are not pictured.** Money stays in the Purse. Rooms for money, body or health get no props.
 9. **No meadow, flowers, grass or garden.** Nothing hangs on a string in the Purse.
 
 ## Rules that keep it smooth
 
-1. One drawing, under 4 ms a frame on his phone. The setting is a still picture made once for each hour and look. Only the figures are drawn again.
-2. Figures come from a small set of poses that are blended. At most 12 moving parts, and at most 60 flakes or drops outside the Lookout.
+1. One drawing, under 4 ms a frame on his phone. The setting is a still picture made once for each hour and look. Only what moves is drawn again.
+2. Movement comes from springs and weight, not from played clips. At most 12 moving parts, and at most 60 flakes or drops outside the Lookout.
 3. 30 frames a second when nothing is touched. The clock stops 20 seconds after the last touch, when he leaves, and while a page is open over it.
 4. **One moving scene on a screen.** In the new layout several pieces stand together. The top one moves, the others are stills until touched.
-5. By size: Short and Line have no scene. Square has one figure and no setting. Tall, Wide and Large have the whole place.
+5. By size: Short and Line have no scene. Square has one object and no setting. Tall, Wide and Large have the whole place.
 6. Reduce Motion: a still of the same moment. Low Power: it moves only under his finger.
 7. VoiceOver says what the scene tells, such as "Read is next, at 9 pm", not what it looks like.
 
@@ -63,44 +65,33 @@ The numbers for parts, flakes and frames are starting points. Nobody has measure
 
 ## One idea for each room
 
-Written before his 3:51 PM words, so read them as places to start. The temper under each is our suggestion, and each room should push it much further than the scene does now.
+Starting points, rewritten after his 4:04 PM words. Not agreed.
 
-| Room | Temper |
-|---|---|
-| Home | A good neighbor. Notices everything, makes no fuss |
-| Log | A curious wanderer. Picks things up, gets lost in an old page |
-| Galley | A cheerful cook. Warm, a bit messy, impatient when something boils |
-| Watch | Routines is finding it now |
-| Purse | Dry and unhurried. Nothing shocks it |
-| Lookout | Moody, as weather is, and playful in snow |
-| Deck | A steady training partner. Strong, never shouts |
-| Rooms he makes | Takes after the thing it is about |
-
-### Home: the town has people
-*Tiles, as now.* A window lights for each thing ahead, as today. When something is under way, one tiny person is out on the shore. When it is done they walk home and the window goes dark. Skaters are on the lake after hard frost, by the forecast.
-- **Touch:** he moves the sun, and the town lives through its evening
+### Home: the lake town
+*Tiles, as now.* The place itself is alive: water, sky, and a window for each thing ahead. The tiny people we suggested are out.
+- **Touch:** he moves the sun, and the whole evening moves with it
 - **Special day:** small lights along the shore
 
-### Log: someone walks along the words
-*Ink, one line thick.* The big words are the place, at dusk. One small ink figure walks along their tops and sits down with a lamp on the note that matters today. A new note is carried in and put in its place. With nothing for today, the figure reads.
-- **Touch:** lean on a word and the figure steps over to it
-- **Special day:** snow lies on the letters
-- An opened note keeps its title alone, with no scene
+### Log: ink on wet paper
+*Ink, dusk.* The big words are freshly written. Under the finger the ink of a word swims, spreads a little and draws back into its letters. A new note bleeds into the paper, then dries. The walking figure we suggested is out.
+- **Touch:** stir a word, and it finds its shape again. It always stays readable once he lets go
+- **Special day:** one word dries in gold
+- An opened note keeps its title alone
 
-### Galley: the kitchen counter by the window
-*Soft paint, late sun.* Tonight's dish stands on the counter as its real ingredients, only those he has. At the time to begin, the pot starts to steam. The plates are for whoever is eating. Once cooked, the table is set and the window is dark.
-- **Touch:** turn the stove knob for how many are eating, and plates come and go
+### Galley: the counter by the window
+*Late sun.* Tonight's real ingredients lie on the counter, with weight and shadows. Food rolls, a knife tips, steam bends away from the finger once he is cooking.
+- Kitchen has drawn one with a lamp that behaves like a cook. The place and the light fit his newest words. The lamp as a character does not
+- **Touch:** push the food around, or swing the lamp and every shadow swings with it
 - **Special day:** something from the oven
-- **No dinner planned:** a clean counter and a kettle
 
 ### Watch: open
-He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. Routines is drawing new ideas. Don't bring these back, or another picture that lays out the whole day.
+He turned down the harbor, the dominoes and the music box on January 1, and the meadow before them. The cat, the five little ones and the furry sleeper followed the same day. Routines is drawing new ideas. Don't bring these back, or any other creature, or a picture that lays out the whole day.
 
-### Purse: the valley road
-*Folded paper, after rain.* The month is a ridge, as high as the money left. A small paper cart stands at today. Each bill is a paper house on its day, and its door opens once the bill is paid. Where money would run short, the road goes down into mist.
-- **Touch:** try a spend and the ground ahead sinks, then rises when he lets go. Or carry a house to another day
-- **Special day:** one folded star over the ridge
-- No figure is happy or worried about money, and no house is marked late
+### Purse: folded paper land
+*One sheet of heavy paper, after rain.* The month is a ridge folded into it, as high as the money left, with light raking across the folds. The cart and the houses with doors are out, since he found Money's train very average.
+- **Touch:** press the paper down and the whole land creases and sinks, then springs back with its folds in place. That is trying out a spend
+- **Special day:** one fold shows gold inside
+- Nothing about it looks happy or worried about money
 
 ### Rooms he makes: a stitched picture
 *Thread on cloth.* The cloth of his entries stays, and the thing itself is stitched on it: a cup for coffee, a book for reading. Each new entry sews itself in. Tess picks from a fixed set of about 30 stitched things, and nothing is made up on the spot. If none fits, the cloth stands alone.
@@ -122,6 +113,4 @@ None of this is a new stored field, except his changes to the special days.
 
 ## Which to draw first
 
-Galley, then Purse. The Galley has the most true things to show and no scene yet. The Purse needs something in place of the hanging things he dropped. The Watch is being drawn anew by Routines, the Log and Home already have pictures he likes, and made rooms come last.
-
-Not clear yet: whether he wants figures in every room or only in some. The first two drawings will show it.
+Whatever each room is on now. Draw one object well before drawing three.

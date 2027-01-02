@@ -8,7 +8,7 @@ Kaushik picked "All eight" on December 29, 2026 (1:12 PM PST), after trying the 
 
 ## Newer than this page (these win)
 
-- **Each app is somebody** (Kaushik, January 1, 2027, 3:51 PM PST: "I wanted every app to have its own personality or character", "expressive and just fun", "it can live, breathe by itself", its "own world and rules"). Expressive first. It tells one thing at most
+- **Each app has its own world: a place or an object that feels alive, never a creature or a character** (Kaushik, January 1, 2027, 4:04 PM PST: "I don't want it to actually have like a life... an environment or something which is alive. Any object"). Expressive and fun to touch first. It tells one thing at most
 - **A centerpiece is a small living place** (Kaushik, January 1, 2027, 3:40 PM PST: "create like whole scene, which give life to every centerpiece is the whole idea"). What it shows is never untrue, and may be the weather, the hour, a special day or what he has done. Few things, and those clear: too much was wrong on December 31, and too faded was wrong on January 1. Rules and one idea for each room, not agreed: [scenes.md](scenes.md)
 - **It never repeats the page's own words** (December 31, 12:03 AM). On an opened note the title takes its place
 - **The Watch's meadow is out** (December 31, 1:21 AM): no flowers, grass or garden anywhere. The harbor, the dominoes and the music box are out too (January 1, 3:51 PM). The section below describes what the app still has
