@@ -28,7 +28,7 @@ Test for a new idea, in this order:
 
 It fails if it has a face, or if it is described with a mood ("impatient", "shy"). It also fails if it is an ordinary picture that happens to move, as the train was.
 
-Small figures belong only where he asked for them: snowmen and elves in the Lookout's weather, and the person doing the exercise in the Deck. Tess is the only character in the app.
+Small figures belong only where he asked for them: snowmen and elves in the Lookout's weather, and whoever or whatever does the exercise in the Deck, which needn't be a person. Tess is the only character in the app.
 
 ## Rules that make the rooms one world
 
@@ -38,6 +38,24 @@ Small figures belong only where he asked for them: snowmen and elves in the Look
 4. **One room tells the weather.** The Lookout has the whole of it and Home has its sky. Elsewhere it is one small sign, such as snow on a ledge, and only while it really snows.
 5. **Each special day is one small thing per room**, never the same one twice. Elves and the snowman stay in the Lookout. One shared list says which days count, beginning with the one the app icon uses. Christmas isn't on that list yet, and he named it.
 6. **Tess is the one visitor.** She is a sheet of paper, so she can be a boat, a kite or a tablecloth. She leaves her place at the foot to go there, so there is never a second Tess. This waits for her own drawings.
+
+## The art: made by hand, neither artificial nor realistic
+
+The coordinator's reading of two messages from January 1. Each was about one room's drawings, so it is a direction to choose an art style by, not a reason to redraw a room.
+
+- 4:11 PM PST, on the exercise drawings: "Don't try to make it so realistic or 3D", "a little playful thing", "pixel art was something like that, but it was too basic", "it doesn't necessarily need to be a person"
+- 4:13 PM, on the Lookout's scenes: "you are getting the idea with the characters of the scene", "right now, it looks a little too artificial, but I don't want it to look like real people. But I want it to look like a real art"
+
+What we suggest from that:
+
+1. **Name the craft first**, such as a woodcut, cut paper, gouache, ink or a screen print, and look at real examples of it before drawing. Each room has its own
+2. **Follow what that craft can't do.** A woodcut has no soft fades, and cut paper has no outlines. That limit is most of what looks real
+3. **Uneven on purpose:** edges, line width and color vary a little. What looks artificial is usually smooth fades, perfect circles, one line width and mirrored halves
+4. **Texture stays on the thing** and moves with it. It is never a film of grain over the screen
+5. **Movement has a hand in it too:** clear poses, a small wind-up, weight, a late settle. Not everything swaying on the same wave. Some crafts look right at 12 drawings a second, which also costs less. What is under his finger still follows at full speed
+6. **Simplify, don't copy life.** A shape that suggests the thing beats an accurate one that almost works. In the Deck the movement is accurate, whatever the body looks like
+
+The Lookout's sky stays real photographs, as he asked on December 31. The art is for what is drawn in front of it.
 
 ## Rules that keep it calm
 
@@ -101,7 +119,7 @@ He turned down the harbor, the dominoes and the music box on January 1, and the 
 ### Lookout and Deck
 Weather and Training are drawing these. What the others need from them:
 - **Lookout:** the scenes stay inside the glass, and the day's facts come from one place that every room can read
-- **Deck:** one accurate body per exercise, drawn once and dressed in the style he picks. On a rest day the gym is quiet and lit, never empty as if he should be there
+- **Deck:** one accurate movement per exercise, made once and dressed in the style he picks. On a rest day the gym is quiet and lit, never empty as if he should be there
 
 ## What has to be shared
 
